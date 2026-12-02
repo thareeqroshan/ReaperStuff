@@ -1,0 +1,2818 @@
+desc:LFO Maker
+//author: tRoshan
+//tags: modulation LFO envelope random generator
+//version: 1.0
+//changelog:
+//  Initial release: eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters
+//  Run the bundled action "tRoshan_LFO Maker - Link service.lua" to link parameters from the window
+//provides:
+//  [script main] tRoshan_LFO Maker - Link service.lua
+
+// Eight modulation lanes, one per linked plugin parameter (outputs "Out 1" .. "Out 8").
+// Every lane has its own mode (Whoosh, Random, Envelope, Wave, Steps), range, slew, tempo sync, settings and variation.
+// Link parameters from the window (Destinations panel; needs the "LFO Maker - Link service" action running)
+// or with REAPER's Parameter modulation > Link from MIDI or FX parameter > Out N.
+
+options:gmem=WhooshLFOLink
+
+slider1:0<0,1,0.0001>-Out 1
+slider2:0<0,1,0.0001>-Out 2
+slider3:0<0,1,0.0001>-Out 3
+slider4:0<0,1,0.0001>-Out 4
+slider5:0<0,1,0.0001>-Out 5
+slider6:0<0,1,0.0001>-Out 6
+slider7:0<0,1,0.0001>-Out 7
+slider8:0<0,1,0.0001>-Out 8
+slider9:1<0,2,1{Free running,Restart on play,Retrigger on MIDI note}>-Trigger
+slider10:0<0,1000000,1>-Edit count
+slider11:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L1 Mode
+slider12:10<0,100,0.1>-L1 Low
+slider13:80<0,100,0.1>-L1 High
+slider14:285<1,999,1>-L1 Seed
+slider15:0<-1000,1000,0.001>-L1 P1
+slider16:3<-1000,1000,0.001>-L1 P2
+slider17:0.5<-1000,1000,0.001>-L1 P3
+slider18:60<-1000,1000,0.001>-L1 P4
+slider19:40<-1000,1000,0.001>-L1 P5
+slider20:30<-1000,1000,0.001>-L1 P6
+slider21:30<-1000,1000,0.001>-L1 P7
+slider22:30<-1000,1000,0.001>-L1 P8
+slider23:50<-1000,1000,0.001>-L1 P9
+slider24:25<-1000,1000,0.001>-L1 P10
+slider25:0<-1000,1000,0.001>-L1 P11
+slider26:0<-1000,1000,0.001>-L1 P12
+slider27:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L2 Mode
+slider28:10<0,100,0.1>-L2 Low
+slider29:80<0,100,0.1>-L2 High
+slider30:512<1,999,1>-L2 Seed
+slider31:0<-1000,1000,0.001>-L2 P1
+slider32:3<-1000,1000,0.001>-L2 P2
+slider33:0.5<-1000,1000,0.001>-L2 P3
+slider34:60<-1000,1000,0.001>-L2 P4
+slider35:40<-1000,1000,0.001>-L2 P5
+slider36:30<-1000,1000,0.001>-L2 P6
+slider37:30<-1000,1000,0.001>-L2 P7
+slider38:30<-1000,1000,0.001>-L2 P8
+slider39:50<-1000,1000,0.001>-L2 P9
+slider40:25<-1000,1000,0.001>-L2 P10
+slider41:0<-1000,1000,0.001>-L2 P11
+slider42:0<-1000,1000,0.001>-L2 P12
+slider43:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L3 Mode
+slider44:10<0,100,0.1>-L3 Low
+slider45:80<0,100,0.1>-L3 High
+slider46:733<1,999,1>-L3 Seed
+slider47:0<-1000,1000,0.001>-L3 P1
+slider48:3<-1000,1000,0.001>-L3 P2
+slider49:0.5<-1000,1000,0.001>-L3 P3
+slider50:60<-1000,1000,0.001>-L3 P4
+slider51:40<-1000,1000,0.001>-L3 P5
+slider52:30<-1000,1000,0.001>-L3 P6
+slider53:30<-1000,1000,0.001>-L3 P7
+slider54:30<-1000,1000,0.001>-L3 P8
+slider55:50<-1000,1000,0.001>-L3 P9
+slider56:25<-1000,1000,0.001>-L3 P10
+slider57:0<-1000,1000,0.001>-L3 P11
+slider58:0<-1000,1000,0.001>-L3 P12
+slider59:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L4 Mode
+slider60:10<0,100,0.1>-L4 Low
+slider61:80<0,100,0.1>-L4 High
+slider62:101<1,999,1>-L4 Seed
+slider63:0<-1000,1000,0.001>-L4 P1
+slider64:3<-1000,1000,0.001>-L4 P2
+slider65:0.5<-1000,1000,0.001>-L4 P3
+slider66:60<-1000,1000,0.001>-L4 P4
+slider67:40<-1000,1000,0.001>-L4 P5
+slider68:30<-1000,1000,0.001>-L4 P6
+slider69:30<-1000,1000,0.001>-L4 P7
+slider70:30<-1000,1000,0.001>-L4 P8
+slider71:50<-1000,1000,0.001>-L4 P9
+slider72:25<-1000,1000,0.001>-L4 P10
+slider73:0<-1000,1000,0.001>-L4 P11
+slider74:0<-1000,1000,0.001>-L4 P12
+slider75:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L5 Mode
+slider76:10<0,100,0.1>-L5 Low
+slider77:80<0,100,0.1>-L5 High
+slider78:877<1,999,1>-L5 Seed
+slider79:0<-1000,1000,0.001>-L5 P1
+slider80:3<-1000,1000,0.001>-L5 P2
+slider81:0.5<-1000,1000,0.001>-L5 P3
+slider82:60<-1000,1000,0.001>-L5 P4
+slider83:40<-1000,1000,0.001>-L5 P5
+slider84:30<-1000,1000,0.001>-L5 P6
+slider85:30<-1000,1000,0.001>-L5 P7
+slider86:30<-1000,1000,0.001>-L5 P8
+slider87:50<-1000,1000,0.001>-L5 P9
+slider88:25<-1000,1000,0.001>-L5 P10
+slider89:0<-1000,1000,0.001>-L5 P11
+slider90:0<-1000,1000,0.001>-L5 P12
+slider91:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L6 Mode
+slider92:10<0,100,0.1>-L6 Low
+slider93:80<0,100,0.1>-L6 High
+slider94:344<1,999,1>-L6 Seed
+slider95:0<-1000,1000,0.001>-L6 P1
+slider96:3<-1000,1000,0.001>-L6 P2
+slider97:0.5<-1000,1000,0.001>-L6 P3
+slider98:60<-1000,1000,0.001>-L6 P4
+slider99:40<-1000,1000,0.001>-L6 P5
+slider100:30<-1000,1000,0.001>-L6 P6
+slider101:30<-1000,1000,0.001>-L6 P7
+slider102:30<-1000,1000,0.001>-L6 P8
+slider103:50<-1000,1000,0.001>-L6 P9
+slider104:25<-1000,1000,0.001>-L6 P10
+slider105:0<-1000,1000,0.001>-L6 P11
+slider106:0<-1000,1000,0.001>-L6 P12
+slider107:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L7 Mode
+slider108:10<0,100,0.1>-L7 Low
+slider109:80<0,100,0.1>-L7 High
+slider110:619<1,999,1>-L7 Seed
+slider111:0<-1000,1000,0.001>-L7 P1
+slider112:3<-1000,1000,0.001>-L7 P2
+slider113:0.5<-1000,1000,0.001>-L7 P3
+slider114:60<-1000,1000,0.001>-L7 P4
+slider115:40<-1000,1000,0.001>-L7 P5
+slider116:30<-1000,1000,0.001>-L7 P6
+slider117:30<-1000,1000,0.001>-L7 P7
+slider118:30<-1000,1000,0.001>-L7 P8
+slider119:50<-1000,1000,0.001>-L7 P9
+slider120:25<-1000,1000,0.001>-L7 P10
+slider121:0<-1000,1000,0.001>-L7 P11
+slider122:0<-1000,1000,0.001>-L7 P12
+slider123:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L8 Mode
+slider124:10<0,100,0.1>-L8 Low
+slider125:80<0,100,0.1>-L8 High
+slider126:452<1,999,1>-L8 Seed
+slider127:0<-1000,1000,0.001>-L8 P1
+slider128:3<-1000,1000,0.001>-L8 P2
+slider129:0.5<-1000,1000,0.001>-L8 P3
+slider130:60<-1000,1000,0.001>-L8 P4
+slider131:40<-1000,1000,0.001>-L8 P5
+slider132:30<-1000,1000,0.001>-L8 P6
+slider133:30<-1000,1000,0.001>-L8 P7
+slider134:30<-1000,1000,0.001>-L8 P8
+slider135:50<-1000,1000,0.001>-L8 P9
+slider136:25<-1000,1000,0.001>-L8 P10
+slider137:0<-1000,1000,0.001>-L8 P11
+slider138:0<-1000,1000,0.001>-L8 P12
+slider139:0<0,1,1{Off,On}>-L1 Sync
+slider140:0<0,1,1{Off,On}>-L2 Sync
+slider141:0<0,1,1{Off,On}>-L3 Sync
+slider142:0<0,1,1{Off,On}>-L4 Sync
+slider143:0<0,1,1{Off,On}>-L5 Sync
+slider144:0<0,1,1{Off,On}>-L6 Sync
+slider145:0<0,1,1{Off,On}>-L7 Sync
+slider146:0<0,1,1{Off,On}>-L8 Sync
+slider147:0<0,2000,1>-L1 Slew ms
+slider148:0<0,2000,1>-L2 Slew ms
+slider149:0<0,2000,1>-L3 Slew ms
+slider150:0<0,2000,1>-L4 Slew ms
+slider151:0<0,2000,1>-L5 Slew ms
+slider152:0<0,2000,1>-L6 Slew ms
+slider153:0<0,2000,1>-L7 Slew ms
+slider154:0<0,2000,1>-L8 Slew ms
+slider155:1<0,1,1{Off,On}>-L1 On
+slider156:1<0,1,1{Off,On}>-L2 On
+slider157:1<0,1,1{Off,On}>-L3 On
+slider158:1<0,1,1{Off,On}>-L4 On
+slider159:1<0,1,1{Off,On}>-L5 On
+slider160:1<0,1,1{Off,On}>-L6 On
+slider161:1<0,1,1{Off,On}>-L7 On
+slider162:1<0,1,1{Off,On}>-L8 On
+
+@init
+ext_noinit = 1;
+gfx_ext_retina = 1;
+NL = 8;
+// ---------- memory map
+K_SL = 0; K_MIN = 20; K_MAX = 40; K_DEF = 60; K_STEP = 80; K_SKEW = 100; K_FMT = 120;
+K_X = 140; K_Y = 160; K_GRP = 180; K_CH = 200; STEPS = 240;
+LC = 260; LV = 280; LT = 300; LTN = 320; LU = 340; PKH = 360; PKT = 380;
+LK_FX = 12000; LK_PR = 12100; LK_AMT = 12200; LK_LN = 12300;
+ENV = 32000; STASH = 34000; CLIP = 36000; CLIPE = 36100; CLIPS = 36200; CLIPQ = 36300; CLIPS4 = 36340; TMP = 36400;
+SXP = 36500; SQS = 36600; SEQ = 37000; STASH4 = 37300; DIV = 37500; DIVM = 37530;
+ST = 40000; SLA = 40140; SNS = 40150; BSY = 40170; SN = 40200; PS = 40400; LS = 40420; BTK = 40500;
+PV = 41000; CB = 49000; PCK = 50000; EPV = 51000; PT0 = 55600; PWN = 55610; PNC = 55620; PNP = 55630;
+LK_GI = 12400; LK_MU = 12500; LK_BS = 12600; PIMG = 2; EIMG = 4;
+// LK_MU / LK_BS: a link is muted / its base value (service v5); its base value as text: string 900 + link
+RPV = 60000; RPK = 68000; RPN = 68300; RT = 68310; RY = 68320; RH = 68330; LS2 = 68340; K_S = 68400; ICO = 68500; KP_SL = 68460; KP_NG = 68464; KP_CW = 68468; KP_NK = 68472;
+// ICO: points of the icon being drawn
+// live history (hs_*): per lane L value / LFO time / cycle of sample n at HRV / HRT / HRC + L*RGN + n % RGN; generator
+// state HSM + L*16, slew value HSL, next sample HSN, oldest HSO, LFO time HST, settings key HSK, re-seed HSD (1 now,
+// 2 after a new snapshot), snapshot asked at HSQ; TRV / TRT / TRC scratch; SCV column values; S_* scrollers (0 main
+// graph, 1 + L rail rows)
+RGN = 4096; HRV = 200000; HRT = 240000; HRC = 280000;
+HSM = 320000; HSL = 320200; HSN = 320210; HSO = 320220; HST = 320230; HSK = 320240; HSD = 320250; HSQ = 320260;
+TRV = 321000; TRT = 325200; TRC = 329400; SCV = 334000;
+S_K = 343000; S_B = 343010; S_H = 343020; S_W = 343030; S_N = 343040; S_T = 343050; S_P = 343060; S_QH = 343070;
+S_D = 343080; S_G = 343090; S_WD = 343100;
+PF = 0.25; // the part of a live graph left of the playhead (the past)
+// RPV + L*1000: each lane's output over the rail window (RPN[L] + 1 samples, picture in image 10 + L, cache key RPK[L]);
+// RT/RY/RH: rail row tall?/top/height; LS2: scratch generator state; K_S[k]: knob k's slot width
+// PV: two preview pages (PV + s*4000, cycle starts CB + s*400, page start/length/cycles/samples PT0/PWN/PNC/PNP[s]);
+// images PIMG + s pages, EIMG envelope/steps editor, 10 + L rail waveforms
+SY = 139; SW = 147; SON = 155; // lane L: sync slider SY + L, slew SW + L, on / off SON + L (Off: output 0, so the
+// parameters it drives rest at their base values)
+// lane colours: muted, equal weight, so no lane shouts; VARC marks the per-cycle variation settings
+LC[0] = 0x72a4c4; LC[1] = 0xc4a072; LC[2] = 0x7fb095; LC[3] = 0xc08a9c;
+LC[4] = 0xb5ab7a; LC[5] = 0x6fa9a6; LC[6] = 0xbd8f7c; LC[7] = 0x9599c4;
+VARC = 0x9b8fc0;
+STEPS[0] = 0.1; STEPS[1] = 0.2; STEPS[2] = 0.5; STEPS[3] = 1; STEPS[4] = 2;
+STEPS[5] = 5; STEPS[6] = 10; STEPS[7] = 20; STEPS[8] = 30; STEPS[9] = 60;
+// note values for tempo sync, in beats (quarter notes); labels are strings 800 + i, DIVM = geometric midpoints
+NDIV = 0;
+function ddef(b, lab) ( DIV[NDIV] = b; strcpy(800 + NDIV, lab); NDIV += 1; );
+ddef(1/16, "1/64"); ddef(1/8, "1/32"); ddef(1/6, "1/16T"); ddef(1/4, "1/16"); ddef(1/3, "1/8T"); ddef(3/8, "1/16D");
+ddef(1/2, "1/8"); ddef(2/3, "1/4T"); ddef(3/4, "1/8D"); ddef(1, "1/4"); ddef(4/3, "1/2T"); ddef(3/2, "1/4D");
+ddef(2, "1/2"); ddef(3, "1/2D"); ddef(4, "1/1"); ddef(8, "2/1"); ddef(16, "4/1"); ddef(32, "8/1");
+i = 0; loop(NDIV - 1, DIVM[i] = sqrt(DIV[i] * DIV[i + 1]); i += 1; );
+// lane L: sliders lb = 11 + L*16: +0 mode, +1 low %, +2 high %, +3 seed, +4.. +15 = P0..P11 (mode settings)
+//  Whoosh   P0 shape, P1 length s, P2 gap s, P3 peak pos %, P4 curve, P5..P9 variation peak/len/pos/gap/curve
+//  Random   P0 rate Hz, P1 smooth %, P2 timing var %, P3 jump %
+//  Envelope P0 length s, P1 gap s, P2 loop/one-shot, P3 level var %, P4 time var %
+//  Wave     P0 wave, P1 rate Hz, P2 phase deg, P3 width %, P4 bend, P5 rate var %, P6 depth var %
+//  Steps    P0 steps (1..32), P1 step length s, P2 glide %, P3 swing %, P4 level var %, P5 time var %, P6 skip %
+// lane-wide: slider SY + L = sync (lengths in beats, rates in cycles per beat, snapped to note values), SW + L = slew ms
+// generator state (16 per lane): 0 cycle, 1 time in cycle (seconds, or beats when synced), 2 v0, 3 v1,
+//  4 one-shot done, 5 cached cycle, 6 cached seed, 7..14 random numbers of this cycle
+// memory: SEQ + L*32 step levels, STASH + L*64 + m*16 (modes 0..3) / STASH4 + L*16 (Steps) stashed P0..P11 (+15 valid),
+//  SLA audio slew state, SNS its page snapshot
+// gmem 90..97 + 18000..: test input for the sandbox harness only (90 = 1: mouse from 91..94 in logical px, menu choice 95)
+
+// ---------- generator, compiled twice: a_ runs in the audio thread, u_ in the window (EEL locals are not thread-safe)
+// Edit the a_ copy only, then regenerate the u_ copy from it (sync_gen.ps1 in the dev folder: a_ -> u_).
+function a_rnd(sd, c, k) local(x) (
+  x = sin(sd * 0.7317 + c * 1.6180339 + k * 12.9898 + 0.31) * 43758.5453;
+  x -= floor(x);
+  x = sin(x * 91.3458 + k * 3.7 + sd * 0.0137) * 24634.6345;
+  x - floor(x);
+);
+function a_ease(u, c) local(ex) (
+  ex = 1 + 3 * abs(c);
+  c >= 0 ? pow(u, ex) : 1 - pow(1 - u, ex);
+);
+function a_seg(a, b, u, c) ( a + (b - a) * a_ease(min(max(u, 0), 1), c); );
+// tempo sync: a length in beats snaps to the nearest note value; a rate (cycles per beat) to 1 / note value
+function a_snap(v) local(i) (
+  i = 0; while ( (i < NDIV - 1 && v > DIVM[i]) ? ( i += 1; 1; ) : 0; );
+  DIV[i];
+);
+function a_tl(L, v) ( (slider(SY + L) >= 0.5 && v > 0) ? a_snap(v) : v; );
+function a_tr(L, v) ( slider(SY + L) >= 0.5 ? 1 / a_snap(1 / max(v, 0.0001)) : v; );
+function a_s_n(lb) ( min(max(floor(slider(lb + 4) + 0.5), 1), 32); );
+// Steps: level of step i in cycle c (drawn level + level variation; a skipped step holds the one before it)
+function a_s_lv(L, lb, i, c) local(n, sd, lv, sk, k, v) (
+  n = a_s_n(lb); sd = slider(lb + 3); lv = slider(lb + 8) / 200; sk = slider(lb + 10) / 100;
+  k = 0;
+  while ( (sk > 0 && k < n - 1 && a_rnd(sd, c, 80 + i) < sk) ? ( i > 0 ? ( i -= 1; ) : ( i = n - 1; c -= 1; ); k += 1; 1; ) : 0; );
+  v = SEQ[L * 32 + i];
+  lv > 0 ? ( v = min(max(v + (2 * a_rnd(sd, c, 40 + i) - 1) * lv, 0), 1); );
+  v;
+);
+// Steps: position in the cycle -> step (swing makes even steps longer, odd ones shorter), glide from the step before
+function a_s_val(L, lb, st, t, ln) local(n, sw, p, j, r, i, f, g, v, pv) (
+  n = a_s_n(lb); sw = min(max(slider(lb + 7) / 100, 0), 0.75);
+  p = min(max(t / ln, 0), 0.999999) * n;
+  j = floor(p / 2); r = p - 2 * j;
+  (2 * j + 1 >= n) ? ( i = 2 * j; f = r; ) : (
+    r < 1 + sw ? ( i = 2 * j; f = r / (1 + sw); ) : ( i = 2 * j + 1; f = (r - 1 - sw) / (1 - sw); );
+  );
+  i = min(i, n - 1); f = min(max(f, 0), 1);
+  v = a_s_lv(L, lb, i, st[0]);
+  g = slider(lb + 6) / 100;
+  (g > 0.001 && f < g) ? (
+    pv = a_s_lv(L, lb, (i > 0 ? i - 1 : n - 1), (i > 0 ? st[0] : st[0] - 1));
+    v = pv + (v - pv) * (0.5 - 0.5 * cos($pi * f / g));
+  );
+  v;
+);
+function a_g_cache(st, sd) local(k) (
+  (st[5] != st[0] || st[6] != sd) ? (
+    k = 0; loop(8, st[7 + k] = a_rnd(sd, st[0], k + 1); k += 1; );
+    st[5] = st[0]; st[6] = sd;
+  );
+);
+function a_cyc_len(lb, st) local(m, v, L) (
+  m = slider(lb); L = (lb - 11) / 16;
+  m < 0.5 ? ( v = max(0.05, a_tl(L, slider(lb + 5)) * (1 + (2 * st[7] - 1) * slider(lb + 10) / 100)); ) : (
+    m < 1.5 ? ( v = max(0.004, (1 + (2 * st[7] - 1) * slider(lb + 6) / 100 * 0.9) / max(a_tr(L, slider(lb + 4)), 0.01)); ) : (
+      m < 2.5 ? ( v = max(0.02, a_tl(L, slider(lb + 4)) * (1 + (2 * st[7] - 1) * slider(lb + 8) / 100)); ) : (
+        m < 3.5 ? ( v = max(0.004, (1 + (2 * st[7] - 1) * slider(lb + 9) / 200) / max(a_tr(L, slider(lb + 5)), 0.001)); ) : (
+          v = max(0.004, a_s_n(lb) * a_tl(L, slider(lb + 5)) * (1 + (2 * st[7] - 1) * slider(lb + 9) / 200));
+        );
+      );
+    );
+  );
+  v;
+);
+function a_cyc_gap(lb, st) local(m, v, L) (
+  m = slider(lb); v = 0; L = (lb - 11) / 16;
+  m < 0.5 ? ( v = max(0, a_tl(L, slider(lb + 6)) * (1 + (2 * st[8] - 1) * slider(lb + 12) / 100)); ) : (
+    (m >= 1.5 && m < 2.5) ? ( v = max(0, a_tl(L, slider(lb + 5)) * (1 + (2 * st[8] - 1) * slider(lb + 8) / 100)); );
+  );
+  v;
+);
+function a_w_val(lb, st, t, ln) local(pk, ps, cv, sh, dbl, u, pk2, dip, v) (
+  pk = 1 - st[9] * slider(lb + 9) / 100;
+  ps = min(0.97, max(0.03, slider(lb + 7) / 100 + (2 * st[10] - 1) * slider(lb + 11) / 200));
+  cv = min(1, max(-1, slider(lb + 8) / 100 + (2 * st[11] - 1) * slider(lb + 13) / 100));
+  sh = slider(lb + 4);
+  dbl = (sh >= 0.5 && sh < 1.5) || (sh >= 1.5 && st[12] < 0.5);
+  v = 0;
+  t < ln ? (
+    u = t / ln;
+    dbl ? (
+      pk2 = pk * (0.55 + 0.45 * st[13]);
+      dip = min(pk, pk2) * (0.15 + 0.35 * st[14]);
+      u < 0.5 ? (
+        u *= 2;
+        v = (u < ps ? a_seg(0, pk, u / ps, cv) : a_seg(pk, dip, (u - ps) / (1 - ps), -cv));
+      ) : (
+        u = (u - 0.5) * 2;
+        v = (u < ps ? a_seg(dip, pk2, u / ps, cv) : a_seg(pk2, 0, (u - ps) / (1 - ps), -cv));
+      );
+    ) : (
+      v = (u < ps ? a_seg(0, pk, u / ps, cv) : a_seg(pk, 0, (u - ps) / (1 - ps), -cv));
+    );
+  );
+  v;
+);
+function a_r_next(lb, st) local(x) (
+  x = st[3] + (2 * st[8] - 1) * slider(lb + 7) / 100;
+  x < 0 ? ( x = -x; );
+  x > 1 ? ( x = 2 - x; );
+  st[2] = st[3]; st[3] = min(max(x, 0), 1);
+);
+function a_r_val(lb, st, t, ln) local(s, f, k) (
+  s = slider(lb + 5) / 100;
+  f = t / ln;
+  k = 1;
+  (s > 0.001 && f < s) ? ( k = 0.5 - 0.5 * cos($pi * f / s); );
+  st[2] + (st[3] - st[2]) * k;
+);
+function a_e_eval(L, f, vr, sd, c) local(e, n, i, t0, t1, v0, v1) (
+  e = ENV + L * 64; n = max(2, min(20, e[0]));
+  f = min(max(f, 0), 1);
+  i = 0;
+  while ( (i < n - 2 && e[1 + 3 * (i + 1)] <= f) ? ( i += 1; 1; ) : 0; );
+  t0 = e[1 + 3 * i]; t1 = e[4 + 3 * i];
+  v0 = e[2 + 3 * i]; v1 = e[5 + 3 * i];
+  vr > 0 ? (
+    v0 = min(max(v0 + (2 * a_rnd(sd, c, 20 + i) - 1) * vr, 0), 1);
+    v1 = min(max(v1 + (2 * a_rnd(sd, c, 21 + i) - 1) * vr, 0), 1);
+  );
+  a_seg(v0, v1, (t1 > t0 ? (f - t0) / (t1 - t0) : 1), e[3 + 3 * i]);
+);
+function a_wv_val(lb, st, t, ln) local(ph, w, q, wf, v, b) (
+  ph = t / ln + slider(lb + 6) / 360; ph -= floor(ph);
+  w = min(max(slider(lb + 7) / 100, 0.02), 0.98);
+  wf = slider(lb + 4);
+  q = (ph < w ? ph / w * 0.5 : 0.5 + (ph - w) / (1 - w) * 0.5);
+  wf < 0.5 ? ( v = 0.5 - 0.5 * cos(2 * $pi * q); ) : (
+    wf < 1.5 ? ( v = (q < 0.5 ? 2 * q : 2 - 2 * q); ) : (
+      wf < 2.5 ? ( v = q; ) : (
+        wf < 3.5 ? ( v = 1 - q; ) : ( v = (ph < w ? 1 : 0); );
+      );
+    );
+  );
+  b = slider(lb + 8) / 100;
+  b != 0 ? ( v = a_ease(v, -b); );
+  v * (1 - slider(lb + 10) / 100 * st[9]);
+);
+function a_g_reset(L, st) local(lb, sd) (
+  lb = 11 + L * 16; sd = slider(lb + 3);
+  st[0] = 0; st[1] = 0; st[4] = 0; st[5] = -1;
+  a_g_cache(st, sd);
+  st[3] = a_rnd(sd, -1, 9);
+  a_r_next(lb, st);
+);
+function a_g_step(L, st, dt) local(lb, m, sd, tc, k) (
+  lb = 11 + L * 16; m = slider(lb); sd = slider(lb + 3);
+  (st[4] && !(m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5)) ? ( st[4] = 0; );
+  a_g_cache(st, sd);
+  st[1] += dt;
+  k = 0;
+  while (
+    (!st[4] && k < 32 && st[1] >= (tc = a_cyc_len(lb, st) + a_cyc_gap(lb, st))) ? (
+      (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5) ? (
+        st[4] = 1;
+      ) : (
+        st[1] -= tc;
+        st[0] += 1;
+        a_g_cache(st, sd);
+        a_r_next(lb, st);
+      );
+      k += 1;
+      1;
+    ) : 0;
+  );
+);
+function a_g_val(L, st) local(lb, m, ln, t, u, a, b) (
+  lb = 11 + L * 16; m = slider(lb);
+  a_g_cache(st, slider(lb + 3));
+  ln = a_cyc_len(lb, st); t = st[1];
+  m < 0.5 ? ( u = a_w_val(lb, st, t, ln); ) : (
+    m < 1.5 ? ( u = a_r_val(lb, st, min(t, ln), ln); ) : (
+      m < 2.5 ? ( u = a_e_eval(L, (st[4] ? 1 : t / ln), slider(lb + 7) / 200, slider(lb + 3), st[0]); ) : (
+        m < 3.5 ? ( u = a_wv_val(lb, st, t, ln); ) : ( u = a_s_val(L, lb, st, min(t, ln), ln); );
+      );
+    );
+  );
+  a = slider(lb + 1) / 100; b = slider(lb + 2) / 100;
+  min(max(a + (b - a) * u, 0), 1);
+);
+// synced lane locked to the project grid: the state it would have reached running from beat 0 to beat pos.
+// A constant cycle (no length/timing variation) or Random mode jumps straight there; a varying cycle is replayed
+// when it is at most 256 cycles in, otherwise it jumps using the cycle without variation (close, and quick in the
+// audio thread). A one-shot envelope just starts over, wherever playback starts.
+function a_g_var(lb) local(m) (
+  m = slider(lb);
+  m < 0.5 ? ( slider(lb + 10) != 0 || slider(lb + 12) != 0; ) : (
+    m < 1.5 ? ( slider(lb + 6) != 0; ) : ( m < 2.5 ? ( slider(lb + 8) != 0; ) : ( slider(lb + 9) != 0; ); );
+  );
+);
+function a_g_align(L, st, pos) local(lb, m, sd, d, k, tc) (
+  a_g_reset(L, st);
+  lb = 11 + L * 16; m = slider(lb); sd = slider(lb + 3);
+  (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5) ? ( pos = 0; );
+  st[7] = 0.5; st[8] = 0.5;
+  tc = max(a_cyc_len(lb, st) + a_cyc_gap(lb, st), 0.0001);
+  st[5] = -1;
+  (pos > 0 && (!a_g_var(lb) || (m >= 0.5 && m < 1.5) || pos > 256 * tc)) ? (
+    st[0] = floor(pos / tc); st[1] = pos - st[0] * tc;
+    a_g_cache(st, sd);
+    (m >= 0.5 && m < 1.5) ? ( st[3] = a_rnd(sd, st[0] - 1, 9); a_r_next(lb, st); );
+  ) : (
+    a_g_cache(st, sd);
+    k = 0;
+    while ( (pos > 0.000001 && k < 4000) ? (
+      d = min(pos, 16 * tc);
+      a_g_step(L, st, d); pos -= d; k += 1; 1; ) : 0; );
+  );
+);
+
+function u_rnd(sd, c, k) local(x) (
+  x = sin(sd * 0.7317 + c * 1.6180339 + k * 12.9898 + 0.31) * 43758.5453;
+  x -= floor(x);
+  x = sin(x * 91.3458 + k * 3.7 + sd * 0.0137) * 24634.6345;
+  x - floor(x);
+);
+function u_ease(u, c) local(ex) (
+  ex = 1 + 3 * abs(c);
+  c >= 0 ? pow(u, ex) : 1 - pow(1 - u, ex);
+);
+function u_seg(a, b, u, c) ( a + (b - a) * u_ease(min(max(u, 0), 1), c); );
+// tempo sync: a length in beats snaps to the nearest note value; a rate (cycles per beat) to 1 / note value
+function u_snap(v) local(i) (
+  i = 0; while ( (i < NDIV - 1 && v > DIVM[i]) ? ( i += 1; 1; ) : 0; );
+  DIV[i];
+);
+function u_tl(L, v) ( (slider(SY + L) >= 0.5 && v > 0) ? u_snap(v) : v; );
+function u_tr(L, v) ( slider(SY + L) >= 0.5 ? 1 / u_snap(1 / max(v, 0.0001)) : v; );
+function u_s_n(lb) ( min(max(floor(slider(lb + 4) + 0.5), 1), 32); );
+// Steps: level of step i in cycle c (drawn level + level variation; a skipped step holds the one before it)
+function u_s_lv(L, lb, i, c) local(n, sd, lv, sk, k, v) (
+  n = u_s_n(lb); sd = slider(lb + 3); lv = slider(lb + 8) / 200; sk = slider(lb + 10) / 100;
+  k = 0;
+  while ( (sk > 0 && k < n - 1 && u_rnd(sd, c, 80 + i) < sk) ? ( i > 0 ? ( i -= 1; ) : ( i = n - 1; c -= 1; ); k += 1; 1; ) : 0; );
+  v = SEQ[L * 32 + i];
+  lv > 0 ? ( v = min(max(v + (2 * u_rnd(sd, c, 40 + i) - 1) * lv, 0), 1); );
+  v;
+);
+// Steps: position in the cycle -> step (swing makes even steps longer, odd ones shorter), glide from the step before
+function u_s_val(L, lb, st, t, ln) local(n, sw, p, j, r, i, f, g, v, pv) (
+  n = u_s_n(lb); sw = min(max(slider(lb + 7) / 100, 0), 0.75);
+  p = min(max(t / ln, 0), 0.999999) * n;
+  j = floor(p / 2); r = p - 2 * j;
+  (2 * j + 1 >= n) ? ( i = 2 * j; f = r; ) : (
+    r < 1 + sw ? ( i = 2 * j; f = r / (1 + sw); ) : ( i = 2 * j + 1; f = (r - 1 - sw) / (1 - sw); );
+  );
+  i = min(i, n - 1); f = min(max(f, 0), 1);
+  v = u_s_lv(L, lb, i, st[0]);
+  g = slider(lb + 6) / 100;
+  (g > 0.001 && f < g) ? (
+    pv = u_s_lv(L, lb, (i > 0 ? i - 1 : n - 1), (i > 0 ? st[0] : st[0] - 1));
+    v = pv + (v - pv) * (0.5 - 0.5 * cos($pi * f / g));
+  );
+  v;
+);
+function u_g_cache(st, sd) local(k) (
+  (st[5] != st[0] || st[6] != sd) ? (
+    k = 0; loop(8, st[7 + k] = u_rnd(sd, st[0], k + 1); k += 1; );
+    st[5] = st[0]; st[6] = sd;
+  );
+);
+function u_cyc_len(lb, st) local(m, v, L) (
+  m = slider(lb); L = (lb - 11) / 16;
+  m < 0.5 ? ( v = max(0.05, u_tl(L, slider(lb + 5)) * (1 + (2 * st[7] - 1) * slider(lb + 10) / 100)); ) : (
+    m < 1.5 ? ( v = max(0.004, (1 + (2 * st[7] - 1) * slider(lb + 6) / 100 * 0.9) / max(u_tr(L, slider(lb + 4)), 0.01)); ) : (
+      m < 2.5 ? ( v = max(0.02, u_tl(L, slider(lb + 4)) * (1 + (2 * st[7] - 1) * slider(lb + 8) / 100)); ) : (
+        m < 3.5 ? ( v = max(0.004, (1 + (2 * st[7] - 1) * slider(lb + 9) / 200) / max(u_tr(L, slider(lb + 5)), 0.001)); ) : (
+          v = max(0.004, u_s_n(lb) * u_tl(L, slider(lb + 5)) * (1 + (2 * st[7] - 1) * slider(lb + 9) / 200));
+        );
+      );
+    );
+  );
+  v;
+);
+function u_cyc_gap(lb, st) local(m, v, L) (
+  m = slider(lb); v = 0; L = (lb - 11) / 16;
+  m < 0.5 ? ( v = max(0, u_tl(L, slider(lb + 6)) * (1 + (2 * st[8] - 1) * slider(lb + 12) / 100)); ) : (
+    (m >= 1.5 && m < 2.5) ? ( v = max(0, u_tl(L, slider(lb + 5)) * (1 + (2 * st[8] - 1) * slider(lb + 8) / 100)); );
+  );
+  v;
+);
+function u_w_val(lb, st, t, ln) local(pk, ps, cv, sh, dbl, u, pk2, dip, v) (
+  pk = 1 - st[9] * slider(lb + 9) / 100;
+  ps = min(0.97, max(0.03, slider(lb + 7) / 100 + (2 * st[10] - 1) * slider(lb + 11) / 200));
+  cv = min(1, max(-1, slider(lb + 8) / 100 + (2 * st[11] - 1) * slider(lb + 13) / 100));
+  sh = slider(lb + 4);
+  dbl = (sh >= 0.5 && sh < 1.5) || (sh >= 1.5 && st[12] < 0.5);
+  v = 0;
+  t < ln ? (
+    u = t / ln;
+    dbl ? (
+      pk2 = pk * (0.55 + 0.45 * st[13]);
+      dip = min(pk, pk2) * (0.15 + 0.35 * st[14]);
+      u < 0.5 ? (
+        u *= 2;
+        v = (u < ps ? u_seg(0, pk, u / ps, cv) : u_seg(pk, dip, (u - ps) / (1 - ps), -cv));
+      ) : (
+        u = (u - 0.5) * 2;
+        v = (u < ps ? u_seg(dip, pk2, u / ps, cv) : u_seg(pk2, 0, (u - ps) / (1 - ps), -cv));
+      );
+    ) : (
+      v = (u < ps ? u_seg(0, pk, u / ps, cv) : u_seg(pk, 0, (u - ps) / (1 - ps), -cv));
+    );
+  );
+  v;
+);
+function u_r_next(lb, st) local(x) (
+  x = st[3] + (2 * st[8] - 1) * slider(lb + 7) / 100;
+  x < 0 ? ( x = -x; );
+  x > 1 ? ( x = 2 - x; );
+  st[2] = st[3]; st[3] = min(max(x, 0), 1);
+);
+function u_r_val(lb, st, t, ln) local(s, f, k) (
+  s = slider(lb + 5) / 100;
+  f = t / ln;
+  k = 1;
+  (s > 0.001 && f < s) ? ( k = 0.5 - 0.5 * cos($pi * f / s); );
+  st[2] + (st[3] - st[2]) * k;
+);
+function u_e_eval(L, f, vr, sd, c) local(e, n, i, t0, t1, v0, v1) (
+  e = ENV + L * 64; n = max(2, min(20, e[0]));
+  f = min(max(f, 0), 1);
+  i = 0;
+  while ( (i < n - 2 && e[1 + 3 * (i + 1)] <= f) ? ( i += 1; 1; ) : 0; );
+  t0 = e[1 + 3 * i]; t1 = e[4 + 3 * i];
+  v0 = e[2 + 3 * i]; v1 = e[5 + 3 * i];
+  vr > 0 ? (
+    v0 = min(max(v0 + (2 * u_rnd(sd, c, 20 + i) - 1) * vr, 0), 1);
+    v1 = min(max(v1 + (2 * u_rnd(sd, c, 21 + i) - 1) * vr, 0), 1);
+  );
+  u_seg(v0, v1, (t1 > t0 ? (f - t0) / (t1 - t0) : 1), e[3 + 3 * i]);
+);
+function u_wv_val(lb, st, t, ln) local(ph, w, q, wf, v, b) (
+  ph = t / ln + slider(lb + 6) / 360; ph -= floor(ph);
+  w = min(max(slider(lb + 7) / 100, 0.02), 0.98);
+  wf = slider(lb + 4);
+  q = (ph < w ? ph / w * 0.5 : 0.5 + (ph - w) / (1 - w) * 0.5);
+  wf < 0.5 ? ( v = 0.5 - 0.5 * cos(2 * $pi * q); ) : (
+    wf < 1.5 ? ( v = (q < 0.5 ? 2 * q : 2 - 2 * q); ) : (
+      wf < 2.5 ? ( v = q; ) : (
+        wf < 3.5 ? ( v = 1 - q; ) : ( v = (ph < w ? 1 : 0); );
+      );
+    );
+  );
+  b = slider(lb + 8) / 100;
+  b != 0 ? ( v = u_ease(v, -b); );
+  v * (1 - slider(lb + 10) / 100 * st[9]);
+);
+function u_g_reset(L, st) local(lb, sd) (
+  lb = 11 + L * 16; sd = slider(lb + 3);
+  st[0] = 0; st[1] = 0; st[4] = 0; st[5] = -1;
+  u_g_cache(st, sd);
+  st[3] = u_rnd(sd, -1, 9);
+  u_r_next(lb, st);
+);
+function u_g_step(L, st, dt) local(lb, m, sd, tc, k) (
+  lb = 11 + L * 16; m = slider(lb); sd = slider(lb + 3);
+  (st[4] && !(m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5)) ? ( st[4] = 0; );
+  u_g_cache(st, sd);
+  st[1] += dt;
+  k = 0;
+  while (
+    (!st[4] && k < 32 && st[1] >= (tc = u_cyc_len(lb, st) + u_cyc_gap(lb, st))) ? (
+      (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5) ? (
+        st[4] = 1;
+      ) : (
+        st[1] -= tc;
+        st[0] += 1;
+        u_g_cache(st, sd);
+        u_r_next(lb, st);
+      );
+      k += 1;
+      1;
+    ) : 0;
+  );
+);
+function u_g_val(L, st) local(lb, m, ln, t, u, a, b) (
+  lb = 11 + L * 16; m = slider(lb);
+  u_g_cache(st, slider(lb + 3));
+  ln = u_cyc_len(lb, st); t = st[1];
+  m < 0.5 ? ( u = u_w_val(lb, st, t, ln); ) : (
+    m < 1.5 ? ( u = u_r_val(lb, st, min(t, ln), ln); ) : (
+      m < 2.5 ? ( u = u_e_eval(L, (st[4] ? 1 : t / ln), slider(lb + 7) / 200, slider(lb + 3), st[0]); ) : (
+        m < 3.5 ? ( u = u_wv_val(lb, st, t, ln); ) : ( u = u_s_val(L, lb, st, min(t, ln), ln); );
+      );
+    );
+  );
+  a = slider(lb + 1) / 100; b = slider(lb + 2) / 100;
+  min(max(a + (b - a) * u, 0), 1);
+);
+// synced lane locked to the project grid: the state it would have reached running from beat 0 to beat pos.
+// A constant cycle (no length/timing variation) or Random mode jumps straight there; a varying cycle is replayed
+// when it is at most 256 cycles in, otherwise it jumps using the cycle without variation (close, and quick in the
+// audio thread). A one-shot envelope just starts over, wherever playback starts.
+function u_g_var(lb) local(m) (
+  m = slider(lb);
+  m < 0.5 ? ( slider(lb + 10) != 0 || slider(lb + 12) != 0; ) : (
+    m < 1.5 ? ( slider(lb + 6) != 0; ) : ( m < 2.5 ? ( slider(lb + 8) != 0; ) : ( slider(lb + 9) != 0; ); );
+  );
+);
+function u_g_align(L, st, pos) local(lb, m, sd, d, k, tc) (
+  u_g_reset(L, st);
+  lb = 11 + L * 16; m = slider(lb); sd = slider(lb + 3);
+  (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5) ? ( pos = 0; );
+  st[7] = 0.5; st[8] = 0.5;
+  tc = max(u_cyc_len(lb, st) + u_cyc_gap(lb, st), 0.0001);
+  st[5] = -1;
+  (pos > 0 && (!u_g_var(lb) || (m >= 0.5 && m < 1.5) || pos > 256 * tc)) ? (
+    st[0] = floor(pos / tc); st[1] = pos - st[0] * tc;
+    u_g_cache(st, sd);
+    (m >= 0.5 && m < 1.5) ? ( st[3] = u_rnd(sd, st[0] - 1, 9); u_r_next(lb, st); );
+  ) : (
+    u_g_cache(st, sd);
+    k = 0;
+    while ( (pos > 0.000001 && k < 4000) ? (
+      d = min(pos, 16 * tc);
+      u_g_step(L, st, d); pos -= d; k += 1; 1; ) : 0; );
+  );
+);
+
+// ---------- lane settings, envelopes, clipboard (window thread)
+function commit() ( slider10 += 1; slider_automate(slider10); );
+function pdef(b, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) local(i) (
+  slider(b + 4) = a0; slider(b + 5) = a1; slider(b + 6) = a2; slider(b + 7) = a3; slider(b + 8) = a4;
+  slider(b + 9) = a5; slider(b + 10) = a6; slider(b + 11) = a7; slider(b + 12) = a8; slider(b + 13) = a9;
+  slider(b + 14) = 0; slider(b + 15) = 0;
+  i = 0; loop(12, sliderchange(slider(b + 4 + i)); i += 1; );
+);
+function mode_def(b, m) (
+  m < 0.5 ? ( pdef(b, 0, 3, 0.5, 60, 40, 30, 30, 30, 50, 25); ) : (
+    m < 1.5 ? ( pdef(b, 2, 60, 20, 60, 0, 0, 0, 0, 0, 0); ) : (
+      m < 2.5 ? ( pdef(b, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0); ) : (
+        m < 3.5 ? ( pdef(b, 0, 1, 0, 50, 0, 0, 0, 0, 0, 0); ) : ( pdef(b, 8, 0.25, 0, 0, 0, 0, 0, 0, 0, 0); );
+      );
+    );
+  );
+);
+function stash_at(L, m) ( m < 3.5 ? STASH + L * 64 + m * 16 : STASH4 + L * 16; );
+function mode_switch(L, nm) local(b, om, s, i) (
+  b = 11 + L * 16; om = min(max(floor(slider(b) + 0.5), 0), 4);
+  nm != om ? (
+    s = stash_at(L, om); i = 0; loop(12, s[i] = slider(b + 4 + i); i += 1; ); s[15] = 1;
+    s = stash_at(L, nm);
+    s[15] ? ( i = 0; loop(12, slider(b + 4 + i) = s[i]; sliderchange(slider(b + 4 + i)); i += 1; ); ) : ( mode_def(b, nm); );
+    slider(b) = nm; slider_automate(slider(b));
+    LU[L] = 1;
+  );
+);
+// step patterns: 0 default, 1 ramp up, 2 ramp down, 3 triangle, 4 alternate, 5 random, 6 all 50 %,
+//  7 flip, 8 reverse, 9 shift left, 10 shift right (patterns fill the lane's first n steps)
+function seq_set(L, k, n) local(q, i, d) (
+  q = SEQ + L * 32; n = min(max(n, 1), 32); d = max(n - 1, 1);
+  k == 0 ? ( i = 0; loop(32, q[i] = ((i % 8) == 0 ? 0.9 : ((i % 8) == 1 ? 0.2 : ((i % 8) == 2 ? 0.6 : ((i % 8) == 3 ? 0.35 :
+    ((i % 8) == 4 ? 0.8 : ((i % 8) == 5 ? 0.1 : ((i % 8) == 6 ? 0.5 : 0.25))))))); i += 1; ); ) : (
+  k == 1 ? ( i = 0; loop(n, q[i] = i / d; i += 1; ); ) : (
+  k == 2 ? ( i = 0; loop(n, q[i] = 1 - i / d; i += 1; ); ) : (
+  k == 3 ? ( i = 0; loop(n, q[i] = 1 - abs(2 * i / d - 1); i += 1; ); ) : (
+  k == 4 ? ( i = 0; loop(n, q[i] = ((i % 2) == 0 ? 1 : 0); i += 1; ); ) : (
+  k == 5 ? ( i = 0; loop(n, q[i] = floor(rand(21)) / 20; i += 1; ); ) : (
+  k == 6 ? ( i = 0; loop(n, q[i] = 0.5; i += 1; ); ) : (
+  k == 7 ? ( i = 0; loop(n, q[i] = 1 - q[i]; i += 1; ); ) : (
+  k == 8 ? ( memcpy(TMP, q, n); i = 0; loop(n, q[i] = TMP[n - 1 - i]; i += 1; ); ) : (
+  k == 9 ? ( memcpy(TMP, q, n); i = 0; loop(n, q[i] = TMP[(i + 1) % n]; i += 1; ); ) : (
+  k == 10 ? ( memcpy(TMP, q, n); i = 0; loop(n, q[i] = TMP[(i + n - 1) % n]; i += 1; ); );
+  ); ); ); ); ); ); ); ); ); );
+);
+function env_set(L, k) local(e) (
+  e = ENV + L * 64;
+  memset(e, 0, 64);
+  k == 1 ? ( e[0] = 2; e[4] = 1; e[5] = 1; ) : (
+    k == 2 ? ( e[0] = 2; e[2] = 1; e[4] = 1; ) : (
+      k == 3 ? ( e[0] = 3; e[4] = 0.5; e[5] = 1; e[7] = 1; ) : (
+        k == 4 ? ( e[0] = 5; e[4] = 0.03; e[5] = 1; e[7] = 0.6; e[8] = 1; e[10] = 0.63; e[13] = 1; ) : (
+          e[0] = 3; e[3] = 0.45; e[4] = 0.4; e[5] = 1; e[6] = -0.45; e[7] = 1;
+        );
+      );
+    );
+  );
+);
+function env_add(L, f, v) local(e, n, k, c) (
+  e = ENV + L * 64; n = e[0]; k = -1;
+  n < 20 ? (
+    k = 1;
+    while ( (k < n - 1 && e[1 + 3 * k] < f) ? ( k += 1; 1; ) : 0; );
+    c = e[3 + 3 * (k - 1)];
+    memcpy(e + 1 + 3 * (k + 1), e + 1 + 3 * k, 3 * (n - k));
+    e[1 + 3 * k] = f; e[2 + 3 * k] = v; e[3 + 3 * k] = c;
+    e[0] = n + 1;
+  );
+  k;
+);
+function env_del(L, k) local(e, n) (
+  e = ENV + L * 64; n = e[0];
+  (k > 0 && k < n - 1) ? (
+    memcpy(e + 1 + 3 * k, e + 1 + 3 * (k + 1), 3 * (n - k - 1));
+    e[0] = n - 1;
+  );
+);
+function env_flip(L) local(e, k) (
+  e = ENV + L * 64; k = 0; loop(e[0], e[2 + 3 * k] = 1 - e[2 + 3 * k]; k += 1; );
+);
+function env_reverse(L) local(e, n, j, o) (
+  e = ENV + L * 64; n = e[0];
+  memcpy(TMP, e, 64);
+  j = 0;
+  loop(n,
+    o = n - 1 - j;
+    e[1 + 3 * j] = 1 - TMP[1 + 3 * o];
+    e[2 + 3 * j] = TMP[2 + 3 * o];
+    e[3 + 3 * j] = (j < n - 1 ? -TMP[3 + 3 * (o - 1)] : 0);
+    j += 1;
+  );
+);
+function lane_copy(s, d) local(i, bs, bd) (
+  bs = 11 + s * 16; bd = 11 + d * 16;
+  i = 0; loop(16, slider(bd + i) = slider(bs + i); sliderchange(slider(bd + i)); i += 1; );
+  slider(bd + 3) = 1 + floor(rand(998)); sliderchange(slider(bd + 3));
+  slider(SY + d) = slider(SY + s); sliderchange(slider(SY + d));
+  slider(SW + d) = slider(SW + s); sliderchange(slider(SW + d));
+  memcpy(ENV + d * 64, ENV + s * 64, 64);
+  memcpy(STASH + d * 64, STASH + s * 64, 64);
+  memcpy(STASH4 + d * 16, STASH4 + s * 16, 16);
+  memcpy(SEQ + d * 32, SEQ + s * 32, 32);
+);
+function lane_to_clip(L) local(i, b) (
+  b = 11 + L * 16; i = 0; loop(16, CLIP[i] = slider(b + i); i += 1; );
+  CLIP[16] = slider(SY + L); CLIP[17] = slider(SW + L);
+  memcpy(CLIPE, ENV + L * 64, 64); memcpy(CLIPS, STASH + L * 64, 64);
+  memcpy(CLIPS4, STASH4 + L * 16, 16); memcpy(CLIPQ, SEQ + L * 32, 32);
+);
+function clip_to_lane(L) local(i, b) (
+  b = 11 + L * 16; i = 0; loop(16, slider(b + i) = CLIP[i]; sliderchange(slider(b + i)); i += 1; );
+  slider(SY + L) = CLIP[16]; sliderchange(slider(SY + L));
+  slider(SW + L) = CLIP[17]; sliderchange(slider(SW + L));
+  memcpy(ENV + L * 64, CLIPE, 64); memcpy(STASH + L * 64, CLIPS, 64);
+  memcpy(STASH4 + L * 16, CLIPS4, 16); memcpy(SEQ + L * 32, CLIPQ, 32);
+);
+function lane_reset(L) local(b, i) (
+  b = 11 + L * 16;
+  slider(b) = 0; slider(b + 1) = 10; slider(b + 2) = 80; slider(b + 3) = 1 + floor(rand(998));
+  mode_def(b, 0);
+  i = 0; loop(4, sliderchange(slider(b + i)); i += 1; );
+  slider(SY + L) = 0; sliderchange(slider(SY + L)); slider(SW + L) = 0; sliderchange(slider(SW + L));
+  env_set(L, 0); memset(STASH + L * 64, 0, 64); memset(STASH4 + L * 16, 0, 16); seq_set(L, 0, 32);
+  slider(SON + L) = 1; sliderchange(slider(SON + L));
+);
+
+// ---------- knobs (rebuilt for the selected lane's mode)
+strcpy(340, "Single"); strcpy(341, "Double"); strcpy(342, "Mixed");
+strcpy(343, "Loop"); strcpy(344, "One-shot");
+strcpy(345, "Sine"); strcpy(346, "Triangle"); strcpy(347, "Saw up"); strcpy(348, "Saw down"); strcpy(349, "Square");
+strcpy(360, "Whoosh"); strcpy(361, "Random"); strcpy(362, "Envelope"); strcpy(363, "Wave"); strcpy(364, "Steps");
+K_SYN = 220;
+function defk(off, mn, mx, df, st, sk, fm, grp, lab) (
+  K_SL[NK] = off; K_MIN[NK] = mn; K_MAX[NK] = mx; K_DEF[NK] = df;
+  K_STEP[NK] = st; K_SKEW[NK] = sk; K_FMT[NK] = fm; K_GRP[NK] = grp; K_CH[NK] = 0; K_SYN[NK] = 0;
+  strcpy(300 + NK, lab);
+  NK += 1;
+);
+// K_SYN: what a time knob becomes when the lane is synced: 1 length (note value), 2 rate (1 / note value), 3 gap (0 or note value)
+function setup_knobs(m) (
+  NK = 0;
+  defk(1, 0, 100, 10, 1, 0, 0, 0, "Low");
+  defk(2, 0, 100, 80, 1, 0, 0, 0, "High");
+  defk(SW + sel - lb, 0, 2000, 0, 1, 2, 7, 0, "Slew");
+  m == 0 ? (
+    defk(4, 0, 2, 0, 1, 0, 4, 1, "Shape"); K_CH[NK - 1] = 340;
+    defk(5, 0.2, 20, 3, 0.05, 1, 1, 1, "Length"); K_SYN[NK - 1] = 1;
+    defk(6, 0, 10, 0.5, 0.05, 2, 1, 1, "Gap"); K_SYN[NK - 1] = 3;
+    defk(7, 5, 95, 60, 1, 0, 0, 1, "Peak at");
+    defk(8, -100, 100, 40, 1, 0, 2, 1, "Curve");
+    defk(9, 0, 100, 30, 1, 0, 0, 2, "Peak");
+    defk(10, 0, 100, 30, 1, 0, 0, 2, "Length");
+    defk(11, 0, 100, 30, 1, 0, 0, 2, "Position");
+    defk(12, 0, 100, 50, 1, 0, 0, 2, "Gap");
+    defk(13, 0, 100, 25, 1, 0, 0, 2, "Curve");
+  ) : ( m == 1 ? (
+    defk(4, 0.05, 20, 2, 0.01, 1, 3, 1, "Rate"); K_SYN[NK - 1] = 2;
+    defk(5, 0, 100, 60, 1, 0, 0, 1, "Smooth");
+    defk(6, 0, 100, 20, 1, 0, 0, 2, "Timing");
+    defk(7, 0, 100, 60, 1, 0, 0, 2, "Jump");
+  ) : ( m == 2 ? (
+    defk(4, 0.05, 30, 2, 0.01, 1, 1, 1, "Length"); K_SYN[NK - 1] = 1;
+    defk(5, 0, 10, 0, 0.05, 2, 1, 1, "Gap"); K_SYN[NK - 1] = 3;
+    defk(6, 0, 1, 0, 1, 0, 4, 1, "Play"); K_CH[NK - 1] = 343;
+    defk(7, 0, 100, 0, 1, 0, 0, 2, "Level");
+    defk(8, 0, 100, 0, 1, 0, 0, 2, "Time");
+  ) : ( m == 3 ? (
+    defk(4, 0, 4, 0, 1, 0, 4, 1, "Wave"); K_CH[NK - 1] = 345;
+    defk(5, 0.01, 20, 1, 0.01, 1, 3, 1, "Rate"); K_SYN[NK - 1] = 2;
+    defk(6, 0, 360, 0, 1, 0, 6, 1, "Phase");
+    defk(7, 2, 98, 50, 1, 0, 0, 1, "Width");
+    defk(8, -100, 100, 0, 1, 0, 2, 1, "Bend");
+    defk(9, 0, 100, 0, 1, 0, 0, 2, "Rate");
+    defk(10, 0, 100, 0, 1, 0, 0, 2, "Depth");
+  ) : (
+    defk(4, 1, 32, 8, 1, 0, 5, 1, "Steps");
+    defk(5, 0.02, 5, 0.25, 0.01, 1, 1, 1, "Step length"); K_SYN[NK - 1] = 1;
+    defk(6, 0, 100, 0, 1, 0, 0, 1, "Glide");
+    defk(7, 0, 75, 0, 1, 0, 0, 1, "Swing");
+    defk(8, 0, 100, 0, 1, 0, 0, 2, "Level");
+    defk(9, 0, 100, 0, 1, 0, 0, 2, "Time");
+    defk(10, 0, 100, 0, 1, 0, 0, 2, "Skip");
+  ); ); ); );
+  defk(3, 1, 999, 1, 1, 0, 5, 2, "Seed");
+);
+// note-value index of a synced time knob's value (gap: 0 = no gap, 1.. = DIV[idx - 1])
+function div_i(v) local(j) ( j = 0; while ( (j < NDIV - 1 && v > DIVM[j]) ? ( j += 1; 1; ) : 0; ); j; );
+function k_div(i) local(v) (
+  v = slider(lb + K_SL[i]);
+  K_SYN[i] == 2 ? ( v = 1 / max(v, 0.0001); );
+  (K_SYN[i] == 3 && v <= 0) ? -1 : div_i(v);
+);
+function k_syn(i) ( K_SYN[i] > 0 && slider(SY + sel) >= 0.5; );
+function k_norm(i) local(v, a, b, sk) (
+  k_syn(i) ? (
+    K_SYN[i] == 3 ? (k_div(i) + 1) / NDIV : k_div(i) / (NDIV - 1);
+  ) : (
+    v = slider(lb + K_SL[i]); a = K_MIN[i]; b = K_MAX[i]; sk = K_SKEW[i];
+    sk == 1 ? log(max(v, a) / a) / log(b / a) : (sk == 2 ? sqrt(max(v - a, 0) / (b - a)) : (v - a) / (b - a));
+  );
+);
+function k_from_norm(i, n) local(a, b, sk, v, j) (
+  n = min(max(n, 0), 1);
+  k_syn(i) ? (
+    K_SYN[i] == 3 ? ( j = floor(n * NDIV + 0.5); v = (j < 1 ? 0 : DIV[j - 1]); ) : (
+      j = floor(n * (NDIV - 1) + 0.5); v = (K_SYN[i] == 2 ? 1 / DIV[j] : DIV[j]);
+    );
+  ) : (
+    a = K_MIN[i]; b = K_MAX[i]; sk = K_SKEW[i];
+    sk == 1 ? (v = a * pow(b / a, n)) : (sk == 2 ? (v = a + (b - a) * n * n) : (v = a + (b - a) * n));
+    v = floor(v / K_STEP[i] + 0.5) * K_STEP[i];
+    v = min(max(v, a), b);
+  );
+  v;
+);
+// one wheel notch: a note value at a time when synced
+function k_nudge(i, d, fine) (
+  k_syn(i) ? k_from_norm(i, k_norm(i) + d / (K_SYN[i] == 3 ? NDIV : NDIV - 1)) : k_from_norm(i, k_norm(i) + d * (fine ? 0.005 : 0.025));
+);
+function k_set(i, v) local(s) (
+  s = lb + K_SL[i];
+  slider(s) != v ? ( slider(s) = v; slider_automate(slider(s)); LU[sel] = 1; );
+);
+// gfx_showmenu, or the sandbox harness's choice (gmem[95]) while its test input is on (the menu text goes to gmem 18000..)
+function menu(s) local(r, i, n) (
+  gmem[90] == 1 ? (
+    n = min(strlen(s), 1999); i = 0; loop(n, gmem[18000 + i] = str_getchar(s, i, 'uc'); i += 1; );
+    gmem[97] = n; gmem[96] += 1;
+    r = gmem[95]; gmem[95] = 0; r;
+  ) : gfx_showmenu(s);
+);
+
+// ---------- drawing helpers (logical coordinates * sc)
+function colh(c, a) (
+  gfx_r = ((c >> 16) & 255) / 255; gfx_g = ((c >> 8) & 255) / 255; gfx_b = (c & 255) / 255; gfx_a = a;
+);
+function mixc(c1, c2, t) local(r, g, b) (
+  r = ((c1 >> 16) & 255) * (1 - t) + ((c2 >> 16) & 255) * t;
+  g = ((c1 >> 8) & 255) * (1 - t) + ((c2 >> 8) & 255) * t;
+  b = (c1 & 255) * (1 - t) + (c2 & 255) * t;
+  (floor(r) << 16) | (floor(g) << 8) | floor(b);
+);
+function drect(x, y, w, h) ( gfx_rect(x * sc, y * sc, w * sc, h * sc); );
+function dline(x1, y1, x2, y2) ( gfx_line(x1 * sc, y1 * sc, x2 * sc, y2 * sc, 0); );
+function drrect(x, y, w, h, r) local(rr, dx, dy, dw, dh) (
+  rr = floor(min(r, min(w, h) / 2) * sc); dx = x * sc; dy = y * sc; dw = w * sc; dh = h * sc;
+  rr < 1 ? ( gfx_rect(dx, dy, dw, dh); ) : (
+    gfx_rect(dx + rr, dy, dw - 2 * rr, dh);
+    gfx_rect(dx, dy + rr, dw, dh - 2 * rr);
+    gfx_circle(dx + rr, dy + rr, rr, 1, 1);
+    gfx_circle(dx + dw - rr - 1, dy + rr, rr, 1, 1);
+    gfx_circle(dx + rr, dy + dh - rr - 1, rr, 1, 1);
+    gfx_circle(dx + dw - rr - 1, dy + dh - rr - 1, rr, 1, 1);
+  );
+);
+function dtext(x, y, s, align) local(tw, th) (
+  gfx_measurestr(s, tw, th);
+  gfx_x = (align == 1 ? x * sc - tw / 2 : (align == 2 ? x * sc - tw : x * sc));
+  gfx_y = y * sc;
+  gfx_drawstr(s);
+);
+function dtextc(x, y, w, h, s) local(tw, th) (
+  gfx_measurestr(s, tw, th);
+  gfx_x = (x + w / 2) * sc - tw / 2; gfx_y = (y + h / 2) * sc - th / 2;
+  gfx_drawstr(s);
+);
+function dtextv(x, y, h, s) local(tw, th) (
+  gfx_measurestr(s, tw, th);
+  gfx_x = x * sc; gfx_y = (y + h / 2) * sc - th / 2;
+  gfx_drawstr(s);
+);
+function hit(x, y, w, h) ( mxl >= x && mxl < x + w && myl >= y && myl < y + h; );
+function hdash(x1, x2, y) local(x) ( x = x1; loop(ceil((x2 - x1) / 8), dline(x, y, min(x + 4, x2), y); x += 8; ); );
+function vdash(x, y1, y2) local(y) ( y = y1; loop(ceil((y2 - y1) / 6), dline(x, y, x, min(y + 2, y2)); y += 6; ); );
+function gm_str(dst, base, len) local(i) (
+  strcpy(dst, "");
+  i = 0; len > 0 ? loop(min(len, 255), str_setchar(dst, i, gmem[base + i]); i += 1; );
+  dst;
+);
+function after_sep(dst, src) local(n, i, p) (
+  n = strlen(src); p = -1; i = 0;
+  while ( (p < 0 && i + 3 < n) ? (
+    (str_getchar(src, i, 'uc') == 0xE2 && str_getchar(src, i + 1, 'uc') == 0x80 && str_getchar(src, i + 2, 'uc') == 0xBA) ? ( p = i + 3; );
+    i += 1; 1; ) : 0; );
+  p >= 0 ? (
+    while ( (p < n && str_getchar(src, p, 'uc') == 32) ? ( p += 1; 1; ) : 0; );
+    strcpy_substr(dst, src, p);
+  ) : ( strcpy(dst, src); );
+  dst;
+);
+function fitstr(dst, src, maxw) local(tw, th, n) (
+  strcpy(dst, src);
+  gfx_measurestr(dst, tw, th);
+  n = strlen(src);
+  while ( (n > 1 && tw > maxw * sc) ? (
+    n -= 1;
+    while ( (n > 1 && (str_getchar(src, n, 'uc') & 0xC0) == 0x80) ? ( n -= 1; 1; ) : 0; );
+    strcpy_substr(dst, src, 0, n); strcat(dst, "…");
+    gfx_measurestr(dst, tw, th);
+    1; ) : 0; );
+  dst;
+);
+function lk_send(typ, fx, pr, amt, ln) (
+  gmem[21] = typ; gmem[22] = myt; gmem[23] = mypos; gmem[24] = fx; gmem[25] = pr; gmem[26] = amt;
+  gmem[28] = ln + 1;
+  gmem[20] = gmem[20] + 1;
+);
+function lk_fmt(a) (
+  a >= 0 ? sprintf(#lka, "+%d%%", floor(a * 100 + 0.5)) : sprintf(#lka, "-%d%%", floor(-a * 100 + 0.5));
+  #lka;
+);
+function tfmt(dst, t, fr) local(m, ti) (
+  t < 59.95 ? (
+    fr ? sprintf(dst, "%.1fs", t) : sprintf(dst, "%ds", floor(t + 0.5));
+  ) : (
+    fr ? ( ti = floor(t * 10 + 0.5) / 10; m = floor(ti / 60); sprintf(dst, "%d:%04.1f", m, ti - m * 60); )
+       : ( ti = floor(t + 0.5); sprintf(dst, "%d:%02d", floor(ti / 60), ti % 60); );
+  );
+  dst;
+);
+// ---------- icons: strokes on a 16 px grid around (cx, cy) (logical px, scaled by s), in the current colour;
+// ic_bg = the colour behind them (cut-outs)
+NEUT = 0xe6e8ec; WBG = 0x121316; PBG = 0x18191d; BRD = 0x2a2d33; ic_bg = WBG;
+function ic_p(x, y) ( ICO[ic_n * 2] = ic_x + x * ic_s; ICO[ic_n * 2 + 1] = ic_y + y * ic_s; ic_n += 1; );
+function ic_go(x, y) ( ic_n = 0; ic_p(x, y); );
+// a line w logical px wide: parallel anti-aliased strokes
+function ic_seg(x1, y1, x2, y2, w) local(dx, dy, l, nx, ny, o, ns, st) (
+  dx = x2 - x1; dy = y2 - y1; l = sqrt(dx * dx + dy * dy);
+  l > 0.0001 ? (
+    nx = -dy / l * sc; ny = dx / l * sc;
+    ns = max(1, ceil(w * sc / 0.55)); st = w / ns; o = (st - w) / 2;
+    loop(ns, gfx_line(x1 * sc + nx * o, y1 * sc + ny * o, x2 * sc + nx * o, y2 * sc + ny * o, 1); o += st; );
+  );
+);
+function ic_str(w) local(i) (
+  i = 1; loop(ic_n - 1, ic_seg(ICO[i * 2 - 2], ICO[i * 2 - 1], ICO[i * 2], ICO[i * 2 + 1], w); i += 1; );
+);
+function ic_dot(x, y, r) ( gfx_circle((ic_x + x * ic_s) * sc, (ic_y + y * ic_s) * sc, r * ic_s * sc, 1, 1); );
+function ic_wave(x0, x1, yo, a, cy) local(k) (
+  ic_n = 0; k = 0;
+  loop(33, ic_p(x0 + (x1 - x0) * k / 32, yo - a * sin(cy * 2 * $pi * k / 32)); k += 1; );
+);
+// a capsule outline from (x1, y1) to (x2, y2), radius r (a chain link)
+function ic_cap(x1, y1, x2, y2, r, w) local(dx, dy, l, nx, ny, th, xa, ya, xb, yb, rr) (
+  dx = x2 - x1; dy = y2 - y1; l = sqrt(dx * dx + dy * dy); nx = -dy / l * r; ny = dx / l * r;
+  ic_go(x1 + nx, y1 + ny); ic_p(x2 + nx, y2 + ny); ic_str(w);
+  ic_go(x1 - nx, y1 - ny); ic_p(x2 - nx, y2 - ny); ic_str(w);
+  th = atan2(dx, -dy);
+  xa = (ic_x + x1 * ic_s) * sc; ya = (ic_y + y1 * ic_s) * sc; xb = (ic_x + x2 * ic_s) * sc; yb = (ic_y + y2 * ic_s) * sc;
+  rr = (r * ic_s - w / 2) * sc + 0.25;
+  loop(max(1, ceil(w * sc / 0.5)),
+    gfx_arc(xb, yb, rr, th - $pi / 2, th + $pi / 2, 1);
+    gfx_arc(xa, ya, rr, th + $pi / 2, th + 3 * $pi / 2, 1);
+    rr += 0.5;
+  );
+);
+// 0 one lane, 1 all lanes, 2 free run, 3 restart on play, 4 MIDI, 5..9 modes (whoosh, random, envelope, wave, steps),
+// 10 tempo sync, 11 link, 12 dice, 13..15 single / double / mixed peaks, 16 loop, 17 one-shot,
+// 18..22 sine / triangle / saw up / saw down / square, 23 check, 24 peaks that vary, 25 plus, 26 power (on / off)
+function icon(id, cx, cy, s) local(w, k, t, d, u, x, h, r, te, ex, ey, tx, ty, nx, ny) (
+  ic_x = cx; ic_y = cy; ic_s = s; w = 1.6 * max(s, 0.8);
+  id == 0 ? ( ic_wave(-7.5, 7.5, 0, 4.5, 1); ic_str(w); );
+  id == 1 ? ( k = -1; loop(3, ic_wave(-7.5, 7.5, k * 5, 1.5, 1.5); ic_str(w * 0.85); k += 1; ); );
+  id == 2 ? (
+    ic_n = 0; k = 0;
+    loop(49, t = k / 48 * 2 * $pi; d = 1 + sin(t) * sin(t); ic_p(7.6 * cos(t) / d, 10.5 * sin(t) * cos(t) / d); k += 1; );
+    ic_str(w);
+  );
+  id == 3 ? (
+    gfx_triangle((cx - 3.5 * s) * sc, (cy - 5.5 * s) * sc, (cx - 3.5 * s) * sc, (cy + 5.5 * s) * sc, (cx + 5.5 * s) * sc, cy * sc);
+    ic_go(-3.5, -5.5); ic_p(5.5, 0); ic_p(-3.5, 5.5); ic_p(-3.5, -5.5); ic_str(1);
+  );
+  id == 4 ? (
+    r = 7.2 * s * sc; k = 0; loop(ceil(w * sc / 0.5), gfx_circle(cx * sc, cy * sc, r - k, 0, 1); k += 0.5; );
+    ic_dot(-3.9, 0.4, 1.1); ic_dot(-2.75, -2.6, 1.1); ic_dot(0, -3.8, 1.1); ic_dot(2.75, -2.6, 1.1); ic_dot(3.9, 0.4, 1.1);
+  );
+  id == 5 ? (
+    ic_go(-8, 5); ic_p(-5, 5);
+    k = 1; loop(10, u = k / 10; ic_p(-5 + 6 * u, 5 - 10 * pow(u, 2.4)); k += 1; );
+    k = 1; loop(10, u = k / 10; ic_p(1 + 5 * u, -5 + 10 * (1 - pow(1 - u, 2.4))); k += 1; );
+    ic_p(8, 5); ic_str(w);
+  );
+  id == 6 ? ( ic_go(-8, 1.5); ic_p(-6, -2.5); ic_p(-4.5, 0.5); ic_p(-2.5, -5); ic_p(-0.5, 3.5); ic_p(1.5, -1); ic_p(3.5, 4.5); ic_p(5.5, -3); ic_p(8, 0); ic_str(w); );
+  id == 7 ? ( ic_go(-8, 5); ic_p(-4.5, -5); ic_p(0, 0); ic_p(4, 0); ic_p(8, 5); ic_str(w); ic_dot(-4.5, -5, 1.9); ic_dot(0, 0, 1.9); ic_dot(4, 0, 1.9); );
+  (id == 8 || id == 18) ? ( ic_wave(-8, 8, 0, 5, 1); ic_str(w); );
+  id == 9 ? (
+    k = 0;
+    loop(4,
+      h = (k == 0 ? 6 : (k == 1 ? 11 : (k == 2 ? 4 : 8)));
+      x = cx + (-8 + k * 4.27) * s;
+      gfx_rect(floor(x * sc + 0.5), floor((cy + (6 - h) * s) * sc + 0.5), max(1, floor(3.2 * s * sc + 0.5)), floor(h * s * sc + 0.5));
+      k += 1;
+    );
+  );
+  id == 10 ? ( ic_dot(-2.4, 4.2, 2.6); ic_go(0, 4.2); ic_p(0, -6.5); ic_str(w); ic_go(0, -6.5); ic_p(3.3, -4.2); ic_p(4.2, -1); ic_str(w); );
+  id == 11 ? ( ic_cap(-5.5, 5.5, -2.5, 2.5, 2.7, w); ic_cap(2.5, -2.5, 5.5, -5.5, 2.7, w); ic_go(-2.4, 2.4); ic_p(2.4, -2.4); ic_str(w); );
+  id == 12 ? (
+    d = 6.5 * s; drrect(cx - d, cy - d, 2 * d, 2 * d, 3 * s);
+    colh(ic_bg, 1); ic_dot(-3, -3, 1.25); ic_dot(3, -3, 1.25); ic_dot(0, 0, 1.25); ic_dot(-3, 3, 1.25); ic_dot(3, 3, 1.25);
+  );
+  id == 13 ? ( ic_go(-8, 5); ic_p(-3.5, 5); ic_p(0, -5); ic_p(3.5, 5); ic_p(8, 5); ic_str(w); );
+  id == 14 ? ( ic_go(-8, 5); ic_p(-6, 5); ic_p(-3.5, -5); ic_p(-1, 1.5); ic_p(1.5, -2.5); ic_p(4, 5); ic_p(8, 5); ic_str(w); );
+  id == 15 ? ( ic_go(-8, 5); ic_p(-6, -4); ic_p(-4, 5); ic_p(-2, 5); ic_p(0, -4); ic_p(1.5, 0.5); ic_p(3, -2); ic_p(5, 5); ic_p(8, 5); ic_str(w); );
+  id == 16 ? (
+    r = (5.2 * s - w / 2) * sc + 0.25;
+    loop(ceil(w * sc / 0.5), gfx_arc(cx * sc, cy * sc, r, 0.75, 5.5, 1); r += 0.5; );
+    te = 5.5; ex = cx + 5.2 * s * sin(te); ey = cy - 5.2 * s * cos(te); tx = cos(te); ty = sin(te); nx = sin(te); ny = -cos(te);
+    gfx_triangle((ex + tx * 3.4 * s) * sc, (ey + ty * 3.4 * s) * sc,
+                 (ex + (nx * 3 - tx * 0.6) * s) * sc, (ey + (ny * 3 - ty * 0.6) * s) * sc,
+                 (ex - (nx * 3 + tx * 0.6) * s) * sc, (ey - (ny * 3 + ty * 0.6) * s) * sc);
+  );
+  id == 17 ? ( ic_go(-7.5, 0); ic_p(3, 0); ic_str(w); ic_go(-0.5, -3.5); ic_p(3, 0); ic_p(-0.5, 3.5); ic_str(w); ic_go(6.5, -5.5); ic_p(6.5, 5.5); ic_str(w); );
+  id == 19 ? ( ic_go(-8, 0); ic_p(-4, -5); ic_p(4, 5); ic_p(8, 0); ic_str(w); );
+  id == 20 ? ( ic_go(-8, 5); ic_p(0, -5); ic_p(0, 5); ic_p(8, -5); ic_str(w); );
+  id == 21 ? ( ic_go(-8, -5); ic_p(0, 5); ic_p(0, -5); ic_p(8, 5); ic_str(w); );
+  id == 22 ? ( ic_go(-8, 4.5); ic_p(-8, -4.5); ic_p(0, -4.5); ic_p(0, 4.5); ic_p(8, 4.5); ic_p(8, -4.5); ic_str(w); );
+  id == 23 ? ( ic_go(-5, 0.5); ic_p(-1.5, 4); ic_p(5.5, -4); ic_str(w); );
+  id == 24 ? ( ic_go(-8, 5); ic_p(-5, -1); ic_p(-2.5, 5); ic_p(0, -5); ic_p(2.5, 5); ic_p(5, 1); ic_p(8, 5); ic_str(w); );
+  id == 25 ? ( ic_go(-4.5, 0); ic_p(4.5, 0); ic_str(w); ic_go(0, -4.5); ic_p(0, 4.5); ic_str(w); );
+  id == 26 ? (
+    r = (5.6 * s - w / 2) * sc + 0.25;
+    loop(ceil(w * sc / 0.5), gfx_arc(cx * sc, cy * sc, r, 0.62, 2 * $pi - 0.62, 1); r += 0.5; );
+    ic_go(0, -7.2); ic_p(0, -1.2); ic_str(w);
+  );
+);
+// the name of what the pointer rests on, shown after a moment (drawn last)
+function tip(x, y, s) ( tip_k = floor(x) * 4096 + floor(y); tip_x = x; tip_y = y; strcpy(#tip, s); );
+// bordered box: a 1 px outline (bc) around a fill (fc)
+function bbox(x, y, w, h, r, bc, fc) ( colh(bc, 1); drrect(x, y, w, h, r); colh(fc, 1); drrect(x + 1, y + 1, w - 2, h - 2, max(r - 1, 0)); );
+// segmented buttons: segw = a segment's width (with its label when seg_lab is on), sbtn draws one inside a bbox
+function segw(s) local(tw, th) ( seg_lab ? ( gfx_setfont(5); gfx_measurestr(s, tw, th); tw / sc + 34; ) : 32; );
+function sbtn(x, y, w, h, id, lab, active, ac, ts) local(hv, bg) (
+  hv = hit(x, y, w, h) && cap == 0;
+  bg = (active ? mixc(PBG, ac, (ac == NEUT ? 0.12 : 0.15)) : (hv ? 0x24272c : PBG));
+  (active || hv) ? ( colh(bg, 1); drrect(x + 2, y + 2, w - 4, h - 4, 4); );
+  ic_bg = bg; colh((active ? ac : (hv ? NEUT : 0x9aa0aa)), 1);
+  seg_lab ? (
+    icon(id, x + 15, y + h / 2, 0.8);
+    gfx_setfont(5); colh((active ? 0xf2f3f5 : (hv ? NEUT : 0xaab0ba)), 1); dtextv(x + 27, y, h, lab);
+  ) : (
+    icon(id, x + w / 2, y + h / 2, 0.9);
+    hv ? ( tip(x + w / 2, y + h + 4, ts); );
+  );
+  // the click is used up, so a control that moves under the pointer this frame can't take it too
+  (hv && click) ? ( click = 0; 1; ) : 0;
+);
+// ---------- plot layer: graphs are drawn SS x supersampled into an offscreen image (only when what they show
+// changes) and blitted down with filtering, so curves stay smooth at any slope and the fill has no seams; the
+// moving parts (playhead, hover readouts, points) are drawn on top every frame. Coordinates are logical px.
+SS = 2; PM = 6; BG = 0x0f1013;
+// the plot the helpers draw into (logical px): the main graph, or a lane's waveform in the rail
+function plot_rect(x0, y0, x1, y1) ( qx0 = x0; qy0 = y0; qx1 = x1; qy1 = y1; qw = max(x1 - x0, 4); qh = max(y1 - y0, 4); );
+function pl_dims() ( pl_k = sc * SS; pl_w = max(2, floor((qw + 2 * PM) * pl_k)); pl_h = max(2, floor((qh + 2 * PM) * pl_k)); );
+function pbx(x) ( (x - qx0 + PM) * pl_k; );
+function pby(y) ( (y - qy0 + PM) * pl_k; );
+function pl_begin(img) (
+  pl_dims(); gfx_setimgdim(img, pl_w, pl_h);
+  gfx_dest = img; gfx_mode = 0; colh(BG, 1); gfx_rect(0, 0, pl_w, pl_h);
+);
+function pl_end() ( gfx_dest = -1; );
+// the image's logical rect [x0, x1] x [y0, y1] onto the window
+function pl_blitr(img, x0, y0, x1, y1) (
+  (x1 > x0 && y1 > y0) ? (
+    gfx_mode = 2; gfx_a = 1;
+    gfx_blit(img, 1, 0, pbx(x0), pby(y0), pbx(x1) - pbx(x0), pby(y1) - pby(y0), x0 * sc, y0 * sc, (x1 - x0) * sc, (y1 - y0) * sc);
+    gfx_mode = 0;
+  );
+);
+function pl_blit(img, x0, x1) ( pl_blitr(img, x0, qy0 - PM, x1, qy1 + PM); );
+function b_rect(x, y, w, h, c) ( colh(c, 1); gfx_rect(pbx(x), pby(y), w * pl_k, h * pl_k); );
+function b_hl(x0, x1, y, c) ( colh(c, 1); gfx_rect(pbx(x0), floor(pby(y) / SS) * SS, pbx(x1) - pbx(x0), SS); );
+function b_vl(x, y0, y1, c) ( colh(c, 1); gfx_rect(floor(pbx(x) / SS) * SS, pby(y0), SS, pby(y1) - pby(y0)); );
+function b_hdash(x0, x1, y, c) local(x) (
+  colh(c, 1); x = x0;
+  loop(ceil((x1 - x0) / 8), gfx_rect(pbx(x), floor(pby(y) / SS) * SS, min(4, x1 - x) * pl_k, SS); x += 8; );
+);
+function b_vdash(x, y0, y1, c) local(y) (
+  colh(c, 1); y = y0;
+  loop(ceil((y1 - y0) / 6), gfx_rect(floor(pbx(x) / SS) * SS, pby(y), SS, min(2, y1 - y) * pl_k); y += 6; );
+);
+// value of n+1 samples spread over 0..1, at f (linear)
+function pv_at(a, n, f) local(p, k) (
+  p = min(max(f, 0), 1) * n; k = min(floor(p), n - 1);
+  a[k] + (a[k + 1] - a[k]) * (p - k);
+);
+// area under n+1 values (0..1 = qy1..gy0) between x0 and x1: one gradient column per image px, so nothing overlaps
+function b_fill(a, n, x0, x1, c, at, ab) local(r, g, b, i, xs, xe, v, y, h, top, yb) (
+  r = ((c >> 16) & 255) / 255; g = ((c >> 8) & 255) / 255; b = (c & 255) / 255;
+  xs = floor(pbx(x0)); xe = ceil(pbx(x1)); yb = pby(qy1);
+  i = xs;
+  loop(max(0, xe - xs),
+    v = pv_at(a, n, (i + 0.5 - pbx(x0)) / (pbx(x1) - pbx(x0)));
+    y = pby(qy1 - v * qh); h = yb - y;
+    h > 0.5 ? (
+      top = ab + (at - ab) * v;
+      gfx_gradrect(i, y, 1, h, r, g, b, top, 0, 0, 0, 0, 0, 0, 0, (ab * 0.25 - top) / h);
+    );
+    i += 1;
+  );
+);
+// constant-width anti-aliased line through n+1 values over [x0, x1]: parallel strokes along each segment's normal,
+// with a round join wherever the direction turns
+function b_curve(a, n, x0, x1, wid, c) local(i, xa, ya, xb, yb, dx, dy, l, nx, ny, o, st, ns, pdx, pdy, hw) (
+  colh(c, 1);
+  hw = wid * pl_k / 2; ns = max(2, ceil(2 * hw / 0.7)); st = 2 * hw / ns;
+  xa = pbx(x0); ya = pby(qy1 - a[0] * qh); pdx = 1; pdy = 0;
+  i = 1;
+  loop(n,
+    xb = pbx(x0 + (x1 - x0) * i / n); yb = pby(qy1 - a[i] * qh);
+    dx = xb - xa; dy = yb - ya; l = sqrt(dx * dx + dy * dy);
+    l > 0.001 ? (
+      nx = -dy / l; ny = dx / l; o = -hw;
+      loop(ns + 1, gfx_line(xa + nx * o, ya + ny * o, xb + nx * o, yb + ny * o, 1); o += st; );
+      ((dx * pdx + dy * pdy) / l < 0.97) ? ( gfx_circle(xa, ya, hw, 1, 1); );
+      pdx = dx / l; pdy = dy / l;
+    );
+    xa = xb; ya = yb; i += 1;
+  );
+  gfx_circle(xa, ya, hw, 1, 1);
+);
+// a small label near (x, y), kept inside the graph; above the point unless that leaves the graph
+function bubble(x, y, s) local(tw, th, bw, bxx, byy) (
+  gfx_setfont(4); gfx_measurestr(s, tw, th);
+  bw = tw / sc + 14; bxx = min(max(x - bw / 2, gx0), gx1 - bw); byy = (y - 30 < gy0 ? y + 14 : y - 30);
+  colh(0x2c3037, 0.96); drrect(bxx, byy, bw, 18, 4);
+  colh(0xeef0f3, 1); dtextc(bxx, byy, bw, 18, s);
+);
+// the linked plugin's value when the lane outputs v (nearest 2.5 %; formatted by the link service, link j)
+function tgt_str(dst, j, v) local(b) (
+  b = 100000 + LK_GI[j] * 700 + floor(min(max(v, 0), 1) * 40 + 0.5) * 17;
+  gm_str(dst, b + 1, gmem[b]);
+);
+// "64 %" or "64 %  ·  1.2 kHz" when the lane is linked
+function vtxt(dst, v) (
+  sprintf(dst, "%d%%", floor(v * 100 + 0.5));
+  tgt_j >= 0 ? ( strcat(dst, "  ·  "); strcat(dst, tgt_str(#vt_, tgt_j, v)); );
+  dst;
+);
+// a vertical playhead with a glow that is brightest at the value
+function playhead(x, yv) local(k, y1, y2, d) (
+  k = 0;
+  loop(36,
+    y1 = gy0 + k / 36 * gh_; y2 = y1 + gh_ / 36;
+    d = abs((y1 + y2) / 2 - yv) / gh_;
+    colh(acc, 0.05 + 0.3 * (1 - d) * (1 - d) * (1 - d));
+    dline(x, y1, x, y2);
+    k += 1;
+  );
+  colh(acc, 0.1); gfx_circle(x * sc, yv * sc, 8 * sc, 1, 1);
+  colh(BG, 1); gfx_circle(x * sc, yv * sc, 5 * sc, 1, 1);
+  colh(acc, 1); gfx_circle(x * sc, yv * sc, 5 * sc, 0, 1); gfx_circle(x * sc, yv * sc, 4.5 * sc, 0, 1);
+  colh(0xffffff, 1); gfx_circle(x * sc, yv * sc, 2.5 * sc, 1, 1);
+);
+// where a control is (logical px), published for the sandbox harness while its test input is on: 0..7 lane rows,
+// 10..14 mode buttons, 15 SYNC, 16..18 FREE / ON PLAY / MIDI, 19 / 20 one lane / all lanes, 21 / 22 graph top-left /
+// bottom-right, 30 + k knob k, 60 + L a lane row's link button, 70 the targets row's link button
+function tpos(id, x, y) ( gmem[90] == 1 ? ( gmem[19000 + id * 2] = x; gmem[19001 + id * 2] = y; ); );
+// lane L's output over the rail window (rp_t0, rp_win) into RPV + L*1000, and its picture (image 10 + L) for the
+// plot (x0, y0)-(x1, y1); the window thread's own scratch state LS2
+function lane_prev(L, x0, y0, x1, y1, wid) local(n, a, bs, pdt, pst, sw, k, y, sy, sm, c) (
+  n = max(2, min(999, floor((x1 - x0) * sc)));
+  a = RPV + L * 1000; c = LC[L];
+  rp_live ? ( memcpy(LS2, SN + L * 16, 16); sy = SNS[L]; ) : ( u_g_reset(L, LS2); sy = u_g_val(L, LS2); );
+  bs = (slider(SY + L) >= 0.5 ? 60 / max(tempo, 1) : 1);
+  pdt = rp_win / n; pst = pdt / bs;
+  sw = slider(SW + L); sm = (sw >= 0.5 ? 1 - exp(-pdt * 1000 / sw) : 1);
+  k = 0; loop(n + 1, sy += (u_g_val(L, LS2) - sy) * sm; a[k] = sy; u_g_step(L, LS2, pst); k += 1; );
+  RPN[L] = n;
+  plot_rect(x0, y0, x1, y1);
+  pl_begin(10 + L);
+  b_hl(x0, x1, (y0 + y1) / 2, 0x181a1f);
+  k = ceil(rp_t0 / rp_stp - 0.0001) * rp_stp;
+  while ( (k <= rp_t0 + rp_win + 0.0001) ? ( b_vl(x0 + (k - rp_t0) / rp_win * (x1 - x0), y0, y1, 0x1a1d22); k += rp_stp; 1; ) : 0; );
+  y = y1 - slider(12 + L * 16) / 100 * (y1 - y0); b_hdash(x0, x1, y, mixc(BG, c, 0.3));
+  y = y1 - slider(13 + L * 16) / 100 * (y1 - y0); b_hdash(x0, x1, y, mixc(BG, c, 0.3));
+  b_fill(a, n, x0, x1, c, 0.18, 0.04);
+  b_curve(a, n, x0, x1, wid, c);
+  pl_end();
+);
+// ---------- live history: each lane's output on one time grid, sample n = time n * hs_dt on the continuous clock ct_a
+// (restarts don't reset it; hs_dt is a power of two near window / 1024). The window's copy of the generator extends it
+// a few samples a frame; an audio snapshot re-seeds it from "now" when the lane's settings change or on a restart,
+// retrigger or seek, and what came before stays as it was. Valid samples: HSO .. HSN - 1.
+function hs_bs(L) ( slider(SY + L) >= 0.5 ? 60 / max(tempo, 1) : 1; );
+function hs_ix(L, n) ( L * RGN + (n % RGN); );
+// value (0..1) of lane L at time t, -1 where there is no history
+function hs_at(L, t) local(f, n, a) (
+  f = t / hs_dt; n = floor(f);
+  (n < HSO[L] || n + 1 >= HSN[L]) ? -1 : ( a = HRV[hs_ix(L, n)]; a + (HRV[hs_ix(L, n + 1)] - a) * (f - n); );
+);
+// LFO time (what the labels show) at time t, -1 where there is no history
+function hs_gt(L, t) local(f, n, a, b) (
+  f = t / hs_dt; n = floor(f);
+  (n < HSO[L] || n + 1 >= HSN[L]) ? -1 : (
+    a = HRT[hs_ix(L, n)]; b = HRT[hs_ix(L, n + 1)];
+    b >= a ? a + (b - a) * (f - n) : (f - n < 0.5 ? a : b);
+  );
+);
+function hs_cy(L, t) local(n) ( n = floor(t / hs_dt + 0.5); (n < HSO[L] || n >= HSN[L]) ? -1 : HRC[hs_ix(L, n)]; );
+// what a lane's waveform depends on
+function hs_key(L) local(b, k, kk) (
+  b = 11 + L * 16;
+  kk = slider(SY + L) * 13.3 + slider(SW + L) * 0.0713 + (slider(SY + L) >= 0.5 ? tempo * 0.37 : 0);
+  k = 0; loop(16, kk += slider(b + k) * (k * 1.618 + 1); k += 1; );
+  (slider(b) >= 1.5 && slider(b) < 2.5) ? ( k = 0; loop(64, kk += ENV[L * 64 + k] * (k * 0.731 + 0.3); k += 1; ); );
+  slider(b) >= 3.5 ? ( k = 0; loop(32, kk += SEQ[L * 32 + k] * (k * 0.917 + 0.2); k += 1; ); );
+  kk;
+);
+// the graphs showing lane L must redraw from time t
+function hs_dirty(L, t) ( S_D[1 + L] = min(S_D[1 + L], t); L == sel ? ( S_D[0] = min(S_D[0], t); ); );
+// re-seed lane L from the audio snapshot (0 if the snapshot changed while it was copied: try again next frame)
+function hs_seed(L) local(id, st, n0, d, i) (
+  id = pg_id; st = HSM + L * 16;
+  memcpy(st, SN + L * 16, 16); HSL[L] = SNS[L]; HST[L] = pg_t0;
+  n0 = ceil(pg_c0 / hs_dt - 0.0001);
+  (id == pg_id) ? (
+    d = n0 * hs_dt - pg_c0;
+    d > 0 ? ( u_g_step(L, st, d / hs_bs(L)); HST[L] += d; );
+    (HSN[L] <= HSO[L] + 1 || HSN[L] < n0 - 64 || HSO[L] > n0) ? ( HSO[L] = n0; HSN[L] = n0; ) : (
+      // a short gap (the lane was waiting for this snapshot): hold its last value
+      while ( (HSN[L] < n0) ? (
+        i = hs_ix(L, HSN[L]); HRV[i] = HRV[hs_ix(L, HSN[L] - 1)]; HRT[i] = HRT[hs_ix(L, HSN[L] - 1)] + hs_dt; HRC[i] = HRC[hs_ix(L, HSN[L] - 1)];
+        HSN[L] += 1; 1; ) : 0; );
+    );
+    HSN[L] = n0;
+    hs_dirty(L, n0 * hs_dt);
+    1;
+  ) : 0;
+);
+// compute lane L up to sample n1, at most bud samples; returns how many
+function hs_ext(L, n1, bud) local(st, bs, sw, sm, v, i, k) (
+  st = HSM + L * 16; bs = hs_bs(L); sw = slider(SW + L); sm = (sw >= 0.5 ? 1 - exp(-hs_dt * 1000 / sw) : 1);
+  k = 0;
+  while ( (HSN[L] <= n1 && k < bud) ? (
+    v = u_g_val(L, st); HSL[L] += (v - HSL[L]) * sm;
+    i = hs_ix(L, HSN[L]); HRV[i] = HSL[L]; HRT[i] = HST[L]; HRC[i] = st[0];
+    u_g_step(L, st, hs_dt / bs); HST[L] += hs_dt; HSN[L] += 1; k += 1;
+    1; ) : 0; );
+  HSO[L] = max(HSO[L], HSN[L] - RGN + 2);
+  k;
+);
+// the time grid changed (another window length): resample lane L's history from step d0 to d1, from the start of what
+// is on show. When it all fits the generator goes on from where it was; when the far future had to go (zooming in), the
+// lane is re-seeded from the next snapshot (which recomputes what is coming).
+function hs_resample(L, d0, d1) local(k, n, i, t0, na, nb, ne, f, j, st) (
+  t0 = HSO[L] * d0;
+  ne = ceil(HSN[L] * d0 / d1 - 0.0001);
+  na = max(ceil(t0 / d1 - 0.0001), floor((ui_c - PF * win_b) / d1) - 16);
+  nb = min(ne - 1, na + RGN - 3);
+  (HSN[L] > HSO[L] + 1 && nb > na) ? (
+    k = 0; n = HSO[L];
+    loop(HSN[L] - HSO[L], i = hs_ix(L, n); TRV[k] = HRV[i]; TRT[k] = HRT[i]; TRC[k] = HRC[i]; k += 1; n += 1; );
+    n = na;
+    loop(nb - na + 1,
+      f = max((n * d1 - t0) / d0, 0); j = min(floor(f), k - 2); f = min(f - j, 1);
+      i = hs_ix(L, n);
+      HRV[i] = TRV[j] + (TRV[j + 1] - TRV[j]) * f;
+      HRT[i] = (TRT[j + 1] >= TRT[j] ? TRT[j] + (TRT[j + 1] - TRT[j]) * f : TRT[j]);
+      HRC[i] = (f < 0.5 ? TRC[j] : TRC[j + 1]);
+      n += 1;
+    );
+    HSO[L] = na;
+    nb == ne - 1 ? (
+      st = HSM + L * 16;
+      u_g_step(L, st, (ne * d1 - HSN[L] * d0) / hs_bs(L)); HST[L] += ne * d1 - HSN[L] * d0;
+      HSN[L] = ne;
+    ) : ( HSN[L] = nb + 1; HSD[L] = 2; HSQ[L] = pg_id; pg_new = 1; );
+  ) : ( HSO[L] = 0; HSN[L] = 0; HSD[L] = 2; HSQ[L] = pg_id; pg_new = 1; );
+);
+// ---------- live scrollers: a graph that moves with the display clock is drawn into a strip image twice the window's
+// width, column c = time c * S_T; each frame only the columns coming into view are drawn, and the strip is shifted left
+// when it runs out, so the picture never jumps. Scroller 0 is the main graph, 1 + L lane L's row; images 5 and 20 + L
+// (6 is scratch). Band and Low / High lines are drawn over it each frame.
+function sc_img(s) ( s == 0 ? 5 : 19 + s; );
+function sc_draw(s, L, c0, c1) local(img, pk, qh, dtc, hh, xa, n, j, c, v, y, yb, th, k, ga, gb, col, top, h, hw, ns, st, xp, y1_, y2_, dy, ll, nx, ny, o, pdy, rr, gg, bb, ft, fb) (
+  img = sc_img(s); pk = S_P[s]; qh = S_QH[s]; dtc = S_T[s]; col = LC[L];
+  hh = floor((qh + 2 * PM) * pk); xa = c0 - S_B[s]; n = c1 - c0 + 1;
+  th = max(1, floor(pk / sc + 0.5));
+  gfx_dest = img; gfx_mode = 0; gfx_a = 1;
+  // values at the column centres, from 4 columns back: the curve is drawn again over those so its width stays whole
+  j = 0; c = c0 - 4; loop(n + 4, SCV[j] = hs_at(L, (c + 0.5) * dtc); j += 1; c += 1; );
+  colh(BG, 1); gfx_rect(xa, 0, n, hh);
+  s == 0 ? (
+    k = 0; loop(5, colh(((k == 0 || k == 4) ? 0x24272d : 0x191b20), 1); gfx_rect(xa, floor((PM + k / 4 * qh) * pk), n, th); k += 1; );
+  ) : (
+    colh(0x181a1f, 1); gfx_rect(xa, floor((PM + qh / 2) * pk), n, th);
+  );
+  // vertical lines: the LFO-time grid, cycle starts (Whoosh, main graph) and restarts (dashed, the lane's colour)
+  c = c0;
+  loop(n,
+    ga = hs_gt(L, (c - 0.5) * dtc); gb = hs_gt(L, (c + 0.5) * dtc);
+    (ga >= 0 && gb >= 0) ? (
+      gb < ga - 0.000001 ? (
+        colh(mixc(BG, col, 0.45), 1); k = 0; loop(ceil(qh / 6) + 2, gfx_rect(c - S_B[s], (PM + k * 6) * pk, th, 3 * pk); k += 1; );
+      ) : (
+        floor(gb / S_G[s] + 0.000001) != floor(ga / S_G[s] + 0.000001) ? ( colh(0x191b20, 1); gfx_rect(c - S_B[s], 0, th, hh); );
+        (s == 0 && slider(11 + L * 16) < 0.5 && hs_cy(L, (c + 0.5) * dtc) != hs_cy(L, (c - 0.5) * dtc)) ? (
+          colh(0x2c3037, 1); k = 0; loop(ceil(qh / 6), gfx_rect(c - S_B[s], (PM + k * 6) * pk, th, 2 * pk); k += 1; );
+        );
+      );
+    );
+    c += 1;
+  );
+  // the area under the curve: one gradient column per image column
+  rr = ((col >> 16) & 255) / 255; gg = ((col >> 8) & 255) / 255; bb = (col & 255) / 255;
+  ft = (s == 0 ? 0.2 : 0.18); fb = 0.04; yb = (PM + qh) * pk;
+  j = 4; c = c0;
+  loop(n,
+    v = SCV[j];
+    v >= 0 ? (
+      y = (PM + (1 - v) * qh) * pk; h = yb - y;
+      h > 0.5 ? ( top = fb + (ft - fb) * v; gfx_gradrect(c - S_B[s], y, 1, h, rr, gg, bb, top, 0, 0, 0, 0, 0, 0, 0, (fb * 0.25 - top) / h); );
+    );
+    j += 1; c += 1;
+  );
+  // the curve: parallel anti-aliased strokes per column, round joins where it turns
+  colh(col, 1); hw = S_WD[s] * pk / 2; ns = max(2, ceil(2 * hw / 0.7)); st = 2 * hw / ns; pdy = 0;
+  j = 1;
+  loop(n + 3,
+    (SCV[j - 1] >= 0 && SCV[j] >= 0) ? (
+      xp = xa - 4 + j - 0.5; y1_ = (PM + (1 - SCV[j - 1]) * qh) * pk; y2_ = (PM + (1 - SCV[j]) * qh) * pk;
+      dy = y2_ - y1_; ll = sqrt(1 + dy * dy); nx = -dy / ll; ny = 1 / ll; o = -hw;
+      loop(ns + 1, gfx_line(xp + nx * o, y1_ + ny * o, xp + 1 + nx * o, y2_ + ny * o, 1); o += st; );
+      ((1 + dy * pdy) / ll < 0.97 * sqrt(1 + pdy * pdy)) ? ( gfx_circle(xp, y1_, hw, 1, 1); );
+      pdy = dy;
+    );
+    j += 1;
+  );
+  gfx_dest = -1;
+);
+// keep scroller s (lane L, plot x0..x1 / y0..y1, line width wid) up to date for this frame
+function sc_upd(s, L, x0, y0, x1, y1, wid) local(qw, qh, pk, wc, dtc, key, hh, cv0, cneed, nb, d, clast, k, found, img) (
+  qw = max(x1 - x0, 8); qh = max(y1 - y0, 4);
+  pk = min(sc * SS, 3000 / qw); wc = max(8, floor(qw * pk)); dtc = win_b / wc;
+  hh = floor((qh + 2 * PM) * pk); img = sc_img(s);
+  key = L * 1.37 + qw * 7.13 + qh * 3.31 + pk * 11.7 + win_b * 13.97 + LC[L] * 0.000013 + wid * 5.53 + hs_gen * 17.3;
+  key != S_K[s] ? (
+    S_K[s] = key; S_P[s] = pk; S_N[s] = wc; S_T[s] = dtc; S_QH[s] = qh; S_W[s] = 2 * wc + 16; S_WD[s] = wid;
+    gfx_setimgdim(img, S_W[s], hh); gfx_dest = img; colh(BG, 1); gfx_rect(0, 0, S_W[s], hh); gfx_dest = -1;
+    found = 0; k = 0; loop(10, (!found && STEPS[k] * qw / win_b >= 64) ? ( S_G[s] = STEPS[k]; found = 1; ); k += 1; );
+    !found ? ( S_G[s] = STEPS[9]; );
+    S_B[s] = floor((ui_c - PF * win_b) / dtc) - 4; S_H[s] = S_B[s]; S_D[s] = 1000000000;
+    (s == 0 && gmem[90] == 1) ? ( gmem[86] += 1; );
+  );
+  S_D[s] < 100000000 ? ( S_H[s] = max(S_B[s], min(S_H[s], floor(S_D[s] / dtc) - 3)); S_D[s] = 1000000000; );
+  cv0 = floor((ui_c - PF * win_b) / dtc); cneed = cv0 + wc + 4;
+  (cneed >= S_B[s] + S_W[s] || cv0 - 1 < S_B[s]) ? (
+    nb = cv0 - 4; d = nb - S_B[s];
+    (d > 0 && d < S_W[s] && S_H[s] > nb) ? (
+      // shift the strip left by d columns (through the scratch image), then clear the freed end
+      gfx_setimgdim(6, S_W[s] - d, hh);
+      gfx_mode = 6; gfx_a = 1;
+      gfx_dest = 6; gfx_blit(img, 1, 0, d, 0, S_W[s] - d, hh, 0, 0, S_W[s] - d, hh);
+      gfx_dest = img; gfx_blit(6, 1, 0, 0, 0, S_W[s] - d, hh, 0, 0, S_W[s] - d, hh);
+      gfx_mode = 0; colh(BG, 1); gfx_rect(S_W[s] - d, 0, d, hh); gfx_dest = -1;
+      S_B[s] = nb; (s == 0 && gmem[90] == 1) ? ( gmem[87] += 1; );
+    ) : ( S_B[s] = nb; S_H[s] = nb; (s == 0 && gmem[90] == 1) ? ( gmem[86] += 1; ); );
+  );
+  S_H[s] = max(S_H[s], S_B[s]);
+  clast = min(min(cneed, S_B[s] + S_W[s] - 1), floor((HSN[L] - 1) * hs_dt / dtc) - 1);
+  clast >= S_H[s] ? ( sc_draw(s, L, S_H[s], clast); S_H[s] = clast + 1; );
+);
+// show scroller s in x0..x1 / y0..y1 with m px of its vertical margin (the window starts PF of it before the playhead)
+function sc_blit(s, x0, y0, x1, y1, m) local(sx, pk) (
+  pk = S_P[s]; sx = (ui_c - PF * win_b) / S_T[s] - S_B[s];
+  gfx_mode = 2; gfx_a = 1;
+  gfx_blit(sc_img(s), 1, 0, sx, (PM - m) * pk, S_N[s], (S_QH[s] + 2 * m) * pk, x0 * sc, (y0 - m) * sc, (x1 - x0) * sc, (y1 - y0 + 2 * m) * sc);
+  gfx_mode = 0;
+);
+// LFO-time labels under a live graph (and the cycle numbers along its top when cy > 0), from lane L's history
+function hs_labels(L, x0, x1, y, stp, cy) local(v0, na, nb, n, ga, gb, ca, cb, tg, tx, xv, lx_, lcx, cur) (
+  v0 = ui_c - PF * win_b;
+  na = max(ceil(v0 / hs_dt), HSO[L]); nb = min(floor((v0 + win_b) / hs_dt), HSN[L] - 1);
+  lx_ = -1000; lcx = -1000; cur = hs_cy(L, ui_c);
+  n = na + 1;
+  loop(max(nb - na, 0),
+    ga = HRT[hs_ix(L, n - 1)]; gb = HRT[hs_ix(L, n)];
+    (gb >= ga && floor(gb / stp + 0.000001) != floor(ga / stp + 0.000001)) ? (
+      tg = floor(gb / stp + 0.000001) * stp; tx = (n - 1 + (tg - ga) / max(gb - ga, 0.000000001)) * hs_dt;
+      xv = x0 + (tx - v0) / win_b * (x1 - x0);
+      (xv - lx_ > 34 && xv > x0 + 10 && xv < x1 - 10) ? ( gfx_setfont(3); colh(0x80868f, 1); tfmt(#tt, tg, stp < 1); dtext(xv, y, #tt, 1); lx_ = xv; );
+    );
+    cy > 0 ? (
+      ca = HRC[hs_ix(L, n - 1)]; cb = HRC[hs_ix(L, n)];
+      (cb != ca && gb >= ga) ? (
+        xv = x0 + (n * hs_dt - v0) / win_b * (x1 - x0);
+        (xv - lcx > 18 && (tgt_j < 0 || xv < x1 - 78)) ? (
+          gfx_setfont(4); colh((cb == cur ? acc : 0x6a707b), 1); sprintf(#tmp, "%d", cb + 1); dtext(xv + 5, cy, #tmp, 0); lcx = xv;
+        );
+      );
+    );
+    n += 1;
+  );
+);
+function drawknob(i) local(cx, cy, r, n, a0, a1, av, b0, k, hv, fm, v, ac, ca, sa, d) (
+  cx = K_X[i] * sc; cy = K_Y[i] * sc; r = KR * sc;
+  n = min(max(k_norm(i), 0), 1);
+  hv = (i == hover) || (i == kdrag);
+  ac = (K_GRP[i] == 2 ? VARC : acc);
+  a0 = -2.356; a1 = 2.356;
+  av = a0 + n * (a1 - a0);
+  b0 = ((K_MIN[i] < 0 && !k_syn(i)) ? 0 : a0);
+  colh(0x262a30, 1);
+  k = 0; loop(ceil(3 * sc) * 2, gfx_arc(cx, cy, r - k, a0, a1, 1); k += 0.5; );
+  colh(ac, (hv ? 1 : 0.85));
+  k = 0; loop(ceil(3 * sc) * 2, gfx_arc(cx, cy, r - k, min(b0, av), max(b0, av), 1); k += 0.5; );
+  colh((hv ? 0x343840 : 0x272a30), 1);
+  gfx_circle(cx, cy, r - 6 * sc, 1, 1);
+  colh(0xeef0f3, 1);
+  ca = cos(av); sa = sin(av);
+  k = -1;
+  loop(3,
+    gfx_line(cx + sa * r * 0.25 + k * ca * 0.6 * sc, cy - ca * r * 0.25 + k * sa * 0.6 * sc,
+             cx + sa * (r - 8 * sc) + k * ca * 0.6 * sc, cy - ca * (r - 8 * sc) + k * sa * 0.6 * sc, 1);
+    k += 1;
+  );
+  gfx_setfont(3);
+  colh((hv ? 0xe6e8ec : 0x8a909b), 1);
+  dtext(K_X[i], K_Y[i] - KR - 15, 300 + i, 1);
+  v = slider(lb + K_SL[i]); fm = K_FMT[i];
+  k_syn(i) ? ( d = k_div(i); d < 0 ? strcpy(#kv, "0") : strcpy(#kv, 800 + d); ) : (
+  fm == 0 ? ( sprintf(#kv, "%d%%", floor(v + 0.5)); ) : (
+  fm == 1 ? ( v < 10 ? sprintf(#kv, "%.2f s", v) : sprintf(#kv, "%.1f s", v); ) : (
+  fm == 2 ? ( v > 0 ? sprintf(#kv, "+%d", floor(v + 0.5)) : sprintf(#kv, "%d", floor(v + 0.5)); ) : (
+  fm == 3 ? ( v < 1 ? sprintf(#kv, "%.2f Hz", v) : sprintf(#kv, "%.1f Hz", v); ) : (
+  fm == 4 ? ( strcpy(#kv, K_CH[i] + min(max(floor(v + 0.5), 0), K_MAX[i])); ) : (
+  fm == 5 ? ( sprintf(#kv, "%d", floor(v + 0.5)); ) : (
+  fm == 7 ? ( v < 0.5 ? strcpy(#kv, "off") : (v < 1000 ? sprintf(#kv, "%d ms", floor(v + 0.5)) : sprintf(#kv, "%.2f s", v / 1000)); ) : (
+    sprintf(#kv, "%d°", floor(v + 0.5)); );
+  ); ); ); ); ); ); );
+  gfx_setfont(1);
+  colh((hv ? 0xffffff : 0xd0d4da), 1);
+  dtext(K_X[i], K_Y[i] + KR + 2, #kv, 1);
+);
+// a pick-one setting (Shape, Play, Wave): one icon per choice, its name below
+function drawchoice(i) local(n, x0, k, hv, ac, v, act, bx, ohv, ic0, bg) (
+  n = K_MAX[i] + 1; x0 = K_X[i] - n * 13;
+  hv = (i == hover);
+  ac = (K_GRP[i] == 2 ? VARC : acc);
+  ic0 = (K_CH[i] == 340 ? 13 : (K_CH[i] == 343 ? 16 : 18));
+  v = min(max(floor(slider(lb + K_SL[i]) + 0.5), 0), K_MAX[i]);
+  gfx_setfont(3); colh((hv ? 0xe6e8ec : 0x8a909b), 1);
+  dtext(K_X[i], K_Y[i] - KR - 15, 300 + i, 1);
+  k = 0;
+  loop(n,
+    bx = x0 + k * 26; act = (v == k); ohv = hv && cap == 0 && mxl >= bx && mxl < bx + 26;
+    bg = (act ? mixc(PBG, ac, 0.15) : (ohv ? 0x202328 : PBG));
+    (act || ohv) ? ( colh(bg, 1); drrect(bx + 1, K_Y[i] - 14, 24, 28, 6); );
+    ic_bg = bg; colh((act ? ac : (ohv ? NEUT : 0x80868f)), 1);
+    icon(ic0 + k, bx + 13, K_Y[i], 0.78);
+    ohv ? ( tip(bx + 13, K_Y[i] + 20, K_CH[i] + k); );
+    k += 1;
+  );
+  gfx_setfont(1); colh((hv ? 0xffffff : 0xd0d4da), 1);
+  dtext(K_X[i], K_Y[i] + KR + 2, K_CH[i] + v, 1);
+);
+// the seed: a die to roll a new one, its number below
+function drawdice(i) local(hv) (
+  hv = (i == hover) || (i == kdrag);
+  gfx_setfont(3); colh((hv ? 0xe6e8ec : 0x8a909b), 1);
+  dtext(K_X[i], K_Y[i] - KR - 15, 300 + i, 1);
+  ic_bg = PBG;
+  hv ? ( colh(0x202328, 1); drrect(K_X[i] - 16, K_Y[i] - 16, 32, 32, 8); ic_bg = 0x202328; );
+  colh((hv ? mixc(VARC, 0xffffff, 0.3) : VARC), 1); icon(12, K_X[i], K_Y[i], 1.3);
+  gfx_setfont(1); colh((hv ? 0xffffff : 0xd0d4da), 1);
+  sprintf(#kv, "%d", floor(slider(lb + K_SL[i]) + 0.5)); dtext(K_X[i], K_Y[i] + KR + 2, #kv, 1);
+);
+
+// one destination of the selected LFO (link i, row vi at y ry): line 1 on / off, name, its value now, remove; line 2
+// Depth (bipolar: how far and which way the LFO moves it), Base (its value when the LFO is at 0) and the range it sweeps.
+// Test positions 100 + vi*4: +0 on / off, +1 depth, +2 base, +3 remove.
+function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc, tw, th, nmw, l2, lh2, yc2, dx0, dw, cxs, ax, hd, bx0, bw, bxv, hb, xr) (
+  rx = stx + 6; rw = stw - 12; rh = DRH - 4;
+  mu = (v5 && LK_MU[i]);
+  amt = ((cap == 4 && lk_di == i) ? lk_damt : LK_AMT[i]);
+  base = ((cap == 5 && lk_di == i) ? lk_dbs : LK_BS[i]);
+  hvr = (hit(rx, ry, rw, rh) && cap == 0) || ((cap == 4 || cap == 5) && lk_di == i);
+  hvr ? ( chip_hv = i; );
+  bbox(rx, ry, rw, rh, 5, (hvr ? 0x3a3e46 : BRD), (hvr ? 0x1e2025 : 0x1a1c20));
+  // line 1
+  yc = ry + 11;
+  hm = v5 && hit(rx + 2, ry + 1, 22, 20) && cap == 0;
+  v5 ? (
+    colh((mu ? (hm ? 0xaab0ba : 0x5a6069) : (hm ? mixc(acc, 0xffffff, 0.35) : acc)), 1); icon(26, rx + 13, yc, 0.56);
+    tpos(100 + vi * 4, rx + 13, yc);
+  );
+  xc = rx + rw - 12;
+  hx = hit(xc - 10, ry + 1, 20, 20) && cap == 0;
+  colh((hx ? 0xff6b6b : (hvr ? 0x9aa0aa : 0x5a6069)), 1);
+  gfx_line((xc - 3.5) * sc, (yc - 3.5) * sc, (xc + 3.5) * sc, (yc + 3.5) * sc, 1);
+  gfx_line((xc - 3.5) * sc, (yc + 3.5) * sc, (xc + 3.5) * sc, (yc - 3.5) * sc, 1);
+  tpos(103 + vi * 4, xc, yc);
+  nmw = rw - 70;
+  gmem[1] >= 4 ? (
+    // what the parameter is now: its base while muted or with the LFO off
+    tgt_str(#dv, i, (mu ? 0 : dv_now)); gfx_setfont(4); gfx_measurestr(#dv, tw, th);
+    colh((mu ? 0x6a707b : acc), 1); dtextv(xc - 14 - tw / sc, ry + 1, 20, #dv);
+    nmw -= tw / sc + 10;
+  );
+  gfx_setfont(1); colh((mu ? 0x80868f : (hvr ? 0xffffff : 0xd0d4da)), 1); fitstr(#cn, 400 + i, nmw); dtextv(rx + 26, ry + 1, 20, #cn);
+  // line 2
+  l2 = ry + 22; lh2 = 18; yc2 = l2 + lh2 / 2;
+  gfx_setfont(3); colh(0x80868f, 1); dtextv(rx + 26, l2, lh2, "Depth");
+  dx0 = rx + 66; dw = max(80, min(200, rw * 0.28)); cxs = dx0 + dw / 2;
+  colh(0x2a2d33, 1); drrect(dx0, yc2 - 2, dw, 4, 2);
+  colh(0x464a52, 1); drect(cxs - 0.5, yc2 - 5, 1, 10);
+  ax = cxs + amt * dw / 2;
+  colh((mu ? 0x5a6069 : acc), 1); drect(min(cxs, ax), yc2 - 2, abs(ax - cxs), 4);
+  hd = hit(dx0 - 6, l2, dw + 12, lh2) && cap == 0;
+  colh(((hd || (cap == 4 && lk_di == i)) ? 0xffffff : 0xd0d4da), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 1, 1);
+  colh((mu ? 0x5a6069 : acc), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 0, 1);
+  tpos(101 + vi * 4, cxs, yc2);
+  lk_fmt(amt); gfx_setfont(4); colh((mu ? 0x80868f : 0xe6e8ec), 1); dtextv(dx0 + dw + 9, l2, lh2, #lka);
+  hb = 0; xr = dx0 + dw + 52;
+  v5 ? (
+    bx0 = dx0 + dw + 58; gfx_setfont(3); colh(0x80868f, 1); dtextv(bx0, l2, lh2, "Base");
+    bx0 += 32; bw = max(60, min(150, rw * 0.18));
+    colh(0x2a2d33, 1); drrect(bx0, yc2 - 2, bw, 4, 2);
+    bxv = bx0 + base * bw;
+    colh(0x6a707b, 1); drect(bx0, yc2 - 2, bxv - bx0, 4);
+    hb = hit(bx0 - 6, l2, bw + 12, lh2) && cap == 0;
+    colh(((hb || (cap == 5 && lk_di == i)) ? 0xffffff : 0xb0b6bf), 1); gfx_circle(bxv * sc, yc2 * sc, 4 * sc, 1, 1);
+    tpos(102 + vi * 4, bx0 + bw / 2, yc2);
+    gfx_setfont(4); colh((mu ? 0x9aa0aa : 0xc8ccd3), 1); dtextv(bx0 + bw + 9, l2, lh2, 900 + i);
+    gfx_measurestr(900 + i, tw, th); xr = bx0 + bw + 9 + tw / sc + 16;
+  );
+  // the range it sweeps (Low .. High of the LFO), at the right when it fits
+  gfx_setfont(3); gfx_measurestr(470 + i, tw, th);
+  (rx + rw - 10 - tw / sc > xr) ? ( colh(0x6a707b, 1); dtextv(rx + rw - 10 - tw / sc, l2, lh2, 470 + i); );
+  (hvr && cap == 0) ? (
+    hint = (hb ? 20 : (hm ? 21 : (hx ? 22 : 3)));
+    hm ? ( tip(rx + 13, ry + 24, (mu ? "Turn this parameter's modulation back on" : "Mute: the parameter rests at its base")); );
+    click ? (
+      hx ? ( lk_send(2, LK_FX[i], LK_PR[i], 0, sel); ) : (
+      hm ? ( LK_MU[i] = !mu; lk_send(7, LK_FX[i], LK_PR[i], (mu ? 0 : 1), sel); ) : (
+      hd ? (
+        dclick ? ( LK_AMT[i] = 1; lk_send(4, LK_FX[i], LK_PR[i], 1, sel); ) : (
+          cap = 4; lk_di = i; lk_dfx = LK_FX[i]; lk_dpr = LK_PR[i]; lk_dw = dw / 2; lk_dfine = (shift || ctrl);
+          lk_damt = (lk_dfine ? amt : min(max(floor((mxl - cxs) / (dw / 2) * 100 + 0.5) / 100, -1), 1));
+          lk_d0 = amt; lk_dv0 = lk_damt; lk_dx = mxl; lk_sent = -9; lk_st = 0;
+        );
+      ) : ( hb ? (
+        cap = 5; lk_di = i; lk_dfx = LK_FX[i]; lk_dpr = LK_PR[i]; lk_dw = bw; lk_dfine = (shift || ctrl);
+        lk_dbs = (lk_dfine ? base : min(max(floor((mxl - bx0) / bw * 1000 + 0.5) / 1000, 0), 1));
+        lk_d0 = base; lk_dv0 = lk_dbs; lk_dx = mxl; lk_sent = -9; lk_st = 0;
+      ); ); ); );
+      click = 0;
+    );
+    mouse_wheel != 0 ? (
+      hb ? (
+        LK_BS[i] = min(max(floor((base + (mouse_wheel > 0 ? 1 : -1) * ((shift || ctrl) ? 0.001 : 0.01)) * 1000 + 0.5) / 1000, 0), 1);
+        lk_send(9, LK_FX[i], LK_PR[i], LK_BS[i], sel);
+      ) : (
+        LK_AMT[i] = min(max(floor((amt + (mouse_wheel > 0 ? 1 : -1) * ((shift || ctrl) ? 0.01 : 0.05)) * 100 + 0.5) / 100, -1), 1);
+        lk_send(4, LK_FX[i], LK_PR[i], LK_AMT[i], sel);
+      );
+      mouse_wheel = 0;
+    );
+  );
+);
+// is setting k in row r of the settings panel (two rows: range and settings above, variation below)
+function kp_inrow(k, r) ( kp_rows == 1 || (r == 0 ? K_GRP[k] < 2 : K_GRP[k] == 2); );
+
+// ---------- start state
+!st_ok ? ( l = 0; loop(NL, env_set(l, 0); seq_set(l, 0, 32); LU[l] = 0; l += 1; ); st_ok = 1; );
+l = 0; loop(NL, a_g_reset(l, ST + l * 16); SLA[l] = a_g_val(l, ST + l * 16); l += 1; );
+sel = 0; win_b = 8; pg_new = 1; gt = 0; cap = 0; kdrag = -1; hover = -1; lastk = -1; fit_w = -1;
+lk_seq = -1; lk_tseq = -1; lk_hb = -1; lk_hbn = 0; lk_hbt = 0; lk_n = 0; clip_ok = 0; last_now = time_precise();
+pv_cur = 0; pv_pend = -1; ui_t = 0; tgt_j = -1; ekey = -1; skey = -1;
+ct_a = 0; pg_c0 = 0; ev_n = 0; ui_c = 0; hs_on = 0; hs_dt = 0.004; hs_gen = 0;
+k = 0; loop(9, S_D[k] = 1000000000; S_K[k] = 0; k += 1; );
+lrn = 0; lrn_seq = 0; lrn_l = -1; dscr = 0;
+view = 0; rp_pid = -2; rp_win = 0; rp_t0 = 0; rp_stp = 1; rp_live = 0; rp_gen = 0; tip_k = -1; tip_last = -1;
+
+@block
+b_play = play_state & 1;
+b_pp0 = play_position; b_gt0 = gt; b_ct0 = ct_a; // for the window's playhead: LFO time / continuous time at this block's play position
+b_rt = 0;
+(b_play && !b_was && slider9 >= 0.5 && slider9 < 1.5) ? ( b_rt = 1; );
+b_was = b_play;
+slider9 >= 1.5 ? (
+  while (
+    midirecv(b_ofs, b_m1, b_m2, b_m3) ? (
+      ((b_m1 & 0xF0) == 0x90 && b_m3 > 0) ? ( b_rt = 1; );
+      midisend(b_ofs, b_m1, b_m2, b_m3);
+      1;
+    ) : 0;
+  );
+);
+b_rt ? ( b_l = 0; loop(NL, a_g_reset(b_l, ST + b_l * 16); b_l += 1; ); gt = 0; pg_new = 1; );
+b_dt = samplesblock / srate;
+b_bps = tempo / 60;
+// synced lanes run on beats; while playing (FREE / ON PLAY) they are locked to the project grid:
+// aligned to beat_position when playback starts or jumps (seek, loop), then stepped by the beats played
+b_lock = b_play && slider9 < 1.5;
+b_db = beat_position - b_lpos;
+b_al = b_lock && (!b_lockw || b_db < -0.0001 || b_db > b_dt * b_bps * 3 + 0.01);
+b_lockw = b_lock; b_lpos = beat_position;
+b_l = 0;
+loop(NL,
+  b_st = ST + b_l * 16; b_lb = 11 + b_l * 16;
+  b_sy = slider(SY + b_l) >= 0.5;
+  // timing key (mode + settings): a constant-cycle synced lane re-aligns at once when its length or rate changes
+  b_tk = BTK + b_l * 16; b_tc = 0; b_i = 0;
+  loop(13, b_s = slider(b_lb + (b_i ? 3 + b_i : 0)); b_tk[b_i] != b_s ? ( b_tk[b_i] = b_s; b_tc = 1; ); b_i += 1; );
+  (b_sy && b_lock) ? (
+    (b_al || !BSY[b_l] || (b_tc && !a_g_var(b_lb))) ? ( a_g_align(b_l, b_st, beat_position); ) : ( a_g_step(b_l, b_st, max(b_db, 0)); );
+  );
+  BSY[b_l] = b_sy && b_lock;
+  b_v = a_g_val(b_l, b_st);
+  b_sw = slider(SW + b_l);
+  b_sw >= 0.5 ? ( SLA[b_l] += (b_v - SLA[b_l]) * (1 - exp(-b_dt * 1000 / b_sw)); b_v = SLA[b_l]; ) : ( SLA[b_l] = b_v; );
+  slider(SON + b_l) < 0.5 ? ( b_v = 0; );
+  slider(1 + b_l) = b_v; LV[b_l] = b_v;
+  !(b_sy && b_lock) ? ( a_g_step(b_l, b_st, (b_sy ? b_dt * b_bps : b_dt)); );
+  b_l += 1;
+);
+gt += b_dt; ct_a += b_dt;
+// a snapshot of every lane's state for the window (which runs its own copy of the generator from it): when the window
+// asks (a lane's settings changed) and on events that move the lanes (restart, MIDI retrigger, playback start / seek);
+// ev_n counts the events, after the snapshot so the window never sees one without the other
+b_ev = b_rt || b_al;
+(pg_new || b_ev || gt < pg_t0) ? (
+  pg_new = 0; pg_t0 = gt; pg_c0 = ct_a; memcpy(SN, ST, NL * 16); memcpy(SNS, SLA, NL); pg_id += 1;
+);
+b_ev ? ( ev_n += 1; );
+
+@serialize
+ser_v = 4;
+file_var(0, ser_v);
+ser_v >= 3 ? (
+  file_var(0, sel);
+  file_mem(0, ENV, 512);
+  file_mem(0, STASH, 512);
+  file_mem(0, LU, 8);
+);
+ser_v >= 4 ? (
+  file_mem(0, SEQ, 256);
+  file_mem(0, STASH4, 128);
+);
+
+
+@gfx 1000 640
+sc = (gfx_ext_retina > 0 ? gfx_ext_retina : 1);
+ww = gfx_w / sc; wh = gfx_h / sc;
+gfx_setfont(1, "Segoe UI", 13 * sc);
+gfx_setfont(2, "Segoe UI", 17 * sc, 'b');
+gfx_setfont(3, "Segoe UI", 11 * sc);
+gfx_setfont(4, "Segoe UI", 11 * sc, 'b');
+gfx_setfont(5, "Segoe UI", 12 * sc);
+
+// test input (sandbox harness only): gmem[90] = 1 replaces the mouse with gmem[91..94] (logical px, cap, wheel);
+// gmem[98] counts frames meanwhile
+gmem[90] == 1 ? ( mouse_x = gmem[91] * sc; mouse_y = gmem[92] * sc; mouse_cap = gmem[93]; mouse_wheel = gmem[94]; gmem[94] = 0; gmem[98] += 1; );
+mdown = mouse_cap & 1; rdown = (mouse_cap & 2) > 0;
+click = mdown && !last_md; rclick = rdown && !last_rd;
+last_md = mdown; last_rd = rdown;
+mxl = mouse_x / sc; myl = mouse_y / sc;
+shift = (mouse_cap & 8) > 0; ctrl = (mouse_cap & 4) > 0;
+now = time_precise(); fdt = min(max(now - last_now, 0), 0.2); last_now = now;
+dclick = 0;
+click ? (
+  dclick = (now - lc_t < 0.32 && abs(mxl - lc_x) < 5 && abs(myl - lc_y) < 5);
+  lc_t = (dclick ? 0 : now); lc_x = mxl; lc_y = myl;
+);
+sel = min(max(floor(sel + 0.5), 0), NL - 1);
+lb = 11 + sel * 16;
+mode = min(max(floor(slider(lb) + 0.5), 0), 4);
+syn = slider(SY + sel) >= 0.5; bsec = (syn ? 60 / max(tempo, 1) : 1);
+acc = LC[sel];
+lo = slider(lb + 1) / 100; hi = slider(lb + 2) / 100;
+trig = slider9;
+playing = play_state & 1;
+lv_on = (trig < 0.5) || (trig >= 1.5) || playing;
+setup_knobs(mode);
+hint = 0; tip_k = -1;
+
+// ---------- layout: a bar of labelled buttons on top; the lanes in a rail on the left (the all-lanes view widens it to
+// every lane's waveform on one time line), the selected lane's stage on the right (what it drives, its graph), its
+// settings across the bottom (one row when they fit). Tight gaps (MG at the window edge, GP between parts); every part
+// stretches to fill the window.
+MG = 6; GP = 4;
+tb_y = 4; tb_h = 26; hint_h = 18; top_y = tb_y + tb_h + GP;
+n0 = 0; n1 = 0; n2 = 0; k = 0;
+loop(NK, (K_GRP[k] == 0) ? ( n0 += 1; ) : ( (K_GRP[k] == 1) ? ( n1 += 1; ) : ( n2 += 1; ); ); k += 1; );
+// settings: each group is a bordered box with its name in the top border (GBP inside on each side), GP apart;
+// knobs need >= 56 px, a pick-one setting 26 px per choice
+GBP = 4; KPH = 82;
+pan_w = ww - 2 * MG;
+nkn = 0; cwt = 0; k = 0;
+loop(NK, (K_FMT[k] == 4) ? ( cwt += (K_MAX[k] + 1) * 26 + 10; ) : ( nkn += 1; ); k += 1; );
+ngrp = (n0 > 0) + (n1 > 0) + (n2 > 0);
+kp_rows = ((nkn * 56 + cwt + ngrp * 2 * GBP + (ngrp - 1) * GP <= pan_w) ? 1 : 2);
+panel_h = KPH * kp_rows;
+pan_y = wh - hint_h - panel_h;
+bot_y = pan_y - GP;
+rail_x = MG; rail_w = (view ? ww - 2 * MG : min(250, max(180, floor(ww * 0.2))));
+info_w = (view ? 150 : 0);
+stx = rail_x + rail_w + GP; stw = max(ww - MG - stx, 120);
+// the selected LFO's destinations under its graph: a header (DHH) and a row (DRH) per parameter it drives (at least
+// one, for the empty state); as many rows as leave the graph 200 px, the rest scroll
+DHH = 28; DRH = 46;
+dn_ = max(LT[sel], 1);
+dvis = max(1, min(dn_, floor((bot_y - top_y - 200 - DHH - 4) / DRH)));
+dph = DHH + dvis * DRH + 4;
+dst_y = bot_y - dph;
+card_y = top_y; card_b = (view ? bot_y : dst_y - GP);
+gx0 = stx + 26; gx1 = stx + stw - 30; gy0 = card_y + 18; gy1 = card_b - 18;
+gw_ = max(gx1 - gx0, 40); gx1 = gx0 + gw_;
+gh_ = max(gy1 - gy0, 40); gy1 = gy0 + gh_;
+// the selected lane's preview window: also the time window every lane is shown on in the rail
+mode == 0 ? ( win_b = max(4, 4 * (u_tl(sel, slider(lb + 5)) + u_tl(sel, slider(lb + 6))) * bsec); ) : (
+  mode == 1 ? ( win_b = min(60, max(2, 10 / max(u_tr(sel, slider(lb + 4)), 0.01) * bsec)); ) : (
+    mode == 2 ? ( win_b = max(1, 3 * (u_tl(sel, slider(lb + 4)) + u_tl(sel, slider(lb + 5))) * bsec); ) : (
+      mode == 3 ? ( win_b = min(60, max(1, 4 / max(u_tr(sel, slider(lb + 5)), 0.01) * bsec)); ) : (
+        win_b = min(60, max(1, 2 * u_s_n(lb) * u_tl(sel, slider(lb + 5)) * bsec));
+      );
+    );
+  );
+);
+
+colh(WBG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
+
+// ---------- top bar: view, the selected lane's mode and tempo sync, the clock, trigger. Labelled buttons when they fit
+// the width, else icons that name themselves on hover
+seg_lab = 1;
+vw_ = segw("One lane") + segw("All lanes") + 2;
+mw_ = 2; m = 0; loop(5, mw_ += segw(360 + m); m += 1; );
+sw_ = segw("Sync") + 2; ow_ = segw("Off") + 2;
+tw_ = segw("Free") + segw("On play") + segw("MIDI") + 2;
+mx0 = max(MG + vw_ + 8, (view ? rail_x + info_w + GP : stx));
+(mx0 + ow_ + GP + mw_ + GP + sw_ + 70 + tw_ > ww - MG) ? (
+  seg_lab = 0;
+  vw_ = 66; mw_ = 162; sw_ = 34; tw_ = 98; ow_ = 34;
+  mx0 = max(MG + vw_ + 8, (view ? rail_x + info_w + GP : stx));
+);
+yc_ = tb_y + tb_h / 2;
+x = MG; bbox(x, tb_y, vw_, tb_h, 6, BRD, PBG); x += 1;
+bw_ = segw("One lane"); sbtn(x, tb_y, bw_, tb_h, 0, "One lane", !view, NEUT, "One lane") ? ( view = 0; ); tpos(19, x + bw_ / 2, yc_);
+hit(x, tb_y, bw_, tb_h) ? ( hint = 11; ); x += bw_;
+bw_ = segw("All lanes"); sbtn(x, tb_y, bw_, tb_h, 1, "All lanes", view, NEUT, "All lanes") ? ( view = 1; ); tpos(20, x + bw_ / 2, yc_);
+hit(x, tb_y, bw_, tb_h) ? ( hint = 12; );
+// the selected LFO on / off
+lon_s = slider(SON + sel) >= 0.5;
+x = mx0; bbox(x, tb_y, ow_, tb_h, 6, BRD, PBG); x += 1;
+bw_ = ow_ - 2;
+sbtn(x, tb_y, bw_, tb_h, 26, (lon_s ? "On" : "Off"), lon_s, acc, (lon_s ? "LFO on: click to turn it off" : "LFO off: click to turn it on")) ? (
+  slider(SON + sel) = (lon_s ? 0 : 1); slider_automate(slider(SON + sel)); lon_s = !lon_s;
+);
+tpos(25, x + bw_ / 2, yc_);
+hit(x, tb_y, bw_, tb_h) ? ( hint = 16; );
+mx0 += ow_ + GP;
+x = mx0; bbox(x, tb_y, mw_, tb_h, 6, BRD, PBG); x += 1; m = 0;
+loop(5,
+  bw_ = segw(360 + m);
+  sbtn(x, tb_y, bw_, tb_h, 5 + m, 360 + m, mode == m, acc, 360 + m) ? ( mode_switch(sel, m); mode = m; setup_knobs(mode); pg_new = 1; );
+  tpos(10 + m, x + bw_ / 2, yc_);
+  x += bw_; m += 1;
+);
+x = mx0 + mw_ + GP; bbox(x, tb_y, sw_, tb_h, 6, BRD, PBG); x += 1;
+bw_ = segw("Sync");
+sbtn(x, tb_y, bw_, tb_h, 10, "Sync", syn, acc, "Sync to tempo") ? (
+  slider(SY + sel) = (syn ? 0 : 1); slider_automate(slider(SY + sel)); LU[sel] = 1; pg_new = 1;
+  syn = !syn; bsec = (syn ? 60 / max(tempo, 1) : 1);
+);
+tpos(15, x + bw_ / 2, yc_);
+hit(x, tb_y, bw_, tb_h) ? ( hint = 9; );
+tb_rx = ww - MG - tw_;
+x = tb_rx; bbox(x, tb_y, tw_, tb_h, 6, BRD, PBG); x += 1;
+bw_ = segw("Free"); sbtn(x, tb_y, bw_, tb_h, 2, "Free", trig < 0.5, NEUT, "Free run") ? ( slider9 = 0; slider_automate(slider9); ); tpos(16, x + bw_ / 2, yc_); x += bw_;
+bw_ = segw("On play"); sbtn(x, tb_y, bw_, tb_h, 3, "On play", trig >= 0.5 && trig < 1.5, NEUT, "Restart on play") ? ( slider9 = 1; slider_automate(slider9); ); tpos(17, x + bw_ / 2, yc_); x += bw_;
+bw_ = segw("MIDI"); sbtn(x, tb_y, bw_, tb_h, 4, "MIDI", trig >= 1.5, NEUT, "Restart on each MIDI note") ? ( slider9 = 2; slider_automate(slider9); ); tpos(18, x + bw_ / 2, yc_);
+hit(tb_rx, tb_y, tw_, tb_h) ? ( hint = 1; );
+
+// ---------- link service (shared memory "WhooshLFOLink")
+myt = get_host_placement(mypos, myfl);
+gmem[0] != lk_hb ? ( lk_hb = gmem[0]; lk_hbn += 1; lk_hbt = now; );
+lk_alive = (lk_hbn >= 2 && now - lk_hbt < 1.5);
+lk_old = lk_alive && gmem[1] < 2;
+lk_tok = 0; lk_tl = -1; lk_ti = -1;
+lk_alive ? (
+  gmem[30] != lk_seq ? (
+    lk_seq = gmem[30];
+    lk_n = 0; i = 0;
+    l = 0; loop(NL, LT[l] = 0; LTN[l] = -1; l += 1; );
+    lk_cnt = min(gmem[31], 64);
+    lk_cnt > 0 ? loop(lk_cnt,
+      e = 1000 + i * 256;
+      (gmem[e] == myt && gmem[e + 1] == mypos) ? (
+        LK_FX[lk_n] = gmem[e + 2]; LK_PR[lk_n] = gmem[e + 3]; LK_AMT[lk_n] = gmem[e + 4]; LK_GI[lk_n] = i;
+        LK_MU[lk_n] = (gmem[1] >= 5 ? gmem[e + 251] : 0); LK_BS[lk_n] = (gmem[1] >= 5 ? gmem[e + 252] : 0);
+        gmem[1] >= 5 ? ( gm_str(900 + lk_n, 140001 + i * 20, gmem[140000 + i * 20]); ) : ( strcpy(900 + lk_n, ""); );
+        l = floor(gmem[e + 250] + 0.5); LK_LN[lk_n] = l;
+        gm_str(400 + lk_n, e + 6, gmem[e + 5]);
+        gm_str(470 + lk_n, e + 127, gmem[e + 126]);
+        after_sep(600 + lk_n, 400 + lk_n);
+        (l >= 0 && l < NL) ? ( LT[l] == 0 ? ( LTN[l] = lk_n; ); LT[l] += 1; LU[l] = 1; );
+        lk_n += 1;
+      );
+      i += 1;
+    );
+    gmem[30] != lk_seq ? ( lk_seq = -1; );
+    fit_w = -1;
+  );
+  gmem[14] != lk_tseq ? ( lk_tseq = gmem[14]; gm_str(320, 100, gmem[15]); );
+  lk_tf = gmem[12]; lk_tp = gmem[13];
+  lk_tok = (gmem[10] == 1 && gmem[11] == myt && myfl == 0);
+  i = 0;
+  lk_n > 0 ? loop(lk_n, (LK_FX[i] == lk_tf && LK_PR[i] == lk_tp) ? ( lk_tl = LK_LN[i]; lk_ti = i; ); i += 1; );
+) : (
+  (lk_n > 0 || lk_seq != -1) ? ( lk_n = 0; lk_seq = -1; l = 0; loop(NL, LT[l] = 0; LTN[l] = -1; l += 1; ); fit_w = -1; );
+);
+
+// ---------- display clock: the audio thread renders ahead of the playback position, in bursts, so the playhead
+// follows a clock that runs on wall time and is pulled gently towards the audible position (reported by the link
+// service while playing) or, without the service, towards the newest audio time
+ui_tg = gt;
+(playing && lk_alive && gmem[1] >= 4 && now - gmem[45] < 0.3) ? (
+  aud = b_gt0 + (gmem[44] + (now - gmem[45]) - b_pp0);
+  (aud <= gt + 0.02 && aud > gt - 1.5) ? ( ui_tg = aud; );
+);
+!lv_on ? ( ui_t = 0; ) : (
+  abs(ui_tg - ui_t) > 0.3 ? ( ui_t = ui_tg; ) : ( ui_t += fdt; ui_t += (ui_tg - ui_t) * min(1, fdt * 4); );
+);
+lag = max(0, gt - ui_t);
+// the same on the continuous clock (ct_a, which restarts don't reset): what the live graphs scroll with
+ui_cg = ct_a;
+(playing && lk_alive && gmem[1] >= 4 && now - gmem[45] < 0.3) ? (
+  audc = b_ct0 + (gmem[44] + (now - gmem[45]) - b_pp0);
+  (audc <= ct_a + 0.02 && audc > ct_a - 1.5) ? ( ui_cg = audc; );
+);
+abs(ui_cg - ui_c) > 0.3 ? ( ui_c = ui_cg; ) : ( ui_c += fdt; ui_c += (ui_cg - ui_c) * min(1, fdt * 4); );
+// the clock, left of the trigger buttons: the LFO time while the lanes run (a grey dot while they wait for play)
+gfx_setfont(4);
+lv_on ? (
+  tfmt(#st2, ui_t, 1); gfx_measurestr(#st2, tw, th);
+  colh(0xc8ccd3, 1); dtextv(tb_rx - 12 - tw / sc, tb_y, tb_h, #st2);
+  colh(acc, 0.55 + 0.45 * sin(now * 5)); gfx_circle((tb_rx - 21) * sc - tw, (tb_y + tb_h / 2) * sc, 3 * sc, 1, 1);
+) : (
+  colh(0x5a6069, 1); gfx_circle((tb_rx - 16) * sc, (tb_y + tb_h / 2) * sc, 3 * sc, 0, 1);
+);
+
+// ---------- lane rail: the LFOs in use (an LFO is on show once it is added, edited or linked; a new LFO Maker shows
+// one), each with its mode, what it drives, its value, an on / off switch and its waveform on one shared time window,
+// then "Add LFO". Rows share the height up to a comfortable size; the rest stays clear.
+rail_y1 = bot_y - (view ? 14 : 0);
+n_t = 0; l = 0; loop(NL, RT[l] = (LU[l] || LT[l] > 0); n_t += RT[l]; l += 1; );
+n_t == 0 ? ( LU[0] = 1; RT[0] = 1; n_t = 1; );
+!RT[sel] ? ( f_ = -1; l = 0; loop(NL, (f_ < 0 && RT[l]) ? ( f_ = l; ); l += 1; ); sel = f_; pg_new = 1; );
+add_h = (n_t < NL ? 26 : 0);
+h_t = max(40, floor(min((view ? 220 : 150), (rail_y1 - top_y - add_h - n_t * 3) / n_t)));
+y = top_y; l = 0; loop(NL, RY[l] = y; RH[l] = (RT[l] ? h_t : 0); RT[l] ? ( y += h_t + 3; ); l += 1; );
+add_y = y;
+// ---------- live history (hs_*) of the lanes on show: re-seed what changed, then compute ahead of the playhead
+// (the selected lane first, at most 3000 samples a frame)
+lv_on ? (
+  hs_d1 = pow(2, floor(log(max(win_b, 0.01) / 1024) / log(2) + 0.5));
+  !hs_on ? (
+    hs_on = 1; hs_gen += 1; hs_dt = hs_d1; hs_ev = ev_n;
+    l = 0; loop(NL, HSN[l] = 0; HSO[l] = 0; HSD[l] = 2; HSQ[l] = pg_id; HSK[l] = -1; l += 1; );
+    pg_new = 1;
+  );
+  hs_d1 != hs_dt ? ( l = 0; loop(NL, hs_resample(l, hs_dt, hs_d1); l += 1; ); hs_dt = hs_d1; hs_gen += 1; );
+  ev_n != hs_ev ? ( hs_ev = ev_n; l = 0; loop(NL, HSD[l] = max(HSD[l], 1); l += 1; ); );
+  l = 0;
+  loop(NL,
+    RT[l] ? (
+      kk = hs_key(l);
+      kk != HSK[l] ? ( HSK[l] = kk; HSD[l] = 2; HSQ[l] = pg_id; pg_new = 1; );
+    ) : ( HSK[l] = -1; );
+    l += 1;
+  );
+  hs_bud = 3000; i = 0;
+  loop(NL,
+    l = (sel + i) % NL;
+    (RT[l] && hs_bud > 0) ? (
+      (HSD[l] == 1 || (HSD[l] == 2 && pg_id > HSQ[l])) ? ( hs_seed(l) ? ( HSD[l] = 0; ); );
+      HSD[l] == 0 ? ( hs_bud -= hs_ext(l, ceil((ui_c + (1.1 - PF) * win_b) / hs_dt), hs_bud); );
+    );
+    i += 1;
+  );
+) : ( hs_on = 0; );
+// the rail window: the selected lane's preview window and page snapshot, switched once the playhead reaches it
+rp_want = (lv_on ? pg_id : -1);
+((rp_want != rp_pid || win_b != rp_win || rp_live != lv_on) && (!lv_on || ui_t >= pg_t0 || rp_live != lv_on)) ? (
+  rp_pid = rp_want; rp_win = win_b; rp_live = lv_on; rp_t0 = (lv_on ? pg_t0 : 0); rp_gen += 1;
+  found = 0; k = 0;
+  loop(10, (!found && STEPS[k] * 600 / rp_win >= 64) ? ( rp_stp = STEPS[k]; found = 1; ); k += 1; );
+  !found ? ( rp_stp = STEPS[9]; );
+);
+name_w = (view ? info_w - 14 : rail_w - 100);
+gfx_setfont(1);
+fit_w != name_w ? (
+  fit_w = name_w; l = 0;
+  loop(NL,
+    (LT[l] > 0 && LTN[l] >= 0) ? (
+      fitstr(700 + l, 600 + LTN[l], name_w - (LT[l] > 1 ? 18 : 0));
+      LT[l] > 1 ? ( sprintf(#ft, " +%d", LT[l] - 1); strcat(700 + l, #ft); );
+    ) : ( strcpy(700 + l, ""); );
+    l += 1;
+  );
+);
+// waveform pictures while stopped (preview from the start): the selected lane first, at most three re-rendered a frame
+rbud = (lv_on ? 0 : 3); i = 0;
+loop(NL,
+  l = (sel + i) % NL;
+  RT[l] ? (
+    wx0 = rail_x + (view ? info_w + 5 : 5); wx1 = rail_x + rail_w - 5;
+    wy0 = RY[l] + (view ? 5 : 22); wy1 = RY[l] + RH[l] - 5;
+    (wy1 - wy0 >= 10) ? (
+      kk = rp_gen * 7.13 + wx0 * 1.31 + wy0 * 1.77 + (wx1 - wx0) * 2.93 + (wy1 - wy0) * 3.71 + sc * 5.9 + slider10 * 0.137 + view * 11.3;
+      kk += slider(SY + l) * 13.3 + slider(SW + l) * 0.0713 + (slider(SY + l) >= 0.5 ? tempo * 0.37 : 0);
+      k = 0; loop(16, kk += slider(11 + l * 16 + k) * (k * 1.618 + 1); k += 1; );
+      (kk != RPK[l] && rbud > 0) ? ( RPK[l] = kk; rbud -= 1; lane_prev(l, wx0, wy0, wx1, wy1, (view ? 1.8 : 1.5)); );
+    );
+  );
+  i += 1;
+);
+rp_f = (lv_on ? PF : -1);
+l = 0;
+loop(NL,
+  RT[l] ? (
+    ro_x = rail_x; ro_y = RY[l]; ro_w = rail_w; ro_h = RH[l];
+    c = LC[l]; issel = (l == sel); used = (LT[l] > 0); lon = slider(SON + l) >= 0.5;
+    hv = hit(ro_x, ro_y, ro_w, ro_h) && cap == 0;
+    bbox(ro_x, ro_y, ro_w, ro_h, 5, (issel ? mixc(PBG, c, 0.55) : (hv ? 0x3a3e46 : BRD)), (issel ? 0x1e2126 : (hv ? 0x1c1e22 : PBG)));
+    wx0 = ro_x + (view ? info_w + 5 : 5); wx1 = ro_x + ro_w - 5;
+    wy0 = ro_y + (view ? 5 : 22); wy1 = ro_y + ro_h - 5;
+    hasw = (lv_on ? HSN[l] > HSO[l] + 1 : RPN[l] > 0) && (wy1 - wy0 >= 10);
+    // the lane's value now: on its waveform at the playhead when it is drawn, else the audio thread's latest (0 when off)
+    lvv = LV[l]; (lv_on && hasw && lon) ? ( lvv = hs_at(l, ui_c); lvv < 0 ? ( lvv = LV[l]; ); );
+    !lon ? ( lvv = 0; );
+    // first line: number, mode, ♪ when synced, what it drives; the value and the on / off switch at the right
+    ly0 = ro_y + 1; lh = 20;
+    gfx_setfont(4); colh(c, (lon ? 1 : 0.5));
+    sprintf(#tn, "%d", l + 1); dtextv(ro_x + 7, ly0, lh, #tn);
+    colh((lon ? c : mixc(PBG, c, 0.5)), 1);
+    icon(5 + min(max(floor(slider(11 + l * 16) + 0.5), 0), 4), ro_x + 26, ly0 + lh / 2, 0.68);
+    nx_ = ro_x + 38;
+    slider(SY + l) >= 0.5 ? ( icon(10, ro_x + 40, ly0 + lh / 2, 0.6); nx_ += 11; );
+    pwx = ro_x + ro_w - 13; pwy = ly0 + lh / 2;
+    pw_hv = hit(pwx - 10, ly0, 20, lh) && cap == 0;
+    colh((lon ? (pw_hv ? mixc(c, 0xffffff, 0.35) : c) : (pw_hv ? 0xaab0ba : 0x5a6069)), 1); icon(26, pwx, pwy, 0.62);
+    tpos(80 + l, pwx, pwy);
+    pw_hv ? (
+      hint = 16; tip(pwx, ly0 + lh + 4, (lon ? "Turn this LFO off" : "Turn this LFO on"));
+      click ? ( slider(SON + l) = (lon ? 0 : 1); slider_automate(slider(SON + l)); lon = !lon; click = 0; );
+    );
+    lon ? ( sprintf(#tmp, "%d%%", floor(lvv * 100 + 0.5)); ) : ( strcpy(#tmp, "Off"); );
+    view ? (
+      used ? ( gfx_setfont(1); colh((issel ? 0xffffff : 0xc8ccd3), (lon ? 1 : 0.6)); dtext(ro_x + 7, ro_y + 21, 700 + l, 0); );
+      (ro_h >= 58) ? (
+        gfx_setfont(2); colh((lon ? 0xeef0f3 : 0x80868f), 1); dtext(ro_x + 7, ro_y + 38, #tmp, 0);
+        (used && lon && lk_alive && gmem[1] >= 4) ? ( gfx_setfont(3); colh(mixc(c, 0xe6e8ec, 0.55), 1); gfx_x += 8 * sc; gfx_y += 4 * sc; gfx_drawstr(tgt_str(#tl_, LTN[l], lvv)); );
+      );
+    ) : (
+      used ? ( gfx_setfont(1); colh((issel ? 0xffffff : 0xc8ccd3), (lon ? 1 : 0.6)); dtextv(nx_ + 4, ly0, lh, 700 + l); );
+      gfx_setfont(4); colh((lon ? (issel ? 0xeef0f3 : 0xaab0ba) : 0x6a707b), 1); dtext(pwx - 13, ly0 + 3, #tmp, 2);
+    );
+    hasw ? (
+      colh(BG, 1); drect(wx0 - 3, wy0 - 3, wx1 - wx0 + 6, wy1 - wy0 + 6);
+      lv_on ? (
+        // live: the lane scrolls past a fixed playhead; Low / High dashed over it
+        sc_upd(1 + l, l, wx0, wy0, wx1, wy1, (view ? 1.7 : 1.4)); sc_blit(1 + l, wx0, wy0, wx1, wy1, 3);
+        colh(mixc(BG, c, 0.3), 1);
+        hdash(wx0, wx1, wy1 - slider(12 + l * 16) / 100 * (wy1 - wy0)); hdash(wx0, wx1, wy1 - slider(13 + l * 16) / 100 * (wy1 - wy0));
+      ) : (
+        plot_rect(wx0, wy0, wx1, wy1); pl_dims();
+        pl_blitr(10 + l, wx0 - 3, wy0 - 3, wx1 + 3, wy1 + 3);
+      );
+      (rp_f >= 0 && lon) ? (
+        lxr = wx0 + rp_f * (wx1 - wx0);
+        colh(BG, 0.4); drect(lxr, wy0 - 3, wx1 + 3 - lxr, wy1 - wy0 + 6);
+        colh(c, 0.45); dline(lxr, wy0 - 3, lxr, wy1 + 3);
+        lyr = wy1 - lvv * (wy1 - wy0);
+        colh(BG, 1); gfx_circle(lxr * sc, lyr * sc, 3.5 * sc, 1, 1);
+        colh(c, 1); gfx_circle(lxr * sc, lyr * sc, 3.5 * sc, 0, 1); colh(0xffffff, 1); gfx_circle(lxr * sc, lyr * sc, 1.6 * sc, 1, 1);
+      );
+      // off: the waveform is what it would do, faded
+      !lon ? ( colh(PBG, 0.65); drect(wx0 - 3, wy0 - 3, wx1 - wx0 + 6, wy1 - wy0 + 6); );
+    );
+    tpos(l, ro_x + 40, ro_y + 10);
+    (hv && !pw_hv) ? (
+      hint = (view ? 12 : 2);
+      click ? ( (view && dclick) ? ( view = 0; ); sel = l; pg_new = 1; );
+      rclick ? ( menu_lane = l; menu_req = 1; );
+    );
+  ) : ( tpos(l, -1, -1); tpos(80 + l, -1, -1); );
+  l += 1;
+);
+// Add LFO: shows the next LFO (with a new seed), selected
+n_t < NL ? (
+  ab_hv = hit(rail_x, add_y, rail_w, 24) && cap == 0;
+  bbox(rail_x, add_y, rail_w, 24, 5, (ab_hv ? 0x3a3e46 : BRD), (ab_hv ? 0x1c1e22 : WBG));
+  colh((ab_hv ? NEUT : 0x9aa0aa), 1); icon(25, rail_x + 15, add_y + 12, 0.6);
+  gfx_setfont(5); dtextv(rail_x + 27, add_y, 24, "Add LFO");
+  tpos(24, rail_x + rail_w / 2, add_y + 12);
+  ab_hv ? (
+    hint = 17;
+    click ? (
+      f_ = -1; l = 0; loop(NL, (f_ < 0 && !RT[l]) ? ( f_ = l; ); l += 1; );
+      f_ >= 0 ? (
+        LU[f_] = 1; slider(11 + f_ * 16 + 3) = 1 + floor(rand(998)); slider_automate(slider(11 + f_ * 16 + 3));
+        slider(SON + f_) = 1; slider_automate(slider(SON + f_));
+        sel = f_; pg_new = 1; commit();
+      );
+      click = 0;
+    );
+  );
+) : ( tpos(24, -1, -1); );
+// all lanes: the shared time axis under the rail (live: the LFO time along the selected lane's history)
+(view && lv_on) ? ( hs_labels(sel, rail_x + info_w + 5, rail_x + rail_w - 5, rail_y1 + 1, S_G[1 + sel], 0); );
+(view && !lv_on && rp_win > 0) ? (
+  wx0 = rail_x + info_w + 5; wx1 = rail_x + rail_w - 5;
+  gfx_setfont(3);
+  tg = ceil(rp_t0 / rp_stp - 0.0001) * rp_stp;
+  while ( (tg <= rp_t0 + rp_win + 0.0001) ? (
+    xv = wx0 + (tg - rp_t0) / rp_win * (wx1 - wx0);
+    colh(0x80868f, 1); tfmt(#tt, tg, rp_stp < 1); dtext(xv, rail_y1 + 1, #tt, 1);
+    tg += rp_stp; 1; ) : 0; );
+);
+
+// ---------- learning a parameter: after "Add parameter", the next plugin knob moved on this track joins the selected LFO
+lrn ? (
+  (view || !lk_alive || lk_old || lrn_l != sel) ? ( lrn = 0; ) : (
+    gmem[14] != lrn_seq ? (
+      lrn_seq = gmem[14];
+      lk_tok ? (
+        lk_tl != sel ? ( lk_send(1, lk_tf, lk_tp, (lk_tl >= 0 ? LK_AMT[lk_ti] : 1), sel); LU[sel] = 1; );
+        lrn = 0;
+      );
+    );
+  );
+);
+
+// ---------- destinations (one-lane view): the parameters the selected LFO drives, each with its own controls (see
+// dst_row), and the button that adds one: the last touched knob in one click, or "Add parameter" to learn the next one
+chip_hv = -1;
+v5 = lk_alive && gmem[1] >= 5;
+lon_s = slider(SON + sel) >= 0.5;
+dv_now = (lon_s ? LV[sel] : 0);
+(lv_on && lon_s) ? ( t_ = hs_at(sel, ui_c); t_ >= 0 ? ( dv_now = t_; ); );
+!view ? (
+  bbox(stx, dst_y, stw, dph, 6, BRD, PBG);
+  gfx_setfont(4); colh(0xaab0ba, 1); dtextv(stx + 10, dst_y + 1, DHH - 2, "Destinations");
+  LT[sel] > 0 ? ( gfx_x += 6 * sc; colh(0x6a707b, 1); sprintf(#tmp, "%d", LT[sel]); gfx_drawstr(#tmp); );
+  (lk_alive && !lk_old) ? (
+    lrn ? ( strcpy(#lbt, "Move a plugin knob on this track"); strcpy(#lb2, "Cancel"); ) : (
+      (lk_tok && lk_tl != sel) ? ( strcpy(#lbt, (lk_tl >= 0 ? "Move here" : "Add")); gfx_setfont(1); fitstr(#lb2, 320, 220); )
+                               : ( strcpy(#lbt, "Add parameter"); strcpy(#lb2, ""); );
+    );
+    gfx_setfont(4); gfx_measurestr(#lbt, tw, th); lw = tw / sc;
+    gfx_setfont(1); gfx_measurestr(#lb2, tw, th); lw2 = tw / sc;
+    abw = 34 + lw + (lw2 > 0 ? 8 + lw2 : 0); abh = DHH - 6; abx = stx + stw - 4 - abw; aby = dst_y + 3;
+    ab_hv = hit(abx, aby, abw, abh) && cap == 0;
+    ic_bg = mixc(PBG, acc, (ab_hv ? 0.3 : (lrn ? 0.2 + 0.1 * sin(now * 6) : 0.14)));
+    bbox(abx, aby, abw, abh, 5, mixc(PBG, acc, (ab_hv ? 0.9 : 0.55)), ic_bg);
+    colh(acc, 1); lrn ? ( icon(11, abx + 14, aby + abh / 2, 0.6); ) : ( icon(25, abx + 14, aby + abh / 2, 0.55); );
+    gfx_setfont(4); colh(mixc(acc, 0xffffff, 0.45), 1); dtextv(abx + 26, aby, abh, #lbt);
+    lw2 > 0 ? ( gfx_setfont(1); colh((lrn ? 0x9aa0aa : 0xe6e8ec), 1); dtextv(abx + 26 + lw + 8, aby, abh, #lb2); );
+    tpos(70, abx + abw / 2, aby + abh / 2);
+    ab_hv ? (
+      hint = ((lk_tok && lk_tl != sel && !lrn) ? 4 : 18);
+      click ? (
+        lrn ? ( lrn = 0; ) : (
+          (lk_tok && lk_tl != sel) ? ( lk_send(1, lk_tf, lk_tp, (lk_tl >= 0 ? LK_AMT[lk_ti] : 1), sel); LU[sel] = 1; )
+                                   : ( lrn = 1; lrn_seq = gmem[14]; lrn_l = sel; );
+        );
+        click = 0;
+      );
+    );
+  ) : ( tpos(70, -1, -1); );
+  // rows (scrolled with the wheel over the header when they don't all fit)
+  dscr = min(max(dscr, 0), max(LT[sel] - dvis, 0));
+  (hit(stx, dst_y, stw, DHH) && cap == 0 && mouse_wheel != 0 && LT[sel] > dvis) ? ( dscr -= (mouse_wheel > 0 ? 1 : -1); mouse_wheel = 0; );
+  LT[sel] > dvis ? (
+    gfx_setfont(3); colh(0x6a707b, 1); sprintf(#tmp, "%d–%d of %d  (wheel here)", dscr + 1, min(dscr + dvis, LT[sel]), LT[sel]);
+    dtextv(stx + 130, dst_y + 1, DHH - 2, #tmp);
+  );
+  k = 0; loop(8, tpos(100 + k, -1, -1); k += 1; );
+  (lk_alive && !lk_old && LT[sel] > 0) ? (
+    ry_ = dst_y + DHH; r = 0; vi = 0; i = 0;
+    loop(lk_n,
+      LK_LN[i] == sel ? (
+        (r >= dscr && vi < dvis) ? ( dst_row(i, vi, ry_); ry_ += DRH; vi += 1; );
+        r += 1;
+      );
+      i += 1;
+    );
+  ) : (
+    gfx_setfont(3); colh(0x80868f, 1);
+    !lk_alive ? ( strcpy(#tmp, "Start the “LFO Maker - Link service” action to link plugin knobs to this LFO"); ) : (
+      lk_old ? ( strcpy(#tmp, "Restart the “LFO Maker - Link service” action (run it twice) to link parameters"); ) : (
+        lrn ? ( strcpy(#tmp, "Move any plugin knob on this track: it joins this LFO") )
+            : ( strcpy(#tmp, "Nothing yet. Click Add parameter, then move a plugin knob. One LFO can drive many parameters."); );
+      );
+    );
+    fitstr(#tmp2, #tmp, stw - 24); dtextv(stx + 12, dst_y + DHH, DRH - 4, #tmp2);
+  );
+);
+// whose values the graph shows: the hovered destination's link, else the LFO's first link
+tgt_j = ((lk_alive && gmem[1] >= 4 && LT[sel] > 0) ? (chip_hv >= 0 ? chip_hv : LTN[sel]) : -1);
+// dragging a destination's depth (cap 4) or base (cap 5): absolute from where it was clicked, Shift / Ctrl fine
+(cap == 4 || cap == 5) ? (
+  mdown ? (
+    v_ = lk_dv0 + (mxl - lk_dx) / lk_dw * (lk_dfine ? 0.2 : 1);
+    cap == 4 ? (
+      lk_damt = min(max(floor(v_ * 100 + 0.5) / 100, -1), 1);
+      (lk_damt != lk_sent && now - lk_st > 0.03) ? ( lk_send(3, lk_dfx, lk_dpr, lk_damt, sel); lk_sent = lk_damt; lk_st = now; );
+      hint = 3;
+    ) : (
+      lk_dbs = min(max(floor(v_ * 1000 + 0.5) / 1000, 0), 1);
+      (lk_dbs != lk_sent && now - lk_st > 0.03) ? ( lk_send(8, lk_dfx, lk_dpr, lk_dbs, sel); lk_sent = lk_dbs; lk_st = now; );
+      hint = 20;
+    );
+  ) : (
+    cap == 4 ? (
+      lk_damt != lk_d0 ? ( LK_AMT[lk_di] = lk_damt; lk_send(4, lk_dfx, lk_dpr, lk_damt, sel); );
+    ) : (
+      lk_dbs != lk_d0 ? ( LK_BS[lk_di] = lk_dbs; lk_send(9, lk_dfx, lk_dpr, lk_dbs, sel); );
+    );
+    cap = 0;
+  );
+);
+
+// ---------- graph (one-lane view), in a bordered panel
+!view ? (
+bbox(stx, card_y, stw, card_b - card_y, 6, BRD, PBG);
+plot_rect(gx0, gy0, gx1, gy1); pl_dims(); ov_ok = 0; hov_g = 0; tpos(21, gx0, gy0); tpos(22, gx1, gy1);
+// y axis: the lane's output in % (the envelope and step editors draw the shape between LOW and HIGH)
+gfx_setfont(3);
+k = 0;
+loop(5,
+  yv = gy1 - k / 4 * gh_;
+  sprintf(#tmp, "%d", floor(((mode == 2 || mode == 4) ? lo + (hi - lo) * k / 4 : k / 4) * 100 + 0.5));
+  colh(0x80868f, 1); dtext(gx0 - 5, yv - 7, #tmp, 2);
+  k += 1;
+);
+(mode != 2 && mode != 4) ? ( lv_on ? (
+  // ----- live timeline: the lane's output scrolls past a fixed playhead a quarter of the way in (what has played on the
+  // left, what is coming dimmed on the right), drawn by scroller 0 from the lane's history (hs_*, sc_*)
+  sc_upd(0, sel, gx0, gy0, gx1, gy1, 2.0);
+  sc_blit(0, gx0, gy0, gx1, gy1, PM);
+  ylo = gy1 - lo * gh_; yhi = gy1 - hi * gh_;
+  colh(acc, 0.045); drect(gx0, min(ylo, yhi), gw_, abs(ylo - yhi));
+  colh(mixc(BG, acc, 0.38), 1); hdash(gx0, gx1, ylo); hdash(gx0, gx1, yhi);
+  lx = gx0 + PF * gw_;
+  colh(BG, 0.42); drect(lx, gy0 - PM, gx1 + PM - lx, gh_ + 2 * PM);
+  ov_d = hs_at(sel, ui_c); ov_d < 0 ? ( ov_d = LV[sel]; ); !lon_s ? ( ov_d = 0; ); ov_ok = 1;
+  hs_labels(sel, gx0, gx1, gy1 + 3, S_G[0], (mode == 0 ? gy0 + 4 : 0));
+  tgt_j >= 0 ? (
+    gfx_setfont(3); colh(mixc(acc, 0xe6e8ec, 0.55), 0.85);
+    k = 0; loop(5, dtext(gx1 - 6, gy1 - k / 4 * gh_ - (k == 4 ? -3 : 15), tgt_str(#tl_, tgt_j, k / 4), 2); k += 1; );
+  );
+  playhead(lx, gy1 - ov_d * gh_);
+  // hover: time and value under the mouse
+  hov_g = (cap == 0 && mxl >= gx0 && mxl <= gx1 && myl >= gy0 - 6 && myl <= gy1 + 6);
+  hov_g ? (
+    hf = (mxl - gx0) / gw_; tq = ui_c - PF * win_b + hf * win_b; hvv = hs_at(sel, tq);
+    colh(0xd0d4da, 0.35); dline(mxl, gy0, mxl, gy1);
+    hvv >= 0 ? (
+      hy = gy1 - hvv * gh_;
+      colh(BG, 1); gfx_circle(mxl * sc, hy * sc, 4 * sc, 1, 1);
+      colh(0xffffff, 1); gfx_circle(mxl * sc, hy * sc, 4 * sc, 0, 1); gfx_circle(mxl * sc, hy * sc, 3.5 * sc, 0, 1);
+      tv = hs_gt(sel, tq);
+      tv < 10 ? sprintf(#ht, "%.2f s", tv) : tfmt(#ht, tv, 1);
+      vtxt(#hv, hvv); sprintf(#hb, "%s  ·  %s", #ht, #hv);
+      bubble(mxl, hy, #hb);
+    );
+    hint = 10;
+  );
+) : (
+  // ----- timeline while stopped (On play): a preview from the start. The lane's output page by page. A page is computed by the window's copy of the generator from a
+  // snapshot of the audio state and drawn once into an offscreen image; two slots, so the playhead stays on the
+  // previous page until the display clock reaches the new one.
+  npx = max(2, min(3900, floor(gw_ * sc * SS)));
+  pid = (lv_on ? pg_id : -1);
+  setk = (PCK[17] != sel || PCK[18] != npx || PCK[19] != slider10 || PCK[20] != gh_ || PCK[21] != win_b || PCK[25] != lv_on);
+  (PCK[22] != slider(SW + sel) || PCK[23] != slider(SY + sel) || (syn && PCK[24] != tempo) || PCK[26] != sc) ? ( setk = 1; );
+  k = 0; loop(16, (PCK[k] != slider(lb + k)) ? ( setk = 1; ); k += 1; );
+  (setk || PCK[16] != pid) ? (
+    ps_ = ((setk || !lv_on) ? pv_cur : 1 - pv_cur);
+    k = 0; loop(16, PCK[k] = slider(lb + k); k += 1; );
+    PCK[16] = pid; PCK[17] = sel; PCK[18] = npx; PCK[19] = slider10; PCK[20] = gh_; PCK[21] = win_b;
+    PCK[22] = slider(SW + sel); PCK[23] = slider(SY + sel); PCK[24] = tempo; PCK[25] = lv_on; PCK[26] = sc;
+    pva = PV + ps_ * 4000; cba = CB + ps_ * 400;
+    lv_on ? ( memcpy(PS, SN + sel * 16, 16); PT0[ps_] = pg_t0; ) : ( u_g_reset(sel, PS); PT0[ps_] = 0; );
+    PWN[ps_] = win_b; pdt = win_b / npx; pst = pdt / bsec;
+    psw = slider(SW + sel); psc = (psw >= 0.5 ? 1 - exp(-pdt * 1000 / psw) : 1);
+    psy = (lv_on ? SNS[sel] : u_g_val(sel, PS));
+    ncb_ = 0; lcy = -1; k = 0;
+    loop(npx + 1,
+      psy += (u_g_val(sel, PS) - psy) * psc; pva[k] = psy;
+      PS[0] != lcy ? ( (ncb_ < 200) ? ( cba[ncb_ * 2] = k; cba[ncb_ * 2 + 1] = PS[0]; ncb_ += 1; ); lcy = PS[0]; );
+      u_g_step(sel, PS, pst);
+      k += 1;
+    );
+    PNC[ps_] = ncb_; PNP[ps_] = npx;
+    found = 0; k = 0;
+    loop(10, (!found && STEPS[k] * gw_ / win_b >= 64) ? ( stp = STEPS[k]; found = 1; ); k += 1; );
+    !found ? ( stp = STEPS[9]; );
+    pl_begin(PIMG + ps_);
+    ylo = gy1 - lo * gh_; yhi = gy1 - hi * gh_;
+    b_rect(gx0, min(ylo, yhi), gw_, abs(ylo - yhi), mixc(BG, acc, 0.045));
+    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? 0x262a31 : 0x1a1d22)); k += 1; );
+    tg = ceil(PT0[ps_] / stp - 0.0001) * stp;
+    while ( (tg <= PT0[ps_] + win_b + 0.0001) ? ( b_vl(gx0 + (tg - PT0[ps_]) / win_b * gw_, gy0, gy1, 0x1a1d22); tg += stp; 1; ) : 0; );
+    b_hdash(gx0, gx1, ylo, mixc(BG, acc, 0.38)); b_hdash(gx0, gx1, yhi, mixc(BG, acc, 0.38));
+    mode == 0 ? ( k = 0; loop(ncb_, cba[k * 2] > 0 ? ( b_vdash(gx0 + cba[k * 2] / npx * gw_, gy0, gy1, 0x30343c); ); k += 1; ); );
+    b_fill(pva, npx, gx0, gx1, acc, 0.2, 0.04);
+    b_curve(pva, npx, gx0, gx1, 2.1, acc);
+    pl_end();
+    pv_pend = (ps_ == pv_cur ? -1 : ps_);
+  );
+  (pv_pend >= 0 && ui_t >= PT0[pv_pend]) ? ( pv_cur = pv_pend; pv_pend = -1; );
+  s_ = pv_cur; pv_t0 = PT0[s_]; pv_win = max(PWN[s_], 0.001); pva = PV + s_ * 4000; cba = CB + s_ * 400; ncb = PNC[s_]; npv = max(PNP[s_], 2);
+  pl_blit(PIMG + s_, gx0 - PM, gx1 + PM);
+  // what is still to come on this page is dimmed behind the playhead
+  lv_on ? (
+    lx = min(max(gx0 + (ui_t - pv_t0) / pv_win * gw_, gx0), gx1);
+    colh(BG, 0.42); drect(lx, gy0 - PM, gx1 + PM - lx, gh_ + 2 * PM);
+    ov_d = pv_at(pva, npv, (lx - gx0) / gw_); ov_ok = 1;
+  );
+  // time labels, cycle numbers (Whoosh)
+  found = 0; k = 0;
+  loop(10, (!found && STEPS[k] * gw_ / pv_win >= 64) ? ( stp = STEPS[k]; found = 1; ); k += 1; );
+  !found ? ( stp = STEPS[9]; );
+  gfx_setfont(3);
+  tg = ceil(pv_t0 / stp - 0.0001) * stp;
+  while ( (tg <= pv_t0 + pv_win + 0.0001) ? (
+    xv = gx0 + (tg - pv_t0) / pv_win * gw_;
+    colh(0x80868f, 1); tfmt(#tt, tg, stp < 1); dtext(xv, gy1 + 3, #tt, 1);
+    tg += stp; 1; ) : 0; );
+  mode == 0 ? (
+    k = 0; lastx = -100;
+    loop(ncb,
+      xv = gx0 + cba[k * 2] / npv * gw_;
+      (xv - lastx > 18 && (tgt_j < 0 || xv < gx1 - 78)) ? (
+        iscur = lv_on && xv <= lx && (k == ncb - 1 || gx0 + cba[k * 2 + 2] / npv * gw_ > lx);
+        gfx_setfont(4); colh((iscur ? acc : 0x6a707b), 1);
+        sprintf(#tmp, "%d", cba[k * 2 + 1] + 1); dtext(xv + 5, gy0 + 4, #tmp, 0);
+        lastx = xv;
+      );
+      k += 1;
+    );
+  );
+  // the linked plugin's own values along the right edge
+  tgt_j >= 0 ? (
+    gfx_setfont(3); colh(mixc(acc, 0xe6e8ec, 0.55), 0.85);
+    k = 0; loop(5, dtext(gx1 - 6, gy1 - k / 4 * gh_ - (k == 4 ? -3 : 15), tgt_str(#tl_, tgt_j, k / 4), 2); k += 1; );
+  );
+  lv_on ? (
+    lyv = gy1 - ov_d * gh_;
+    playhead(lx, lyv);
+  );
+  // hover: time and value under the mouse
+  hov_g = (cap == 0 && mxl >= gx0 && mxl <= gx1 && myl >= gy0 - 6 && myl <= gy1 + 6);
+  hov_g ? (
+    hf = (mxl - gx0) / gw_; hvv = pv_at(pva, npv, hf); hy = gy1 - hvv * gh_;
+    colh(0xd0d4da, 0.35); dline(mxl, gy0, mxl, gy1);
+    colh(BG, 1); gfx_circle(mxl * sc, hy * sc, 4 * sc, 1, 1);
+    colh(0xffffff, 1); gfx_circle(mxl * sc, hy * sc, 4 * sc, 0, 1); gfx_circle(mxl * sc, hy * sc, 3.5 * sc, 0, 1);
+    tv = pv_t0 + hf * pv_win;
+    tv < 10 ? sprintf(#ht, "%.2f s", tv) : tfmt(#ht, tv, 1);
+    vtxt(#hv, hvv); sprintf(#hb, "%s  ·  %s", #ht, #hv);
+    bubble(mxl, hy, #hb);
+    hint = 10;
+  );
+); ) : ( mode == 2 ? (
+  // ----- envelope editor (one cycle; x = time in the cycle, y = envelope 0..1, labels show the output %)
+  elen = max(u_tl(sel, slider(lb + 4)), 0.01); egap = max(u_tl(sel, slider(lb + 5)), 0);
+  ew = gw_ * elen / (elen + egap);
+  ee = ENV + sel * 64; en = min(max(ee[0], 2), 20);
+  vr = slider(lb + 7) / 200; esd = slider(lb + 3);
+  // interaction first, so the picture below already shows this frame's edit
+  ep_h = -1; eh_h = -1;
+  in_g = (mxl >= gx0 - 8 && mxl <= gx1 + 8 && myl >= gy0 - 8 && myl <= gy1 + 8);
+  (in_g && cap == 0) ? (
+    hint = 6;
+    bd = 9; k = 0;
+    loop(en,
+      d = max(abs(mxl - (gx0 + ee[1 + 3 * k] * ew)), abs(myl - (gy1 - ee[2 + 3 * k] * gh_)));
+      d < bd ? ( bd = d; ep_h = k; );
+      k += 1;
+    );
+    ep_h < 0 ? (
+      bd = 8; k = 0;
+      loop(en - 1,
+        ((ee[4 + 3 * k] - ee[1 + 3 * k]) * ew > 16) ? (
+          hx = gx0 + (ee[1 + 3 * k] + ee[4 + 3 * k]) / 2 * ew;
+          hy = gy1 - u_seg(ee[2 + 3 * k], ee[5 + 3 * k], 0.5, ee[3 + 3 * k]) * gh_;
+          d = max(abs(mxl - hx), abs(myl - hy));
+          d < bd ? ( bd = d; eh_h = k; );
+        );
+        k += 1;
+      );
+    );
+    click ? (
+      ep_h >= 0 ? (
+        (dclick && ep_h > 0 && ep_h < en - 1) ? ( env_del(sel, ep_h); LU[sel] = 1; commit(); ep_h = -1; en = ee[0]; ) : ( cap = 2; ep_d = ep_h; ed_mv = 0; );
+      ) : ( eh_h >= 0 ? (
+        dclick ? ( ee[3 + 3 * eh_h] = 0; LU[sel] = 1; commit(); ) : ( cap = 3; eh_d = eh_h; ec0 = ee[3 + 3 * eh_h]; edy0 = myl; ed_mv = 0; );
+      ) : (
+        (mxl > gx0 && mxl < gx0 + ew && myl >= gy0 && myl <= gy1) ? (
+          k = env_add(sel, (mxl - gx0) / ew, min(max((gy1 - myl) / gh_, 0), 1));
+          k >= 0 ? ( cap = 2; ep_d = k; ed_mv = 1; en = ee[0]; );
+        );
+      ); );
+    );
+    rclick ? (
+      (ep_h > 0 && ep_h < en - 1) ? ( env_del(sel, ep_h); LU[sel] = 1; commit(); ep_h = -1; en = ee[0]; ) : ( env_menu = 1; );
+    );
+  );
+  cap == 2 ? (
+    mdown ? (
+      k = ep_d;
+      ef = (mxl - gx0) / ew; evv = (gy1 - myl) / gh_;
+      ctrl ? ( ef = floor(ef * 16 + 0.5) / 16; evv = floor(evv * 20 + 0.5) / 20; );
+      k == 0 ? ( ef = 0; ) : ( k == en - 1 ? ( ef = 1; ) : ( ef = min(max(ef, ee[1 + 3 * (k - 1)] + 0.002), ee[1 + 3 * (k + 1)] - 0.002); ); );
+      ee[1 + 3 * k] = ef; ee[2 + 3 * k] = min(max(evv, 0), 1); ed_mv = 1;
+      hint = 6;
+    ) : ( cap = 0; ed_mv ? ( LU[sel] = 1; commit(); ); );
+  );
+  cap == 3 ? (
+    mdown ? (
+      k = eh_d;
+      sgn = (ee[5 + 3 * k] >= ee[2 + 3 * k] ? -1 : 1);
+      ee[3 + 3 * k] = min(max(ec0 + (edy0 - myl) / 90 * sgn, -1), 1); ed_mv = 1;
+      hint = 6;
+    ) : ( cap = 0; ed_mv ? ( LU[sel] = 1; commit(); ); );
+  );
+  // the picture (grid, gap, filled curve) is redrawn offscreen only when the envelope or the layout changes
+  en = min(max(ee[0], 2), 20);
+  ek = en * 0.37 + ew * 1.13 + gw_ * 2.7 + gh_ * 3.1 + sel * 5.3 + egap * 7.9 + sc * 11.7;
+  k = 1; loop(3 * en, ek += ee[k] * (k * 1.618 + 1); k += 1; );
+  ek != ekey ? (
+    ekey = ek; skey = -1;
+    npe = max(2, min(3900, floor(ew * sc * SS)));
+    k = 0; loop(npe + 1, EPV[k] = u_e_eval(sel, k / npe, 0, 0, 0); k += 1; );
+    pl_begin(EIMG);
+    egap > 0 ? ( b_rect(gx0 + ew, gy0, gw_ - ew, gh_, 0x15171b); );
+    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? 0x262a31 : 0x1a1d22)); k += 1; );
+    k = 1; loop(8, b_vl(gx0 + k / 8 * ew, gy0, gy1, ((k % 2) == 0 ? 0x23272e : 0x1a1d22)); k += 1; );
+    egap > 0 ? ( b_hdash(gx0 + ew, gx1, gy1 - ee[2 + 3 * (en - 1)] * gh_, mixc(BG, acc, 0.38)); );
+    b_fill(EPV, npe, gx0, gx0 + ew, acc, 0.2, 0.04);
+    b_curve(EPV, npe, gx0, gx0 + ew, 2.1, acc);
+    pl_end();
+  );
+  pl_blit(EIMG, gx0 - PM, gx1 + PM);
+  gfx_setfont(3);
+  k = 0;
+  loop(5,
+    xv = gx0 + k / 4 * ew; tv = elen * k / 4;
+    syn ? sprintf(#tt, "%.2f b", tv) : (tv < 10 ? sprintf(#tt, "%.2f s", tv) : sprintf(#tt, "%.1f s", tv));
+    colh(0x80868f, 1); dtext(xv, gy1 + 3, #tt, 1);
+    k += 1;
+  );
+  egap > 0 ? ( gfx_setfont(4); colh(0x4a4f58, 1); dtextc(gx0 + ew, gy0, gw_ - ew, gh_, "GAP"); );
+  // live position (pulled back by the display lag, so it matches the playhead elsewhere)
+  lv_on ? (
+    memcpy(LS, ST + sel * 16, 16);
+    u_g_cache(LS, esd);
+    lln = u_cyc_len(lb, LS); lgp = u_cyc_gap(lb, LS); ltm = LS[1] - lag / bsec;
+    ltm < 0 ? ( ltm += lln + lgp; );
+    LS[4] ? ( lf = 1; lxv = gx0 + ew; ) : (
+      ltm < lln ? ( lf = ltm / lln; lxv = gx0 + lf * ew; ) : ( lf = 1; lxv = gx0 + ew + (lgp > 0 ? min((ltm - lln) / lgp, 1) : 1) * (gw_ - ew); );
+    );
+    vr > 0 ? (
+      colh(mixc(acc, 0xffffff, 0.5), 0.5);
+      k = 1; px_ = gx0; py_ = gy1 - u_e_eval(sel, 0, vr, esd, LS[0]) * gh_;
+      loop(160,
+        nx_ = gx0 + k / 160 * ew; ny_ = gy1 - u_e_eval(sel, k / 160, vr, esd, LS[0]) * gh_;
+        gfx_line(px_ * sc, py_ * sc, nx_ * sc, ny_ * sc, 1); px_ = nx_; py_ = ny_; k += 1;
+      );
+    );
+    lyv = gy1 - u_e_eval(sel, lf, vr, esd, LS[0]) * gh_;
+    playhead(lxv, lyv);
+  );
+  // curve handles, then points
+  k = 0;
+  loop(en - 1,
+    ((ee[4 + 3 * k] - ee[1 + 3 * k]) * ew > 16) ? (
+      hx = gx0 + (ee[1 + 3 * k] + ee[4 + 3 * k]) / 2 * ew;
+      hy = gy1 - u_seg(ee[2 + 3 * k], ee[5 + 3 * k], 0.5, ee[3 + 3 * k]) * gh_;
+      act = (eh_h == k) || (cap == 3 && eh_d == k);
+      colh(BG, 1); gfx_circle(hx * sc, hy * sc, 3.5 * sc, 1, 1);
+      colh(acc, (act ? 1 : 0.6)); gfx_circle(hx * sc, hy * sc, 3.5 * sc, act, 1);
+    );
+    k += 1;
+  );
+  k = 0;
+  loop(en,
+    px_ = gx0 + ee[1 + 3 * k] * ew; py_ = gy1 - ee[2 + 3 * k] * gh_;
+    act = (ep_h == k) || (cap == 2 && ep_d == k);
+    act ? ( colh(acc, 0.22); gfx_circle(px_ * sc, py_ * sc, 9 * sc, 1, 1); );
+    colh(BG, 1); gfx_circle(px_ * sc, py_ * sc, 5 * sc, 1, 1);
+    colh(acc, 1); gfx_circle(px_ * sc, py_ * sc, 5 * sc, 0, 1); gfx_circle(px_ * sc, py_ * sc, 4.5 * sc, 0, 1);
+    act ? ( gfx_circle(px_ * sc, py_ * sc, 3 * sc, 1, 1); );
+    k += 1;
+  );
+  // readouts: the point being dragged or hovered, else the curve under the mouse
+  kp = (cap == 2 ? ep_d : (cap == 0 ? ep_h : -1));
+  kp >= 0 ? (
+    px_ = gx0 + ee[1 + 3 * kp] * ew; py_ = gy1 - ee[2 + 3 * kp] * gh_;
+    syn ? sprintf(#ht, "%.2f b", ee[1 + 3 * kp] * elen) : sprintf(#ht, "%.2f s", ee[1 + 3 * kp] * elen);
+    vtxt(#hv, lo + (hi - lo) * ee[2 + 3 * kp]); sprintf(#hb, "%s  ·  %s", #ht, #hv);
+    bubble(px_, py_, #hb);
+  ) : (
+    (cap == 0 && eh_h < 0 && mxl >= gx0 && mxl <= gx0 + ew && myl >= gy0 - 6 && myl <= gy1 + 6) ? (
+      hf = (mxl - gx0) / ew; hvv = u_e_eval(sel, hf, 0, 0, 0); hy = gy1 - hvv * gh_;
+      colh(0xd0d4da, 0.3); dline(mxl, gy0, mxl, gy1);
+      colh(0xffffff, 0.9); gfx_circle(mxl * sc, hy * sc, 3 * sc, 0, 1);
+      syn ? sprintf(#ht, "%.2f b", hf * elen) : sprintf(#ht, "%.2f s", hf * elen);
+      vtxt(#hv, lo + (hi - lo) * hvv); sprintf(#hb, "%s  ·  %s", #ht, #hv);
+      bubble(mxl, hy, #hb);
+    );
+  );
+) : (
+  // ----- step editor (one cycle; bars = step levels, labels show the output %; swing shifts the odd steps)
+  sn_ = u_s_n(lb); ssw = min(max(slider(lb + 7) / 100, 0), 0.75);
+  sq = SEQ + sel * 32; ew = gw_; esd = slider(lb + 3);
+  k = 0;
+  loop(sn_,
+    j = floor(k / 2);
+    (k % 2) == 0 ? ( SXP[k] = 2 * j; SXP[32 + k] = (2 * j + 1 >= sn_ ? 1 : 1 + ssw); ) : ( SXP[k] = 2 * j + 1 + ssw; SXP[32 + k] = 1 - ssw; );
+    k += 1;
+  );
+  lv_on ? (
+    memcpy(LS, ST + sel * 16, 16); u_g_cache(LS, esd);
+    lln = u_cyc_len(lb, LS); ltm = LS[1] - lag / bsec; lcyc = LS[0];
+    ltm < 0 ? ( ltm += lln; lcyc -= 1; );
+    lf = min(max(ltm / lln, 0), 0.999999);
+  ) : ( lf = -1; lcyc = 0; );
+  lstep = -1;
+  lf >= 0 ? ( u_ = lf * sn_; k = 0; loop(sn_, (u_ >= SXP[k] && u_ < SXP[k] + SXP[32 + k]) ? ( lstep = k; ); k += 1; ); );
+  // interaction: click or drag paints levels (steps skipped by a fast drag are filled in)
+  in_g = (mxl >= gx0 - 8 && mxl <= gx1 + 8 && myl >= gy0 - 8 && myl <= gy1 + 8);
+  u_ = min(max((mxl - gx0) / ew, 0), 0.999999) * sn_;
+  sh_ = 0; k = 0; loop(sn_, (u_ >= SXP[k] && u_ < SXP[k] + SXP[32 + k]) ? ( sh_ = k; ); k += 1; );
+  (in_g && cap == 0) ? (
+    hint = 8;
+    click ? (
+      dclick ? ( sq[sh_] = 0.5; LU[sel] = 1; commit(); ) : ( cap = 5; sd_mv = 0; sd_lk = -1; );
+    );
+    rclick ? ( seq_menu = 1; );
+  );
+  cap == 5 ? (
+    mdown ? (
+      hint = 8;
+      v_ = min(max((gy1 - myl) / gh_, 0), 1);
+      ctrl ? ( v_ = floor(v_ * 20 + 0.5) / 20; );
+      (sd_lk >= 0 && abs(sh_ - sd_lk) > 1) ? (
+        j = sd_lk; d = (sh_ > sd_lk ? 1 : -1);
+        loop(abs(sh_ - sd_lk) - 1, j += d; sq[j] = sd_lv + (v_ - sd_lv) * (j - sd_lk) / (sh_ - sd_lk); );
+        sd_mv = 1;
+      );
+      sq[sh_] != v_ ? ( sq[sh_] = v_; sd_mv = 1; );
+      sd_lk = sh_; sd_lv = v_;
+    ) : ( cap = 0; sd_mv ? ( LU[sel] = 1; commit(); ); );
+  );
+  hov_ = ((in_g && cap == 0) || cap == 5 ? sh_ : -1);
+  // the picture (grid, bars, this cycle's output) is redrawn offscreen only when the steps, the cycle or the layout change
+  sk_ = sn_ * 0.37 + ssw * 3.3 + gw_ * 2.7 + gh_ * 3.1 + sel * 5.3 + sc * 11.7 + ((slider(lb + 8) > 0 || slider(lb + 10) > 0) ? lcyc * 13.1 : 0);
+  k = 6; loop(5, sk_ += slider(lb + k) * (k + 0.77); k += 1; );
+  k = 0; loop(sn_, sk_ += sq[k] * (k * 1.618 + 1); k += 1; );
+  sk_ != skey ? (
+    skey = sk_; ekey = -1;
+    pl_begin(EIMG);
+    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? 0x262a31 : 0x1a1d22)); k += 1; );
+    k = 1; loop(sn_ - 1, b_vl(gx0 + SXP[k] / sn_ * ew, gy0, gy1, ((k % 4) == 0 ? 0x262a31 : 0x1a1d22)); k += 1; );
+    ar = ((acc >> 16) & 255) / 255; ag = ((acc >> 8) & 255) / 255; ab = (acc & 255) / 255;
+    k = 0;
+    loop(sn_,
+      x0_ = gx0 + SXP[k] / sn_ * ew; w_ = SXP[32 + k] / sn_ * ew;
+      yv = gy1 - sq[k] * gh_;
+      gap_ = min(3, w_ * 0.18);
+      (gy1 - yv > 0.5) ? (
+        gfx_gradrect(pbx(x0_ + gap_ / 2), pby(yv), (w_ - gap_) * pl_k, pby(gy1) - pby(yv), ar, ag, ab, 0.1 + 0.12 * sq[k], 0, 0, 0, 0, 0, 0, 0, -(0.08 + 0.1 * sq[k]) / max(pby(gy1) - pby(yv), 1));
+      );
+      b_rect(x0_ + gap_ / 2, yv - 1, w_ - gap_, 2, acc);
+      k += 1;
+    );
+    npe = max(2, min(3900, floor(ew * sc * SS)));
+    memset(SQS, 0, 16); SQS[0] = lcyc;
+    k = 0; loop(npe + 1, EPV[k] = u_s_val(sel, lb, SQS, k / npe, 1); k += 1; );
+    b_curve(EPV, npe, gx0, gx1, 1.4, mixc(acc, 0xffffff, 0.65));
+    pl_end();
+  );
+  pl_blit(EIMG, gx0 - PM, gx1 + PM);
+  // current and hovered steps, step numbers, values while the mouse is over the steps
+  gfx_setfont(3);
+  lbl_ev = (ew / sn_ >= 22 ? 1 : (ew / sn_ >= 11 ? 2 : 4));
+  k = 0;
+  loop(sn_,
+    x0_ = gx0 + SXP[k] / sn_ * ew; w_ = SXP[32 + k] / sn_ * ew; gap_ = min(3, w_ * 0.18);
+    yv = gy1 - sq[k] * gh_;
+    cur = (k == lstep); hv_ = (k == hov_);
+    (cur || hv_) ? (
+      colh(acc, (cur ? 0.26 : 0.14)); drect(x0_ + gap_ / 2, yv, w_ - gap_, gy1 - yv);
+      colh((cur ? 0xffffff : mixc(acc, 0xffffff, 0.4)), 1); drect(x0_ + gap_ / 2, yv - 1, w_ - gap_, 2);
+    );
+    (k % lbl_ev) == 0 ? ( sprintf(#tt, "%d", k + 1); colh((cur ? acc : 0x80868f), 1); dtext(x0_ + w_ / 2, gy1 + 3, #tt, 1); );
+    ((in_g || cap == 5) && w_ >= 24) ? (
+      sprintf(#tt, "%d", floor((lo + (hi - lo) * sq[k]) * 100 + 0.5));
+      colh((hv_ ? 0xffffff : 0xaab0ba), (hv_ ? 1 : 0.8)); dtext(x0_ + w_ / 2, max(yv - 17, gy0 - 2), #tt, 1);
+    );
+    k += 1;
+  );
+  lf >= 0 ? (
+    memset(SQS, 0, 16); SQS[0] = lcyc;
+    playhead(gx0 + lf * ew, gy1 - u_s_val(sel, lb, SQS, lf, 1) * gh_);
+  );
+  (hov_ >= 0 && (cap == 5 || tgt_j >= 0)) ? (
+    x0_ = gx0 + (SXP[hov_] + SXP[32 + hov_] / 2) / sn_ * ew; py_ = gy1 - sq[hov_] * gh_;
+    vtxt(#hv, lo + (hi - lo) * sq[hov_]); sprintf(#hb, "step %d  ·  %s", hov_ + 1, #hv);
+    bubble(x0_, py_, #hb);
+  );
+); );
+
+// the LFO is off: its graph is faded (it shows what the LFO would do) and says so
+!lon_s ? (
+  (mode != 2 && mode != 4) ? ( colh(PBG, 0.62); drect(gx0 - PM, gy0 - PM, gw_ + 2 * PM, gh_ + 2 * PM); );
+  sprintf(#tmp, "LFO %d is off", sel + 1); gfx_setfont(4); gfx_measurestr(#tmp, tw, th);
+  bbox(gx0 + 8, gy0 + 6, tw / sc + 20, 22, 5, BRD, 0x24272c); colh(0xc8ccd3, 1); dtextc(gx0 + 8, gy0 + 6, tw / sc + 20, 22, #tmp);
+);
+// ---------- output meter (selected lane): the value at the playhead when the timeline shows it
+mx_ = gx1 + 10; mw_ = 8;
+ov = (ov_ok ? ov_d : LV[sel]);
+ov >= PKH[sel] ? ( PKH[sel] = ov; PKT[sel] = now; ) : ( (now - PKT[sel] > 0.8) ? ( PKH[sel] = max(ov, PKH[sel] - 0.35 * fdt); ); );
+colh(0x1b1d21, 1); drrect(mx_, gy0, mw_, gh_, 5);
+ylo = gy1 - lo * gh_; yhi = gy1 - hi * gh_;
+colh(acc, 0.16); drect(mx_, min(ylo, yhi), mw_, abs(ylo - yhi));
+yv = gy1 - ov * gh_;
+(gy1 - yv >= 1) ? (
+  colh(acc, 0.75); drrect(mx_ + 1, yv, mw_ - 2, gy1 - yv, 4);
+  colh(0xffffff, 0.2); drect(mx_ + 2, yv, mw_ - 4, min(2, gy1 - yv));
+);
+ypk = gy1 - PKH[sel] * gh_;
+colh(0xffffff, 0.75); drect(mx_, ypk - 1, mw_, 2);
+colh(acc, 1); gfx_triangle((mx_ - 9) * sc, (yv - 4) * sc, (mx_ - 9) * sc, (yv + 4) * sc, (mx_ - 4) * sc, yv * sc);
+gfx_setfont(4); colh(0xeef0f3, 1); sprintf(#tmp, "%d%%", floor(ov * 100 + 0.5)); dtext(mx_ + mw_ / 2, gy0 - 15, #tmp, 1);
+
+);
+
+// ---------- settings panel (the selected lane, full width): range, the mode's settings, variation per cycle, each in a
+// bordered box named in its top border; the knobs stretch so the boxes fill the width. One row when they fit, else
+// range + settings above variation
+kslot = 140; r = 0;
+loop(kp_rows,
+  nr = 0; cwr = 0; g0 = 0; g1 = 0; g2 = 0; k = 0;
+  loop(NK,
+    kp_inrow(k, r) ? (
+      (K_FMT[k] == 4) ? ( cwr += (K_MAX[k] + 1) * 26 + 10; ) : ( nr += 1; );
+      K_GRP[k] == 0 ? ( g0 = 1; ); K_GRP[k] == 1 ? ( g1 = 1; ); K_GRP[k] == 2 ? ( g2 = 1; );
+    );
+    k += 1;
+  );
+  ngr = g0 + g1 + g2;
+  KP_SL[r] = min(140, (pan_w - ngr * 2 * GBP - (ngr - 1) * GP - cwr) / max(nr, 1));
+  KP_NG[r] = ngr; KP_CW[r] = cwr; KP_NK[r] = nr;
+  kslot = min(kslot, KP_SL[r]);
+  r += 1;
+);
+KR = max(12, min(17, kslot * 0.25));
+r = 0;
+loop(kp_rows,
+  slr = KP_SL[r];
+  rwd = KP_NK[r] * slr + KP_CW[r] + KP_NG[r] * 2 * GBP + (KP_NG[r] - 1) * GP;
+  px_ = MG + max(0, (pan_w - rwd) / 2);
+  py_ = pan_y + r * KPH;
+  kyc = py_ + 29 + KR;
+  g = 0;
+  loop(3,
+    gwd = 0; k = 0;
+    loop(NK, (K_GRP[k] == g && kp_inrow(k, r)) ? ( gwd += ((K_FMT[k] == 4) ? (K_MAX[k] + 1) * 26 + 10 : slr); ); k += 1; );
+    gwd > 0 ? (
+      bbox(px_, py_ + 6, gwd + 2 * GBP, KPH - 8, 6, BRD, PBG);
+      // the group's name, set into the top border
+      gfx_setfont(4); strcpy(#gn, (g == 0 ? "Range" : (g == 1 ? 360 + mode : "Variation"))); gfx_measurestr(#gn, tw, th);
+      colh(WBG, 1); drect(px_ + 8, py_ + 6, tw / sc + 8, 1);
+      colh((g == 0 ? 0xaab0ba : (g == 1 ? acc : VARC)), 1); dtext(px_ + 12, py_ - 1, #gn, 0);
+      px_ += GBP;
+      k = 0;
+      loop(NK,
+        (K_GRP[k] == g) ? (
+          cwk = ((K_FMT[k] == 4) ? (K_MAX[k] + 1) * 26 + 10 : slr);
+          K_X[k] = px_ + cwk / 2; K_Y[k] = kyc; K_S[k] = cwk; tpos(30 + k, K_X[k], K_Y[k]);
+          px_ += cwk;
+        );
+        k += 1;
+      );
+      px_ += GBP + GP;
+    );
+    g += 1;
+  );
+  r += 1;
+);
+hover = -1;
+cap == 0 ? (
+  k = 0;
+  loop(NK, (abs(mxl - K_X[k]) < K_S[k] / 2 && myl > K_Y[k] - KR - 22 && myl < K_Y[k] + KR + 20) ? ( hover = k; ); k += 1; );
+);
+(hover >= 0 && hint == 0) ? ( hint = ((K_FMT[hover] == 4) ? 14 : (K_SL[hover] == 3 ? 15 : 7)); );
+(hover >= 0 && click) ? (
+  (K_FMT[hover] == 4) ? (
+    // a pick-one setting: the choice under the pointer
+    k_set(hover, min(max(floor((mxl - K_X[hover]) / 26 + (K_MAX[hover] + 1) / 2), 0), K_MAX[hover]));
+  ) : ( (dclick && hover == lastk) ? (
+    K_SL[hover] == 3 ? ( k_set(hover, 1 + floor(rand(998))); ) : (
+      k_syn(hover) ? ( k_set(hover, (K_SYN[hover] == 3 ? 0 : 1)); ) : ( k_set(hover, K_DEF[hover]); );
+    );
+  ) : (
+    cap = 1; kdrag = hover; kd_n0 = k_norm(hover); kd_y0 = myl; kd_f = (shift || ctrl); kd_mv = 0;
+  ); );
+  lastk = hover;
+);
+cap == 1 ? (
+  mdown ? (
+    ((shift || ctrl) != kd_f) ? ( kd_n0 = k_norm(kdrag); kd_y0 = myl; kd_f = (shift || ctrl); );
+    abs(myl - kd_y0) > 2 ? ( kd_mv = 1; );
+    kd_mv ? ( k_set(kdrag, k_from_norm(kdrag, kd_n0 + (kd_y0 - myl) / (kd_f ? 900 : 220))); );
+  ) : (
+    // a click on the die rolls a new seed
+    (!kd_mv && K_SL[kdrag] == 3) ? ( k_set(kdrag, 1 + floor(rand(998))); );
+    cap = 0; kdrag = -1;
+  );
+);
+(hover >= 0 && cap == 0 && mouse_wheel != 0) ? (
+  (K_FMT[hover] == 4 || K_FMT[hover] == 5) ? (
+    k_set(hover, min(max(slider(lb + K_SL[hover]) + (mouse_wheel > 0 ? 1 : -1), K_MIN[hover]), K_MAX[hover]));
+  ) : (
+    k_set(hover, k_nudge(hover, (mouse_wheel > 0 ? 1 : -1), (shift || ctrl)));
+  );
+  mouse_wheel = 0;
+);
+k = 0; loop(NK, (K_FMT[k] == 4) ? ( drawchoice(k); ) : ( K_SL[k] == 3 ? ( drawdice(k); ) : ( drawknob(k); ); ); k += 1; );
+
+// ---------- tooltip: the name of the icon the pointer rests on
+tip_k >= 0 ? (
+  tip_k != tip_last ? ( tip_last = tip_k; tip_t0 = now; );
+  (now - tip_t0 > 0.35) ? (
+    gfx_setfont(3); gfx_measurestr(#tip, tw, th); tpw = tw / sc + 16;
+    tpx = min(max(tip_x - tpw / 2, 6), ww - 6 - tpw); tpy = min(tip_y, wh - 28);
+    colh(0x2b2e34, 1); drrect(tpx, tpy, tpw, 20, 5);
+    colh(0xeef0f3, 1); dtextc(tpx, tpy, tpw, 20, #tip);
+  );
+) : ( tip_last = -1; );
+
+// ---------- hint line
+hn_k = hint + ww * 16 + sel * 100000 + (lk_tl + 1) * 1000000 + (LT[sel] > 0) * 100000000 + lrn * 1000000000;
+hn_k != hn_last ? (
+  hn_last = hn_k;
+  hint == 1 ? ( strcpy(#hn, "Free run: the LFOs run all the time  ·  On play: restart when playback starts  ·  MIDI: restart on each MIDI note (put the LFO Maker first in the chain)"); ) : (
+  hint == 2 ? ( strcpy(#hn, "Click: edit this LFO  ·  Right-click: copy, paste, new seed, reset, remove"); ) : (
+  hint == 3 ? ( strcpy(#hn, "Depth: how far the LFO moves this parameter, and which way (left of the centre = the other way)  ·  Drag or wheel (Shift = fine)  ·  Double-click: +100%"); ) : (
+  hint == 4 ? (
+    lk_tl >= 0 ? ( sprintf(#hn, "Moves the touched knob from LFO %d to LFO %d", lk_tl + 1, sel + 1); )
+               : ( sprintf(#hn, "Adds the touched knob to LFO %d (an LFO can drive many parameters)", sel + 1); );
+  ) : (
+  hint == 5 ? ( strcpy(#hn, "That knob is already on this LFO"); ) : (
+  hint == 6 ? ( strcpy(#hn, "Click: add point  ·  Drag: move (Ctrl snaps)  ·  Double/right-click: delete  ·  Drag the small handles: bend  ·  Right-click empty space: shapes and presets"); ) : (
+  hint == 8 ? ( strcpy(#hn, "Click or drag: draw the steps (Ctrl snaps to 5%)  ·  Double-click: 50%  ·  Right-click: patterns, flip, reverse, shift"); ) : (
+  hint == 9 ? ( strcpy(#hn, "Sync: lengths and rates become note values at the project tempo; while playing, the LFO locks to the bar grid"); ) : (
+  hint == 10 ? ( strcpy(#hn, "Time and value under the mouse (and the destination's value)  ·  The dimmed part is still to come  ·  Hover a destination to show its values"); ) : (
+  hint == 11 ? ( strcpy(#hn, "One lane: the selected LFO's graph and destinations beside the LFOs"); ) : (
+  hint == 12 ? ( strcpy(#hn, "All LFOs on one time line  ·  Click: edit with the settings below  ·  Double-click: open  ·  Right-click: copy, paste, reset, remove"); ) : (
+  hint == 14 ? ( strcpy(#hn, "Click a picture to choose  ·  Wheel: next / previous"); ) : (
+  hint == 15 ? ( strcpy(#hn, "Click: roll a new seed  ·  Drag or wheel: step through seeds"); ) : (
+  hint == 16 ? ( strcpy(#hn, "Turns the LFO off and on (off: the parameters it drives rest at their base values)"); ) : (
+  hint == 17 ? ( strcpy(#hn, "Adds an LFO (right-click an LFO to remove it)"); ) : (
+  hint == 18 ? (
+    lrn ? ( strcpy(#hn, "Waiting for a plugin knob on this track: move one and it joins this LFO  ·  Click to cancel"); )
+        : ( sprintf(#hn, "Click, then move any plugin knob on this track: it joins LFO %d", sel + 1); );
+  ) : (
+  hint == 20 ? ( strcpy(#hn, "Base: the parameter's value while the LFO is at 0 (and while it's muted or the LFO is off)  ·  Drag or wheel (Shift = fine)"); ) : (
+  hint == 21 ? ( strcpy(#hn, "Mute this parameter's modulation (it rests at its base) or turn it back on"); ) : (
+  hint == 22 ? ( strcpy(#hn, "Remove this parameter from the LFO (it goes back to its base value)"); ) : (
+    strcpy(#hn, "Drag a knob (Shift = fine), wheel to nudge, double-click for default  ·  Low above High inverts  ·  Right-click an LFO: copy, paste, reset, remove");
+  ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); );
+  gfx_setfont(3); fitstr(#hn2, #hn, ww - 2 * MG - 4);
+);
+gfx_setfont(3); colh(0x80868f, 1); dtextv(MG + 2, wh - hint_h, hint_h, #hn2); tpos(23, ww / 2, wh - hint_h / 2);
+
+// ---------- menus
+menu_req ? (
+  menu_req = 0;
+  gfx_x = mouse_x; gfx_y = mouse_y;
+  sprintf(#mn, "Copy LFO %d|%sPaste into LFO %d|New seed|Reset LFO %d||%sRemove LFO %d", menu_lane + 1, (clip_ok ? "" : "#"), menu_lane + 1,
+    menu_lane + 1, (n_t > 1 ? "" : "#"), menu_lane + 1);
+  mr = menu(#mn);
+  mr == 1 ? ( lane_to_clip(menu_lane); clip_ok = 1; ) : (
+    mr == 2 ? ( clip_to_lane(menu_lane); LU[menu_lane] = 1; commit(); ) : (
+      mr == 3 ? ( slider(11 + menu_lane * 16 + 3) = 1 + floor(rand(998)); slider_automate(slider(11 + menu_lane * 16 + 3)); ) : (
+        mr == 4 ? ( lane_reset(menu_lane); commit(); ) : (
+          // remove: unlink what it drives (link service v5), reset it and take it off show
+          (mr == 5 && n_t > 1) ? (
+            (LT[menu_lane] > 0 && lk_alive && gmem[1] >= 5) ? ( lk_send(10, 0, 0, 0, menu_lane); );
+            lane_reset(menu_lane); LU[menu_lane] = 0; commit();
+          );
+        );
+      );
+    );
+  );
+  sel = menu_lane; pg_new = 1;
+);
+// envelope shapes and the shared preset library (kept by the link service, gmem: 40 seq, 41 count,
+//  20000 + i*64 = n, t v c * n; 25000 + i*48 = name length, name bytes; 29000.. = name / points sent with a command)
+env_menu ? (
+  env_menu = 0;
+  gfx_x = mouse_x; gfx_y = mouse_y;
+  pr_ok = lk_alive && gmem[1] >= 3;
+  pr_n = (pr_ok ? min(max(gmem[41], 0), 64) : 0);
+  strcpy(#mn, "Whoosh|Rise|Fall|Triangle|Gate||Flip vertically|Reverse in time||");
+  !pr_ok ? ( strcat(#mn, (lk_alive ? "#Presets: restart the “LFO Maker - Link service” action" : "#Presets: run the “LFO Maker - Link service” action")); ) : (
+    strcat(#mn, ">Load preset|");
+    pr_n == 0 ? ( strcat(#mn, "<#(no presets saved yet)|"); ) : (
+      i = 0; loop(pr_n, (i == pr_n - 1) ? strcat(#mn, "<"); strcat(#mn, gm_str(#pn, 25001 + i * 48, gmem[25000 + i * 48])); strcat(#mn, "|"); i += 1; );
+    );
+    strcat(#mn, "Save as preset…");
+    pr_n > 0 ? (
+      strcat(#mn, "|>Delete preset|");
+      i = 0; loop(pr_n, (i == pr_n - 1) ? strcat(#mn, "<"); strcat(#mn, gm_str(#pn, 25001 + i * 48, gmem[25000 + i * 48])); (i < pr_n - 1) ? strcat(#mn, "|"); i += 1; );
+    );
+  );
+  // ids: 1-5 shapes, 6 flip, 7 reverse, then load (one id per preset, or the greyed placeholder), save, delete
+  mr = menu(#mn);
+  pr_s = 8 + max(pr_n, 1);
+  (mr >= 1 && mr <= 5) ? ( env_set(sel, mr - 1); LU[sel] = 1; commit(); ) : (
+  mr == 6 ? ( env_flip(sel); LU[sel] = 1; commit(); ) : (
+  mr == 7 ? ( env_reverse(sel); LU[sel] = 1; commit(); ) : (
+  (pr_ok && pr_n > 0 && mr >= 8 && mr < 8 + pr_n) ? (
+    pb = 20000 + (mr - 8) * 64; ee = ENV + sel * 64; en = min(max(floor(gmem[pb] + 0.5), 2), 20);
+    memset(ee, 0, 64); ee[0] = en;
+    i = 0; loop(3 * en, ee[1 + i] = gmem[pb + 1 + i]; i += 1; );
+    ee[1] = 0; ee[1 + 3 * (en - 1)] = 1;
+    LU[sel] = 1; commit();
+  ) : (
+  (pr_ok && mr == pr_s) ? (
+    ee = ENV + sel * 64; en = min(max(ee[0], 2), 20);
+    gmem[29000] = 0; gmem[29050] = en;
+    i = 0; loop(3 * en, gmem[29051 + i] = ee[1 + i]; i += 1; );
+    lk_send(5, 0, 0, 0, sel);
+  ) : (
+  (pr_ok && pr_n > 0 && mr > pr_s && mr <= pr_s + pr_n) ? (
+    pb = 25000 + (mr - pr_s - 1) * 48;
+    gmem[29000] = gmem[pb]; i = 0; loop(min(gmem[pb], 47), gmem[29001 + i] = gmem[pb + 1 + i]; i += 1; );
+    lk_send(6, 0, 0, 0, sel);
+  ); ); ); ); ); );
+);
+seq_menu ? (
+  seq_menu = 0;
+  gfx_x = mouse_x; gfx_y = mouse_y;
+  mr = menu("Ramp up|Ramp down|Triangle|Alternate|Random|All 50%||Flip vertically|Reverse|Shift left|Shift right");
+  mr > 0 ? ( seq_set(sel, mr, u_s_n(lb)); LU[sel] = 1; commit(); );
+);
+mouse_wheel = 0;
