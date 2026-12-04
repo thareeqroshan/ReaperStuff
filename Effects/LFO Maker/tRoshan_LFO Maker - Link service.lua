@@ -7,27 +7,34 @@
 -- (Data\LFO Maker\envelope presets.txt in the REAPER resource folder). Run this action again to stop it.
 -- It talks to the JSFX through the shared memory "WhooshLFOLink" (layout below, same as in the JSFX).
 
-local NS, VER = "WhooshLFOLink", 5
+local NS, VER = "WhooshLFOLink", 7
 local G_HB, G_VER = 0, 1                                                     -- heartbeat counter, version
 local G_TV, G_TT, G_TF, G_TP, G_TSEQ, G_TLEN, G_TNAME = 10, 11, 12, 13, 14, 15, 100  -- last touched knob
 local G_CSEQ, G_CTYP, G_CTR, G_CPOS, G_CFX, G_CPR, G_CAMT, G_ACK = 20, 21, 22, 23, 24, 25, 26, 27 -- command
 local G_CLANE = 28                                                              -- command: LFO Maker lane + 1 (0 = none)
-local G_LSEQ, G_LCNT, G_LIST, STRIDE, MAXL = 30, 31, 1000, 256, 64          -- link list
+-- link list (v7 layout: up to 512 links in the project; before v7 the list was at 1000, the values at 100000 and the
+-- base texts at 140000, for 64 links)
+local G_LSEQ, G_LCNT, G_LIST, STRIDE, MAXL = 30, 31, 200000, 256, 512
 -- list entry: +0 track idx, +1 LFO fx idx, +2 target fx, +3 param, +4 amount, +5 name len, +6.. name bytes,
 --             +126 range len, +127.. range bytes, +250 lane (LFO Maker Out index, plink.param),
---             +251 muted (v5), +252 base (mod.baseline, 0..1). A muted link keeps modulating with depth 0, so the
+--             +251 muted (v5), +252 base (0..1 of the parameter's range), +253 the target is before the LFO in
+--             the chain, so it follows one block late (v6), +254 link id, +255 the LFO Maker's instance id (v7). A muted link keeps modulating with depth 0, so the
 --             parameter rests exactly at its base (switching the link off would freeze it, and setting the value of a
 --             parameter with no active modulation makes REAPER drop its modulation); its depth is kept in the
 --             project's ext state ("WhooshLFOLink", "<fx GUID>:<param>") and published as its amount.
--- 140000 + i*20: link i's base value as text (v5): length, then up to 16 bytes
+-- 800000 + i*20: link i's base value as text (v5): length, then up to 16 bytes
 -- envelope presets: 40 list seq, 41 count; preset i: 20000 + i*64 = point count n, then t v c per point;
 --   25000 + i*48 = name length, name bytes. Commands 5 (save) / 6 (delete) carry 29000 = name length,
 --   29001.. name bytes (delete), 29050 = n, 29051.. points (save).
 local G_PSEQ, G_PCNT, G_PPTS, G_PNAME, G_STG, MAXP, PNAMELEN = 40, 41, 20000, 25000, 29000, 64, 47
 -- 44 audible play position, 45 time_precise() when it was read (the LFO Maker's playhead follows it while playing)
--- 100000 + i*700 + k*17: link i's target value when the LFO output is k/40 (k = 0..40): length, then up to 16 bytes
-local G_APOS, G_ATIME, G_AXIS, AXSTRIDE = 44, 45, 100000, 700
-local G_BASE, BSTRIDE = 140000, 20
+-- 400000 + i*700 + k*17: link i's target value when the LFO output is k/40 (k = 0..40): length, then up to 16 bytes
+local G_APOS, G_ATIME, G_AXIS, AXSTRIDE = 44, 45, 400000, 700
+local G_BASE, BSTRIDE = 800000, 20
+-- v7: 2 the running service's id (one service at a time); 16 / 29 the sending LFO Maker's instance id / the link id of
+-- a command (the service finds them by id, so a moved FX or another project tab can't redirect a command); 150000 the
+-- active project's LFO Maker instance ids (count, ids); list entry +254 link id, +255 its LFO Maker's instance id
+local G_OWNER, G_CIID, G_CLINK, G_INST, MAXI, IID_PARAM = 2, 16, 29, 150000, 256, 162
 
 local gr, gw = reaper.gmem_read, reaper.gmem_write
 reaper.gmem_attach(NS)
@@ -91,6 +98,20 @@ local function wstr(base, lenidx, s, max)
   for i = 1, #s do gw(base + i - 1, s:byte(i)) end
   gw(lenidx, #s)
 end
+-- mod.baseline is in the parameter's own units: 0..1 for most plugins, a JSFX slider's (or some CLAP parameters')
+-- real range otherwise; the depth (plink.scale) is a fraction of the full range. The window works in 0..1.
+local function prange(tr, fx, p)
+  local _, mn, mx = reaper.TrackFX_GetParamEx(tr, fx, p)
+  if not mn or not mx or mx <= mn then return 0, 1 end
+  return mn, mx
+end
+local function base_get(tr, fx, p) -- 0..1, nil when there is none
+  local b = tonumber(cfg(tr, fx, p, "mod.baseline"))
+  if not b then return nil end
+  local mn, mx = prange(tr, fx, p)
+  return math.max(0, math.min(1, (b - mn) / (mx - mn)))
+end
+local function base_set(tr, fx, p, n) local mn, mx = prange(tr, fx, p); set(tr, fx, p, "mod.baseline", mn + n * (mx - mn)) end
 local function linked_to(tr, fx, p, lfo)
   if cfg(tr, fx, p, "mod.active") ~= "1" or cfg(tr, fx, p, "plink.active") ~= "1" then return false end
   return (tonumber(cfg(tr, fx, p, "plink.effect")) or -1) == lfo
@@ -147,14 +168,36 @@ local function poll_touched()
 end
 
 -- ---------- links to Whoosh LFOs (only tracks that have one are scanned)
-local links = {}
+-- a link's id: its plugin's GUID + parameter, hashed (stable while the FX exists, wherever it moves)
+local function lid_of(guid, p)
+  local h = 5381
+  for i = 1, #guid do h = (h * 33 + guid:byte(i)) % 16777213 end
+  return (h * 33 + p) % 16777213 + 1
+end
+local function iid_of(tr, f)
+  if reaper.TrackFX_GetNumParams(tr, f) <= IID_PARAM then return 0 end
+  return math.floor(reaper.TrackFX_GetParam(tr, f, IID_PARAM) + 0.5)
+end
+local links, makers = {}, {}
 local function scan()
-  local L = {}
+  local L, M, seen, ids = {}, {}, {}, {}
   for t = -1, reaper.CountTracks(0) - 1 do
     local tr = track_of(t)
     local n = reaper.TrackFX_GetCount(tr)
     local lfos, any = {}, false
-    for f = 0, n - 1 do if is_lfo(tr, f) then lfos[f] = true; any = true end end
+    for f = 0, n - 1 do
+      if is_lfo(tr, f) then
+        lfos[f] = true; any = true
+        if is_maker(tr, f) then
+          local iid = iid_of(tr, f)
+          if iid > 0 and seen[iid] then -- a copied LFO Maker: give it an id of its own
+            repeat iid = math.random(1, 16777215) until not seen[iid]
+            reaper.TrackFX_SetParam(tr, f, IID_PARAM, iid)
+          end
+          if iid > 0 then seen[iid] = true; ids[f] = iid; M[#M + 1] = { tr = tr, f = f, guid = reaper.TrackFX_GetFXGUID(tr, f), iid = iid } end
+        end
+      end
+    end
     if any then
       for f = 0, n - 1 do
         if not lfos[f] then
@@ -162,8 +205,9 @@ local function scan()
             if cfg(tr, f, p, "plink.active") == "1" then
               local src = tonumber(cfg(tr, f, p, "plink.effect")) or -1
               if lfos[src] and cfg(tr, f, p, "mod.active") == "1" then
-                L[#L + 1] = { tr = tr, lfo = src, fx = f, p = p,
-                  guid = reaper.TrackFX_GetFXGUID(tr, f), lfoguid = reaper.TrackFX_GetFXGUID(tr, src), maker = is_maker(tr, src) }
+                local g = reaper.TrackFX_GetFXGUID(tr, f)
+                L[#L + 1] = { tr = tr, lfo = src, fx = f, p = p, guid = g, lfoguid = reaper.TrackFX_GetFXGUID(tr, src),
+                  maker = is_maker(tr, src), lid = lid_of(g, p), iid = ids[src] or 0 }
               end
             end
           end
@@ -171,7 +215,32 @@ local function scan()
       end
     end
   end
+  makers = M
+  for i = 1, math.min(#M, MAXI) do gw(G_INST + i, M[i].iid) end
+  gw(G_INST, math.min(#M, MAXI))
   return L
+end
+-- the LFO Maker with instance id iid in the active project: track, FX index
+local function find_maker(iid)
+  for _, m in ipairs(makers) do
+    if m.iid == iid and reaper.ValidatePtr2(0, m.tr, "MediaTrack*") then
+      for f = 0, reaper.TrackFX_GetCount(m.tr) - 1 do
+        if reaper.TrackFX_GetFXGUID(m.tr, f) == m.guid and iid_of(m.tr, f) == iid then return m.tr, f end
+      end
+    end
+  end
+  for t = -1, reaper.CountTracks(0) - 1 do
+    local tr = track_of(t)
+    for f = 0, reaper.TrackFX_GetCount(tr) - 1 do if is_maker(tr, f) and iid_of(tr, f) == iid then return tr, f end end
+  end
+end
+-- the link with id lid on track tr: the FX index it has now, the parameter
+local function find_link(lid, tr)
+  for _, e in ipairs(links) do
+    if e.lid == lid and e.tr == tr then
+      for f = 0, reaper.TrackFX_GetCount(tr) - 1 do if reaper.TrackFX_GetFXGUID(tr, f) == e.guid then return f, e.p end end
+    end
+  end
 end
 local last_sig
 local function publish() -- false = the cached list is stale (FX moved/removed, link changed elsewhere)
@@ -181,7 +250,7 @@ local function publish() -- false = the cached list is stale (FX moved/removed, 
     if not reaper.ValidatePtr2(0, e.tr, "MediaTrack*") then return false end
     if reaper.TrackFX_GetFXGUID(e.tr, e.fx) ~= e.guid or reaper.TrackFX_GetFXGUID(e.tr, e.lfo) ~= e.lfoguid then return false end
     if not linked_to(e.tr, e.fx, e.p, e.lfo) then return false end
-    local base = tonumber(cfg(e.tr, e.fx, e.p, "mod.baseline")) or 0
+    local base = base_get(e.tr, e.fx, e.p) or 0
     local sc = tonumber(cfg(e.tr, e.fx, e.p, "plink.scale")) or 1
     local md = muted_depth(e.tr, e.fx, e.p)
     if md then sc = md end
@@ -198,10 +267,10 @@ local function publish() -- false = the cached list is stale (FX moved/removed, 
     local mu = md ~= nil
     local r = { ti = tindex(e.tr), lfo = e.lfo, fx = e.fx, p = e.p, sc = sc, lane = lane, name = label(e.tr, e.fx, e.p),
       range = val(e.tr, e.fx, e.p, base + sc * lo) .. "  →  " .. val(e.tr, e.fx, e.p, base + sc * hi), e = e, base = base,
-      mu = mu, bstr = val(e.tr, e.fx, e.p, base) }
+      mu = mu, bstr = val(e.tr, e.fx, e.p, base), before = e.fx < e.lfo }
     rows[#rows + 1] = r
     parts[#parts + 1] = table.concat({ r.ti, r.lfo, r.fx, r.p, r.lane, string.format("%.4f %.5f", sc, base), r.name, r.range,
-      mu and "m" or "", r.bstr }, "|")
+      mu and "m" or "", r.bstr, r.before and "b" or "", e.lid, e.iid }, "|")
   end
   local sig = table.concat(parts, "\n")
   if sig ~= last_sig then
@@ -209,7 +278,8 @@ local function publish() -- false = the cached list is stale (FX moved/removed, 
     for i, r in ipairs(rows) do
       local b = G_LIST + (i - 1) * STRIDE
       gw(b, r.ti); gw(b + 1, r.lfo); gw(b + 2, r.fx); gw(b + 3, r.p); gw(b + 4, r.sc); gw(b + 250, r.lane)
-      gw(b + 251, r.mu and 1 or 0); gw(b + 252, r.base)
+      gw(b + 251, r.mu and 1 or 0); gw(b + 252, r.base); gw(b + 253, r.before and 1 or 0)
+      gw(b + 254, r.e.lid); gw(b + 255, r.e.iid)
       wstr(G_BASE + (i - 1) * BSTRIDE + 1, G_BASE + (i - 1) * BSTRIDE, r.bstr, 16)
       wstr(b + 6, b + 5, r.name, 118)
       wstr(b + 127, b + 126, r.range, 120)
@@ -311,9 +381,10 @@ end
 
 -- ---------- commands from the JSFX: 1 link, 2 unlink, 3 amount (while dragging), 4 amount (undo point),
 --            5 save envelope preset, 6 delete envelope preset, 7 mute (amount 1) / unmute (0), 8 base (while dragging),
---            9 base (undo point), 10 unlink everything an LFO Maker lane drives (the lane in G_CLANE)
+--            9 base (undo point), 10 unlink everything an LFO Maker lane drives (the lane in G_CLANE), 11 move the
+--            LFO above every FX it drives (v6)
 local function unlink(tr, fx, p)
-  local base = tonumber(cfg(tr, fx, p, "mod.baseline")) or reaper.TrackFX_GetParamNormalized(tr, fx, p)
+  local base = base_get(tr, fx, p) or reaper.TrackFX_GetParamNormalized(tr, fx, p)
   forget_mute(tr, fx, p)
   set(tr, fx, p, "plink.active", 0); set(tr, fx, p, "plink.effect", -1)
   if cfg(tr, fx, p, "lfo.active") ~= "1" and cfg(tr, fx, p, "acs.active") ~= "1" then set(tr, fx, p, "mod.active", 0) end
@@ -325,6 +396,8 @@ local function do_cmd()
   if seq == last_cmd then return end
   last_cmd = seq
   local typ = math.floor(gr(G_CTYP) + 0.5)
+  local siid, slid = math.floor(gr(G_CIID) + 0.5), math.floor(gr(G_CLINK) + 0.5)
+  gw(G_CIID, 0); gw(G_CLINK, 0) -- one command's (a window of an older version doesn't write them)
   if typ == 5 or typ == 6 then gw(G_CLANE, 0); gw(G_ACK, seq); preset_cmd(typ); return end
   local ti = math.floor(gr(G_CTR) + 0.5)
   local lfo = math.floor(gr(G_CPOS) + 0.5)
@@ -335,8 +408,43 @@ local function do_cmd()
   gw(G_CLANE, 0)
   gw(G_ACK, seq)
   local tr = track_of(ti)
+  if siid > 0 then
+    -- the sending LFO Maker by its id; not in the active project: nothing to do here
+    local mt, mf = find_maker(siid)
+    if not mt then return end
+    tr, lfo = mt, mf
+  end
   if not tr then return end
+  if slid > 0 then
+    local f, q = find_link(slid, tr)
+    if not f then return "scan" end
+    fx, p = f, q
+  elseif typ == 1 and touched and touched.tr == tr then
+    fx, p = touched.fx, touched.p -- the touched knob as the service tracks it (by GUID)
+  end
   local n = reaper.TrackFX_GetCount(tr)
+  if typ == 11 then
+    -- move the LFO above the first FX it drives: links from an FX before the source follow one block late
+    if lfo < 0 or lfo >= n or not is_lfo(tr, lfo) then return end
+    local first, drv = lfo, {}
+    for f = 0, n - 1 do
+      if f ~= lfo and not is_lfo(tr, f) then
+        for q = 0, reaper.TrackFX_GetNumParams(tr, f) - 1 do
+          if linked_to(tr, f, q, lfo) then first = math.min(first, f); drv[#drv + 1] = { f, q } end
+        end
+      end
+    end
+    if first >= lfo then return "scan" end
+    reaper.Undo_BeginBlock2(0)
+    reaper.TrackFX_CopyToTrack(tr, lfo, tr, first, true)
+    -- the FX from first .. lfo - 1 moved down by one; make sure their links point at the LFO's new place
+    for _, d in ipairs(drv) do
+      local f = d[1] < first and d[1] or (d[1] < lfo and d[1] + 1 or d[1])
+      if (tonumber(cfg(tr, f, d[2], "plink.effect")) or -1) ~= first then set(tr, f, d[2], "plink.effect", first) end
+    end
+    reaper.Undo_EndBlock2(0, (is_maker(tr, first) and "LFO Maker: " or "Whoosh LFO: ") .. "move above the FX it drives", -1)
+    return "scan"
+  end
   if typ == 10 then
     if lfo < 0 or lfo >= n or not is_maker(tr, lfo) or lane < 0 then return end
     reaper.Undo_BeginBlock2(0)
@@ -357,9 +465,9 @@ local function do_cmd()
   local pre = maker and "LFO Maker: " or "Whoosh LFO: "
   if typ == 1 then
     reaper.Undo_BeginBlock2(0)
-    local base = cfg(tr, fx, p, "mod.active") == "1" and tonumber(cfg(tr, fx, p, "mod.baseline")) or nil
+    local base = cfg(tr, fx, p, "mod.active") == "1" and base_get(tr, fx, p) or nil
     base = base or reaper.TrackFX_GetParamNormalized(tr, fx, p)
-    set(tr, fx, p, "mod.active", 1); set(tr, fx, p, "mod.baseline", base)
+    set(tr, fx, p, "mod.active", 1); base_set(tr, fx, p, base)
     set(tr, fx, p, "plink.active", 1); set(tr, fx, p, "plink.effect", lfo)
     set(tr, fx, p, "plink.param", maker and math.max(0, math.min(7, lane)) or out_param(tr, lfo))
     set(tr, fx, p, "plink.scale", amt); set(tr, fx, p, "plink.offset", 0)
@@ -395,7 +503,7 @@ local function do_cmd()
     if not linked_to(tr, fx, p, lfo) then return "scan" end
     local b = math.max(0, math.min(1, amt))
     if typ == 9 then reaper.Undo_BeginBlock2(0) end
-    set(tr, fx, p, "mod.baseline", b)
+    base_set(tr, fx, p, b)
     if typ == 9 then reaper.Undo_EndBlock2(0, pre .. "base of " .. what, -1) end
     return "publish"
   end
@@ -404,7 +512,9 @@ end
 -- ---------- main loop
 local hb, last_proj, last_state, pending = 0, nil, nil, true
 local last_scan, last_pub, err_t = 0, 0, -100
+local owner = 0
 local function tick()
+  if gr(G_OWNER) ~= owner then return "stop" end -- another copy took over
   hb = hb % 1000000 + 1
   gw(G_HB, hb); gw(G_VER, VER)
   gw(G_APOS, reaper.GetPlayPosition()); gw(G_ATIME, reaper.time_precise())
@@ -426,6 +536,7 @@ local function tick()
 end
 local function loop()
   local ok, err = pcall(tick)
+  if ok and err == "stop" then return end
   if not ok and reaper.time_precise() - err_t > 10 then
     err_t = reaper.time_precise()
     reaper.ShowConsoleMsg("LFO Maker - Link service: " .. tostring(err) .. "\n")
@@ -433,8 +544,22 @@ local function loop()
   reaper.defer(loop)
 end
 reaper.atexit(function()
-  gw(G_TV, 0)
+  if owner ~= 0 and gr(G_OWNER) == owner then gw(G_TV, 0); gw(G_OWNER, 0) end
   if reaper.set_action_options then reaper.set_action_options(8) end
 end)
-load_presets(); publish_presets()
-loop()
+-- one service at a time: if another copy's heartbeat moves (e.g. both a ReaPack and an older local copy), this one stops
+math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)
+local hb0, t0 = gr(G_HB), reaper.time_precise()
+local function wait()
+  if gr(G_HB) ~= hb0 then
+    reaper.MB("Another LFO Maker link service is already running, so this copy stops.\n\nRun only one: if you also have the "
+      .. "older \"Whoosh LFO - Link service\" action, stop it, then run \"LFO Maker - Link service\" again.", "LFO Maker link service", 0)
+    return
+  end
+  if reaper.time_precise() - t0 < 0.4 then reaper.defer(wait) return end
+  owner = math.random(1, 16777215)
+  gw(G_OWNER, owner)
+  load_presets(); publish_presets()
+  loop()
+end
+wait()
