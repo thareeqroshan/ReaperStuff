@@ -1,10 +1,17 @@
 desc:LFO Maker
 //author: tRoshan
 //tags: modulation LFO envelope random generator
-//version: 1.0
+//version: 1.1
 //changelog:
-//  Initial release: eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters
-//  Run the bundled action "tRoshan_LFO Maker - Link service.lua" to link parameters from the window
+//  Timeline trigger, the new default (replaces Restart on play): every LFO follows the project position, so playback from any point and renders sound the same. While stopped, an LFO waits at its value at the edit cursor
+//  Values are computed for the end of each audio block, so there is no block of delay
+//  Timing variation is exact after seeks
+//  Changing the rate doesn't make the wave jump
+//  The window shows what really happens: Clips with a Fit button, "1 block late · Move LFO up" when a plugin sits above the LFO Maker, and a warning when an LFO is faster than REAPER's parameter updates
+//  Base is kept in the parameter's own units for JSFX and CLAP targets
+//  Link service v7: commands reach the right plugin after FX moves, background project tabs are handled, only one service runs at a time, and up to 512 links
+//  LFOs can modulate other LFOs' Rate, Depth or Offset (Modulate LFO in the Destinations panel; no link service needed)
+//  After updating, run the "LFO Maker - Link service" action twice (stop, then start)
 //provides:
 //  [script main] tRoshan_LFO Maker - Link service.lua
 
@@ -23,7 +30,7 @@ slider5:0<0,1,0.0001>-Out 5
 slider6:0<0,1,0.0001>-Out 6
 slider7:0<0,1,0.0001>-Out 7
 slider8:0<0,1,0.0001>-Out 8
-slider9:1<0,2,1{Free running,Restart on play,Retrigger on MIDI note}>-Trigger
+slider9:1<0,2,1{Free running,Timeline,Retrigger on MIDI note}>-Trigger
 slider10:0<0,1000000,1>-Edit count
 slider11:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L1 Mode
 slider12:10<0,100,0.1>-L1 Low
@@ -177,6 +184,55 @@ slider159:1<0,1,1{Off,On}>-L5 On
 slider160:1<0,1,1{Off,On}>-L6 On
 slider161:1<0,1,1{Off,On}>-L7 On
 slider162:1<0,1,1{Off,On}>-L8 On
+slider163:0<0,16777216,1>-Instance id
+slider164:0<-8,8,1>-L1 Rate from
+slider165:0<-8,8,1>-L1 Depth from
+slider166:0<-8,8,1>-L1 Offset from
+slider167:0<-8,8,1>-L2 Rate from
+slider168:0<-8,8,1>-L2 Depth from
+slider169:0<-8,8,1>-L2 Offset from
+slider170:0<-8,8,1>-L3 Rate from
+slider171:0<-8,8,1>-L3 Depth from
+slider172:0<-8,8,1>-L3 Offset from
+slider173:0<-8,8,1>-L4 Rate from
+slider174:0<-8,8,1>-L4 Depth from
+slider175:0<-8,8,1>-L4 Offset from
+slider176:0<-8,8,1>-L5 Rate from
+slider177:0<-8,8,1>-L5 Depth from
+slider178:0<-8,8,1>-L5 Offset from
+slider179:0<-8,8,1>-L6 Rate from
+slider180:0<-8,8,1>-L6 Depth from
+slider181:0<-8,8,1>-L6 Offset from
+slider182:0<-8,8,1>-L7 Rate from
+slider183:0<-8,8,1>-L7 Depth from
+slider184:0<-8,8,1>-L7 Offset from
+slider185:0<-8,8,1>-L8 Rate from
+slider186:0<-8,8,1>-L8 Depth from
+slider187:0<-8,8,1>-L8 Offset from
+slider188:0<-100,100,0.1>-L1 Rate amount
+slider189:0<-100,100,0.1>-L1 Depth amount
+slider190:0<-100,100,0.1>-L1 Offset amount
+slider191:0<-100,100,0.1>-L2 Rate amount
+slider192:0<-100,100,0.1>-L2 Depth amount
+slider193:0<-100,100,0.1>-L2 Offset amount
+slider194:0<-100,100,0.1>-L3 Rate amount
+slider195:0<-100,100,0.1>-L3 Depth amount
+slider196:0<-100,100,0.1>-L3 Offset amount
+slider197:0<-100,100,0.1>-L4 Rate amount
+slider198:0<-100,100,0.1>-L4 Depth amount
+slider199:0<-100,100,0.1>-L4 Offset amount
+slider200:0<-100,100,0.1>-L5 Rate amount
+slider201:0<-100,100,0.1>-L5 Depth amount
+slider202:0<-100,100,0.1>-L5 Offset amount
+slider203:0<-100,100,0.1>-L6 Rate amount
+slider204:0<-100,100,0.1>-L6 Depth amount
+slider205:0<-100,100,0.1>-L6 Offset amount
+slider206:0<-100,100,0.1>-L7 Rate amount
+slider207:0<-100,100,0.1>-L7 Depth amount
+slider208:0<-100,100,0.1>-L7 Offset amount
+slider209:0<-100,100,0.1>-L8 Rate amount
+slider210:0<-100,100,0.1>-L8 Depth amount
+slider211:0<-100,100,0.1>-L8 Offset amount
 
 @init
 ext_noinit = 1;
@@ -191,8 +247,11 @@ ENV = 32000; STASH = 34000; CLIP = 36000; CLIPE = 36100; CLIPS = 36200; CLIPQ = 
 SXP = 36500; SQS = 36600; SEQ = 37000; STASH4 = 37300; DIV = 37500; DIVM = 37530;
 ST = 40000; SLA = 40140; SNS = 40150; BSY = 40170; SN = 40200; PS = 40400; LS = 40420; BTK = 40500;
 PV = 41000; CB = 49000; PCK = 50000; EPV = 51000; PT0 = 55600; PWN = 55610; PNC = 55620; PNP = 55630;
-LK_GI = 12400; LK_MU = 12500; LK_BS = 12600; PIMG = 2; EIMG = 4;
-// LK_MU / LK_BS: a link is muted / its base value (service v5); its base value as text: string 900 + link
+LK_GI = 12400; LK_MU = 12500; LK_BS = 12600; LK_BF = 12700; LK_ID = 12800; PIMG = 2; EIMG = 4;
+// LK_MU / LK_BS: a link is muted / its base value 0..1 (service v5); its base value as text: string 900 + link;
+// LK_BF: the target is before the LFO Maker in the chain, so it follows one block late (service v6); LK_ID: the link's
+// id (its plugin's GUID + parameter, service v7). slider163 = this LFO Maker's instance id (kept with the project; the
+// service gives a copied one a new id): links are listed and commands addressed by it, not by track / FX position.
 RPV = 60000; RPK = 68000; RPN = 68300; RT = 68310; RY = 68320; RH = 68330; LS2 = 68340; K_S = 68400; ICO = 68500; KP_SL = 68460; KP_NG = 68464; KP_CW = 68468; KP_NK = 68472;
 // ICO: points of the icon being drawn
 // live history (hs_*): per lane L value / LFO time / cycle of sample n at HRV / HRT / HRC + L*RGN + n % RGN; generator
@@ -211,6 +270,15 @@ PF = 0.25; // the part of a live graph left of the playhead (the past)
 // images PIMG + s pages, EIMG envelope/steps editor, 10 + L rail waveforms
 SY = 139; SW = 147; SON = 155; // lane L: sync slider SY + L, slew SW + L, on / off SON + L (Off: output 0, so the
 // parameters it drives rest at their base values)
+// modulation between LFOs: lane L's rate (k = 0), depth (1) and offset (2) can follow another LFO: slider MSB + L*3 + k =
+// that LFO's number (0 none, negative: muted), MAB + L*3 + k the amount in % (rate: +100 % = up to 8 x faster)
+MSB = 164; MAB = 188;
+// MDO[l]: how many LFOs lane l modulates (MDT / MDK: the first, and what); MKO / MKP: what a lane's waveform depends on
+// (its own settings / with those of the LFOs that modulate it), MKT scratch; MR_T / MR_K: the selected LFO's modulation
+// rows; MMT / MMK: the Modulate menu's items; JV + l*4000, JST + l*16, JY, JU, JSM, JBS, JIN, JC: md_ser's scratch
+MDO = 69000; MDT = 69010; MDK = 69020; MKO = 69030; MKP = 69040; MKT = 69050; MR_T = 69100; MR_K = 69130;
+MMT = 69200; MMK = 69240;
+JV = 360000; JST = 392000; JY = 392200; JU = 392210; JSM = 392220; JBS = 392230; JIN = 392240; JC = 392300;
 // lane colours: muted, equal weight, so no lane shouts; VARC marks the per-cycle variation settings
 LC[0] = 0x72a4c4; LC[1] = 0xc4a072; LC[2] = 0x7fb095; LC[3] = 0xc08a9c;
 LC[4] = 0xb5ab7a; LC[5] = 0x6fa9a6; LC[6] = 0xbd8f7c; LC[7] = 0x9599c4;
@@ -232,7 +300,8 @@ i = 0; loop(NDIV - 1, DIVM[i] = sqrt(DIV[i] * DIV[i + 1]); i += 1; );
 //  Steps    P0 steps (1..32), P1 step length s, P2 glide %, P3 swing %, P4 level var %, P5 time var %, P6 skip %
 // lane-wide: slider SY + L = sync (lengths in beats, rates in cycles per beat, snapped to note values), SW + L = slew ms
 // generator state (16 per lane): 0 cycle, 1 time in cycle (seconds, or beats when synced), 2 v0, 3 v1,
-//  4 one-shot done, 5 cached cycle, 6 cached seed, 7..14 random numbers of this cycle
+//  4 one-shot done, 5 cached cycle, 6 cached seed, 7..14 random numbers of this cycle, 15 the cycle's shape length
+//  the time was measured against (a new length keeps the position in the shape: no jump when the rate changes)
 // memory: SEQ + L*32 step levels, STASH + L*64 + m*16 (modes 0..3) / STASH4 + L*16 (Steps) stashed P0..P11 (+15 valid),
 //  SLA audio slew state, SNS its page snapshot
 // gmem 90..97 + 18000..: test input for the sandbox harness only (90 = 1: mouse from 91..94 in logical px, menu choice 95)
@@ -290,25 +359,53 @@ function a_g_cache(st, sd) local(k) (
     st[5] = st[0]; st[6] = sd;
   );
 );
-function a_cyc_len(lb, st) local(m, v, L) (
+// cycle timing: a base length (and gap) plus a per-cycle variation that still adds up exactly: cycle c lasts
+// base + A * (h(c + 1) - h(c)), h = seeded hash - 0.5, so cycle c starts at c * T + A * (h(c) - h(0)). Cycles jitter
+// around a fixed grid instead of drifting, and any position maps straight to its cycle (a_g_align). A is limited so a
+// length never drops below its minimum. w = 0: the shape (length), w = 1: the gap after it.
+function a_cyc_b(lb, w) local(m, L) (
   m = slider(lb); L = (lb - 11) / 16;
-  m < 0.5 ? ( v = max(0.05, a_tl(L, slider(lb + 5)) * (1 + (2 * st[7] - 1) * slider(lb + 10) / 100)); ) : (
-    m < 1.5 ? ( v = max(0.004, (1 + (2 * st[7] - 1) * slider(lb + 6) / 100 * 0.9) / max(a_tr(L, slider(lb + 4)), 0.01)); ) : (
-      m < 2.5 ? ( v = max(0.02, a_tl(L, slider(lb + 4)) * (1 + (2 * st[7] - 1) * slider(lb + 8) / 100)); ) : (
-        m < 3.5 ? ( v = max(0.004, (1 + (2 * st[7] - 1) * slider(lb + 9) / 200) / max(a_tr(L, slider(lb + 5)), 0.001)); ) : (
-          v = max(0.004, a_s_n(lb) * a_tl(L, slider(lb + 5)) * (1 + (2 * st[7] - 1) * slider(lb + 9) / 200));
+  w == 0 ? (
+    m < 0.5 ? max(0.05, a_tl(L, slider(lb + 5))) : (
+      m < 1.5 ? 1 / max(a_tr(L, slider(lb + 4)), 0.01) : (
+        m < 2.5 ? max(0.02, a_tl(L, slider(lb + 4))) : (
+          m < 3.5 ? max(0.004, 1 / max(a_tr(L, slider(lb + 5)), 0.001)) : max(0.004, a_s_n(lb) * a_tl(L, slider(lb + 5)));
         );
       );
     );
+  ) : (
+    m < 0.5 ? max(0, a_tl(L, slider(lb + 6))) : ( (m >= 1.5 && m < 2.5) ? max(0, a_tl(L, slider(lb + 5))) : 0; );
   );
-  v;
 );
-function a_cyc_gap(lb, st) local(m, v, L) (
-  m = slider(lb); v = 0; L = (lb - 11) / 16;
-  m < 0.5 ? ( v = max(0, a_tl(L, slider(lb + 6)) * (1 + (2 * st[8] - 1) * slider(lb + 12) / 100)); ) : (
-    (m >= 1.5 && m < 2.5) ? ( v = max(0, a_tl(L, slider(lb + 5)) * (1 + (2 * st[8] - 1) * slider(lb + 8) / 100)); );
+function a_cyc_a(lb, w) local(m, b, v, mn) (
+  m = slider(lb); b = a_cyc_b(lb, w);
+  w == 0 ? (
+    m < 0.5 ? ( v = b * slider(lb + 10) / 100; mn = 0.05; ) : (
+      m < 1.5 ? ( v = b * slider(lb + 6) / 100 * 0.9; mn = 0.004; ) : (
+        m < 2.5 ? ( v = b * slider(lb + 8) / 100; mn = 0.02; ) : (
+          m < 3.5 ? ( v = b * slider(lb + 9) / 200; mn = 0.004; ) : ( v = b * slider(lb + 9) / 200; mn = 0.004; );
+        );
+      );
+    );
+  ) : (
+    m < 0.5 ? ( v = b * slider(lb + 12) / 100; ) : ( (m >= 1.5 && m < 2.5) ? ( v = b * slider(lb + 8) / 100; ) : ( v = 0; ); );
+    mn = 0;
   );
-  v;
+  min(max(v, 0), max(b - mn, 0));
+);
+function a_cyc_len(lb, st) local(sd) (
+  sd = slider(lb + 3);
+  a_cyc_b(lb, 0) + a_cyc_a(lb, 0) * (a_rnd(sd, st[0] + 1, 1) - a_rnd(sd, st[0], 1));
+);
+function a_cyc_gap(lb, st) local(sd) (
+  sd = slider(lb + 3);
+  a_cyc_b(lb, 1) + a_cyc_a(lb, 1) * (a_rnd(sd, st[0] + 1, 2) - a_rnd(sd, st[0], 2));
+);
+// where cycle c starts (seconds, or beats when synced), measured from the lane's zero
+function a_cyc_start(lb, c) local(sd) (
+  sd = slider(lb + 3);
+  c * (a_cyc_b(lb, 0) + a_cyc_b(lb, 1)) + a_cyc_a(lb, 0) * (a_rnd(sd, c, 1) - a_rnd(sd, 0, 1))
+    + a_cyc_a(lb, 1) * (a_rnd(sd, c, 2) - a_rnd(sd, 0, 2));
 );
 function a_w_val(lb, st, t, ln) local(pk, ps, cv, sh, dbl, u, pk2, dip, v) (
   pk = 1 - st[9] * slider(lb + 9) / 100;
@@ -335,12 +432,17 @@ function a_w_val(lb, st, t, ln) local(pk, ps, cv, sh, dbl, u, pk2, dip, v) (
   );
   v;
 );
-function a_r_next(lb, st) local(x) (
-  x = st[3] + (2 * st[8] - 1) * slider(lb + 7) / 100;
-  x < 0 ? ( x = -x; );
-  x > 1 ? ( x = 2 - x; );
-  st[2] = st[3]; st[3] = min(max(x, 0), 1);
+// Random: the target value of cycle n depends only on n (any position can be computed exactly). Jump mixes a slow
+// drift (through a new random point every K cycles) with a fresh random value per cycle: 0 % drifts, 100 % jumps.
+function a_rv(lb, sd, n) local(J, K, m, f, a0, a1) (
+  J = min(max(slider(lb + 7) / 100, 0), 1);
+  K = max(1, floor(1 / max(J, 0.02) + 0.5));
+  m = floor(n / K); f = (n - m * K) / K;
+  a0 = a_rnd(sd, m, 10); a1 = a_rnd(sd, m + 1, 10);
+  (1 - J) * (a0 + (a1 - a0) * (0.5 - 0.5 * cos($pi * f))) + J * a_rnd(sd, n, 9);
 );
+function a_r_init(lb, st) local(sd) ( sd = slider(lb + 3); st[2] = a_rv(lb, sd, st[0] - 1); st[3] = a_rv(lb, sd, st[0]); );
+function a_r_next(lb, st) ( st[2] = st[3]; st[3] = a_rv(lb, slider(lb + 3), st[0]); );
 function a_r_val(lb, st, t, ln) local(s, f, k) (
   s = slider(lb + 5) / 100;
   f = t / ln;
@@ -379,26 +481,35 @@ function a_wv_val(lb, st, t, ln) local(ph, w, q, wf, v, b) (
 );
 function a_g_reset(L, st) local(lb, sd) (
   lb = 11 + L * 16; sd = slider(lb + 3);
-  st[0] = 0; st[1] = 0; st[4] = 0; st[5] = -1;
+  st[0] = 0; st[1] = 0; st[4] = 0; st[5] = -1; st[15] = 0;
   a_g_cache(st, sd);
-  st[3] = a_rnd(sd, -1, 9);
-  a_r_next(lb, st);
+  a_r_init(lb, st);
 );
-function a_g_step(L, st, dt) local(lb, m, sd, tc, k) (
+// the shape's length changed (rate, length, steps, seed): keep the position in the shape, so the value doesn't jump;
+// in the gap after the shape the time since the shape ended is kept
+function a_g_resc(lb, st) local(A) (
+  A = a_cyc_len(lb, st);
+  (st[15] > 0 && A != st[15]) ? ( st[1] < st[15] ? ( st[1] *= A / st[15]; ) : ( st[1] += A - st[15]; ); );
+  st[15] = A;
+);
+function a_g_step(L, st, dt) local(lb, m, sd, tc, k, os) (
   lb = 11 + L * 16; m = slider(lb); sd = slider(lb + 3);
-  (st[4] && !(m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5)) ? ( st[4] = 0; );
+  os = (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5);
+  (st[4] && !os) ? ( st[4] = 0; );
   a_g_cache(st, sd);
+  a_g_resc(lb, st);
   st[1] += dt;
   k = 0;
   while (
     (!st[4] && k < 32 && st[1] >= (tc = a_cyc_len(lb, st) + a_cyc_gap(lb, st))) ? (
-      (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5) ? (
+      os ? (
         st[4] = 1;
       ) : (
         st[1] -= tc;
         st[0] += 1;
         a_g_cache(st, sd);
         a_r_next(lb, st);
+        st[15] = a_cyc_len(lb, st);
       );
       k += 1;
       1;
@@ -408,7 +519,8 @@ function a_g_step(L, st, dt) local(lb, m, sd, tc, k) (
 function a_g_val(L, st) local(lb, m, ln, t, u, a, b) (
   lb = 11 + L * 16; m = slider(lb);
   a_g_cache(st, slider(lb + 3));
-  ln = a_cyc_len(lb, st); t = st[1];
+  a_g_resc(lb, st);
+  ln = st[15]; t = st[1];
   m < 0.5 ? ( u = a_w_val(lb, st, t, ln); ) : (
     m < 1.5 ? ( u = a_r_val(lb, st, min(t, ln), ln); ) : (
       m < 2.5 ? ( u = a_e_eval(L, (st[4] ? 1 : t / ln), slider(lb + 7) / 200, slider(lb + 3), st[0]); ) : (
@@ -419,34 +531,46 @@ function a_g_val(L, st) local(lb, m, ln, t, u, a, b) (
   a = slider(lb + 1) / 100; b = slider(lb + 2) / 100;
   min(max(a + (b - a) * u, 0), 1);
 );
-// synced lane locked to the project grid: the state it would have reached running from beat 0 to beat pos.
-// A constant cycle (no length/timing variation) or Random mode jumps straight there; a varying cycle is replayed
-// when it is at most 256 cycles in, otherwise it jumps using the cycle without variation (close, and quick in the
-// audio thread). A one-shot envelope just starts over, wherever playback starts.
+// a lane following the timeline: its state at position pos (seconds, or beats when synced), exactly, for any pos:
+// the cycle is found from the cycle starts (a_cyc_start; they stay within one cycle of the grid c * T), everything else
+// is a function of the cycle number. A one-shot envelope starts over wherever playback starts.
 function a_g_var(lb) local(m) (
   m = slider(lb);
   m < 0.5 ? ( slider(lb + 10) != 0 || slider(lb + 12) != 0; ) : (
     m < 1.5 ? ( slider(lb + 6) != 0; ) : ( m < 2.5 ? ( slider(lb + 8) != 0; ) : ( slider(lb + 9) != 0; ); );
   );
 );
-function a_g_align(L, st, pos) local(lb, m, sd, d, k, tc) (
+function a_g_align(L, st, pos) local(lb, m, sd, T, n, k) (
   a_g_reset(L, st);
   lb = 11 + L * 16; m = slider(lb); sd = slider(lb + 3);
   (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5) ? ( pos = 0; );
-  st[7] = 0.5; st[8] = 0.5;
-  tc = max(a_cyc_len(lb, st) + a_cyc_gap(lb, st), 0.0001);
-  st[5] = -1;
-  (pos > 0 && (!a_g_var(lb) || (m >= 0.5 && m < 1.5) || pos > 256 * tc)) ? (
-    st[0] = floor(pos / tc); st[1] = pos - st[0] * tc;
+  pos > 0 ? (
+    T = max(a_cyc_b(lb, 0) + a_cyc_b(lb, 1), 0.000001);
+    n = floor(pos / T) + 1; k = 0;
+    while ( (n > 0 && k < 8 && a_cyc_start(lb, n) > pos) ? ( n -= 1; k += 1; 1; ) : 0; );
+    st[0] = n; st[1] = max(pos - a_cyc_start(lb, n), 0);
     a_g_cache(st, sd);
-    (m >= 0.5 && m < 1.5) ? ( st[3] = a_rnd(sd, st[0] - 1, 9); a_r_next(lb, st); );
-  ) : (
-    a_g_cache(st, sd);
-    k = 0;
-    while ( (pos > 0.000001 && k < 4000) ? (
-      d = min(pos, 16 * tc);
-      a_g_step(L, st, d); pos -= d; k += 1; 1; ) : 0; );
+    a_r_init(lb, st);
   );
+  st[15] = a_cyc_len(lb, st);
+);
+// modulation by another LFO (sliders MSB / MAB + L*3 + k; k: 0 rate, 1 depth, 2 offset): the LFO it follows, or -1
+// (none, muted, itself, switched off, or no amount)
+function a_md(L, k) local(s) (
+  s = floor(slider(MSB + L * 3 + k) + 0.5) - 1;
+  (s >= 0 && s < NL && s != L && slider(SON + s) >= 0.5 && slider(MAB + L * 3 + k) != 0) ? s : -1;
+);
+// rate: how many times faster lane L runs with its modulator at v (0..1): up to 8 x at +100 %, 1/8 at -100 %
+function a_mw(L, v) ( pow(2, 3 * slider(MAB + L * 3) / 100 * v); );
+// depth and offset on lane L's value x, its modulators at vd / vo (-1: none). Depth scales the movement from Low: all of
+// it with the modulator at the top, (1 - amount) at the bottom (negative: the other way round); offset adds amount * vo
+function a_mv(L, x, vd, vo) local(lo, a) (
+  vd >= 0 ? (
+    lo = slider(12 + L * 16) / 100; a = slider(MAB + L * 3 + 1) / 100;
+    x = lo + (x - lo) * (a >= 0 ? 1 - a * (1 - vd) : 1 + a * vd);
+  );
+  vo >= 0 ? ( x = min(max(x + slider(MAB + L * 3 + 2) / 100 * vo, 0), 1); );
+  x;
 );
 
 function u_rnd(sd, c, k) local(x) (
@@ -500,25 +624,53 @@ function u_g_cache(st, sd) local(k) (
     st[5] = st[0]; st[6] = sd;
   );
 );
-function u_cyc_len(lb, st) local(m, v, L) (
+// cycle timing: a base length (and gap) plus a per-cycle variation that still adds up exactly: cycle c lasts
+// base + A * (h(c + 1) - h(c)), h = seeded hash - 0.5, so cycle c starts at c * T + A * (h(c) - h(0)). Cycles jitter
+// around a fixed grid instead of drifting, and any position maps straight to its cycle (a_g_align). A is limited so a
+// length never drops below its minimum. w = 0: the shape (length), w = 1: the gap after it.
+function u_cyc_b(lb, w) local(m, L) (
   m = slider(lb); L = (lb - 11) / 16;
-  m < 0.5 ? ( v = max(0.05, u_tl(L, slider(lb + 5)) * (1 + (2 * st[7] - 1) * slider(lb + 10) / 100)); ) : (
-    m < 1.5 ? ( v = max(0.004, (1 + (2 * st[7] - 1) * slider(lb + 6) / 100 * 0.9) / max(u_tr(L, slider(lb + 4)), 0.01)); ) : (
-      m < 2.5 ? ( v = max(0.02, u_tl(L, slider(lb + 4)) * (1 + (2 * st[7] - 1) * slider(lb + 8) / 100)); ) : (
-        m < 3.5 ? ( v = max(0.004, (1 + (2 * st[7] - 1) * slider(lb + 9) / 200) / max(u_tr(L, slider(lb + 5)), 0.001)); ) : (
-          v = max(0.004, u_s_n(lb) * u_tl(L, slider(lb + 5)) * (1 + (2 * st[7] - 1) * slider(lb + 9) / 200));
+  w == 0 ? (
+    m < 0.5 ? max(0.05, u_tl(L, slider(lb + 5))) : (
+      m < 1.5 ? 1 / max(u_tr(L, slider(lb + 4)), 0.01) : (
+        m < 2.5 ? max(0.02, u_tl(L, slider(lb + 4))) : (
+          m < 3.5 ? max(0.004, 1 / max(u_tr(L, slider(lb + 5)), 0.001)) : max(0.004, u_s_n(lb) * u_tl(L, slider(lb + 5)));
         );
       );
     );
+  ) : (
+    m < 0.5 ? max(0, u_tl(L, slider(lb + 6))) : ( (m >= 1.5 && m < 2.5) ? max(0, u_tl(L, slider(lb + 5))) : 0; );
   );
-  v;
 );
-function u_cyc_gap(lb, st) local(m, v, L) (
-  m = slider(lb); v = 0; L = (lb - 11) / 16;
-  m < 0.5 ? ( v = max(0, u_tl(L, slider(lb + 6)) * (1 + (2 * st[8] - 1) * slider(lb + 12) / 100)); ) : (
-    (m >= 1.5 && m < 2.5) ? ( v = max(0, u_tl(L, slider(lb + 5)) * (1 + (2 * st[8] - 1) * slider(lb + 8) / 100)); );
+function u_cyc_a(lb, w) local(m, b, v, mn) (
+  m = slider(lb); b = u_cyc_b(lb, w);
+  w == 0 ? (
+    m < 0.5 ? ( v = b * slider(lb + 10) / 100; mn = 0.05; ) : (
+      m < 1.5 ? ( v = b * slider(lb + 6) / 100 * 0.9; mn = 0.004; ) : (
+        m < 2.5 ? ( v = b * slider(lb + 8) / 100; mn = 0.02; ) : (
+          m < 3.5 ? ( v = b * slider(lb + 9) / 200; mn = 0.004; ) : ( v = b * slider(lb + 9) / 200; mn = 0.004; );
+        );
+      );
+    );
+  ) : (
+    m < 0.5 ? ( v = b * slider(lb + 12) / 100; ) : ( (m >= 1.5 && m < 2.5) ? ( v = b * slider(lb + 8) / 100; ) : ( v = 0; ); );
+    mn = 0;
   );
-  v;
+  min(max(v, 0), max(b - mn, 0));
+);
+function u_cyc_len(lb, st) local(sd) (
+  sd = slider(lb + 3);
+  u_cyc_b(lb, 0) + u_cyc_a(lb, 0) * (u_rnd(sd, st[0] + 1, 1) - u_rnd(sd, st[0], 1));
+);
+function u_cyc_gap(lb, st) local(sd) (
+  sd = slider(lb + 3);
+  u_cyc_b(lb, 1) + u_cyc_a(lb, 1) * (u_rnd(sd, st[0] + 1, 2) - u_rnd(sd, st[0], 2));
+);
+// where cycle c starts (seconds, or beats when synced), measured from the lane's zero
+function u_cyc_start(lb, c) local(sd) (
+  sd = slider(lb + 3);
+  c * (u_cyc_b(lb, 0) + u_cyc_b(lb, 1)) + u_cyc_a(lb, 0) * (u_rnd(sd, c, 1) - u_rnd(sd, 0, 1))
+    + u_cyc_a(lb, 1) * (u_rnd(sd, c, 2) - u_rnd(sd, 0, 2));
 );
 function u_w_val(lb, st, t, ln) local(pk, ps, cv, sh, dbl, u, pk2, dip, v) (
   pk = 1 - st[9] * slider(lb + 9) / 100;
@@ -545,12 +697,17 @@ function u_w_val(lb, st, t, ln) local(pk, ps, cv, sh, dbl, u, pk2, dip, v) (
   );
   v;
 );
-function u_r_next(lb, st) local(x) (
-  x = st[3] + (2 * st[8] - 1) * slider(lb + 7) / 100;
-  x < 0 ? ( x = -x; );
-  x > 1 ? ( x = 2 - x; );
-  st[2] = st[3]; st[3] = min(max(x, 0), 1);
+// Random: the target value of cycle n depends only on n (any position can be computed exactly). Jump mixes a slow
+// drift (through a new random point every K cycles) with a fresh random value per cycle: 0 % drifts, 100 % jumps.
+function u_rv(lb, sd, n) local(J, K, m, f, a0, a1) (
+  J = min(max(slider(lb + 7) / 100, 0), 1);
+  K = max(1, floor(1 / max(J, 0.02) + 0.5));
+  m = floor(n / K); f = (n - m * K) / K;
+  a0 = u_rnd(sd, m, 10); a1 = u_rnd(sd, m + 1, 10);
+  (1 - J) * (a0 + (a1 - a0) * (0.5 - 0.5 * cos($pi * f))) + J * u_rnd(sd, n, 9);
 );
+function u_r_init(lb, st) local(sd) ( sd = slider(lb + 3); st[2] = u_rv(lb, sd, st[0] - 1); st[3] = u_rv(lb, sd, st[0]); );
+function u_r_next(lb, st) ( st[2] = st[3]; st[3] = u_rv(lb, slider(lb + 3), st[0]); );
 function u_r_val(lb, st, t, ln) local(s, f, k) (
   s = slider(lb + 5) / 100;
   f = t / ln;
@@ -589,26 +746,35 @@ function u_wv_val(lb, st, t, ln) local(ph, w, q, wf, v, b) (
 );
 function u_g_reset(L, st) local(lb, sd) (
   lb = 11 + L * 16; sd = slider(lb + 3);
-  st[0] = 0; st[1] = 0; st[4] = 0; st[5] = -1;
+  st[0] = 0; st[1] = 0; st[4] = 0; st[5] = -1; st[15] = 0;
   u_g_cache(st, sd);
-  st[3] = u_rnd(sd, -1, 9);
-  u_r_next(lb, st);
+  u_r_init(lb, st);
 );
-function u_g_step(L, st, dt) local(lb, m, sd, tc, k) (
+// the shape's length changed (rate, length, steps, seed): keep the position in the shape, so the value doesn't jump;
+// in the gap after the shape the time since the shape ended is kept
+function u_g_resc(lb, st) local(A) (
+  A = u_cyc_len(lb, st);
+  (st[15] > 0 && A != st[15]) ? ( st[1] < st[15] ? ( st[1] *= A / st[15]; ) : ( st[1] += A - st[15]; ); );
+  st[15] = A;
+);
+function u_g_step(L, st, dt) local(lb, m, sd, tc, k, os) (
   lb = 11 + L * 16; m = slider(lb); sd = slider(lb + 3);
-  (st[4] && !(m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5)) ? ( st[4] = 0; );
+  os = (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5);
+  (st[4] && !os) ? ( st[4] = 0; );
   u_g_cache(st, sd);
+  u_g_resc(lb, st);
   st[1] += dt;
   k = 0;
   while (
     (!st[4] && k < 32 && st[1] >= (tc = u_cyc_len(lb, st) + u_cyc_gap(lb, st))) ? (
-      (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5) ? (
+      os ? (
         st[4] = 1;
       ) : (
         st[1] -= tc;
         st[0] += 1;
         u_g_cache(st, sd);
         u_r_next(lb, st);
+        st[15] = u_cyc_len(lb, st);
       );
       k += 1;
       1;
@@ -618,7 +784,8 @@ function u_g_step(L, st, dt) local(lb, m, sd, tc, k) (
 function u_g_val(L, st) local(lb, m, ln, t, u, a, b) (
   lb = 11 + L * 16; m = slider(lb);
   u_g_cache(st, slider(lb + 3));
-  ln = u_cyc_len(lb, st); t = st[1];
+  u_g_resc(lb, st);
+  ln = st[15]; t = st[1];
   m < 0.5 ? ( u = u_w_val(lb, st, t, ln); ) : (
     m < 1.5 ? ( u = u_r_val(lb, st, min(t, ln), ln); ) : (
       m < 2.5 ? ( u = u_e_eval(L, (st[4] ? 1 : t / ln), slider(lb + 7) / 200, slider(lb + 3), st[0]); ) : (
@@ -629,34 +796,46 @@ function u_g_val(L, st) local(lb, m, ln, t, u, a, b) (
   a = slider(lb + 1) / 100; b = slider(lb + 2) / 100;
   min(max(a + (b - a) * u, 0), 1);
 );
-// synced lane locked to the project grid: the state it would have reached running from beat 0 to beat pos.
-// A constant cycle (no length/timing variation) or Random mode jumps straight there; a varying cycle is replayed
-// when it is at most 256 cycles in, otherwise it jumps using the cycle without variation (close, and quick in the
-// audio thread). A one-shot envelope just starts over, wherever playback starts.
+// a lane following the timeline: its state at position pos (seconds, or beats when synced), exactly, for any pos:
+// the cycle is found from the cycle starts (a_cyc_start; they stay within one cycle of the grid c * T), everything else
+// is a function of the cycle number. A one-shot envelope starts over wherever playback starts.
 function u_g_var(lb) local(m) (
   m = slider(lb);
   m < 0.5 ? ( slider(lb + 10) != 0 || slider(lb + 12) != 0; ) : (
     m < 1.5 ? ( slider(lb + 6) != 0; ) : ( m < 2.5 ? ( slider(lb + 8) != 0; ) : ( slider(lb + 9) != 0; ); );
   );
 );
-function u_g_align(L, st, pos) local(lb, m, sd, d, k, tc) (
+function u_g_align(L, st, pos) local(lb, m, sd, T, n, k) (
   u_g_reset(L, st);
   lb = 11 + L * 16; m = slider(lb); sd = slider(lb + 3);
   (m >= 1.5 && m < 2.5 && slider(lb + 6) >= 0.5) ? ( pos = 0; );
-  st[7] = 0.5; st[8] = 0.5;
-  tc = max(u_cyc_len(lb, st) + u_cyc_gap(lb, st), 0.0001);
-  st[5] = -1;
-  (pos > 0 && (!u_g_var(lb) || (m >= 0.5 && m < 1.5) || pos > 256 * tc)) ? (
-    st[0] = floor(pos / tc); st[1] = pos - st[0] * tc;
+  pos > 0 ? (
+    T = max(u_cyc_b(lb, 0) + u_cyc_b(lb, 1), 0.000001);
+    n = floor(pos / T) + 1; k = 0;
+    while ( (n > 0 && k < 8 && u_cyc_start(lb, n) > pos) ? ( n -= 1; k += 1; 1; ) : 0; );
+    st[0] = n; st[1] = max(pos - u_cyc_start(lb, n), 0);
     u_g_cache(st, sd);
-    (m >= 0.5 && m < 1.5) ? ( st[3] = u_rnd(sd, st[0] - 1, 9); u_r_next(lb, st); );
-  ) : (
-    u_g_cache(st, sd);
-    k = 0;
-    while ( (pos > 0.000001 && k < 4000) ? (
-      d = min(pos, 16 * tc);
-      u_g_step(L, st, d); pos -= d; k += 1; 1; ) : 0; );
+    u_r_init(lb, st);
   );
+  st[15] = u_cyc_len(lb, st);
+);
+// modulation by another LFO (sliders MSB / MAB + L*3 + k; k: 0 rate, 1 depth, 2 offset): the LFO it follows, or -1
+// (none, muted, itself, switched off, or no amount)
+function u_md(L, k) local(s) (
+  s = floor(slider(MSB + L * 3 + k) + 0.5) - 1;
+  (s >= 0 && s < NL && s != L && slider(SON + s) >= 0.5 && slider(MAB + L * 3 + k) != 0) ? s : -1;
+);
+// rate: how many times faster lane L runs with its modulator at v (0..1): up to 8 x at +100 %, 1/8 at -100 %
+function u_mw(L, v) ( pow(2, 3 * slider(MAB + L * 3) / 100 * v); );
+// depth and offset on lane L's value x, its modulators at vd / vo (-1: none). Depth scales the movement from Low: all of
+// it with the modulator at the top, (1 - amount) at the bottom (negative: the other way round); offset adds amount * vo
+function u_mv(L, x, vd, vo) local(lo, a) (
+  vd >= 0 ? (
+    lo = slider(12 + L * 16) / 100; a = slider(MAB + L * 3 + 1) / 100;
+    x = lo + (x - lo) * (a >= 0 ? 1 - a * (1 - vd) : 1 + a * vd);
+  );
+  vo >= 0 ? ( x = min(max(x + slider(MAB + L * 3 + 2) / 100 * vo, 0), 1); );
+  x;
 );
 
 // ---------- lane settings, envelopes, clipboard (window thread)
@@ -768,6 +947,7 @@ function lane_to_clip(L) local(i, b) (
   CLIP[16] = slider(SY + L); CLIP[17] = slider(SW + L);
   memcpy(CLIPE, ENV + L * 64, 64); memcpy(CLIPS, STASH + L * 64, 64);
   memcpy(CLIPS4, STASH4 + L * 16, 16); memcpy(CLIPQ, SEQ + L * 32, 32);
+  i = 0; loop(3, CLIP[18 + i] = slider(MSB + L * 3 + i); CLIP[21 + i] = slider(MAB + L * 3 + i); i += 1; );
 );
 function clip_to_lane(L) local(i, b) (
   b = 11 + L * 16; i = 0; loop(16, slider(b + i) = CLIP[i]; sliderchange(slider(b + i)); i += 1; );
@@ -775,6 +955,13 @@ function clip_to_lane(L) local(i, b) (
   slider(SW + L) = CLIP[17]; sliderchange(slider(SW + L));
   memcpy(ENV + L * 64, CLIPE, 64); memcpy(STASH + L * 64, CLIPS, 64);
   memcpy(STASH4 + L * 16, CLIPS4, 16); memcpy(SEQ + L * 32, CLIPQ, 32);
+  // what modulates it comes along (not itself)
+  i = 0;
+  loop(3,
+    slider(MSB + L * 3 + i) = (abs(floor(CLIP[18 + i] + 0.5)) == L + 1 ? 0 : CLIP[18 + i]); sliderchange(slider(MSB + L * 3 + i));
+    slider(MAB + L * 3 + i) = CLIP[21 + i]; sliderchange(slider(MAB + L * 3 + i));
+    i += 1;
+  );
 );
 function lane_reset(L) local(b, i) (
   b = 11 + L * 16;
@@ -784,6 +971,16 @@ function lane_reset(L) local(b, i) (
   slider(SY + L) = 0; sliderchange(slider(SY + L)); slider(SW + L) = 0; sliderchange(slider(SW + L));
   env_set(L, 0); memset(STASH + L * 64, 0, 64); memset(STASH4 + L * 16, 0, 16); seq_set(L, 0, 32);
   slider(SON + L) = 1; sliderchange(slider(SON + L));
+  i = 0; loop(3, slider(MSB + L * 3 + i) = 0; sliderchange(slider(MSB + L * 3 + i)); slider(MAB + L * 3 + i) = 0; sliderchange(slider(MAB + L * 3 + i)); i += 1; );
+);
+// lane ld goes: nothing follows it any more (EEL names ignore case: L would be l)
+function md_drop(ld) local(l, k) (
+  l = 0;
+  loop(NL,
+    k = 0;
+    loop(3, abs(floor(slider(MSB + l * 3 + k) + 0.5)) == ld + 1 ? ( slider(MSB + l * 3 + k) = 0; sliderchange(slider(MSB + l * 3 + k)); ); k += 1; );
+    l += 1;
+  );
 );
 
 // ---------- knobs (rebuilt for the selected lane's mode)
@@ -962,10 +1159,20 @@ function fitstr(dst, src, maxw) local(tw, th, n) (
     1; ) : 0; );
   dst;
 );
-function lk_send(typ, fx, pr, amt, ln) (
-  gmem[21] = typ; gmem[22] = myt; gmem[23] = mypos; gmem[24] = fx; gmem[25] = pr; gmem[26] = amt;
-  gmem[28] = ln + 1;
+// commands to the link service go through one slot: send when the last command was acknowledged (gmem 27 = 20) or
+// after 0.5 s; meanwhile the newest one waits (a drag sends its latest depth). With the instance id (16) and the
+// link id (29) the service finds the LFO and the parameter even when FX moved or another project tab is active.
+function lk_xmit() (
+  gmem[21] = lk_qtyp; gmem[22] = myt; gmem[23] = mypos; gmem[24] = lk_qfx; gmem[25] = lk_qpr; gmem[26] = lk_qamt;
+  gmem[28] = lk_qln + 1; gmem[16] = myiid; gmem[29] = lk_qlid;
   gmem[20] = gmem[20] + 1;
+  lk_qt = time_precise(); lk_qp = 0;
+);
+function lk_send(typ, fx, pr, amt, ln) local(i) (
+  lk_qtyp = typ; lk_qfx = fx; lk_qpr = pr; lk_qamt = amt; lk_qln = ln; lk_qlid = 0;
+  (typ != 1 && typ < 10) ? ( i = 0; loop(lk_n, (LK_FX[i] == fx && LK_PR[i] == pr) ? ( lk_qlid = LK_ID[i]; ); i += 1; ); );
+  lk_qp = 1;
+  (gmem[27] == gmem[20] || time_precise() - lk_qt > 0.5) ? ( lk_xmit(); );
 );
 function lk_fmt(a) (
   a >= 0 ? sprintf(#lka, "+%d%%", floor(a * 100 + 0.5)) : sprintf(#lka, "-%d%%", floor(-a * 100 + 0.5));
@@ -1018,7 +1225,8 @@ function ic_cap(x1, y1, x2, y2, r, w) local(dx, dy, l, nx, ny, th, xa, ya, xb, y
 );
 // 0 one lane, 1 all lanes, 2 free run, 3 restart on play, 4 MIDI, 5..9 modes (whoosh, random, envelope, wave, steps),
 // 10 tempo sync, 11 link, 12 dice, 13..15 single / double / mixed peaks, 16 loop, 17 one-shot,
-// 18..22 sine / triangle / saw up / saw down / square, 23 check, 24 peaks that vary, 25 plus, 26 power (on / off)
+// 18..22 sine / triangle / saw up / saw down / square, 23 check, 24 peaks that vary, 25 plus, 26 power (on / off),
+// 27 modulate (a wave and an arrow)
 function icon(id, cx, cy, s) local(w, k, t, d, u, x, h, r, te, ex, ey, tx, ty, nx, ny) (
   ic_x = cx; ic_y = cy; ic_s = s; w = 1.6 * max(s, 0.8);
   id == 0 ? ( ic_wave(-7.5, 7.5, 0, 4.5, 1); ic_str(w); );
@@ -1083,6 +1291,10 @@ function icon(id, cx, cy, s) local(w, k, t, d, u, x, h, r, te, ex, ey, tx, ty, n
     r = (5.6 * s - w / 2) * sc + 0.25;
     loop(ceil(w * sc / 0.5), gfx_arc(cx * sc, cy * sc, r, 0.62, 2 * $pi - 0.62, 1); r += 0.5; );
     ic_go(0, -7.2); ic_p(0, -1.2); ic_str(w);
+  );
+  id == 27 ? (
+    ic_wave(-8, 0.5, 0, 3.6, 1); ic_str(w);
+    ic_go(2, 0); ic_p(7.8, 0); ic_str(w); ic_go(4.8, -3); ic_p(7.8, 0); ic_p(4.8, 3); ic_str(w);
   );
 );
 // the name of what the pointer rests on, shown after a moment (drawn last)
@@ -1189,8 +1401,18 @@ function bubble(x, y, s) local(tw, th, bw, bxx, byy) (
 );
 // the linked plugin's value when the lane outputs v (nearest 2.5 %; formatted by the link service, link j)
 function tgt_str(dst, j, v) local(b) (
-  b = 100000 + LK_GI[j] * 700 + floor(min(max(v, 0), 1) * 40 + 0.5) * 17;
+  b = (gmem[1] >= 7 ? 400000 : 100000) + LK_GI[j] * 700 + floor(min(max(v, 0), 1) * 40 + 0.5) * 17;
   gm_str(dst, b + 1, gmem[b]);
+);
+// the target's values up the graph's right edge (at 0, 25 .. 100 % of the LFO); where the parameter is cut off at the
+// end of its range the same value would repeat: it is shown once
+function tgt_axis() local(k) (
+  strcpy(#tlp, ""); k = 0;
+  loop(5,
+    tgt_str(#tl_, tgt_j, k / 4);
+    strcmp(#tl_, #tlp) != 0 ? ( dtext(gx1 - 6, gy1 - k / 4 * gh_ - (k == 4 ? -3 : 15), #tl_, 2); strcpy(#tlp, #tl_); );
+    k += 1;
+  );
 );
 // "64 %" or "64 %  ·  1.2 kHz" when the lane is linked
 function vtxt(dst, v) (
@@ -1217,16 +1439,68 @@ function playhead(x, yv) local(k, y1, y2, d) (
 // 10..14 mode buttons, 15 SYNC, 16..18 FREE / ON PLAY / MIDI, 19 / 20 one lane / all lanes, 21 / 22 graph top-left /
 // bottom-right, 30 + k knob k, 60 + L a lane row's link button, 70 the targets row's link button
 function tpos(id, x, y) ( gmem[90] == 1 ? ( gmem[19000 + id * 2] = x; gmem[19001 + id * 2] = y; ); );
+// ---------- modulation between LFOs (window)
+function md_has(L) ( u_md(L, 0) >= 0 || u_md(L, 1) >= 0 || u_md(L, 2) >= 0; );
+// modulator s's value for lane l at sample k of md_ser (as the audio thread: this sample's for a lower-numbered LFO,
+// the last one's for a higher one)
+function md_jv(l, s, k) ( s < 0 ? -1 : (s < l ? JV[s * 4000 + k] : (k > 0 ? JV[s * 4000 + k - 1] : JU[s])); );
+// a modulated lane's preview from where playback will start: lane tl and every LFO it depends on (through any number of
+// steps) computed together, sample by sample in LFO order, as the audio thread does; n + 1 values pdt seconds apart into
+// dst, lane tl's cycle numbers into JC
+function md_ser(tl, n, pdt, dst) local(l, k, ch, s, st, v, vd, vo) (
+  memset(JIN, 0, NL); JIN[tl] = 1; ch = 1;
+  loop(NL,
+    ch ? (
+      ch = 0; l = 0;
+      loop(NL, JIN[l] ? ( k = 0; loop(3, s = u_md(l, k); (s >= 0 && !JIN[s]) ? ( JIN[s] = 1; ch = 1; ); k += 1; ); ); l += 1; );
+    );
+  );
+  l = 0;
+  loop(NL,
+    JIN[l] ? (
+      st = JST + l * 16;
+      u_g_align(l, st, (slider(SY + l) >= 0.5 ? cur_b : cur_s));
+      JU[l] = u_g_val(l, st); JY[l] = -1;
+      JSM[l] = (slider(SW + l) >= 0.5 ? 1 - exp(-pdt * 1000 / slider(SW + l)) : 1);
+      JBS[l] = (slider(SY + l) >= 0.5 ? 60 / max(tempo, 1) : 1);
+    );
+    l += 1;
+  );
+  k = 0;
+  loop(n + 1,
+    l = 0;
+    loop(NL,
+      JIN[l] ? (
+        st = JST + l * 16;
+        v = u_g_val(l, st);
+        vd = md_jv(l, u_md(l, 1), k); vo = md_jv(l, u_md(l, 2), k);
+        (vd >= 0 || vo >= 0) ? ( v = u_mv(l, v, vd, vo); );
+        JY[l] = (JY[l] < 0 ? v : JY[l] + (v - JY[l]) * JSM[l]);
+        JV[l * 4000 + k] = JY[l];
+        l == tl ? ( JC[k] = st[0]; );
+        s = u_md(l, 0);
+        u_g_step(l, st, pdt / JBS[l] * (s >= 0 ? u_mw(l, md_jv(l, s, k)) : 1));
+      );
+      l += 1;
+    );
+    k += 1;
+  );
+  memcpy(dst, JV + tl * 4000, n + 1);
+);
 // lane L's output over the rail window (rp_t0, rp_win) into RPV + L*1000, and its picture (image 10 + L) for the
 // plot (x0, y0)-(x1, y1); the window thread's own scratch state LS2
 function lane_prev(L, x0, y0, x1, y1, wid) local(n, a, bs, pdt, pst, sw, k, y, sy, sm, c) (
   n = max(2, min(999, floor((x1 - x0) * sc)));
   a = RPV + L * 1000; c = LC[L];
-  rp_live ? ( memcpy(LS2, SN + L * 16, 16); sy = SNS[L]; ) : ( u_g_reset(L, LS2); sy = u_g_val(L, LS2); );
+  rp_live ? ( memcpy(LS2, SN + L * 16, 16); sy = SNS[L]; ) : (
+    u_g_align(L, LS2, (slider(SY + L) >= 0.5 ? cur_b : cur_s)); sy = u_g_val(L, LS2);
+  );
   bs = (slider(SY + L) >= 0.5 ? 60 / max(tempo, 1) : 1);
   pdt = rp_win / n; pst = pdt / bs;
   sw = slider(SW + L); sm = (sw >= 0.5 ? 1 - exp(-pdt * 1000 / sw) : 1);
-  k = 0; loop(n + 1, sy += (u_g_val(L, LS2) - sy) * sm; a[k] = sy; u_g_step(L, LS2, pst); k += 1; );
+  md_has(L) ? ( md_ser(L, n, pdt, a); ) : (
+    k = 0; loop(n + 1, sy += (u_g_val(L, LS2) - sy) * sm; a[k] = sy; u_g_step(L, LS2, pst); k += 1; );
+  );
   RPN[L] = n;
   plot_rect(x0, y0, x1, y1);
   pl_begin(10 + L);
@@ -1245,6 +1519,12 @@ function lane_prev(L, x0, y0, x1, y1, wid) local(n, a, bs, pdt, pst, sw, k, y, s
 // retrigger or seek, and what came before stays as it was. Valid samples: HSO .. HSN - 1.
 function hs_bs(L) ( slider(SY + L) >= 0.5 ? 60 / max(tempo, 1) : 1; );
 function hs_ix(L, n) ( L * RGN + (n % RGN); );
+// modulator s's value for lane L at sample n (as the audio thread: this sample's for a lower-numbered LFO, the last one's
+// for a higher one), its latest when there is none
+function hs_sv(L, s, n) local(m) (
+  m = min((s < L ? n : n - 1), HSN[s] - 1);
+  (m >= HSO[s] && m < HSN[s]) ? HRV[hs_ix(s, m)] : LV[s];
+);
 // value (0..1) of lane L at time t, -1 where there is no history
 function hs_at(L, t) local(f, n, a) (
   f = t / hs_dt; n = floor(f);
@@ -1290,13 +1570,16 @@ function hs_seed(L) local(id, st, n0, d, i) (
   ) : 0;
 );
 // compute lane L up to sample n1, at most bud samples; returns how many
-function hs_ext(L, n1, bud) local(st, bs, sw, sm, v, i, k) (
+function hs_ext(L, n1, bud) local(st, bs, sw, sm, v, i, k, mrs, mds, mos) (
   st = HSM + L * 16; bs = hs_bs(L); sw = slider(SW + L); sm = (sw >= 0.5 ? 1 - exp(-hs_dt * 1000 / sw) : 1);
+  mrs = u_md(L, 0); mds = u_md(L, 1); mos = u_md(L, 2);
   k = 0;
   while ( (HSN[L] <= n1 && k < bud) ? (
-    v = u_g_val(L, st); HSL[L] += (v - HSL[L]) * sm;
+    v = u_g_val(L, st);
+    (mds >= 0 || mos >= 0) ? ( v = u_mv(L, v, (mds >= 0 ? hs_sv(L, mds, HSN[L]) : -1), (mos >= 0 ? hs_sv(L, mos, HSN[L]) : -1)); );
+    HSL[L] += (v - HSL[L]) * sm;
     i = hs_ix(L, HSN[L]); HRV[i] = HSL[L]; HRT[i] = HST[L]; HRC[i] = st[0];
-    u_g_step(L, st, hs_dt / bs); HST[L] += hs_dt; HSN[L] += 1; k += 1;
+    u_g_step(L, st, hs_dt / bs * (mrs >= 0 ? u_mw(L, hs_sv(L, mrs, HSN[L])) : 1)); HST[L] += hs_dt; HSN[L] += 1; k += 1;
     1; ) : 0; );
   HSO[L] = max(HSO[L], HSN[L] - RGN + 2);
   k;
@@ -1529,9 +1812,11 @@ function drawdice(i) local(hv) (
 );
 
 // one destination of the selected LFO (link i, row vi at y ry): line 1 on / off, name, its value now, remove; line 2
-// Depth (bipolar: how far and which way the LFO moves it), Base (its value when the LFO is at 0) and the range it sweeps.
-// Test positions 100 + vi*4: +0 on / off, +1 depth, +2 base, +3 remove.
-function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc, tw, th, nmw, l2, lh2, yc2, dx0, dw, cxs, ax, hd, bx0, bw, bxv, hb, xr) (
+// Depth (bipolar: how far and which way the LFO moves it) and the parameter's travel: Base (its value when the LFO is
+// at 0) with the span the LFO sweeps and where it is now; what doesn't fit its range is cut off (Clips, with a Fit).
+// Test positions 100 + vi*4: +0 on / off, +1 depth, +2 base, +3 remove; 140 + vi the fix (Fit / Move up).
+function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc, tw, th, nmw, l2, lh2, yc2, dx0, dw, cxs, ax, hd, bx0, bw, bxv, hb, xr,
+    o0, o1, s0, s1, clp, fx_, fw, hf, lim, nv) (
   rx = stx + 6; rw = stw - 12; rh = DRH - 4;
   mu = (v5 && LK_MU[i]);
   amt = ((cap == 4 && lk_di == i) ? lk_damt : LK_AMT[i]);
@@ -1563,7 +1848,7 @@ function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc
   // line 2
   l2 = ry + 22; lh2 = 18; yc2 = l2 + lh2 / 2;
   gfx_setfont(3); colh(0x80868f, 1); dtextv(rx + 26, l2, lh2, "Depth");
-  dx0 = rx + 66; dw = max(80, min(200, rw * 0.28)); cxs = dx0 + dw / 2;
+  dx0 = rx + DBX; dw = max(80, min(200, rw * 0.28)); cxs = dx0 + dw / 2;
   colh(0x2a2d33, 1); drrect(dx0, yc2 - 2, dw, 4, 2);
   colh(0x464a52, 1); drect(cxs - 0.5, yc2 - 5, 1, 10);
   ax = cxs + amt * dw / 2;
@@ -1573,27 +1858,60 @@ function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc
   colh((mu ? 0x5a6069 : acc), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 0, 1);
   tpos(101 + vi * 4, cxs, yc2);
   lk_fmt(amt); gfx_setfont(4); colh((mu ? 0x80868f : 0xe6e8ec), 1); dtextv(dx0 + dw + 9, l2, lh2, #lka);
-  hb = 0; xr = dx0 + dw + 52;
+  hb = 0; xr = dx0 + dw + 52; clp = 0;
+  // the span the LFO sweeps on the parameter (0..1 of its range): base + depth * (Low .. High)
+  o0 = min(lo, hi); o1 = max(lo, hi);
+  s0 = base + (mu ? 0 : amt) * o0; s1 = base + (mu ? 0 : amt) * o1;
+  (max(s0, s1) > 1.0005 || min(s0, s1) < -0.0005) ? ( clp = 1; );
   v5 ? (
     bx0 = dx0 + dw + 58; gfx_setfont(3); colh(0x80868f, 1); dtextv(bx0, l2, lh2, "Base");
-    bx0 += 32; bw = max(60, min(150, rw * 0.18));
+    bx0 += 32; bw = max(80, min(260, rw * 0.3));
     colh(0x2a2d33, 1); drrect(bx0, yc2 - 2, bw, 4, 2);
+    colh((mu ? 0x5a6069 : acc), (mu ? 0.6 : 0.55));
+    drect(bx0 + min(max(min(s0, s1), 0), 1) * bw, yc2 - 2, (min(max(max(s0, s1), 0), 1) - min(max(min(s0, s1), 0), 1)) * bw, 4);
+    // cut off: an amber cap at the end it runs into
+    colh(0xd9a55a, 1);
+    max(s0, s1) > 1.0005 ? ( drect(bx0 + bw - 2, yc2 - 6, 2, 12); );
+    min(s0, s1) < -0.0005 ? ( drect(bx0, yc2 - 6, 2, 12); );
+    // where the parameter is now
+    (!mu && lon_s) ? ( nv = min(max(base + amt * dv_now, 0), 1); colh(0xffffff, 0.9); drect(bx0 + nv * bw - 1, yc2 - 5, 2, 10); );
     bxv = bx0 + base * bw;
-    colh(0x6a707b, 1); drect(bx0, yc2 - 2, bxv - bx0, 4);
     hb = hit(bx0 - 6, l2, bw + 12, lh2) && cap == 0;
     colh(((hb || (cap == 5 && lk_di == i)) ? 0xffffff : 0xb0b6bf), 1); gfx_circle(bxv * sc, yc2 * sc, 4 * sc, 1, 1);
+    colh(0x1a1c20, 1); gfx_circle(bxv * sc, yc2 * sc, 1.5 * sc, 1, 1);
     tpos(102 + vi * 4, bx0 + bw / 2, yc2);
     gfx_setfont(4); colh((mu ? 0x9aa0aa : 0xc8ccd3), 1); dtextv(bx0 + bw + 9, l2, lh2, 900 + i);
     gfx_measurestr(900 + i, tw, th); xr = bx0 + bw + 9 + tw / sc + 16;
   );
-  // the range it sweeps (Low .. High of the LFO), at the right when it fits
-  gfx_setfont(3); gfx_measurestr(470 + i, tw, th);
-  (rx + rw - 10 - tw / sc > xr) ? ( colh(0x6a707b, 1); dtextv(rx + rw - 10 - tw / sc, l2, lh2, 470 + i); );
+  // the right: a fix when something is off (chain order first, then clipping), else the range it sweeps
+  fx_ = (LK_BF[i] ? 2 : (clp && !mu ? 1 : 0)); hf = 0;
+  fx_ ? (
+    strcpy(#fxt, (fx_ == 2 ? "1 block late · Move LFO up" : "Clips · Fit"));
+    gfx_setfont(4); gfx_measurestr(#fxt, tw, th); fw = tw / sc + 14;
+    // a narrow row: just the fix (the hint line says why)
+    (rx + rw - 8 - fw <= xr) ? ( strcpy(#fxt, (fx_ == 2 ? "Move LFO up" : "Fit")); gfx_measurestr(#fxt, tw, th); fw = tw / sc + 14; );
+    (rx + rw - 8 - fw > xr) ? (
+      hf = hit(rx + rw - 8 - fw, l2, fw, lh2) && cap == 0;
+      hf ? ( colh(0x2e2a22, 1); drrect(rx + rw - 8 - fw, l2, fw, lh2, 4); );
+      colh((hf ? 0xf0c27a : 0xd9a55a), 1); dtextc(rx + rw - 8 - fw, l2, fw, lh2, #fxt);
+      tpos(140 + vi, rx + rw - 8 - fw / 2, yc2);
+    );
+  ) : (
+    gfx_setfont(3); gfx_measurestr(470 + i, tw, th);
+    (rx + rw - 10 - tw / sc > xr) ? ( colh(0x6a707b, 1); dtextv(rx + rw - 10 - tw / sc, l2, lh2, 470 + i); );
+  );
   (hvr && cap == 0) ? (
-    hint = (hb ? 20 : (hm ? 21 : (hx ? 22 : 3)));
+    hint = (hf ? (fx_ == 2 ? 24 : 23) : (hb ? 20 : (hm ? 21 : (hx ? 22 : 3))));
     hm ? ( tip(rx + 13, ry + 24, (mu ? "Turn this parameter's modulation back on" : "Mute: the parameter rests at its base")); );
     click ? (
-      hx ? ( lk_send(2, LK_FX[i], LK_PR[i], 0, sel); ) : (
+      hf ? (
+        fx_ == 2 ? ( lk_send(11, 0, 0, 0, sel); ) : (
+          // Fit: the largest depth (same direction) that keeps the whole sweep inside the parameter's range
+          lim = (o1 > 0.0001 ? (amt >= 0 ? (1 - base) / o1 : base / o1) : 1);
+          LK_AMT[i] = (amt >= 0 ? 1 : -1) * floor(min(abs(amt), max(lim, 0)) * 100) / 100;
+          lk_send(4, LK_FX[i], LK_PR[i], LK_AMT[i], sel);
+        );
+      ) : ( hx ? ( lk_send(2, LK_FX[i], LK_PR[i], 0, sel); ) : (
       hm ? ( LK_MU[i] = !mu; lk_send(7, LK_FX[i], LK_PR[i], (mu ? 0 : 1), sel); ) : (
       hd ? (
         dclick ? ( LK_AMT[i] = 1; lk_send(4, LK_FX[i], LK_PR[i], 1, sel); ) : (
@@ -1605,7 +1923,7 @@ function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc
         cap = 5; lk_di = i; lk_dfx = LK_FX[i]; lk_dpr = LK_PR[i]; lk_dw = bw; lk_dfine = (shift || ctrl);
         lk_dbs = (lk_dfine ? base : min(max(floor((mxl - bx0) / bw * 1000 + 0.5) / 1000, 0), 1));
         lk_d0 = base; lk_dv0 = lk_dbs; lk_dx = mxl; lk_sent = -9; lk_st = 0;
-      ); ); ); );
+      ); ); ); ); );
       click = 0;
     );
     mouse_wheel != 0 ? (
@@ -1619,6 +1937,105 @@ function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc
       mouse_wheel = 0;
     );
   );
+);
+// what modulation k (0 rate, 1 depth, 2 offset) with amount a does with its modulator at s: "×1.85", "64%", "+12%"
+function md_fx(dst, k, a, s) local(g, p) (
+  k == 0 ? ( sprintf(dst, "×%.2f", pow(2, 3 * a * s)); ) : (
+    k == 1 ? ( g = (a >= 0 ? 1 - a * (1 - s) : 1 + a * s); sprintf(dst, "%d%%", floor(g * 100 + 0.5)); ) : (
+      p = floor(a * s * 100 + 0.5); p >= 0 ? sprintf(dst, "+%d%%", p) : sprintf(dst, "-%d%%", -p);
+    );
+  );
+  dst;
+);
+function md_def(k) ( k == 0 ? 33 : (k == 1 ? 100 : 50); );
+function md_name(k) ( k == 0 ? "Rate" : (k == 1 ? "Depth" : "Offset"); );
+// one LFO the selected LFO modulates (row j at y ry: lane MR_T[j], MR_K[j] 0 rate, 1 depth, 2 offset), laid out like a
+// parameter's row: line 1 on / off, that LFO (its mode in its colour) and what, the effect now, remove; line 2 Amount
+// (bipolar, like Depth) and the effect over the selected LFO's Low .. High.
+// Test positions 100 + vi*4: +0 on / off, +1 amount, +3 remove.
+function md_row(j, vi, ry) local(rx, rw, rh, t, k, ms, mu, a, ma, hvr, yc, hm, xc, hx, tw, th, l2, lh2, yc2, dx0, dw, cxs, ax, hd, xr) (
+  rx = stx + 6; rw = stw - 12; rh = DRH - 4;
+  t = MR_T[j]; k = MR_K[j]; ma = MAB + t * 3 + k;
+  ms = floor(slider(MSB + t * 3 + k) + 0.5); mu = (ms < 0);
+  a = ((cap == 6 && md_dj == j) ? md_da : slider(ma) / 100);
+  hvr = (hit(rx, ry, rw, rh) && cap == 0) || (cap == 6 && md_dj == j);
+  bbox(rx, ry, rw, rh, 5, (hvr ? 0x3a3e46 : BRD), (hvr ? 0x1e2025 : 0x1a1c20));
+  // line 1
+  yc = ry + 11;
+  hm = hit(rx + 2, ry + 1, 22, 20) && cap == 0;
+  colh((mu ? (hm ? 0xaab0ba : 0x5a6069) : (hm ? mixc(acc, 0xffffff, 0.35) : acc)), 1); icon(26, rx + 13, yc, 0.56);
+  tpos(100 + vi * 4, rx + 13, yc);
+  xc = rx + rw - 12;
+  hx = hit(xc - 10, ry + 1, 20, 20) && cap == 0;
+  colh((hx ? 0xff6b6b : (hvr ? 0x9aa0aa : 0x5a6069)), 1);
+  gfx_line((xc - 3.5) * sc, (yc - 3.5) * sc, (xc + 3.5) * sc, (yc + 3.5) * sc, 1);
+  gfx_line((xc - 3.5) * sc, (yc + 3.5) * sc, (xc + 3.5) * sc, (yc - 3.5) * sc, 1);
+  tpos(103 + vi * 4, xc, yc);
+  (mu || !lon_s) ? ( strcpy(#mdn, (mu ? "Muted" : "Off")); ) : ( md_fx(#mdn, k, a, dv_now); );
+  gfx_setfont(4); gfx_measurestr(#mdn, tw, th);
+  colh(((mu || !lon_s) ? 0x6a707b : acc), 1); dtextv(xc - 14 - tw / sc, ry + 1, 20, #mdn);
+  colh((mu ? mixc(0x1a1c20, LC[t], 0.5) : LC[t]), 1); icon(5 + min(max(floor(slider(11 + t * 16) + 0.5), 0), 4), rx + 36, yc, 0.62);
+  sprintf(#mdl, "LFO %d  ›  %s", t + 1, md_name(k));
+  gfx_setfont(1); colh((mu ? 0x80868f : (hvr ? 0xffffff : 0xd0d4da)), 1); dtextv(rx + 49, ry + 1, 20, #mdl);
+  // line 2
+  l2 = ry + 22; lh2 = 18; yc2 = l2 + lh2 / 2;
+  gfx_setfont(3); colh(0x80868f, 1); dtextv(rx + 26, l2, lh2, "Amount");
+  dx0 = rx + DBX; dw = max(80, min(200, rw * 0.28)); cxs = dx0 + dw / 2;
+  colh(0x2a2d33, 1); drrect(dx0, yc2 - 2, dw, 4, 2);
+  colh(0x464a52, 1); drect(cxs - 0.5, yc2 - 5, 1, 10);
+  ax = cxs + a * dw / 2;
+  colh((mu ? 0x5a6069 : acc), 1); drect(min(cxs, ax), yc2 - 2, abs(ax - cxs), 4);
+  hd = hit(dx0 - 6, l2, dw + 12, lh2) && cap == 0;
+  colh(((hd || (cap == 6 && md_dj == j)) ? 0xffffff : 0xd0d4da), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 1, 1);
+  colh((mu ? 0x5a6069 : acc), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 0, 1);
+  tpos(101 + vi * 4, cxs, yc2);
+  lk_fmt(a); gfx_setfont(4); colh((mu ? 0x80868f : 0xe6e8ec), 1); dtextv(dx0 + dw + 9, l2, lh2, #lka);
+  // the effect over the selected LFO's range, at the right
+  md_fx(#md0, k, a, min(lo, hi)); md_fx(#md1, k, a, max(lo, hi)); sprintf(#mdr, "%s – %s", #md0, #md1);
+  gfx_setfont(3); gfx_measurestr(#mdr, tw, th); xr = dx0 + dw + 52;
+  (rx + rw - 10 - tw / sc > xr) ? ( colh(0x6a707b, 1); dtextv(rx + rw - 10 - tw / sc, l2, lh2, #mdr); );
+  (hvr && cap == 0) ? (
+    md_ht = t; md_hk = k;
+    hint = (hm ? 27 : (hx ? 28 : 26));
+    hm ? ( sprintf(#mdt, (mu ? "Turn this modulation back on" : "Mute: LFO %d runs as if unmodulated"), t + 1); tip(rx + 13, ry + 24, #mdt); );
+    click ? (
+      hx ? ( slider(MSB + t * 3 + k) = 0; slider_automate(slider(MSB + t * 3 + k)); ) : (
+      hm ? ( slider(MSB + t * 3 + k) = -ms; slider_automate(slider(MSB + t * 3 + k)); ) : (
+      hd ? (
+        dclick ? ( slider(ma) = md_def(k); slider_automate(slider(ma)); ) : (
+          cap = 6; md_dj = j; md_dma = ma; md_dw = dw / 2; md_dfine = (shift || ctrl); md_dx = mxl;
+          md_da = (md_dfine ? a : min(max(floor((mxl - cxs) / (dw / 2) * 100 + 0.5) / 100, -1), 1)); md_dv0 = md_da;
+          slider(ma) = md_da * 100; slider_automate(slider(ma));
+        );
+      ); ); );
+      click = 0;
+    );
+    mouse_wheel != 0 ? (
+      slider(ma) = min(max(floor(slider(ma) + (mouse_wheel > 0 ? 1 : -1) * ((shift || ctrl) ? 1 : 5) + 0.5), -100), 100);
+      slider_automate(slider(ma));
+      mouse_wheel = 0;
+    );
+  );
+);
+// the hint line for the modulation controls: 26 amount, 27 mute, 28 remove, 29 Modulate LFO, 30 a chip on the graph
+function md_hint() (
+  hint == 26 ? (
+    md_hk == 0 ? (
+      sprintf(#hn, "How much LFO %d speeds LFO %d up as it rises (+100%%: up to 8x faster, negative: slower)  ·  Drag or wheel (Shift = fine)  ·  Double-click: default", sel + 1, md_ht + 1);
+    ) : ( md_hk == 1 ? (
+      sprintf(#hn, "How much LFO %d scales LFO %d's movement: all of it at its top, less as it falls (negative: the other way round)  ·  Drag or wheel (Shift = fine)  ·  Double-click: default", sel + 1, md_ht + 1);
+    ) : (
+      sprintf(#hn, "How much of LFO %d is added to LFO %d (negative: taken away)  ·  Drag or wheel (Shift = fine)  ·  Double-click: default", sel + 1, md_ht + 1);
+    ); );
+  ) : ( hint == 27 ? (
+    sprintf(#hn, "Mute this modulation (LFO %d runs as if it weren't there) or turn it back on", md_ht + 1);
+  ) : ( hint == 28 ? (
+    strcpy(#hn, "Remove this modulation");
+  ) : ( hint == 29 ? (
+    sprintf(#hn, "Let LFO %d change another LFO's rate, depth or offset: pick the LFO (or a new one), then set the amount in its row", sel + 1);
+  ) : (
+    sprintf(#hn, "LFO %d changes this LFO's %s  ·  Click: open LFO %d to change how much", md_ht + 1, (md_hk == 0 ? "rate" : (md_hk == 1 ? "depth" : "offset")), md_ht + 1);
+  ); ); ); );
 );
 // is setting k in row r of the settings panel (two rows: range and settings above, variation below)
 function kp_inrow(k, r) ( kp_rows == 1 || (r == 0 ? K_GRP[k] < 2 : K_GRP[k] == 2); );
@@ -1635,46 +2052,66 @@ lrn = 0; lrn_seq = 0; lrn_l = -1; dscr = 0;
 view = 0; rp_pid = -2; rp_win = 0; rp_t0 = 0; rp_stp = 1; rp_live = 0; rp_gen = 0; tip_k = -1; tip_last = -1;
 
 @block
+slider163 < 0.5 ? ( slider163 = 1 + floor(rand(16777215)); );
+// Each block computes every lane's value for the END of the block: REAPER's parameter link reaches the new value at the
+// block's last sample, so the linked parameters follow the timeline without a block of delay.
 b_play = play_state & 1;
-b_pp0 = play_position; b_gt0 = gt; b_ct0 = ct_a; // for the window's playhead: LFO time / continuous time at this block's play position
-b_rt = 0;
-(b_play && !b_was && slider9 >= 0.5 && slider9 < 1.5) ? ( b_rt = 1; );
-b_was = b_play;
+b_dt = samplesblock / srate;
+b_bps = tempo / 60;
+// MIDI trigger: a note-on restarts every lane at its own sample (the last note in the block wins); notes pass through
+b_rt = 0; b_ro = 0;
 slider9 >= 1.5 ? (
   while (
     midirecv(b_ofs, b_m1, b_m2, b_m3) ? (
-      ((b_m1 & 0xF0) == 0x90 && b_m3 > 0) ? ( b_rt = 1; );
+      ((b_m1 & 0xF0) == 0x90 && b_m3 > 0) ? ( b_rt = 1; b_ro = min(max(b_ofs, 0), samplesblock); );
       midisend(b_ofs, b_m1, b_m2, b_m3);
       1;
     ) : 0;
   );
 );
-b_rt ? ( b_l = 0; loop(NL, a_g_reset(b_l, ST + b_l * 16); b_l += 1; ); gt = 0; pg_new = 1; );
-b_dt = samplesblock / srate;
-b_bps = tempo / 60;
-// synced lanes run on beats; while playing (FREE / ON PLAY) they are locked to the project grid:
-// aligned to beat_position when playback starts or jumps (seek, loop), then stepped by the beats played
+b_rt ? ( b_l = 0; loop(NL, a_g_reset(b_l, ST + b_l * 16); b_l += 1; ); gt = -b_ro / srate; pg_new = 1; );
+// Timeline (slider9 = 1): every lane follows the project position (seconds, or beats when synced), so the same moment
+// sounds the same from wherever playback starts and in renders; while stopped every lane waits where playback will
+// start. The LFO time gt is the project time. Free: synced lanes follow the bar grid while playing, the rest runs on.
+b_tl = slider9 >= 0.5 && slider9 < 1.5;
+b_tl ? ( gt = play_position; );
+b_pp0 = play_position; b_gt0 = gt; b_ct0 = ct_a; // for the window's playhead: LFO time / continuous time at this block's play position
 b_lock = b_play && slider9 < 1.5;
-b_db = beat_position - b_lpos;
-b_al = b_lock && (!b_lockw || b_db < -0.0001 || b_db > b_dt * b_bps * 3 + 0.01);
-b_lockw = b_lock; b_lpos = beat_position;
+b_db = beat_position - b_lpos; b_dp = play_position - b_ppl;
+// (re)align on play start and jumps (seek, loop)
+b_al = b_lock && (!b_lockw || b_db < -0.0001 || b_db > b_dt * b_bps * 3 + 0.01 || b_dp < -0.0001 || b_dp > b_dt * 3 + 0.01);
+b_lockw = b_lock; b_lpos = beat_position; b_ppl = play_position;
+b_hold = b_tl && !b_play;
 b_l = 0;
 loop(NL,
   b_st = ST + b_l * 16; b_lb = 11 + b_l * 16;
   b_sy = slider(SY + b_l) >= 0.5;
-  // timing key (mode + settings): a constant-cycle synced lane re-aligns at once when its length or rate changes
+  // timing key (mode + settings): a constant-cycle synced lane re-aligns at once when its length or rate changes (it
+  // stays on the grid); other lanes keep their position in the shape (a_g_resc), so the change doesn't jump
   b_tk = BTK + b_l * 16; b_tc = 0; b_i = 0;
   loop(13, b_s = slider(b_lb + (b_i ? 3 + b_i : 0)); b_tk[b_i] != b_s ? ( b_tk[b_i] = b_s; b_tc = 1; ); b_i += 1; );
-  (b_sy && b_lock) ? (
-    (b_al || !BSY[b_l] || (b_tc && !a_g_var(b_lb))) ? ( a_g_align(b_l, b_st, beat_position); ) : ( a_g_step(b_l, b_st, max(b_db, 0)); );
+  b_lk = b_hold || (b_lock && (b_sy || b_tl));
+  b_u = (b_lk ? 1 + b_sy : 0);
+  // another LFO's rate modulation speeds this one up or slows it down (that LFO's latest output: this block's for a
+  // lower number, the last block's for a higher one); a lane following the timeline drifts from it and realigns on jumps
+  b_mrs = a_md(b_l, 0); b_mrf = (b_mrs >= 0 ? a_mw(b_l, LV[b_mrs]) : 1);
+  b_lk ? (
+    // where the timeline will be at the end of this block
+    b_pe = (b_sy ? beat_position + (b_play ? b_dt * b_bps : 0) : play_position + (b_play ? b_dt : 0));
+    (b_hold || b_al || BSY[b_l] != b_u || (b_tc && b_sy && !a_g_var(b_lb))) ? ( a_g_align(b_l, b_st, b_pe); )
+                                                                          : ( a_g_step(b_l, b_st, max((b_sy ? b_db : b_dp), 0) * b_mrf); );
+  ) : (
+    a_g_step(b_l, b_st, (b_rt ? b_dt - b_ro / srate : b_dt) * (b_sy ? b_bps : 1) * b_mrf);
   );
-  BSY[b_l] = b_sy && b_lock;
+  BSY[b_l] = b_u;
   b_v = a_g_val(b_l, b_st);
+  // depth and offset modulation, before the slew
+  b_mds = a_md(b_l, 1); b_mos = a_md(b_l, 2);
+  (b_mds >= 0 || b_mos >= 0) ? ( b_v = a_mv(b_l, b_v, (b_mds >= 0 ? LV[b_mds] : -1), (b_mos >= 0 ? LV[b_mos] : -1)); );
   b_sw = slider(SW + b_l);
   b_sw >= 0.5 ? ( SLA[b_l] += (b_v - SLA[b_l]) * (1 - exp(-b_dt * 1000 / b_sw)); b_v = SLA[b_l]; ) : ( SLA[b_l] = b_v; );
   slider(SON + b_l) < 0.5 ? ( b_v = 0; );
   slider(1 + b_l) = b_v; LV[b_l] = b_v;
-  !(b_sy && b_lock) ? ( a_g_step(b_l, b_st, (b_sy ? b_dt * b_bps : b_dt)); );
   b_l += 1;
 );
 gt += b_dt; ct_a += b_dt;
@@ -1734,6 +2171,8 @@ lo = slider(lb + 1) / 100; hi = slider(lb + 2) / 100;
 trig = slider9;
 playing = play_state & 1;
 lv_on = (trig < 0.5) || (trig >= 1.5) || playing;
+// where playback will start (Timeline while stopped: the lanes wait there, the previews start there)
+cur_s = play_position; cur_b = beat_position;
 setup_knobs(mode);
 hint = 0; tip_k = -1;
 
@@ -1761,8 +2200,27 @@ info_w = (view ? 150 : 0);
 stx = rail_x + rail_w + GP; stw = max(ww - MG - stx, 120);
 // the selected LFO's destinations under its graph: a header (DHH) and a row (DRH) per parameter it drives (at least
 // one, for the empty state); as many rows as leave the graph 200 px, the rest scroll
-DHH = 28; DRH = 46;
-dn_ = max(LT[sel], 1);
+DHH = 28; DRH = 46; DBX = 74;
+// ... and the LFOs it modulates (rows after its parameters): lane MR_T[j], what MR_K[j] (0 rate, 1 depth, 2 offset);
+// MDO[l]: how many LFOs lane l modulates, MDT / MDK the first. A note row when the link service needs attention or
+// nothing is driven yet.
+mr_n = 0; l = 0; loop(NL, MDO[l] = 0; l += 1; );
+l = 0;
+loop(NL,
+  k = 0;
+  loop(3,
+    s_ = floor(abs(slider(MSB + l * 3 + k)) + 0.5) - 1;
+    (s_ >= 0 && s_ < NL && s_ != l) ? (
+      MDO[s_] == 0 ? ( MDT[s_] = l; MDK[s_] = k; ); MDO[s_] += 1;
+      s_ == sel ? ( MR_T[mr_n] = l; MR_K[mr_n] = k; mr_n += 1; );
+    );
+    k += 1;
+  );
+  l += 1;
+);
+d_pl = ((lk_alive && !lk_old) ? LT[sel] : 0);
+d_msg = (d_pl == 0 && (mr_n == 0 || !lk_alive || lk_old || lk_inact));
+dn_ = max(d_pl + d_msg + mr_n, 1);
 dvis = max(1, min(dn_, floor((bot_y - top_y - 200 - DHH - 4) / DRH)));
 dph = DHH + dvis * DRH + 4;
 dst_y = bot_y - dph;
@@ -1789,7 +2247,7 @@ seg_lab = 1;
 vw_ = segw("One lane") + segw("All lanes") + 2;
 mw_ = 2; m = 0; loop(5, mw_ += segw(360 + m); m += 1; );
 sw_ = segw("Sync") + 2; ow_ = segw("Off") + 2;
-tw_ = segw("Free") + segw("On play") + segw("MIDI") + 2;
+tw_ = segw("Free") + segw("Timeline") + segw("MIDI") + 2;
 mx0 = max(MG + vw_ + 8, (view ? rail_x + info_w + GP : stx));
 (mx0 + ow_ + GP + mw_ + GP + sw_ + 70 + tw_ > ww - MG) ? (
   seg_lab = 0;
@@ -1830,12 +2288,19 @@ hit(x, tb_y, bw_, tb_h) ? ( hint = 9; );
 tb_rx = ww - MG - tw_;
 x = tb_rx; bbox(x, tb_y, tw_, tb_h, 6, BRD, PBG); x += 1;
 bw_ = segw("Free"); sbtn(x, tb_y, bw_, tb_h, 2, "Free", trig < 0.5, NEUT, "Free run") ? ( slider9 = 0; slider_automate(slider9); ); tpos(16, x + bw_ / 2, yc_); x += bw_;
-bw_ = segw("On play"); sbtn(x, tb_y, bw_, tb_h, 3, "On play", trig >= 0.5 && trig < 1.5, NEUT, "Restart on play") ? ( slider9 = 1; slider_automate(slider9); ); tpos(17, x + bw_ / 2, yc_); x += bw_;
+bw_ = segw("Timeline"); sbtn(x, tb_y, bw_, tb_h, 3, "Timeline", trig >= 0.5 && trig < 1.5, NEUT, "Follow the timeline") ? ( slider9 = 1; slider_automate(slider9); ); tpos(17, x + bw_ / 2, yc_); x += bw_;
 bw_ = segw("MIDI"); sbtn(x, tb_y, bw_, tb_h, 4, "MIDI", trig >= 1.5, NEUT, "Restart on each MIDI note") ? ( slider9 = 2; slider_automate(slider9); ); tpos(18, x + bw_ / 2, yc_);
 hit(tb_rx, tb_y, tw_, tb_h) ? ( hint = 1; );
 
 // ---------- link service (shared memory "WhooshLFOLink")
-myt = get_host_placement(mypos, myfl);
+myt = get_host_placement(mypos, myfl); myiid = slider163;
+// the service lists the LFO Makers of the active project (gmem 150000 = count, 150001.. ids); missing for over a second:
+// this window's project isn't the active tab, so it can't link (the service works on the active project)
+lk_inact = 0;
+(lk_alive && gmem[1] >= 7 && myiid > 0) ? (
+  i = 0; f_ = 0; loop(min(gmem[150000], 256), gmem[150001 + i] == myiid ? ( f_ = 1; ); i += 1; );
+  f_ ? ( lk_seen = now; ) : ( (now - lk_seen > 1) ? ( lk_inact = 1; ); );
+) : ( lk_seen = now; );
 gmem[0] != lk_hb ? ( lk_hb = gmem[0]; lk_hbn += 1; lk_hbt = now; );
 lk_alive = (lk_hbn >= 2 && now - lk_hbt < 1.5);
 lk_old = lk_alive && gmem[1] < 2;
@@ -1845,13 +2310,16 @@ lk_alive ? (
     lk_seq = gmem[30];
     lk_n = 0; i = 0;
     l = 0; loop(NL, LT[l] = 0; LTN[l] = -1; l += 1; );
-    lk_cnt = min(gmem[31], 64);
+    // service v7: up to 512 links in the project (this window lists its own, at most 64)
+    lk_cnt = min(gmem[31], (gmem[1] >= 7 ? 512 : 64));
     lk_cnt > 0 ? loop(lk_cnt,
-      e = 1000 + i * 256;
-      (gmem[e] == myt && gmem[e + 1] == mypos) ? (
+      e = (gmem[1] >= 7 ? 200000 : 1000) + i * 256;
+      (lk_n < 64 && (gmem[1] >= 7 ? gmem[e + 255] == myiid : (gmem[e] == myt && gmem[e + 1] == mypos))) ? (
         LK_FX[lk_n] = gmem[e + 2]; LK_PR[lk_n] = gmem[e + 3]; LK_AMT[lk_n] = gmem[e + 4]; LK_GI[lk_n] = i;
         LK_MU[lk_n] = (gmem[1] >= 5 ? gmem[e + 251] : 0); LK_BS[lk_n] = (gmem[1] >= 5 ? gmem[e + 252] : 0);
-        gmem[1] >= 5 ? ( gm_str(900 + lk_n, 140001 + i * 20, gmem[140000 + i * 20]); ) : ( strcpy(900 + lk_n, ""); );
+        LK_BF[lk_n] = (gmem[1] >= 6 ? gmem[e + 253] : 0); LK_ID[lk_n] = (gmem[1] >= 7 ? gmem[e + 254] : 0);
+        e2 = (gmem[1] >= 7 ? 800000 : 140000) + i * 20;
+        gmem[1] >= 5 ? ( gm_str(900 + lk_n, e2 + 1, gmem[e2]); ) : ( strcpy(900 + lk_n, ""); );
         l = floor(gmem[e + 250] + 0.5); LK_LN[lk_n] = l;
         gm_str(400 + lk_n, e + 6, gmem[e + 5]);
         gm_str(470 + lk_n, e + 127, gmem[e + 126]);
@@ -1866,12 +2334,14 @@ lk_alive ? (
   );
   gmem[14] != lk_tseq ? ( lk_tseq = gmem[14]; gm_str(320, 100, gmem[15]); );
   lk_tf = gmem[12]; lk_tp = gmem[13];
-  lk_tok = (gmem[10] == 1 && gmem[11] == myt && myfl == 0);
+  lk_tok = (gmem[10] == 1 && gmem[11] == myt && myfl == 0 && !lk_inact);
   i = 0;
   lk_n > 0 ? loop(lk_n, (LK_FX[i] == lk_tf && LK_PR[i] == lk_tp) ? ( lk_tl = LK_LN[i]; lk_ti = i; ); i += 1; );
 ) : (
   (lk_n > 0 || lk_seq != -1) ? ( lk_n = 0; lk_seq = -1; l = 0; loop(NL, LT[l] = 0; LTN[l] = -1; l += 1; ); fit_w = -1; );
 );
+
+lk_qp ? ( (gmem[27] == gmem[20] || now - lk_qt > 0.5) ? ( lk_xmit(); ); );
 
 // ---------- display clock: the audio thread renders ahead of the playback position, in bursts, so the playhead
 // follows a clock that runs on wall time and is pulled gently towards the audible position (reported by the link
@@ -1913,6 +2383,34 @@ add_h = (n_t < NL ? 26 : 0);
 h_t = max(40, floor(min((view ? 220 : 150), (rail_y1 - top_y - add_h - n_t * 3) / n_t)));
 y = top_y; l = 0; loop(NL, RY[l] = y; RH[l] = (RT[l] ? h_t : 0); RT[l] ? ( y += h_t + 3; ); l += 1; );
 add_y = y;
+// all lanes: their time axis right under them, Add LFO below it
+ax_y = y - 2; view ? ( add_y = y + 13; );
+// ---------- modulation between LFOs: what each lane's waveform depends on (MKP: its own settings and, through any
+// number of steps, those of the LFOs that modulate it), so a lane is recomputed when what modulates it changes; md_on:
+// an LFO on show is modulated
+md_on = 0; l = 0;
+loop(NL,
+  MKO[l] = (RT[l] ? hs_key(l) : 0);
+  k = 0; loop(3, MKO[l] += slider(MSB + l * 3 + k) * (k + 2.71) + slider(MAB + l * 3 + k) * (k * 0.37 + 0.113); k += 1; );
+  MKP[l] = MKO[l];
+  (RT[l] && md_has(l)) ? ( md_on = 1; );
+  l += 1;
+);
+md_on ? (
+  loop(NL,
+    l = 0;
+    loop(NL,
+      MKT[l] = MKO[l]; k = 0;
+      loop(3,
+        s_ = floor(abs(slider(MSB + l * 3 + k)) + 0.5) - 1;
+        (s_ >= 0 && s_ < NL && s_ != l) ? ( MKT[l] += (MKP[s_] + slider(SON + s_) * 0.917) * 0.173 * (k + 1); );
+        k += 1;
+      );
+      l += 1;
+    );
+    memcpy(MKP, MKT, NL);
+  );
+);
 // ---------- live history (hs_*) of the lanes on show: re-seed what changed, then compute ahead of the playhead
 // (the selected lane first, at most 3000 samples a frame)
 lv_on ? (
@@ -1927,38 +2425,57 @@ lv_on ? (
   l = 0;
   loop(NL,
     RT[l] ? (
-      kk = hs_key(l);
+      kk = MKP[l];
       kk != HSK[l] ? ( HSK[l] = kk; HSD[l] = 2; HSQ[l] = pg_id; pg_new = 1; );
     ) : ( HSK[l] = -1; );
     l += 1;
   );
   hs_bud = 3000; i = 0;
-  loop(NL,
-    l = (sel + i) % NL;
-    (RT[l] && hs_bud > 0) ? (
-      (HSD[l] == 1 || (HSD[l] == 2 && pg_id > HSQ[l])) ? ( hs_seed(l) ? ( HSD[l] = 0; ); );
-      HSD[l] == 0 ? ( hs_bud -= hs_ext(l, ceil((ui_c + (1.1 - PF) * win_b) / hs_dt), hs_bud); );
+  md_on ? (
+    // LFOs that modulate one another are computed together, sample by sample in LFO order, as the audio thread does
+    l = 0; loop(NL, (RT[l] && (HSD[l] == 1 || (HSD[l] == 2 && pg_id > HSQ[l]))) ? ( hs_seed(l) ? ( HSD[l] = 0; ); ); l += 1; );
+    hs_n1 = ceil((ui_c + (1.1 - PF) * win_b) / hs_dt);
+    while ( (hs_bud > 0) ? (
+      nm_ = hs_n1 + 1; l = 0; loop(NL, (RT[l] && HSD[l] == 0 && HSN[l] < nm_) ? ( nm_ = HSN[l]; ); l += 1; );
+      nm_ <= hs_n1 ? (
+        l = 0; loop(NL, (RT[l] && HSD[l] == 0 && HSN[l] == nm_) ? ( hs_bud -= hs_ext(l, nm_, 1); ); l += 1; );
+        1;
+      ) : 0;
+    ) : 0; );
+  ) : (
+    loop(NL,
+      l = (sel + i) % NL;
+      (RT[l] && hs_bud > 0) ? (
+        (HSD[l] == 1 || (HSD[l] == 2 && pg_id > HSQ[l])) ? ( hs_seed(l) ? ( HSD[l] = 0; ); );
+        HSD[l] == 0 ? ( hs_bud -= hs_ext(l, ceil((ui_c + (1.1 - PF) * win_b) / hs_dt), hs_bud); );
+      );
+      i += 1;
     );
-    i += 1;
   );
 ) : ( hs_on = 0; );
 // the rail window: the selected lane's preview window and page snapshot, switched once the playhead reaches it
-rp_want = (lv_on ? pg_id : -1);
+rp_want = (lv_on ? pg_id : -2 - floor(cur_s * 1000));
 ((rp_want != rp_pid || win_b != rp_win || rp_live != lv_on) && (!lv_on || ui_t >= pg_t0 || rp_live != lv_on)) ? (
-  rp_pid = rp_want; rp_win = win_b; rp_live = lv_on; rp_t0 = (lv_on ? pg_t0 : 0); rp_gen += 1;
+  rp_pid = rp_want; rp_win = win_b; rp_live = lv_on; rp_t0 = (lv_on ? pg_t0 : cur_s); rp_gen += 1;
   found = 0; k = 0;
   loop(10, (!found && STEPS[k] * 600 / rp_win >= 64) ? ( rp_stp = STEPS[k]; found = 1; ); k += 1; );
   !found ? ( rp_stp = STEPS[9]; );
 );
 name_w = (view ? info_w - 14 : rail_w - 100);
 gfx_setfont(1);
-fit_w != name_w ? (
-  fit_w = name_w; l = 0;
+// what each LFO drives: its first parameter (+ how many more, LFOs it modulates included), else the first LFO it
+// modulates
+fk_ = name_w; l = 0; loop(NL, fk_ += (MDO[l] * 3.1 + MDT[l] * 0.7 + MDK[l] * 0.13) * (l + 1) * 1000; l += 1; );
+fit_w != fk_ ? (
+  fit_w = fk_; l = 0;
   loop(NL,
     (LT[l] > 0 && LTN[l] >= 0) ? (
-      fitstr(700 + l, 600 + LTN[l], name_w - (LT[l] > 1 ? 18 : 0));
-      LT[l] > 1 ? ( sprintf(#ft, " +%d", LT[l] - 1); strcat(700 + l, #ft); );
-    ) : ( strcpy(700 + l, ""); );
+      fitstr(700 + l, 600 + LTN[l], name_w - (LT[l] + MDO[l] > 1 ? 18 : 0));
+      LT[l] + MDO[l] > 1 ? ( sprintf(#ft, " +%d", LT[l] + MDO[l] - 1); strcat(700 + l, #ft); );
+    ) : ( MDO[l] > 0 ? (
+      sprintf(#ft, "LFO %d %s", MDT[l] + 1, md_name(MDK[l])); fitstr(700 + l, #ft, name_w - (MDO[l] > 1 ? 18 : 0));
+      MDO[l] > 1 ? ( sprintf(#ft, " +%d", MDO[l] - 1); strcat(700 + l, #ft); );
+    ) : ( strcpy(700 + l, ""); ); );
     l += 1;
   );
 );
@@ -1973,6 +2490,7 @@ loop(NL,
       kk = rp_gen * 7.13 + wx0 * 1.31 + wy0 * 1.77 + (wx1 - wx0) * 2.93 + (wy1 - wy0) * 3.71 + sc * 5.9 + slider10 * 0.137 + view * 11.3;
       kk += slider(SY + l) * 13.3 + slider(SW + l) * 0.0713 + (slider(SY + l) >= 0.5 ? tempo * 0.37 : 0);
       k = 0; loop(16, kk += slider(11 + l * 16 + k) * (k * 1.618 + 1); k += 1; );
+      kk += MKP[l] * 0.0731;
       (kk != RPK[l] && rbud > 0) ? ( RPK[l] = kk; rbud -= 1; lane_prev(l, wx0, wy0, wx1, wy1, (view ? 1.8 : 1.5)); );
     );
   );
@@ -2010,13 +2528,13 @@ loop(NL,
     );
     lon ? ( sprintf(#tmp, "%d%%", floor(lvv * 100 + 0.5)); ) : ( strcpy(#tmp, "Off"); );
     view ? (
-      used ? ( gfx_setfont(1); colh((issel ? 0xffffff : 0xc8ccd3), (lon ? 1 : 0.6)); dtext(ro_x + 7, ro_y + 21, 700 + l, 0); );
+      (used || MDO[l] > 0) ? ( gfx_setfont(1); colh((issel ? 0xffffff : 0xc8ccd3), (lon ? 1 : 0.6)); dtext(ro_x + 7, ro_y + 21, 700 + l, 0); );
       (ro_h >= 58) ? (
         gfx_setfont(2); colh((lon ? 0xeef0f3 : 0x80868f), 1); dtext(ro_x + 7, ro_y + 38, #tmp, 0);
         (used && lon && lk_alive && gmem[1] >= 4) ? ( gfx_setfont(3); colh(mixc(c, 0xe6e8ec, 0.55), 1); gfx_x += 8 * sc; gfx_y += 4 * sc; gfx_drawstr(tgt_str(#tl_, LTN[l], lvv)); );
       );
     ) : (
-      used ? ( gfx_setfont(1); colh((issel ? 0xffffff : 0xc8ccd3), (lon ? 1 : 0.6)); dtextv(nx_ + 4, ly0, lh, 700 + l); );
+      (used || MDO[l] > 0) ? ( gfx_setfont(1); colh((issel ? 0xffffff : 0xc8ccd3), (lon ? 1 : 0.6)); dtextv(nx_ + 4, ly0, lh, 700 + l); );
       gfx_setfont(4); colh((lon ? (issel ? 0xeef0f3 : 0xaab0ba) : 0x6a707b), 1); dtext(pwx - 13, ly0 + 3, #tmp, 2);
     );
     hasw ? (
@@ -2071,20 +2589,20 @@ n_t < NL ? (
   );
 ) : ( tpos(24, -1, -1); );
 // all lanes: the shared time axis under the rail (live: the LFO time along the selected lane's history)
-(view && lv_on) ? ( hs_labels(sel, rail_x + info_w + 5, rail_x + rail_w - 5, rail_y1 + 1, S_G[1 + sel], 0); );
+(view && lv_on) ? ( hs_labels(sel, rail_x + info_w + 5, rail_x + rail_w - 5, ax_y, S_G[1 + sel], 0); );
 (view && !lv_on && rp_win > 0) ? (
   wx0 = rail_x + info_w + 5; wx1 = rail_x + rail_w - 5;
   gfx_setfont(3);
   tg = ceil(rp_t0 / rp_stp - 0.0001) * rp_stp;
   while ( (tg <= rp_t0 + rp_win + 0.0001) ? (
     xv = wx0 + (tg - rp_t0) / rp_win * (wx1 - wx0);
-    colh(0x80868f, 1); tfmt(#tt, tg, rp_stp < 1); dtext(xv, rail_y1 + 1, #tt, 1);
+    colh(0x80868f, 1); tfmt(#tt, tg, rp_stp < 1); dtext(xv, ax_y, #tt, 1);
     tg += rp_stp; 1; ) : 0; );
 );
 
 // ---------- learning a parameter: after "Add parameter", the next plugin knob moved on this track joins the selected LFO
 lrn ? (
-  (view || !lk_alive || lk_old || lrn_l != sel) ? ( lrn = 0; ) : (
+  (view || !lk_alive || lk_old || lk_inact || lrn_l != sel) ? ( lrn = 0; ) : (
     gmem[14] != lrn_seq ? (
       lrn_seq = gmem[14];
       lk_tok ? (
@@ -2106,7 +2624,7 @@ dv_now = (lon_s ? LV[sel] : 0);
   bbox(stx, dst_y, stw, dph, 6, BRD, PBG);
   gfx_setfont(4); colh(0xaab0ba, 1); dtextv(stx + 10, dst_y + 1, DHH - 2, "Destinations");
   LT[sel] > 0 ? ( gfx_x += 6 * sc; colh(0x6a707b, 1); sprintf(#tmp, "%d", LT[sel]); gfx_drawstr(#tmp); );
-  (lk_alive && !lk_old) ? (
+  (lk_alive && !lk_old && !lk_inact) ? (
     lrn ? ( strcpy(#lbt, "Move a plugin knob on this track"); strcpy(#lb2, "Cancel"); ) : (
       (lk_tok && lk_tl != sel) ? ( strcpy(#lbt, (lk_tl >= 0 ? "Move here" : "Add")); gfx_setfont(1); fitstr(#lb2, 320, 220); )
                                : ( strcpy(#lbt, "Add parameter"); strcpy(#lb2, ""); );
@@ -2132,16 +2650,29 @@ dv_now = (lon_s ? LV[sel] : 0);
       );
     );
   ) : ( tpos(70, -1, -1); );
-  // rows (scrolled with the wheel over the header when they don't all fit)
-  dscr = min(max(dscr, 0), max(LT[sel] - dvis, 0));
-  (hit(stx, dst_y, stw, DHH) && cap == 0 && mouse_wheel != 0 && LT[sel] > dvis) ? ( dscr -= (mouse_wheel > 0 ? 1 : -1); mouse_wheel = 0; );
-  LT[sel] > dvis ? (
-    gfx_setfont(3); colh(0x6a707b, 1); sprintf(#tmp, "%d–%d of %d  (wheel here)", dscr + 1, min(dscr + dvis, LT[sel]), LT[sel]);
+  // Modulate LFO: another LFO's rate, depth or offset follows this one (inside the LFO Maker: no link service needed)
+  gfx_setfont(4); gfx_measurestr("Modulate LFO", tw, th);
+  mbw = 34 + tw / sc; mbh = DHH - 6; mby = dst_y + 3;
+  mbx = ((lk_alive && !lk_old && !lk_inact) ? abx - GP - mbw : stx + stw - 4 - mbw);
+  mb_hv = hit(mbx, mby, mbw, mbh) && cap == 0;
+  bbox(mbx, mby, mbw, mbh, 5, (mb_hv ? 0x4a4e56 : BRD), (mb_hv ? 0x24272c : PBG));
+  colh((mb_hv ? NEUT : 0x9aa0aa), 1); icon(27, mbx + 15, mby + mbh / 2, 0.6);
+  gfx_setfont(4); colh((mb_hv ? 0xe6e8ec : 0xaab0ba), 1); dtextv(mbx + 28, mby, mbh, "Modulate LFO");
+  tpos(71, mbx + mbw / 2, mby + mbh / 2);
+  mb_hv ? ( hint = 29; click ? ( md_menu = 1; click = 0; ); );
+  // rows: its parameters, a note (the link service needs attention, or nothing is driven yet), the LFOs it modulates;
+  // scrolled with the wheel over the header when they don't all fit
+  d_tot = d_pl + d_msg + mr_n;
+  dscr = min(max(dscr, 0), max(d_tot - dvis, 0));
+  (hit(stx, dst_y, stw, DHH) && cap == 0 && mouse_wheel != 0 && d_tot > dvis) ? ( dscr -= (mouse_wheel > 0 ? 1 : -1); mouse_wheel = 0; );
+  d_tot > dvis ? (
+    gfx_setfont(3); colh(0x6a707b, 1); sprintf(#tmp, "%d–%d of %d  (wheel here)", dscr + 1, min(dscr + dvis, d_tot), d_tot);
     dtextv(stx + 130, dst_y + 1, DHH - 2, #tmp);
   );
-  k = 0; loop(8, tpos(100 + k, -1, -1); k += 1; );
-  (lk_alive && !lk_old && LT[sel] > 0) ? (
-    ry_ = dst_y + DHH; r = 0; vi = 0; i = 0;
+  k = 0; loop(32, tpos(100 + k, -1, -1); k += 1; ); k = 0; loop(8, tpos(140 + k, -1, -1); k += 1; );
+  ry_ = dst_y + DHH; r = 0; vi = 0;
+  d_pl > 0 ? (
+    i = 0;
     loop(lk_n,
       LK_LN[i] == sel ? (
         (r >= dscr && vi < dvis) ? ( dst_row(i, vi, ry_); ry_ += DRH; vi += 1; );
@@ -2149,15 +2680,27 @@ dv_now = (lon_s ? LV[sel] : 0);
       );
       i += 1;
     );
-  ) : (
+  );
+  tpos(27, -1, -1);
+  (d_msg && r >= dscr && vi < dvis) ? (
     gfx_setfont(3); colh(0x80868f, 1);
     !lk_alive ? ( strcpy(#tmp, "Start the “LFO Maker - Link service” action to link plugin knobs to this LFO"); ) : (
       lk_old ? ( strcpy(#tmp, "Restart the “LFO Maker - Link service” action (run it twice) to link parameters"); ) : (
+        lk_inact ? ( strcpy(#tmp, "This project isn't the active tab: switch to it to see and link its parameters"); ) : (
         lrn ? ( strcpy(#tmp, "Move any plugin knob on this track: it joins this LFO") )
-            : ( strcpy(#tmp, "Nothing yet. Click Add parameter, then move a plugin knob. One LFO can drive many parameters."); );
+            : ( strcpy(#tmp, "Nothing yet. Click Add parameter, then move a plugin knob (one LFO can drive many), or Modulate LFO to shape another LFO."); );
+        );
       );
     );
-    fitstr(#tmp2, #tmp, stw - 24); dtextv(stx + 12, dst_y + DHH, DRH - 4, #tmp2);
+    fitstr(#tmp2, #tmp, stw - 24); dtextv(stx + 12, ry_, DRH - 4, #tmp2);
+    tpos(27, (lk_inact ? stx + 40 : -1), ry_ + 10);
+    ry_ += DRH; vi += 1;
+  );
+  d_msg ? ( r += 1; );
+  j = 0;
+  loop(mr_n,
+    (r >= dscr && vi < dvis) ? ( md_row(j, vi, ry_); ry_ += DRH; vi += 1; );
+    r += 1; j += 1;
   );
 );
 // whose values the graph shows: the hovered destination's link, else the LFO's first link
@@ -2183,6 +2726,15 @@ tgt_j = ((lk_alive && gmem[1] >= 4 && LT[sel] > 0) ? (chip_hv >= 0 ? chip_hv : L
     );
     cap = 0;
   );
+);
+
+// dragging a modulation's amount (cap 6): absolute from where it was clicked, Shift / Ctrl fine
+cap == 6 ? (
+  mdown ? (
+    md_da = min(max(floor((md_dv0 + (mxl - md_dx) / md_dw * (md_dfine ? 0.2 : 1)) * 100 + 0.5) / 100, -1), 1);
+    slider(md_dma) != md_da * 100 ? ( slider(md_dma) = md_da * 100; slider_automate(slider(md_dma)); );
+    hint = 26;
+  ) : ( cap = 0; );
 );
 
 // ---------- graph (one-lane view), in a bordered panel
@@ -2212,7 +2764,7 @@ loop(5,
   hs_labels(sel, gx0, gx1, gy1 + 3, S_G[0], (mode == 0 ? gy0 + 4 : 0));
   tgt_j >= 0 ? (
     gfx_setfont(3); colh(mixc(acc, 0xe6e8ec, 0.55), 0.85);
-    k = 0; loop(5, dtext(gx1 - 6, gy1 - k / 4 * gh_ - (k == 4 ? -3 : 15), tgt_str(#tl_, tgt_j, k / 4), 2); k += 1; );
+    tgt_axis();
   );
   playhead(lx, gy1 - ov_d * gh_);
   // hover: time and value under the mouse
@@ -2232,32 +2784,39 @@ loop(5,
     hint = 10;
   );
 ) : (
-  // ----- timeline while stopped (On play): a preview from the start. The lane's output page by page. A page is computed by the window's copy of the generator from a
+  // ----- timeline while stopped (Timeline mode): a preview from where playback will start. The lane's output page by page. A page is computed by the window's copy of the generator from a
   // snapshot of the audio state and drawn once into an offscreen image; two slots, so the playhead stays on the
   // previous page until the display clock reaches the new one.
   npx = max(2, min(3900, floor(gw_ * sc * SS)));
-  pid = (lv_on ? pg_id : -1);
+  pid = (lv_on ? pg_id : -2 - floor(cur_s * 1000));
   setk = (PCK[17] != sel || PCK[18] != npx || PCK[19] != slider10 || PCK[20] != gh_ || PCK[21] != win_b || PCK[25] != lv_on);
-  (PCK[22] != slider(SW + sel) || PCK[23] != slider(SY + sel) || (syn && PCK[24] != tempo) || PCK[26] != sc) ? ( setk = 1; );
+  (PCK[22] != slider(SW + sel) || PCK[23] != slider(SY + sel) || (syn && PCK[24] != tempo) || PCK[26] != sc || PCK[27] != MKP[sel]) ? ( setk = 1; );
   k = 0; loop(16, (PCK[k] != slider(lb + k)) ? ( setk = 1; ); k += 1; );
   (setk || PCK[16] != pid) ? (
     ps_ = ((setk || !lv_on) ? pv_cur : 1 - pv_cur);
     k = 0; loop(16, PCK[k] = slider(lb + k); k += 1; );
     PCK[16] = pid; PCK[17] = sel; PCK[18] = npx; PCK[19] = slider10; PCK[20] = gh_; PCK[21] = win_b;
-    PCK[22] = slider(SW + sel); PCK[23] = slider(SY + sel); PCK[24] = tempo; PCK[25] = lv_on; PCK[26] = sc;
+    PCK[22] = slider(SW + sel); PCK[23] = slider(SY + sel); PCK[24] = tempo; PCK[25] = lv_on; PCK[26] = sc; PCK[27] = MKP[sel];
     pva = PV + ps_ * 4000; cba = CB + ps_ * 400;
-    lv_on ? ( memcpy(PS, SN + sel * 16, 16); PT0[ps_] = pg_t0; ) : ( u_g_reset(sel, PS); PT0[ps_] = 0; );
+    lv_on ? ( memcpy(PS, SN + sel * 16, 16); PT0[ps_] = pg_t0; ) : ( u_g_align(sel, PS, (syn ? cur_b : cur_s)); PT0[ps_] = cur_s; );
     PWN[ps_] = win_b; pdt = win_b / npx; pst = pdt / bsec;
     psw = slider(SW + sel); psc = (psw >= 0.5 ? 1 - exp(-pdt * 1000 / psw) : 1);
     psy = (lv_on ? SNS[sel] : u_g_val(sel, PS));
     ncb_ = 0; lcy = -1; k = 0;
-    loop(npx + 1,
-      psy += (u_g_val(sel, PS) - psy) * psc; pva[k] = psy;
-      PS[0] != lcy ? ( (ncb_ < 200) ? ( cba[ncb_ * 2] = k; cba[ncb_ * 2 + 1] = PS[0]; ncb_ += 1; ); lcy = PS[0]; );
-      u_g_step(sel, PS, pst);
-      k += 1;
+    md_has(sel) ? (
+      // modulated by other LFOs: computed with them
+      md_ser(sel, npx, pdt, pva);
+      loop(npx + 1, JC[k] != lcy ? ( (ncb_ < 200) ? ( cba[ncb_ * 2] = k; cba[ncb_ * 2 + 1] = JC[k]; ncb_ += 1; ); lcy = JC[k]; ); k += 1; );
+    ) : (
+      loop(npx + 1,
+        psy += (u_g_val(sel, PS) - psy) * psc; pva[k] = psy;
+        PS[0] != lcy ? ( (ncb_ < 200) ? ( cba[ncb_ * 2] = k; cba[ncb_ * 2 + 1] = PS[0]; ncb_ += 1; ); lcy = PS[0]; );
+        u_g_step(sel, PS, pst);
+        k += 1;
+      );
     );
     PNC[ps_] = ncb_; PNP[ps_] = npx;
+    gmem[90] == 1 ? ( gmem[83] = pva[0]; ); // test hook: where the page starts
     found = 0; k = 0;
     loop(10, (!found && STEPS[k] * gw_ / win_b >= 64) ? ( stp = STEPS[k]; found = 1; ); k += 1; );
     !found ? ( stp = STEPS[9]; );
@@ -2309,7 +2868,7 @@ loop(5,
   // the linked plugin's own values along the right edge
   tgt_j >= 0 ? (
     gfx_setfont(3); colh(mixc(acc, 0xe6e8ec, 0.55), 0.85);
-    k = 0; loop(5, dtext(gx1 - 6, gy1 - k / 4 * gh_ - (k == 4 ? -3 : 15), tgt_str(#tl_, tgt_j, k / 4), 2); k += 1; );
+    tgt_axis();
   );
   lv_on ? (
     lyv = gy1 - ov_d * gh_;
@@ -2580,14 +3139,46 @@ loop(5,
 ); );
 
 // the LFO is off: its graph is faded (it shows what the LFO would do) and says so
+bdg_y = gy0 + 6;
 !lon_s ? (
   (mode != 2 && mode != 4) ? ( colh(PBG, 0.62); drect(gx0 - PM, gy0 - PM, gw_ + 2 * PM, gh_ + 2 * PM); );
   sprintf(#tmp, "LFO %d is off", sel + 1); gfx_setfont(4); gfx_measurestr(#tmp, tw, th);
-  bbox(gx0 + 8, gy0 + 6, tw / sc + 20, 22, 5, BRD, 0x24272c); colh(0xc8ccd3, 1); dtextc(gx0 + 8, gy0 + 6, tw / sc + 20, 22, #tmp);
+  bbox(gx0 + 8, bdg_y, tw / sc + 20, 22, 5, BRD, 0x24272c); colh(0xc8ccd3, 1); dtextc(gx0 + 8, bdg_y, tw / sc + 20, 22, #tmp);
+  bdg_y += 28;
+);
+// faster than REAPER can carry: it updates a linked parameter once per audio block; under 4 updates per cycle (or step)
+// the shape is lost
+fdur = u_cyc_b(lb, 0) * (syn ? 60 / max(tempo, 1) : 1) / (mode == 4 ? u_s_n(lb) : 1);
+mrs_ = u_md(sel, 0); mrs_ >= 0 ? ( fdur /= max(u_mw(sel, slider(12 + mrs_ * 16) / 100), u_mw(sel, slider(13 + mrs_ * 16) / 100)); );
+(lon_s && b_dt > 0 && fdur < 4 * b_dt) ? (
+  sprintf(#tmp, "Faster than parameter updates (every %.1f ms)", b_dt * 1000); gfx_setfont(4); gfx_measurestr(#tmp, tw, th);
+  bbox(gx0 + 8, bdg_y, tw / sc + 20, 22, 5, 0x5a4a30, 0x24221c); colh(0xd9a55a, 1); dtextc(gx0 + 8, bdg_y, tw / sc + 20, 22, #tmp);
+  hit(gx0 + 8, bdg_y, tw / sc + 20, 22) ? ( hint = 25; );
+  tpos(26, gx0 + 8 + (tw / sc + 20) / 2, bdg_y + 11);
+  bdg_y += 28;
+) : ( tpos(26, -1, -1); );
+// what modulates this LFO: a chip each, in that LFO's colour (dimmed while muted or that LFO is off); click: open that
+// LFO. Test positions 50 + k (0 rate, 1 depth, 2 offset)
+mcx = gx0 + 8; k = 0;
+loop(3,
+  s_ = floor(abs(slider(MSB + sel * 3 + k)) + 0.5) - 1;
+  (s_ >= 0 && s_ < NL && s_ != sel) ? (
+    mmu = (slider(MSB + sel * 3 + k) < 0 || slider(SON + s_) < 0.5 || slider(MAB + sel * 3 + k) == 0);
+    sprintf(#tmp, "%s  ←  LFO %d", md_name(k), s_ + 1);
+    gfx_setfont(4); gfx_measurestr(#tmp, tw, th); mcw = tw / sc + 20;
+    mch = hit(mcx, bdg_y, mcw, 22) && cap == 0;
+    bbox(mcx, bdg_y, mcw, 22, 5, mixc(PBG, LC[s_], (mch ? 0.85 : 0.5)), mixc(0x1a1c20, LC[s_], (mch ? 0.22 : 0.1)));
+    colh((mmu ? 0x80868f : mixc(LC[s_], 0xffffff, 0.35)), 1); dtextc(mcx, bdg_y, mcw, 22, #tmp);
+    tpos(50 + k, mcx + mcw / 2, bdg_y + 11);
+    mch ? ( hint = 30; md_ht = s_; md_hk = k; click ? ( sel = s_; pg_new = 1; click = 0; ); );
+    mcx += mcw + 6;
+  ) : ( tpos(50 + k, -1, -1); );
+  k += 1;
 );
 // ---------- output meter (selected lane): the value at the playhead when the timeline shows it
 mx_ = gx1 + 10; mw_ = 8;
 ov = (ov_ok ? ov_d : LV[sel]);
+gmem[90] == 1 ? ( gmem[84] = (ov_ok ? ov_d : -1); );
 ov >= PKH[sel] ? ( PKH[sel] = ov; PKT[sel] = now; ) : ( (now - PKT[sel] > 0.8) ? ( PKH[sel] = max(ov, PKH[sel] - 0.35 * fdt); ); );
 colh(0x1b1d21, 1); drrect(mx_, gy0, mw_, gh_, 5);
 ylo = gy1 - lo * gh_; yhi = gy1 - hi * gh_;
@@ -2709,10 +3300,10 @@ tip_k >= 0 ? (
 ) : ( tip_last = -1; );
 
 // ---------- hint line
-hn_k = hint + ww * 16 + sel * 100000 + (lk_tl + 1) * 1000000 + (LT[sel] > 0) * 100000000 + lrn * 1000000000;
+hn_k = hint + ww * 16 + sel * 100000 + floor(b_dt * 10000) * 7 + (lk_tl + 1) * 1000000 + (LT[sel] > 0) * 100000000 + lrn * 1000000000 + md_ht * 0.37 + md_hk * 0.013;
 hn_k != hn_last ? (
   hn_last = hn_k;
-  hint == 1 ? ( strcpy(#hn, "Free run: the LFOs run all the time  ·  On play: restart when playback starts  ·  MIDI: restart on each MIDI note (put the LFO Maker first in the chain)"); ) : (
+  hint == 1 ? ( strcpy(#hn, "Free: the LFOs run all the time  ·  Timeline: locked to the project, the same from any play position and in renders  ·  MIDI: restart on each note (put the LFO Maker first)"); ) : (
   hint == 2 ? ( strcpy(#hn, "Click: edit this LFO  ·  Right-click: copy, paste, new seed, reset, remove"); ) : (
   hint == 3 ? ( strcpy(#hn, "Depth: how far the LFO moves this parameter, and which way (left of the centre = the other way)  ·  Drag or wheel (Shift = fine)  ·  Double-click: +100%"); ) : (
   hint == 4 ? (
@@ -2737,8 +3328,12 @@ hn_k != hn_last ? (
   hint == 20 ? ( strcpy(#hn, "Base: the parameter's value while the LFO is at 0 (and while it's muted or the LFO is off)  ·  Drag or wheel (Shift = fine)"); ) : (
   hint == 21 ? ( strcpy(#hn, "Mute this parameter's modulation (it rests at its base) or turn it back on"); ) : (
   hint == 22 ? ( strcpy(#hn, "Remove this parameter from the LFO (it goes back to its base value)"); ) : (
+  hint == 23 ? ( strcpy(#hn, "The LFO pushes this parameter past the end of its range, so part of the sweep is cut off  ·  Fit: the largest depth that stays inside"); ) : (
+  hint == 24 ? ( strcpy(#hn, "This plugin is above the LFO Maker in the chain, so it follows one audio block late  ·  Click: move the LFO Maker above what it drives"); ) : (
+  hint == 25 ? ( sprintf(#hn, "REAPER updates linked parameters once per audio block (every %.1f ms here): this LFO moves faster, so detail is lost  ·  Lower the buffer size, slow the LFO or add Slew", b_dt * 1000); ) : (
+  (hint >= 26 && hint <= 30) ? ( md_hint(); ) : (
     strcpy(#hn, "Drag a knob (Shift = fine), wheel to nudge, double-click for default  ·  Low above High inverts  ·  Right-click an LFO: copy, paste, reset, remove");
-  ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); );
+  ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); );
   gfx_setfont(3); fitstr(#hn2, #hn, ww - 2 * MG - 4);
 );
 gfx_setfont(3); colh(0x80868f, 1); dtextv(MG + 2, wh - hint_h, hint_h, #hn2); tpos(23, ww / 2, wh - hint_h / 2);
@@ -2757,13 +3352,53 @@ menu_req ? (
           // remove: unlink what it drives (link service v5), reset it and take it off show
           (mr == 5 && n_t > 1) ? (
             (LT[menu_lane] > 0 && lk_alive && gmem[1] >= 5) ? ( lk_send(10, 0, 0, 0, menu_lane); );
-            lane_reset(menu_lane); LU[menu_lane] = 0; commit();
+            md_drop(menu_lane); lane_reset(menu_lane); LU[menu_lane] = 0; commit();
           );
         );
       );
     );
   );
   sel = menu_lane; pg_new = 1;
+);
+// Modulate LFO: the other LFOs on show (or a new one), each with Rate / Depth / Offset (✓ where this LFO already does it)
+md_menu ? (
+  md_menu = 0;
+  gfx_x = mouse_x; gfx_y = mouse_y;
+  strcpy(#mn, ""); mm_n = 0; l = 0;
+  loop(NL,
+    (l != sel && RT[l]) ? (
+      sprintf(#tmp, ">LFO %d|", l + 1); strcat(#mn, #tmp);
+      k = 0;
+      loop(3,
+        k == 2 ? ( strcat(#mn, "<"); );
+        abs(floor(slider(MSB + l * 3 + k) + 0.5)) == sel + 1 ? ( strcat(#mn, "!"); );
+        strcat(#mn, md_name(k)); strcat(#mn, "|");
+        MMT[mm_n] = l; MMK[mm_n] = k; mm_n += 1; k += 1;
+      );
+    );
+    l += 1;
+  );
+  n_t < NL ? (
+    strcat(#mn, ">New LFO|Rate|Depth|<Offset");
+    k = 0; loop(3, MMT[mm_n] = -1; MMK[mm_n] = k; mm_n += 1; k += 1; );
+  ) : ( str_setlen(#mn, strlen(#mn) - 1); );
+  mr = menu(#mn);
+  (mr >= 1 && mr <= mm_n) ? (
+    t_ = MMT[mr - 1]; k_ = MMK[mr - 1];
+    t_ < 0 ? (
+      // a new LFO (as Add LFO), modulated by this one
+      l = 0; loop(NL, (t_ < 0 && !RT[l]) ? ( t_ = l; ); l += 1; );
+      t_ >= 0 ? (
+        LU[t_] = 1; slider(11 + t_ * 16 + 3) = 1 + floor(rand(998)); slider_automate(slider(11 + t_ * 16 + 3));
+        slider(SON + t_) = 1; slider_automate(slider(SON + t_));
+      );
+    );
+    t_ >= 0 ? (
+      slider(MSB + t_ * 3 + k_) = sel + 1; slider_automate(slider(MSB + t_ * 3 + k_));
+      slider(MAB + t_ * 3 + k_) = md_def(k_); slider_automate(slider(MAB + t_ * 3 + k_));
+      LU[t_] = 1; commit();
+    );
+  );
 );
 // envelope shapes and the shared preset library (kept by the link service, gmem: 40 seq, 41 count,
 //  20000 + i*64 = n, t v c * n; 25000 + i*48 = name length, name bytes; 29000.. = name / points sent with a command)
