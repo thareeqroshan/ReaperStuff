@@ -1,9 +1,13 @@
 desc:LFO Maker
 //author: tRoshan
 //tags: modulation LFO envelope random generator
-//version: 1.1.2
+//version: 1.2
 //changelog:
-//  Menus no longer freeze the window: Modulate LFO, right-clicking an LFO, the envelope menu and the steps menu are drawn inside the LFO Maker, so the waveforms keep moving while one is open. Modulate LFO is now a panel with Rate / Depth / Offset toggles for each LFO (click again to stop, a click outside or Esc closes it)
+//  Rate modulation between LFOs is exact on the Timeline: the same from any play position, after seeks and in renders
+//  The link service is started and stopped by you: while it isn't running, Destinations shows a "Start the link service" callout with the steps (Actions › Show action list, search "LFO Maker - Link service.lua", Run); while it runs, the Destinations header shows "Link service on" with Stop. Links you made keep working when it stops
+//  New optional action "Start link service with REAPER" (off until you run it; run it again to turn it off)
+//  Fixed: the rail preview and the live history ignoring a lane's sync and slew in some cases
+//  After updating, start the link service again (if it is running, run its action twice: stop, then start)
 //provides:
 //  [script main] tRoshan_LFO Maker - Link service.lua
 //  [script main] tRoshan_LFO Maker - Start link service with REAPER.lua
@@ -278,6 +282,22 @@ MPL = 69200;
 // computed (its group's longest window), HN1 scratch; S_WN[s] scroller s's window
 LWD = 69300; HDT = 69310; HDN = 69320; HGN = 69330; HGR = 69340; HGW = 69350; HTW = 69360; HN1 = 69370; HTL = 69380; S_WN = 343110;
 JV = 360000; JST = 392000; JY = 392200; JU = 392210; JSM = 392220; JBS = 392230; JIN = 392240; JC = 392300;
+// exact rate modulation on the timeline (a_xdesc): sims 0 (lanes in seconds) and 1 (synced lanes, beats). Audio thread:
+// descriptors XR_D + u*64, play cursors XR_PC + u*XR_SZ (where the timeline is now), fill cursors XR_FC (they extend the
+// checkpoints), checkpoints XR_CK + (u*XR_N + c)*XR_SZ at step c*XR_C[u] (valid for c < XR_F[u], cache key XR_K[u];
+// XR_G[u] is odd while they are being replaced: a seqlock for the window), XR_V[u] the play cursor is valid, XR_T[u]
+// targets, XR_R[u] the play cursor reached this block's end. Per lane: XR_E exact now, XR_A to be aligned once the sim is
+// ready, XR_P its position, XR_L the key it was aligned with. Window: descriptors XR_W + u*64, a cursor per lane
+// XR_WC + l*XR_SZ (valid for key XR_WV[l]); SNX the snapshot of XR_E; history HSX exact, HPP position, HSB / HSB0 beat /
+// time of its seed, HSR retries; md_ser JX exact, JP position, JC0 start; XWQ[l] / pv_rq when to draw lane l's rail
+// picture / the stopped preview again (a sim wasn't there yet). XNA: no position (not computed yet).
+XR_SZ = 164; XR_N = 4096; XR_C0 = 512; XNA = -1000000000;
+XR_D = 400000; XR_W = 400200; XR_PC = 400400; XR_FC = 400800; XR_WC = 401200;
+XR_F = 402600; XR_C = 402610; XR_G = 402620; XR_K = 402630; XR_V = 402640; XR_T = 402650; XR_R = 402660;
+XR_E = 402670; XR_A = 402680; XR_P = 402690; XR_L = 402700; XR_WV = 402710;
+SNX = 402720; HSX = 402730; HPP = 402740; HSB = 402750; HSB0 = 402760; HSR = 402770; JX = 402780; JP = 402790; JC0 = 402800;
+XWQ = 402810; pv_rq = 0;
+XR_CK = 500000;
 // lane colours: muted, equal weight, so no lane shouts; VARC marks the per-cycle variation settings
 LC[0] = 0x72a4c4; LC[1] = 0xc4a072; LC[2] = 0x7fb095; LC[3] = 0xc08a9c;
 LC[4] = 0xb5ab7a; LC[5] = 0x6fa9a6; LC[6] = 0xbd8f7c; LC[7] = 0x9599c4;
@@ -572,6 +592,113 @@ function a_mv(L, x, vd, vo) local(lo, a) (
   vo >= 0 ? ( x = min(max(x + slider(MAB + L * 3 + 2) / 100 * vo, 0), 1); );
   x;
 );
+// exact rate modulation on the timeline (Trigger = Timeline): a lane whose rate follows another LFO is where
+// P(T) = sum over the grid from the project start to T of h * 2^(3 * amount * v) puts it, v = its modulator's value at
+// the start of each grid step (a left Riemann sum: the rate is constant within a step). Sim u (0: lanes in seconds, grid
+// 1/256 s; 1: synced lanes, in beats, grid 1/128 beat) runs every LFO this needs from position 0, sample by sample on
+// that grid. Descriptor xd (64): [l] 0 not involved, 1 its position is needed (a target, or a rate modulator's lane),
+// 2 its value too; [8 + l*3 + k] its modulators (a_md); [32 + l] its units per sim unit (tempo / 60 or 60 / tempo when it
+// is synced and the sim isn't, or the other way round: exact at a constant tempo only); [40 + l] its slew per step;
+// [48] u, [49] the step, [50] targets, [51] the key (what the sim depends on: a new key invalidates the cache).
+function a_xdesc(u, xd) local(l, k, s, ch, n, kk, b, h, hs, wsl, mx) (
+  h = (u ? 1 / 128 : 1 / 256); hs = (u ? h * 60 / max(tempo, 1) : h);
+  memset(xd, 0, 64);
+  n = 0; l = 0;
+  loop(NL,
+    k = 0; loop(3, xd[8 + l * 3 + k] = a_md(l, k); k += 1; );
+    (xd[8 + l * 3] >= 0 && (slider(SY + l) >= 0.5) == u) ? ( xd[l] = 1; n += 1; );
+    l += 1;
+  );
+  // a position needs the rate modulator's value; a value needs the position and the depth / offset modulators' values
+  ch = 1;
+  while ( ch ? (
+    ch = 0; l = 0;
+    loop(NL,
+      xd[l] >= 1 ? ( s = xd[8 + l * 3]; (s >= 0 && xd[s] < 2) ? ( xd[s] = 2; ch = 1; ); );
+      xd[l] >= 2 ? ( k = 1; loop(2, s = xd[8 + l * 3 + k]; (s >= 0 && xd[s] < 2) ? ( xd[s] = 2; ch = 1; ); k += 1; ); );
+      l += 1;
+    );
+    1; ) : 0; );
+  kk = u * 7.31 + 0.5; mx = 0; l = 0;
+  loop(NL,
+    xd[l] >= 1 ? (
+      xd[32 + l] = ((slider(SY + l) >= 0.5) == u ? 1 : (u ? 60 / max(tempo, 1) : tempo / 60));
+      xd[32 + l] != 1 ? ( mx = 1; );
+      wsl = slider(SW + l);
+      xd[40 + l] = ((xd[l] >= 2 && wsl >= 0.5) ? 1 - exp(-hs * 1000 / wsl) : 1);
+      (u && xd[40 + l] < 1) ? ( mx = 1; );
+      kk += xd[l] * (l * 1.913 + 1.17) + slider(SY + l) * (l * 0.771 + 3.1) + xd[8 + l * 3] * (l * 0.311 + 2.3)
+        + slider(MAB + l * 3) * (l * 0.0917 + 0.71);
+      xd[l] >= 2 ? (
+        b = 11 + l * 16;
+        k = 0; loop(16, kk += slider(b + k) * ((k + 1) * 1.618 + l * 0.43); k += 1; );
+        kk += wsl * (0.0713 + l * 0.011) + xd[9 + l * 3] * (l * 0.53 + 2.9) + xd[10 + l * 3] * (l * 0.29 + 3.7)
+          + slider(MAB + l * 3 + 1) * (l * 0.037 + 0.113) + slider(MAB + l * 3 + 2) * (l * 0.057 + 0.487);
+        (slider(b) >= 1.5 && slider(b) < 2.5) ? ( k = 0; loop(64, kk += ENV[l * 64 + k] * (k * 0.731 + 0.3 + l * 0.07); k += 1; ); );
+        slider(b) >= 3.5 ? ( k = 0; loop(32, kk += SEQ[l * 32 + k] * (k * 0.917 + 0.2 + l * 0.05); k += 1; ); );
+      );
+    );
+    l += 1;
+  );
+  // the tempo matters when units are converted or a synced sim has slew (its time constant is in ms)
+  mx ? ( kk += tempo * 0.01371; );
+  xd[48] = u; xd[49] = h; xd[50] = n; xd[51] = kk;
+  n;
+);
+// sim state xs (XR_SZ): per lane l at xs + l*20: 0..15 generator state, 16 position P (its own units), 17 slew, 18 value
+// v (after its range, depth / offset modulation and slew), 19 rate factor W; [160] the grid step k. The values are those
+// at step k, computed in LFO order (a depth / offset modulator with a higher number gives its value at k - 1, as in
+// @block), the rate factors from the values at k.
+function a_xvals(xd, xs) local(l, st, v, q1, q2) (
+  l = 0;
+  loop(NL,
+    xd[l] >= 2 ? (
+      st = xs + l * 20;
+      v = a_g_val(l, st);
+      q1 = xd[9 + l * 3]; q2 = xd[10 + l * 3];
+      (q1 >= 0 || q2 >= 0) ? ( v = a_mv(l, v, (q1 >= 0 ? xs[q1 * 20 + 18] : -1), (q2 >= 0 ? xs[q2 * 20 + 18] : -1)); );
+      st[17] = (st[17] < 0 ? v : st[17] + (v - st[17]) * xd[40 + l]);
+      st[18] = st[17];
+    );
+    l += 1;
+  );
+  l = 0;
+  loop(NL,
+    xd[l] >= 1 ? ( q1 = xd[8 + l * 3]; xs[l * 20 + 19] = (q1 >= 0 ? a_mw(l, xs[q1 * 20 + 18]) : 1); );
+    l += 1;
+  );
+);
+// step k = 0: every lane at position 0, unslewed; before it a modulator's "previous" value is its own unmodulated one
+function a_x0(xd, xs) local(l, st) (
+  l = 0;
+  loop(NL,
+    xd[l] >= 1 ? (
+      st = xs + l * 20;
+      st[16] = 0; st[17] = -1; st[19] = 1;
+      xd[l] >= 2 ? ( a_g_align(l, st, 0); st[18] = a_g_val(l, st); ) : ( st[18] = 0; );
+    );
+    l += 1;
+  );
+  xs[160] = 0;
+  a_xvals(xd, xs);
+);
+// one grid step: every lane moves by step * its rate factor (in its own units), then the values at the new step
+function a_xadv(xd, xs) local(l, st, dd) (
+  l = 0;
+  loop(NL,
+    xd[l] >= 1 ? (
+      st = xs + l * 20;
+      dd = xd[49] * st[19] * xd[32 + l];
+      st[16] += dd;
+      xd[l] >= 2 ? ( a_g_step(l, st, dd); );
+    );
+    l += 1;
+  );
+  xs[160] += 1;
+  a_xvals(xd, xs);
+);
+// lane L's position at T (sim units, T in step xs[160]): linear within the step
+function a_xpos(xd, xs, L, T) ( xs[L * 20 + 16] + (T - xs[160] * xd[49]) * xs[L * 20 + 19] * xd[32 + L]; );
 
 function u_rnd(sd, c, k) local(x) (
   x = sin(sd * 0.7317 + c * 1.6180339 + k * 12.9898 + 0.31) * 43758.5453;
@@ -837,6 +964,113 @@ function u_mv(L, x, vd, vo) local(lo, a) (
   vo >= 0 ? ( x = min(max(x + slider(MAB + L * 3 + 2) / 100 * vo, 0), 1); );
   x;
 );
+// exact rate modulation on the timeline (Trigger = Timeline): a lane whose rate follows another LFO is where
+// P(T) = sum over the grid from the project start to T of h * 2^(3 * amount * v) puts it, v = its modulator's value at
+// the start of each grid step (a left Riemann sum: the rate is constant within a step). Sim u (0: lanes in seconds, grid
+// 1/256 s; 1: synced lanes, in beats, grid 1/128 beat) runs every LFO this needs from position 0, sample by sample on
+// that grid. Descriptor xd (64): [l] 0 not involved, 1 its position is needed (a target, or a rate modulator's lane),
+// 2 its value too; [8 + l*3 + k] its modulators (a_md); [32 + l] its units per sim unit (tempo / 60 or 60 / tempo when it
+// is synced and the sim isn't, or the other way round: exact at a constant tempo only); [40 + l] its slew per step;
+// [48] u, [49] the step, [50] targets, [51] the key (what the sim depends on: a new key invalidates the cache).
+function u_xdesc(u, xd) local(l, k, s, ch, n, kk, b, h, hs, wsl, mx) (
+  h = (u ? 1 / 128 : 1 / 256); hs = (u ? h * 60 / max(tempo, 1) : h);
+  memset(xd, 0, 64);
+  n = 0; l = 0;
+  loop(NL,
+    k = 0; loop(3, xd[8 + l * 3 + k] = u_md(l, k); k += 1; );
+    (xd[8 + l * 3] >= 0 && (slider(SY + l) >= 0.5) == u) ? ( xd[l] = 1; n += 1; );
+    l += 1;
+  );
+  // a position needs the rate modulator's value; a value needs the position and the depth / offset modulators' values
+  ch = 1;
+  while ( ch ? (
+    ch = 0; l = 0;
+    loop(NL,
+      xd[l] >= 1 ? ( s = xd[8 + l * 3]; (s >= 0 && xd[s] < 2) ? ( xd[s] = 2; ch = 1; ); );
+      xd[l] >= 2 ? ( k = 1; loop(2, s = xd[8 + l * 3 + k]; (s >= 0 && xd[s] < 2) ? ( xd[s] = 2; ch = 1; ); k += 1; ); );
+      l += 1;
+    );
+    1; ) : 0; );
+  kk = u * 7.31 + 0.5; mx = 0; l = 0;
+  loop(NL,
+    xd[l] >= 1 ? (
+      xd[32 + l] = ((slider(SY + l) >= 0.5) == u ? 1 : (u ? 60 / max(tempo, 1) : tempo / 60));
+      xd[32 + l] != 1 ? ( mx = 1; );
+      wsl = slider(SW + l);
+      xd[40 + l] = ((xd[l] >= 2 && wsl >= 0.5) ? 1 - exp(-hs * 1000 / wsl) : 1);
+      (u && xd[40 + l] < 1) ? ( mx = 1; );
+      kk += xd[l] * (l * 1.913 + 1.17) + slider(SY + l) * (l * 0.771 + 3.1) + xd[8 + l * 3] * (l * 0.311 + 2.3)
+        + slider(MAB + l * 3) * (l * 0.0917 + 0.71);
+      xd[l] >= 2 ? (
+        b = 11 + l * 16;
+        k = 0; loop(16, kk += slider(b + k) * ((k + 1) * 1.618 + l * 0.43); k += 1; );
+        kk += wsl * (0.0713 + l * 0.011) + xd[9 + l * 3] * (l * 0.53 + 2.9) + xd[10 + l * 3] * (l * 0.29 + 3.7)
+          + slider(MAB + l * 3 + 1) * (l * 0.037 + 0.113) + slider(MAB + l * 3 + 2) * (l * 0.057 + 0.487);
+        (slider(b) >= 1.5 && slider(b) < 2.5) ? ( k = 0; loop(64, kk += ENV[l * 64 + k] * (k * 0.731 + 0.3 + l * 0.07); k += 1; ); );
+        slider(b) >= 3.5 ? ( k = 0; loop(32, kk += SEQ[l * 32 + k] * (k * 0.917 + 0.2 + l * 0.05); k += 1; ); );
+      );
+    );
+    l += 1;
+  );
+  // the tempo matters when units are converted or a synced sim has slew (its time constant is in ms)
+  mx ? ( kk += tempo * 0.01371; );
+  xd[48] = u; xd[49] = h; xd[50] = n; xd[51] = kk;
+  n;
+);
+// sim state xs (XR_SZ): per lane l at xs + l*20: 0..15 generator state, 16 position P (its own units), 17 slew, 18 value
+// v (after its range, depth / offset modulation and slew), 19 rate factor W; [160] the grid step k. The values are those
+// at step k, computed in LFO order (a depth / offset modulator with a higher number gives its value at k - 1, as in
+// @block), the rate factors from the values at k.
+function u_xvals(xd, xs) local(l, st, v, q1, q2) (
+  l = 0;
+  loop(NL,
+    xd[l] >= 2 ? (
+      st = xs + l * 20;
+      v = u_g_val(l, st);
+      q1 = xd[9 + l * 3]; q2 = xd[10 + l * 3];
+      (q1 >= 0 || q2 >= 0) ? ( v = u_mv(l, v, (q1 >= 0 ? xs[q1 * 20 + 18] : -1), (q2 >= 0 ? xs[q2 * 20 + 18] : -1)); );
+      st[17] = (st[17] < 0 ? v : st[17] + (v - st[17]) * xd[40 + l]);
+      st[18] = st[17];
+    );
+    l += 1;
+  );
+  l = 0;
+  loop(NL,
+    xd[l] >= 1 ? ( q1 = xd[8 + l * 3]; xs[l * 20 + 19] = (q1 >= 0 ? u_mw(l, xs[q1 * 20 + 18]) : 1); );
+    l += 1;
+  );
+);
+// step k = 0: every lane at position 0, unslewed; before it a modulator's "previous" value is its own unmodulated one
+function u_x0(xd, xs) local(l, st) (
+  l = 0;
+  loop(NL,
+    xd[l] >= 1 ? (
+      st = xs + l * 20;
+      st[16] = 0; st[17] = -1; st[19] = 1;
+      xd[l] >= 2 ? ( u_g_align(l, st, 0); st[18] = u_g_val(l, st); ) : ( st[18] = 0; );
+    );
+    l += 1;
+  );
+  xs[160] = 0;
+  u_xvals(xd, xs);
+);
+// one grid step: every lane moves by step * its rate factor (in its own units), then the values at the new step
+function u_xadv(xd, xs) local(l, st, dd) (
+  l = 0;
+  loop(NL,
+    xd[l] >= 1 ? (
+      st = xs + l * 20;
+      dd = xd[49] * st[19] * xd[32 + l];
+      st[16] += dd;
+      xd[l] >= 2 ? ( u_g_step(l, st, dd); );
+    );
+    l += 1;
+  );
+  xs[160] += 1;
+  u_xvals(xd, xs);
+);
+// lane L's position at T (sim units, T in step xs[160]): linear within the step
+function u_xpos(xd, xs, L, T) ( xs[L * 20 + 16] + (T - xs[160] * xd[49]) * xs[L * 20 + 19] * xd[32 + L]; );
 
 // ---------- lane settings, envelopes, clipboard (window thread)
 function commit() ( slider10 += 1; slider_automate(slider10); );
@@ -1432,14 +1666,43 @@ function playhead(x, yv) local(k, y1, y2, d) (
 // bottom-right, 30 + k knob k, 60 + L a lane row's link button, 70 the targets row's link button
 function tpos(id, x, y) ( gmem[90] == 1 ? ( gmem[19000 + id * 2] = x; gmem[19001 + id * 2] = y; ); );
 // ---------- modulation between LFOs (window)
+// exact rate modulation (window): lane L's own copy of its sim (XR_WC + L*XR_SZ), restored from the audio thread's
+// checkpoints and run on with the u_ generator, so its positions are the audio thread's to the last bit
+function xw_get(u, kt, xs, k0) local(g, cc, c, ok) (
+  g = XR_G[u]; cc = XR_C[u]; ok = 0;
+  ((g & 1) == 0 && XR_K[u] == XR_W[u * 64 + 51] && cc > 0 && XR_F[u] > 0) ? (
+    c = min(floor(kt / cc), XR_F[u] - 1);
+    (c * cc > k0 && kt - c * cc <= 16 * cc) ? ( memcpy(xs, XR_CK + (u * XR_N + c) * XR_SZ, XR_SZ); ok = (XR_G[u] == g ? 1 : -1); );
+  );
+  ok;
+);
+// lane L's position at T (its own units: seconds, or beats when synced), XNA when the audio thread hasn't computed that
+// far yet
+function xw_pos(L, T) local(u, xd, xs, kt, ok, r) (
+  u = slider(SY + L) >= 0.5; xd = XR_W + u * 64; xs = XR_WC + L * XR_SZ;
+  T < 0 ? T : ( xd[L] >= 1 ? (
+    kt = floor(T / xd[49]);
+    ok = (XR_WV[L] == xd[51] && xs[160] <= kt);
+    (!ok || kt - xs[160] > XR_C[u]) ? ( r = xw_get(u, kt, xs, (ok ? xs[160] : -1)); r != 0 ? ( ok = r > 0; ); );
+    // never walk far on the window thread: the audio thread fills its checkpoints up to there first
+    (ok && kt - xs[160] > 16 * XR_C[u]) ? ( ok = 0; );
+    ok ? (
+      XR_WV[L] = xd[51];
+      while ( (xs[160] < kt) ? ( u_xadv(xd, xs); 1; ) : 0; );
+      u_xpos(xd, xs, L, T);
+    ) : ( XR_WV[L] = XNA; XNA; );
+  ) : XNA );
+);
 function md_has(L) ( u_md(L, 0) >= 0 || u_md(L, 1) >= 0 || u_md(L, 2) >= 0; );
 // modulator s's value for lane l at sample k of md_ser (as the audio thread: this sample's for a lower-numbered LFO,
 // the last one's for a higher one)
 function md_jv(l, s, k) ( s < 0 ? -1 : (s < l ? JV[s * 4000 + k] : (k > 0 ? JV[s * 4000 + k - 1] : JU[s])); );
 // a modulated lane's preview from where playback will start: lane tl and every LFO it depends on (through any number of
 // steps) computed together, sample by sample in LFO order, as the audio thread does; n + 1 values pdt seconds apart into
-// dst, lane tl's cycle numbers into JC
-function md_ser(tl, n, pdt, dst) local(l, k, ch, s, st, v, vd, vo) (
+// dst, lane tl's cycle numbers into JC. A lane whose rate follows another LFO on the timeline is where its sim puts it
+// (xw_pos, as the audio thread); 0 when such a lane's sim hasn't got there yet (it was computed as in Free mode, as the
+// audio thread does meanwhile): try again later.
+function md_ser(tl, n, pdt, dst) local(l, k, ch, s, st, v, vd, vo, ok, p) (
   memset(JIN, 0, NL); JIN[tl] = 1; ch = 1;
   loop(NL,
     ch ? (
@@ -1447,11 +1710,14 @@ function md_ser(tl, n, pdt, dst) local(l, k, ch, s, st, v, vd, vo) (
       loop(NL, JIN[l] ? ( k = 0; loop(3, s = u_md(l, k); (s >= 0 && !JIN[s]) ? ( JIN[s] = 1; ch = 1; ); k += 1; ); ); l += 1; );
     );
   );
-  l = 0;
+  ok = 1; l = 0;
   loop(NL,
     JIN[l] ? (
       st = JST + l * 16;
-      u_g_align(l, st, (slider(SY + l) >= 0.5 ? cur_b : cur_s));
+      JC0[l] = (slider(SY + l) >= 0.5 ? cur_b : cur_s); p = JC0[l];
+      JX[l] = (trig >= 0.5 && trig < 1.5 && u_md(l, 0) >= 0);
+      JX[l] ? ( p = xw_pos(l, JC0[l]); p == XNA ? ( JX[l] = 0; ok = 0; p = JC0[l]; ) : ( JP[l] = p; ); );
+      u_g_align(l, st, p);
       JU[l] = u_g_val(l, st); JY[l] = -1;
       JSM[l] = (slider(SW + l) >= 0.5 ? 1 - exp(-pdt * 1000 / slider(SW + l)) : 1);
       JBS[l] = (slider(SY + l) >= 0.5 ? 60 / max(tempo, 1) : 1);
@@ -1470,14 +1736,19 @@ function md_ser(tl, n, pdt, dst) local(l, k, ch, s, st, v, vd, vo) (
         JY[l] = (JY[l] < 0 ? v : JY[l] + (v - JY[l]) * JSM[l]);
         JV[l * 4000 + k] = JY[l];
         l == tl ? ( JC[k] = st[0]; );
-        s = u_md(l, 0);
-        u_g_step(l, st, pdt / JBS[l] * (s >= 0 ? u_mw(l, md_jv(l, s, k)) : 1));
+        p = (JX[l] ? xw_pos(l, JC0[l] + (k + 1) * pdt / JBS[l]) : XNA);
+        p != XNA ? ( u_g_step(l, st, p - JP[l]); JP[l] = p; ) : (
+          JX[l] ? ( JX[l] = 0; ok = 0; );
+          s = u_md(l, 0);
+          u_g_step(l, st, pdt / JBS[l] * (s >= 0 ? u_mw(l, md_jv(l, s, k)) : 1));
+        );
       );
       l += 1;
     );
     k += 1;
   );
   memcpy(dst, JV + tl * 4000, n + 1);
+  ok;
 );
 // the grid step (s) for time labels and lines w s long over px pixels: at least 64 px apart
 function stp_for(w, px) local(k, r) (
@@ -1497,19 +1768,19 @@ function lane_win(L) local(b, m, bs) (
   );
 );
 // lane L's output over its window w from rp_t0 into RPV + L*1000, and its picture (image 10 + L) for the plot
-// (x0, y0)-(x1, y1); the window thread's own scratch state LS2
-function lane_prev(L, x0, y0, x1, y1, wid, w) local(n, a, bs, pdt, pst, sw, k, y, sy, sm, c, stp_) (
+// (x0, y0)-(x1, y1); the window thread's own scratch state LS2. 0 when it has to be drawn again (md_ser)
+function lane_prev(L, x0, y0, x1, y1, wid, w) local(n, a, bs, pdt, pst, lsw, k, y, lsy, sm, c, stp_, ok) (
   n = max(2, min(999, floor((x1 - x0) * sc)));
-  a = RPV + L * 1000; c = LC[L];
+  a = RPV + L * 1000; c = LC[L]; ok = 1;
   gmem[90] == 1 ? ( gmem[88] += 1; ); // test only: rail pictures rendered
-  rp_live ? ( memcpy(LS2, SN + L * 16, 16); sy = SNS[L]; ) : (
-    u_g_align(L, LS2, (slider(SY + L) >= 0.5 ? cur_b : cur_s)); sy = u_g_val(L, LS2);
+  rp_live ? ( memcpy(LS2, SN + L * 16, 16); lsy = SNS[L]; ) : (
+    u_g_align(L, LS2, (slider(SY + L) >= 0.5 ? cur_b : cur_s)); lsy = u_g_val(L, LS2);
   );
   bs = (slider(SY + L) >= 0.5 ? 60 / max(tempo, 1) : 1);
   pdt = w / n; pst = pdt / bs;
-  sw = slider(SW + L); sm = (sw >= 0.5 ? 1 - exp(-pdt * 1000 / sw) : 1);
-  md_has(L) ? ( md_ser(L, n, pdt, a); ) : (
-    k = 0; loop(n + 1, sy += (u_g_val(L, LS2) - sy) * sm; a[k] = sy; u_g_step(L, LS2, pst); k += 1; );
+  lsw = slider(SW + L); sm = (lsw >= 0.5 ? 1 - exp(-pdt * 1000 / lsw) : 1);
+  md_has(L) ? ( ok = md_ser(L, n, pdt, a); ) : (
+    k = 0; loop(n + 1, lsy += (u_g_val(L, LS2) - lsy) * sm; a[k] = lsy; u_g_step(L, LS2, pst); k += 1; );
   );
   RPN[L] = n;
   plot_rect(x0, y0, x1, y1);
@@ -1522,6 +1793,7 @@ function lane_prev(L, x0, y0, x1, y1, wid, w) local(n, a, bs, pdt, pst, sw, k, y
   b_fill(a, n, x0, x1, c, 0.18, 0.04);
   b_curve(a, n, x0, x1, wid, c);
   pl_end();
+  ok;
 );
 // ---------- live history: each lane's output on its own time grid, sample n = time n * HDT[L] on the continuous clock
 // ct_a (restarts don't reset it; HDT[L] is a power of two near its window / 1024, shared by LFOs that modulate one
@@ -1561,14 +1833,31 @@ function hs_key(L) local(b, k, kk) (
 );
 // the graphs showing lane L must redraw from time t
 function hs_dirty(L, t) ( S_D[1 + L] = min(S_D[1 + L], t); L == sel ? ( S_D[0] = min(S_D[0], t); ); );
-// re-seed lane L from the audio snapshot (0 if the snapshot changed while it was copied: try again next frame)
-function hs_seed(L) local(id, st, n0, d, i) (
+// a lane whose rate follows another LFO on the timeline (HSX, as the audio thread at its seed): its position at history
+// time t (the project time; beats counted from its seed when synced), from its sim (xw_pos), as the audio thread
+function hs_xp(L, t) ( xw_pos(L, (slider(SY + L) >= 0.5 ? HSB[L] + (t - HSB0[L]) / hs_bs(L) : t)); );
+// advance lane L's history generator by dt seconds: such a lane by the change of its position, any other at rate w
+function hs_go(L, st, dt, w) local(p) (
+  p = (HSX[L] ? hs_xp(L, HST[L] + dt) : XNA);
+  p != XNA ? ( u_g_step(L, st, p - HPP[L]); HPP[L] = p; ) : ( HSX[L] = 0; u_g_step(L, st, dt / hs_bs(L) * w); );
+  HST[L] += dt;
+);
+// re-seed lane L from the audio snapshot (0 if the snapshot changed while it was copied, or a lane following its sim
+// can't read the audio thread's checkpoints just now: try again next frame)
+function hs_seed(L) local(id, st, n0, d, i, ok) (
   id = pg_id; st = HSM + L * 16;
   memcpy(st, SN + L * 16, 16); HSL[L] = SNS[L]; HST[L] = pg_t0;
+  HSX[L] = SNX[L]; HSB[L] = pg_b0; HSB0[L] = pg_t0;
   n0 = ceil(pg_c0 / HDT[L] - 0.0001);
-  (id == pg_id) ? (
+  ok = (id == pg_id);
+  (ok && HSX[L]) ? (
+    HPP[L] = hs_xp(L, HST[L]);
+    HPP[L] == XNA ? ( HSR[L] += 1; HSR[L] < 30 ? ( ok = 0; ) : ( HSX[L] = 0; ); );
+  );
+  ok ? (
+    HSR[L] = 0;
     d = n0 * HDT[L] - pg_c0;
-    d > 0 ? ( u_g_step(L, st, d / hs_bs(L)); HST[L] += d; );
+    d > 0 ? ( hs_go(L, st, d, 1); );
     (HSN[L] <= HSO[L] + 1 || HSN[L] < n0 - 64 || HSO[L] > n0) ? ( HSO[L] = n0; HSN[L] = n0; ) : (
       // a short gap (the lane was waiting for this snapshot): hold its last value
       while ( (HSN[L] < n0) ? (
@@ -1581,8 +1870,8 @@ function hs_seed(L) local(id, st, n0, d, i) (
   ) : 0;
 );
 // compute lane L up to sample n1, at most bud samples; returns how many
-function hs_ext(L, n1, bud) local(st, bs, sw, sm, v, i, k, mrs, mds, mos) (
-  st = HSM + L * 16; bs = hs_bs(L); sw = slider(SW + L); sm = (sw >= 0.5 ? 1 - exp(-HDT[L] * 1000 / sw) : 1);
+function hs_ext(L, n1, bud) local(st, bs, hsw, sm, v, i, k, mrs, mds, mos) (
+  st = HSM + L * 16; bs = hs_bs(L); hsw = slider(SW + L); sm = (hsw >= 0.5 ? 1 - exp(-HDT[L] * 1000 / hsw) : 1);
   mrs = u_md(L, 0); mds = u_md(L, 1); mos = u_md(L, 2);
   k = 0;
   while ( (HSN[L] <= n1 && k < bud) ? (
@@ -1590,7 +1879,7 @@ function hs_ext(L, n1, bud) local(st, bs, sw, sm, v, i, k, mrs, mds, mos) (
     (mds >= 0 || mos >= 0) ? ( v = u_mv(L, v, (mds >= 0 ? hs_sv(L, mds, HSN[L]) : -1), (mos >= 0 ? hs_sv(L, mos, HSN[L]) : -1)); );
     HSL[L] += (v - HSL[L]) * sm;
     i = hs_ix(L, HSN[L]); HRV[i] = HSL[L]; HRT[i] = HST[L]; HRC[i] = st[0];
-    u_g_step(L, st, HDT[L] / bs * (mrs >= 0 ? u_mw(L, hs_sv(L, mrs, HSN[L])) : 1)); HST[L] += HDT[L]; HSN[L] += 1; k += 1;
+    hs_go(L, st, HDT[L], (mrs >= 0 ? u_mw(L, hs_sv(L, mrs, HSN[L])) : 1)); HSN[L] += 1; k += 1;
     1; ) : 0; );
   HSO[L] = max(HSO[L], HSN[L] - RGN + 2);
   k;
@@ -1618,7 +1907,7 @@ function hs_resample(L, d0, d1) local(k, n, i, t0, na, nb, ne, f, j, st) (
     HSO[L] = na;
     nb == ne - 1 ? (
       st = HSM + L * 16;
-      u_g_step(L, st, (ne * d1 - HSN[L] * d0) / hs_bs(L)); HST[L] += ne * d1 - HSN[L] * d0;
+      hs_go(L, st, ne * d1 - HSN[L] * d0, 1);
       HSN[L] = ne;
     ) : ( HSN[L] = nb + 1; HSD[L] = 2; HSQ[L] = pg_id; pg_new = 1; );
   ) : ( HSO[L] = 0; HSN[L] = 0; HSD[L] = 2; HSQ[L] = pg_id; pg_new = 1; );
@@ -2309,8 +2598,57 @@ l = 0; loop(NL, HDT[l] = 0.004; HDN[l] = 0.004; HGN[l] = 0; LWD[l] = 8; l += 1; 
 k = 0; loop(9, S_D[k] = 1000000000; S_K[k] = 0; k += 1; );
 lrn = 0; lrn_seq = 0; lrn_l = -1; dscr = 0;
 view = 0; rp_pid = -2; rp_t0 = 0; rp_live = 0; rp_gen = 0; tip_k = -1; tip_last = -1;
+// ---------- exact rate modulation on the timeline, audio thread: each sim's checkpoints (every XR_C[u] grid steps from
+// the project start) are filled in the background, so a seek lands on one and computes at most XR_C[u] steps
+memset(XR_F, 0, 2); memset(XR_G, 0, 2); memset(XR_V, 0, 2); memset(XR_T, 0, 2); memset(XR_R, 0, 2);
+XR_C[0] = XR_C0; XR_C[1] = XR_C0; XR_K[0] = XNA; XR_K[1] = XNA;
+memset(XR_E, 0, NL); memset(XR_A, 0, NL); memset(SNX, 0, NL); l = 0; loop(NL, XR_WV[l] = XNA; l += 1; );
+function x_ck(u, c) ( XR_CK + (u * XR_N + c) * XR_SZ; );
+// the cache is full: keep every other checkpoint, twice as far apart
+function x_thin(u) local(i) (
+  XR_G[u] += 1;
+  i = 1; loop(XR_N / 2 - 1, memcpy(x_ck(u, i), x_ck(u, 2 * i), XR_SZ); i += 1; );
+  XR_F[u] = XR_N / 2; XR_C[u] *= 2;
+  XR_G[u] += 1;
+);
+// a cursor (xs) has reached the next checkpoint: store it (the checkpoints stay contiguous from step 0)
+function x_pass(u, xs) (
+  xs[160] == XR_F[u] * XR_C[u] ? (
+    XR_F[u] >= XR_N ? ( x_thin(u); );
+    xs[160] == XR_F[u] * XR_C[u] ? ( memcpy(x_ck(u, XR_F[u]), xs, XR_SZ); XR_F[u] += 1; );
+  );
+);
+// extend sim u's checkpoints until the one at or before step kt is there, until time tl; 1 when it is
+function x_fill(u, kt, tl) local(xd, xs, n) (
+  xd = XR_D + u * 64; xs = XR_FC + u * XR_SZ;
+  XR_F[u] < 1 ? ( a_x0(xd, xs); memcpy(x_ck(u, 0), xs, XR_SZ); XR_F[u] = 1; );
+  (xs[160] < (XR_F[u] - 1) * XR_C[u] || xs[160] >= XR_F[u] * XR_C[u]) ? ( memcpy(xs, x_ck(u, XR_F[u] - 1), XR_SZ); );
+  n = 0;
+  while ( (XR_F[u] * XR_C[u] <= kt && ((n & 15) || time_precise() < tl)) ? ( a_xadv(xd, xs); x_pass(u, xs); n += 1; 1; ) : 0; );
+  XR_F[u] * XR_C[u] > kt;
+);
+// bring sim u's play cursor to step kt: on from where it is (playing), else from the checkpoint before kt (filling up
+// to it first if needed, until time tl; the restore waits for the next block when that used the time up); 1 when it is
+// there. At most XR_C[u] steps after a restore.
+function x_at(u, kt, tl) local(xd, xs, ok) (
+  xd = XR_D + u * 64; xs = XR_PC + u * XR_SZ;
+  ok = (XR_V[u] && xs[160] <= kt && kt - xs[160] <= XR_C[u]);
+  (!ok && (XR_F[u] * XR_C[u] > kt || (x_fill(u, kt, tl) && time_precise() < tl))) ? (
+    memcpy(xs, x_ck(u, floor(kt / XR_C[u])), XR_SZ); XR_V[u] = 1; ok = 1;
+  );
+  ok ? ( while ( (xs[160] < kt) ? ( a_xadv(xd, xs); x_pass(u, xs); 1; ) : 0; ); );
+  ok;
+);
+// sim u's descriptor for this block; a new key (the LFOs involved changed) drops its checkpoints. Returns its targets.
+function x_upd(u) local(xd, n) (
+  xd = XR_D + u * 64;
+  n = a_xdesc(u, xd);
+  xd[51] != XR_K[u] ? ( XR_G[u] += 1; XR_K[u] = xd[51]; XR_F[u] = 0; XR_C[u] = XR_C0; XR_V[u] = 0; XR_G[u] += 1; );
+  n;
+);
 
 @block
+b_t0 = time_precise();
 slider163 < 0.5 ? ( slider163 = 1 + floor(rand(16777215)); );
 // Each block computes every lane's value for the END of the block: REAPER's parameter link reaches the new value at the
 // block's last sample, so the linked parameters follow the timeline without a block of delay.
@@ -2341,6 +2679,20 @@ b_db = beat_position - b_lpos; b_dp = play_position - b_ppl;
 b_al = b_lock && (!b_lockw || b_db < -0.0001 || b_db > b_dt * b_bps * 3 + 0.01 || b_dp < -0.0001 || b_dp > b_dt * 3 + 0.01);
 b_lockw = b_lock; b_lpos = beat_position; b_ppl = play_position;
 b_hold = b_tl && !b_play;
+// exact rate modulation on the timeline: each sim's play cursor goes to where the timeline will be at this block's end
+// (a seek far ahead lands on a checkpoint; past the checkpoints computed so far it fills up to there within a budget:
+// 20 % of the block while stopped, on a jump or while a lane waits to be aligned, else 3 %)
+b_xu = 0;
+loop(2,
+  XR_T[b_xu] = (b_tl ? x_upd(b_xu) : 0); XR_R[b_xu] = 0;
+  XR_T[b_xu] > 0 ? (
+    b_xn = !b_play || b_al; b_l = 0; loop(NL, (XR_A[b_l] && (slider(SY + b_l) >= 0.5) == b_xu) ? ( b_xn = 1; ); b_l += 1; );
+    b_xt = (b_xu ? beat_position + (b_play ? b_dt * b_bps : 0) : play_position + (b_play ? b_dt : 0));
+    XR_R[b_xu] = x_at(b_xu, max(floor(b_xt / XR_D[b_xu * 64 + 49]), 0), b_t0 + (b_xn ? 0.2 : 0.03) * b_dt);
+  );
+  b_xu += 1;
+);
+b_xj = 0;
 b_l = 0;
 loop(NL,
   b_st = ST + b_l * 16; b_lb = 11 + b_l * 16;
@@ -2352,14 +2704,38 @@ loop(NL,
   b_lk = b_hold || (b_lock && (b_sy || b_tl));
   b_u = (b_lk ? 1 + b_sy : 0);
   // another LFO's rate modulation speeds this one up or slows it down (that LFO's latest output: this block's for a
-  // lower number, the last block's for a higher one); a lane following the timeline drifts from it and realigns on jumps
+  // lower number, the last block's for a higher one). On the timeline the lane is where the sim puts it (b_xo): the same
+  // at the same position whatever position playback started from; it is aligned there on play start, seeks and while
+  // stopped, and stepped by the change of that position while playing. Until the sim has reached the position (just
+  // after a change, far ahead) it is aligned as if unmodulated and stepped as in Free mode, then aligned once it is
+  // ready (XR_A); after a change while playing it keeps its continuity until the next jump (XR_E = 0), like a_g_resc.
   b_mrs = a_md(b_l, 0); b_mrf = (b_mrs >= 0 ? a_mw(b_l, LV[b_mrs]) : 1);
+  b_xo = b_tl && b_mrs >= 0;
   b_lk ? (
     // where the timeline will be at the end of this block
     b_pe = (b_sy ? beat_position + (b_play ? b_dt * b_bps : 0) : play_position + (b_play ? b_dt : 0));
-    (b_hold || b_al || BSY[b_l] != b_u || (b_tc && b_sy && !a_g_var(b_lb))) ? ( a_g_align(b_l, b_st, b_pe); )
-                                                                          : ( a_g_step(b_l, b_st, max((b_sy ? b_db : b_dp), 0) * b_mrf); );
+    b_ra = b_hold || b_al || BSY[b_l] != b_u || (b_tc && b_sy && !a_g_var(b_lb));
+    b_xo ? (
+      b_xs = b_sy; b_ok = XR_R[b_xs] && XR_D[b_xs * 64 + b_l] >= 1;
+      b_ok ? ( b_xp = (b_pe < 0 ? b_pe : a_xpos(XR_D + b_xs * 64, XR_PC + b_xs * XR_SZ, b_l, b_pe)); );
+      // waiting to be aligned, but what the sim depends on changed meanwhile (automation, a tempo change): keep going
+      (XR_A[b_l] && XR_L[b_l] != XR_K[b_xs]) ? ( XR_A[b_l] = 0; );
+      (b_ra || (XR_A[b_l] && b_ok)) ? (
+        b_ok ? (
+          !b_ra ? ( b_xj = 1; );
+          a_g_align(b_l, b_st, b_xp); XR_A[b_l] = 0; XR_E[b_l] = 1; XR_P[b_l] = b_xp; XR_L[b_l] = XR_K[b_xs];
+        ) : ( a_g_align(b_l, b_st, b_pe); XR_A[b_l] = 1; XR_E[b_l] = 0; XR_L[b_l] = XR_K[b_xs]; );
+      ) : (
+        (XR_E[b_l] && b_ok && XR_L[b_l] == XR_K[b_xs]) ? ( a_g_step(b_l, b_st, b_xp - XR_P[b_l]); XR_P[b_l] = b_xp; ) : (
+          a_g_step(b_l, b_st, max((b_sy ? b_db : b_dp), 0) * b_mrf); XR_E[b_l] = 0;
+        );
+      );
+    ) : (
+      XR_E[b_l] = 0; XR_A[b_l] = 0;
+      b_ra ? ( a_g_align(b_l, b_st, b_pe); ) : ( a_g_step(b_l, b_st, max((b_sy ? b_db : b_dp), 0) * b_mrf); );
+    );
   ) : (
+    XR_E[b_l] = 0; XR_A[b_l] = 0;
     a_g_step(b_l, b_st, (b_rt ? b_dt - b_ro / srate : b_dt) * (b_sy ? b_bps : 1) * b_mrf);
   );
   BSY[b_l] = b_u;
@@ -2374,14 +2750,27 @@ loop(NL,
   b_l += 1;
 );
 gt += b_dt; ct_a += b_dt;
+// fill the checkpoints ahead in the background, within the same budget (3 % of the block while playing)
+b_xu = 0;
+loop(2, XR_T[b_xu] > 0 ? ( x_fill(b_xu, XR_N * XR_C[b_xu] - 1, b_t0 + (b_play ? 0.03 : 0.2) * b_dt); ); b_xu += 1; );
 // a snapshot of every lane's state for the window (which runs its own copy of the generator from it): when the window
-// asks (a lane's settings changed) and on events that move the lanes (restart, MIDI retrigger, playback start / seek);
-// ev_n counts the events, after the snapshot so the window never sees one without the other
-b_ev = b_rt || b_al;
+// asks (a lane's settings changed) and on events that move the lanes (restart, MIDI retrigger, playback start / seek,
+// a lane aligned once its sim was ready); ev_n counts the events, after the snapshot so the window never sees one
+// without the other
+b_ev = b_rt || b_al || b_xj;
 (pg_new || b_ev || gt < pg_t0) ? (
-  pg_new = 0; pg_t0 = gt; pg_c0 = ct_a; memcpy(SN, ST, NL * 16); memcpy(SNS, SLA, NL); pg_id += 1;
+  pg_new = 0; pg_t0 = gt; pg_c0 = ct_a; pg_b0 = beat_position + (b_play ? b_dt * b_bps : 0);
+  memcpy(SN, ST, NL * 16); memcpy(SNS, SLA, NL); memcpy(SNX, XR_E, NL); pg_id += 1;
 );
 b_ev ? ( ev_n += 1; );
+// test only (sandbox, gmem 80 = 1): the longest block while playing in ms (81, the test resets it), how far the
+// checkpoints reach (78 s, 77 beats), the lanes now exact (82) and waiting to be aligned (79), as bit masks
+gmem[80] == 1 ? (
+  b_play ? ( gmem[81] = max(gmem[81], (time_precise() - b_t0) * 1000); );
+  gmem[78] = XR_F[0] * XR_C[0] / 256; gmem[77] = XR_F[1] * XR_C[1] / 128;
+  b_xn = 0; b_xt = 0; b_l = 0; loop(NL, b_xn += XR_E[b_l] * 2 ^ b_l; b_xt += XR_A[b_l] * 2 ^ b_l; b_l += 1; );
+  gmem[82] = b_xn; gmem[79] = b_xt;
+);
 
 @serialize
 ser_v = 4;
@@ -2432,6 +2821,8 @@ playing = play_state & 1;
 lv_on = (trig < 0.5) || (trig >= 1.5) || playing;
 // where playback will start (Timeline while stopped: the lanes wait there, the previews start there)
 cur_s = play_position; cur_b = beat_position;
+// the window's copy of the exact rate modulation sims' descriptors (xw_pos; Timeline only)
+(trig >= 0.5 && trig < 1.5) ? ( u_xdesc(0, XR_W); u_xdesc(1, XR_W + 64); ) : ( memset(XR_W, 0, 128); );
 setup_knobs(mode);
 hint = 0; tip_k = -1;
 // an open menu (or the Modulate LFO panel) has the mouse: what is under it gets no hover, click or wheel this frame
@@ -2779,7 +3170,8 @@ loop(NL,
       kk += slider(SY + l) * 13.3 + slider(SW + l) * 0.0713 + (slider(SY + l) >= 0.5 ? tempo * 0.37 : 0);
       k = 0; loop(16, kk += slider(11 + l * 16 + k) * (k * 1.618 + 1); k += 1; );
       kk += MKP[l] * 0.0731 + LWD[l] * 3.37;
-      (kk != RPK[l] && rbud > 0) ? ( RPK[l] = kk; rbud -= 1; lane_prev(l, wx0, wy0, wx1, wy1, (view ? 1.8 : 1.5), LWD[l]); );
+      (XWQ[l] > 0 && now >= XWQ[l]) ? ( XWQ[l] = 0; RPK[l] = -1; );
+      (kk != RPK[l] && rbud > 0) ? ( RPK[l] = kk; rbud -= 1; XWQ[l] = (lane_prev(l, wx0, wy0, wx1, wy1, (view ? 1.8 : 1.5), LWD[l]) ? 0 : now + 0.15); );
     );
   );
   i += 1;
@@ -3122,6 +3514,7 @@ loop(5,
   // previous page until the display clock reaches the new one.
   npx = max(2, min(3900, floor(gw_ * sc * SS)));
   pid = (lv_on ? pg_id : -2 - floor(cur_s * 1000));
+  (pv_rq > 0 && now >= pv_rq) ? ( pv_rq = 0; PCK[16] = XNA; );
   setk = (PCK[17] != sel || PCK[18] != npx || PCK[19] != slider10 || PCK[20] != gh_ || PCK[21] != win_b || PCK[25] != lv_on);
   (PCK[22] != slider(SW + sel) || PCK[23] != slider(SY + sel) || (syn && PCK[24] != tempo) || PCK[26] != sc || PCK[27] != MKP[sel]) ? ( setk = 1; );
   k = 0; loop(16, (PCK[k] != slider(lb + k)) ? ( setk = 1; ); k += 1; );
@@ -3137,8 +3530,8 @@ loop(5,
     psy = (lv_on ? SNS[sel] : u_g_val(sel, PS));
     ncb_ = 0; lcy = -1; k = 0;
     md_has(sel) ? (
-      // modulated by other LFOs: computed with them
-      md_ser(sel, npx, pdt, pva);
+      // modulated by other LFOs: computed with them (again shortly while a sim isn't there yet)
+      pv_rq = (md_ser(sel, npx, pdt, pva) ? 0 : now + 0.15);
       loop(npx + 1, JC[k] != lcy ? ( (ncb_ < 200) ? ( cba[ncb_ * 2] = k; cba[ncb_ * 2 + 1] = JC[k]; ncb_ += 1; ); lcy = JC[k]; ); k += 1; );
     ) : (
       loop(npx + 1,
@@ -3511,7 +3904,10 @@ loop(3,
 // ---------- output meter (selected lane): the value at the playhead when the timeline shows it
 mx_ = gx1 + 10; mw_ = 8;
 ov = (ov_ok ? ov_d : LV[sel]);
-gmem[90] == 1 ? ( gmem[84] = (ov_ok ? ov_d : -1); );
+gmem[90] == 1 ? (
+  // test only: the value on show (84) and, live, the project time it belongs to (76); 75 = this frame once both are in
+  gmem[75] = -1; gmem[76] = ((ov_ok && lv_on) ? hs_gt(sel, ui_c) : -1); gmem[84] = (ov_ok ? ov_d : -1); gmem[75] = gmem[98];
+);
 ov >= PKH[sel] ? ( PKH[sel] = ov; PKT[sel] = now; ) : ( (now - PKT[sel] > 0.8) ? ( PKH[sel] = max(ov, PKH[sel] - 0.35 * fdt); ); );
 colh(0x1b1d21, 1); drrect(mx_, gy0, mw_, gh_, 5);
 ylo = gy1 - lo * gh_; yhi = gy1 - hi * gh_;
