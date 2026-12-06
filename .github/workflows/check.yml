@@ -20,6 +20,8 @@ jobs:
 
       - uses: ./.github/actions/setup-reapack
 
-      # --check walks the whole worktree, including the cached gems in vendor/bundle.
+      # --check walks the whole worktree. .reapack-index.conf makes it skip the cached gems in
+      # vendor/bundle and LFO Maker's development files. An --ignore given here would replace that
+      # list, not add to it.
       - name: Validate every package
-        run: bundle exec reapack-index --check --ignore vendor/bundle
+        run: bundle exec reapack-index --check

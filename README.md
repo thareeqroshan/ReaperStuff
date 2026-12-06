@@ -188,8 +188,16 @@ To validate locally before pushing (optional, needs Ruby):
 
 ```
 bundle install
-bundle exec reapack-index --check --ignore vendor/bundle
+bundle exec reapack-index --check
 ```
+
+`.reapack-index.conf`, which reapack-index reads in both workflows and locally, makes it skip the
+cached gems in `vendor/bundle` and LFO Maker's development files in `Effects/LFO Maker/dev`. An
+`--ignore` on the command line replaces that list instead of adding to it.
+
+LFO Maker is developed in this repository. [Effects/LFO Maker/dev](Effects/LFO%20Maker/dev/README.md)
+has its developer notes and a test harness that runs the JSFX and its link service in a throw-away
+REAPER. ReaPack doesn't install anything from that folder.
 
 Both workflows use `.github/actions/setup-reapack` to cache the gems pinned in `Gemfile.lock`.
 An exact cache hit skips Bundler installation and configures it through environment variables;

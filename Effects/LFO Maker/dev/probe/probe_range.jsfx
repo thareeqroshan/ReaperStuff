@@ -1,0 +1,10 @@
+desc:LFO Maker test target (a 0..100 slider)
+// Sandbox harness only: a JSFX parameter whose range is not 0..1 (REAPER keeps its modulation base in slider units).
+slider1:50<0,100,0.1>Amount
+in_pin:in L
+in_pin:in R
+out_pin:out L
+out_pin:out R
+
+@init
+ext_noinit = 1;
