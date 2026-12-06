@@ -1,11 +1,9 @@
--- Start with REAPER (Functions/LFO Maker autostart.lua): the first time the link service runs, it asks once whether to
--- start it whenever REAPER starts. Yes adds a marked block to Scripts\__startup.lua (here the sandbox's own, which runs
--- the tests) and keeps every other byte of it; No writes nothing and isn't asked again; the block is never added twice;
--- a missing file is created; the "Start link service with REAPER" action turns it off (the file is exactly as it was)
--- and back on, and shows its state; the block starts the service like a normal start, single-instance guard included.
--- The file is put back at the end (the runner checks that too).
+-- Start with REAPER is opt-in (Functions/LFO Maker autostart.lua): the link service never asks and never writes
+-- Scripts\__startup.lua (here the sandbox's own, which runs the tests). The "Start link service with REAPER" action adds
+-- a marked block after the file's own lines (kept byte for byte), removes it again (the file exactly as it was), never
+-- adds it twice, creates a missing file, and shows its state; the service shows that state too. The block starts the
+-- service like a normal start, single-instance guard included. The file is put back at the end (the runner checks too).
 return function(T)
-  local TITLE, SEC, KEY = "LFO Maker - start with REAPER", "LFO Maker", "autostart"
   local BEGIN = "-- LFO Maker: start the link service with REAPER"
   local function rd() local f = io.open(T.STARTUP, "rb"); if not f then return nil end local s = f:read("a"); f:close(); return s end
   local function blocks(s)
@@ -20,8 +18,7 @@ return function(T)
   local named = "_" .. reaper.ReverseNamedCommandLookup(cmd)
   reaper.gmem_attach("WhooshLFOLink")
   local function running() return reaper.GetToggleCommandState(cmd) == 1 end
-  -- start the service (its action, or `how`); a question it asks has been answered by the time this returns
-  local function start(how)
+  local function start(how) -- start the service (its action, or `how`)
     if how then how() else reaper.Main_OnCommand(cmd, 0) end
     T.wait(function() return running() and reaper.gmem_read(2) > 0 end, 5)
     T.sleep(1.0)
@@ -30,43 +27,32 @@ return function(T)
     if running() then reaper.Main_OnCommand(cmd, 0) end
     T.wait(function() return not running() end, 3); T.sleep(0.3)
   end
-  local function first_run() reaper.DeleteExtState(SEC, KEY, true) end
-  local function ext() return reaper.GetExtState(SEC, KEY) end
   local function tstate() return reaper.GetToggleCommandState(tog) end
 
-  -- No
-  first_run()
-  local n0 = T.dialogs(TITLE)
-  T.answer(TITLE, "button:No")
+  -- the service never asks and never writes the startup file
+  local all = T.dialogs("")
   start()
-  T.check("first run: the service asks whether to start with REAPER", T.dialogs(TITLE) == n0 + 1 and running(), T.dialogs(TITLE) - n0)
-  T.check("No: __startup.lua is unchanged and the answer is kept", rd() == orig and ext() == "no", ext())
-  T.check("the start-with-REAPER action shows off", tstate() == 0, tstate())
-  stop(); start()
-  T.check("after No it doesn't ask again", T.dialogs(TITLE) == n0 + 1 and running() and rd() == orig, T.dialogs(TITLE) - n0)
+  T.check("the service starts without a question and leaves __startup.lua alone", running() and T.dialogs("") == all and rd() == orig,
+    ("running %s, dialogs %d"):format(running(), T.dialogs("") - all))
+  T.check("it shows the start-with-REAPER action as off", tstate() == 0, tstate())
   stop()
 
-  -- Yes
-  first_run()
-  T.answer(TITLE, "button:Yes")
-  start()
+  -- the opt-in action
+  reaper.Main_OnCommand(tog, 0)
   local on = rd() or ""
-  T.check("Yes: the block is added after the file's own lines, which are kept exactly",
-    T.dialogs(TITLE) == n0 + 2 and on:sub(1, #orig) == orig and blocks(on) == 1
-    and on:find('reaper.NamedCommandLookup("' .. named .. '")', 1, true) ~= nil, on)
-  T.check("Yes is kept and the action shows on", ext() == "yes" and tstate() == 1, ext() .. " " .. tstate())
-  stop(); first_run(); start()
-  T.check("with the block there it doesn't ask (even with the answer forgotten) and doesn't add it again",
-    T.dialogs(TITLE) == n0 + 2 and rd() == on and tstate() == 1, T.dialogs(TITLE) - n0)
+  T.check("the action adds the block after the file's own lines, which are kept exactly",
+    on:sub(1, #orig) == orig and blocks(on) == 1 and on:find('reaper.NamedCommandLookup("' .. named .. '")', 1, true) ~= nil, on)
+  T.check("and shows on", tstate() == 1, tstate())
   local S = dofile(dir .. "Functions\\LFO Maker autostart.lua")
   T.check("adding it again changes nothing", S.add(named) == true and rd() == on)
+  start()
+  T.check("with it on, the service starts without a question and doesn't change the file", T.dialogs("") == all and rd() == on and tstate() == 1)
   stop()
 
   -- the block starts the service like a normal start
   local code = on:match("\n(do local c = reaper%.NamedCommandLookup[^\r\n]*)")
   T.check("the block runs the service's action", code ~= nil, on)
   code = code or ""
-  local all = T.dialogs("")
   start(function() assert(load(code))() end)
   local own, hb = reaper.gmem_read(2), reaper.gmem_read(0)
   T.sleep(0.3)
@@ -86,34 +72,32 @@ return function(T)
   assert(load(code))()
   T.sleep(2.0)
   T.check("started by the block while another copy runs, it stops with the single-instance message",
-    not running() and reaper.gmem_read(2) == own2 and T.dialogs("LFO Maker link service") == g0 + 1 and T.dialogs(TITLE) == n0 + 2,
+    not running() and reaper.gmem_read(2) == own2 and T.dialogs("LFO Maker link service") == g0 + 1,
     ("toggle %d, owner %s -> %s"):format(reaper.GetToggleCommandState(cmd), own2, reaper.gmem_read(2)))
   reaper.Main_OnCommand(cmd2, 0)
   T.wait(function() return reaper.GetToggleCommandState(cmd2) ~= 1 end, 3); T.sleep(0.3)
   reaper.AddRemoveReaScript(false, 0, dir .. "Link service copy.lua", true); os.remove(dir .. "Link service copy.lua")
 
-  -- the action turns it off and on
+  -- off and on again
   reaper.Main_OnCommand(tog, 0)
-  T.check("the action turns it off: the block is removed, the file is exactly as it was", rd() == orig and tstate() == 0 and ext() == "off",
-    ext() .. " " .. tstate())
+  T.check("the action turns it off: the block is removed, the file is exactly as it was", rd() == orig and tstate() == 0, tstate())
+  start()
+  T.check("with it off the service shows the action as off", tstate() == 0 and rd() == orig, tstate())
+  stop()
   reaper.Main_OnCommand(tog, 0)
-  T.check("and back on: the same block, once", rd() == on and tstate() == 1 and ext() == "yes", ext() .. " " .. tstate())
+  T.check("and back on: the same block, once", rd() == on and tstate() == 1, tstate())
   reaper.Main_OnCommand(tog, 0)
   T.check("and off again", rd() == orig and tstate() == 0)
 
   -- a missing __startup.lua is created
   os.remove(T.STARTUP)
-  first_run()
-  T.answer(TITLE, "button:Yes")
-  start()
+  reaper.Main_OnCommand(tog, 0)
   local s = rd()
-  T.check("Yes without a __startup.lua creates it with just the block",
-    s ~= nil and s:sub(1, #BEGIN) == BEGIN and blocks(s) == 1 and s:find(named, 1, true) ~= nil and T.dialogs(TITLE) == n0 + 3, s)
-  stop()
+  T.check("without a __startup.lua the action creates it with just the block",
+    s ~= nil and s:sub(1, #BEGIN) == BEGIN and blocks(s) == 1 and s:find(named, 1, true) ~= nil and tstate() == 1, s)
   reaper.Main_OnCommand(tog, 0)
   T.check("turned off, nothing of it is left", rd() == "" and tstate() == 0, rd())
 
   local f = assert(io.open(T.STARTUP, "wb")); f:write(orig); f:close()
   T.check("the sandbox's __startup.lua is back", rd() == orig)
-  reaper.DeleteExtState(SEC, KEY, true)
 end

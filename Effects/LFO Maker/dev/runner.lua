@@ -196,9 +196,6 @@ local co = coroutine.create(function()
   T.log("audio running:", reaper.Audio_IsRunning(), "js api:", reaper.JS_Window_Find ~= nil, "reaper", reaper.GetAppVersion())
   local sf = assert(io.open(T.STARTUP, "rb")); local startup = sf:read("a"); sf:close()
   for name in (os.getenv("LFO_TESTS") or ""):gmatch("[^,]+") do
-    -- the link service asks once whether to start with REAPER: every test starts as a user who has answered No
-    -- (t_autostart clears it)
-    reaper.SetExtState("LFO Maker", "autostart", "no", false)
     local ok, err = pcall(function()
       local fn = assert(loadfile(TDIR .. "\\" .. name .. ".lua"))()
       fn(T)

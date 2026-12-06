@@ -4,12 +4,12 @@
 -- Background helper for the "LFO Maker" JSFX (it also serves the older "Whoosh LFO" JSFX). While it runs, the
 -- JSFX window can link the last touched plugin knob, change a link's depth (amount) and base, mute it, unlink it, and
 -- remove everything an LFO Maker lane drives. It also keeps the LFO Maker's envelope preset library
--- (Data\LFO Maker\envelope presets.txt in the REAPER resource folder). Run this action again to stop it.
--- The first time it runs, it asks whether to start it whenever REAPER starts (Scripts\__startup.lua; the action
--- "LFO Maker - Start link service with REAPER" turns that off and on).
+-- (Data\LFO Maker\envelope presets.txt in the REAPER resource folder). Run this action again to stop it, or click Stop
+-- in an LFO Maker window (v8). It never starts by itself: the opt-in action "LFO Maker - Start link service with REAPER"
+-- makes it start with REAPER (Scripts\__startup.lua).
 -- It talks to the JSFX through the shared memory "WhooshLFOLink" (layout below, same as in the JSFX).
 
-local NS, VER = "WhooshLFOLink", 7
+local NS, VER = "WhooshLFOLink", 8
 local G_HB, G_VER = 0, 1                                                     -- heartbeat counter, version
 local G_TV, G_TT, G_TF, G_TP, G_TSEQ, G_TLEN, G_TNAME = 10, 11, 12, 13, 14, 15, 100  -- last touched knob
 local G_CSEQ, G_CTYP, G_CTR, G_CPOS, G_CFX, G_CPR, G_CAMT, G_ACK = 20, 21, 22, 23, 24, 25, 26, 27 -- command
@@ -37,11 +37,11 @@ local G_BASE, BSTRIDE = 800000, 20
 -- a command (the service finds them by id, so a moved FX or another project tab can't redirect a command); 150000 the
 -- active project's LFO Maker instance ids (count, ids); list entry +254 link id, +255 its LFO Maker's instance id
 local G_OWNER, G_CIID, G_CLINK, G_INST, MAXI, IID_PARAM = 2, 16, 29, 150000, 256, 162
+-- v8: command 12 stops the service (Stop in the LFO Maker window): it acknowledges and ends, as when its action runs again
 
 local gr, gw = reaper.gmem_read, reaper.gmem_write
 reaper.gmem_attach(NS)
 if reaper.set_action_options then reaper.set_action_options(1 | 4) end
-local _, _, CTX_SEC, CTX_CMD = reaper.get_action_context()
 local HERE = debug.getinfo(1, "S").source:match("^@?(.*[\\/])") or ""
 
 local function cfg(tr, fx, p, k)
@@ -403,6 +403,7 @@ local function do_cmd()
   local siid, slid = math.floor(gr(G_CIID) + 0.5), math.floor(gr(G_CLINK) + 0.5)
   gw(G_CIID, 0); gw(G_CLINK, 0) -- one command's (a window of an older version doesn't write them)
   if typ == 5 or typ == 6 then gw(G_CLANE, 0); gw(G_ACK, seq); preset_cmd(typ); return end
+  if typ == 12 then gw(G_CLANE, 0); gw(G_ACK, seq); return "quit" end
   local ti = math.floor(gr(G_CTR) + 0.5)
   local lfo = math.floor(gr(G_CPOS) + 0.5)
   local fx = math.floor(gr(G_CFX) + 0.5)
@@ -526,6 +527,7 @@ local function tick()
   local proj = reaper.EnumProjects(-1)
   if proj ~= last_proj then last_proj = proj; drop_touched(); pending = true; last_scan = 0 end
   local c = do_cmd()
+  if c == "quit" then return "stop" end -- Stop in an LFO Maker window: end as when the action runs again (atexit)
   if c == "scan" then pending = true; last_scan = 0 end
   poll_touched()
   local st = reaper.GetProjectStateChangeCount(0)
@@ -551,27 +553,12 @@ reaper.atexit(function()
   if owner ~= 0 and gr(G_OWNER) == owner then gw(G_TV, 0); gw(G_OWNER, 0) end
   if reaper.set_action_options then reaper.set_action_options(8) end
 end)
--- start with REAPER (Functions/LFO Maker autostart.lua): the first time the service runs without it, ask once. Yes adds
--- a marked block to Scripts/__startup.lua that runs this action; either way the answer is kept and not asked again.
--- The action "LFO Maker - Start link service with REAPER" turns it off and on; its toggle state is shown from here.
+-- start with REAPER is opt-in, with the action "LFO Maker - Start link service with REAPER" (it adds a marked block to
+-- Scripts/__startup.lua that runs this action; Functions/LFO Maker autostart.lua). The service never asks; it only shows
+-- that action's toggle state (the block there or not), so it reads right from REAPER's start.
 local function autostart()
   local ok, S = pcall(dofile, HERE .. "Functions/LFO Maker autostart.lua")
-  if not ok or type(S) ~= "table" then return end
-  local on = S.on()
-  local named = CTX_SEC == 0 and CTX_CMD and CTX_CMD > 0 and reaper.ReverseNamedCommandLookup(CTX_CMD)
-  if not on and named and named ~= "" and reaper.GetExtState(S.SECTION, S.KEY) == "" then
-    local title = "LFO Maker - start with REAPER"
-    if reaper.MB("Start the LFO Maker link service whenever REAPER starts?\n\nYes adds three marked lines to "
-      .. "Scripts\\__startup.lua in REAPER's resource folder; the rest of that file stays as it is.\n\nYou won't be asked "
-      .. "again. To change it later, run the action \"" .. S.TOGGLE .. "\".", title, 4) == 6 then
-      local done, err = S.add(named)
-      if done then on = true; reaper.SetExtState(S.SECTION, S.KEY, "yes", true)
-      else reaper.MB("Couldn't change Scripts\\__startup.lua:\n" .. tostring(err), title, 0) end
-    else
-      reaper.SetExtState(S.SECTION, S.KEY, "no", true)
-    end
-  end
-  S.show(on)
+  if ok and type(S) == "table" then S.show(S.on()) end
 end
 -- one service at a time: if another copy's heartbeat moves (e.g. both a ReaPack and an older local copy), this one stops
 math.randomseed(math.floor(reaper.time_precise() * 1000) % 2147483647)

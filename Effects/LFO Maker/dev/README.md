@@ -10,7 +10,7 @@ service.
 - Plugin parameters on the same track follow a lane through REAPER parameter-modulation links (plink).
 - LFOs can modulate each other inside the plugin: an LFO's Rate, Depth or Offset can follow another LFO ("Modulate LFO" in the Destinations panel). This needs no link service.
 - One clock for every lane: values are computed for the **end** of each audio block (REAPER's link reaches the new value at the block's last sample, so there is no block of delay). With Trigger = Timeline (the default) every lane follows the project position, so the same moment sounds the same from any play position and in renders.
-- A background Lua "link service" talks to the JSFX over gmem. It lets the JSFX UI link, unlink or re-amount the last-touched knob, lists the existing links, and keeps the shared envelope preset library. It can start with REAPER (asked once; a toggle action turns it off and on).
+- A background Lua "link service" talks to the JSFX over gmem. It lets the JSFX UI link, unlink or re-amount the last-touched knob, lists the existing links, and keeps the shared envelope preset library. It runs only when the user starts it (the window says how and has Stop; starting with REAPER is an opt-in action).
 
 ## Files
 This repository is the only source: edit the files here, test them in the sandbox, release them through ReaPack.
@@ -18,9 +18,9 @@ This repository is the only source: edit the files here, test them in the sandbo
 | File | Role |
 |---|---|
 | `Effects/LFO Maker/lfo_maker.jsfx` | **The LFO Maker** (~3,700 lines) and the ReaPack package: its header holds the version, the changelog and `provides:` (the link service as `[script main]`). |
-| `Effects/LFO Maker/tRoshan_LFO Maker - Link service.lua` | The link service, VER 7 (lanes, preset library, audible play position, the linked plugins' values for the graph; v5: mute, base, remove everything an LFO drives; v6: Base in the parameter's own units, chain-order flag, "Move LFO up"; v7: instance and link ids, active-project list, single-instance guard, 512 links). A toggle-style background action. `@noindex`: it ships with the JSFX package. **Run only one link service**: a second copy refuses to start (v7). The first time it runs without starting with REAPER, it asks once whether to (see "Starting with REAPER"). |
-| `Effects/LFO Maker/tRoshan_LFO Maker - Start link service with REAPER.lua` | A toggle action: turns starting the service with REAPER on and off (`[script main]`, `@noindex`). |
-| `Effects/LFO Maker/Functions/LFO Maker autostart.lua` | What the service and that action share: the `Scripts\__startup.lua` block, the action lookup, the toggle state (`[script nomain]`: installed, not in the action list). |
+| `Effects/LFO Maker/tRoshan_LFO Maker - Link service.lua` | The link service, VER 8 (lanes, preset library, audible play position, the linked plugins' values for the graph; v5: mute, base, remove everything an LFO drives; v6: Base in the parameter's own units, chain-order flag, "Move LFO up"; v7: instance and link ids, active-project list, single-instance guard, 512 links; v8: Stop from the window). A toggle-style background action. `@noindex`: it ships with the JSFX package. **Run only one link service**: a second copy refuses to start (v7). It never starts by itself (see "Starting and stopping the link service"). |
+| `Effects/LFO Maker/tRoshan_LFO Maker - Start link service with REAPER.lua` | An opt-in toggle action (off until run): starts the service with REAPER, or stops doing so (`[script main]`, `@noindex`). |
+| `Effects/LFO Maker/Functions/LFO Maker autostart.lua` | What that action and the service share: the `Scripts\__startup.lua` block, the action lookup, the toggle state (`[script nomain]`: installed, not in the action list). |
 | `Effects/LFO Maker/dev/` | These notes and the sandbox test harness (below). `.reapack-index.conf` in the repository root keeps the folder out of the index, so ReaPack never installs it. |
 | `dev/sync_gen.ps1` | Regenerates the window's copy of the generator (see "Code structure"). |
 | `Data\LFO Maker\envelope presets.txt` (REAPER resource folder) | Envelope preset library, written by the service: one preset per line, `name<TAB>n<TAB>t v c t v c …`. |
@@ -39,7 +39,7 @@ Maker - Link service.lua"), `tRoshan_LFO Maker - Start link service with REAPER.
    (`Effects\tRoshan Scripts\Effects\LFO Maker\` in the resource folder; ReaPack replaces it at the next update), then
    recompile: open the LFO Maker window, **Edit…**, then Ctrl+S in the JSFX IDE (compile errors show there), or set the
    FX offline and back online (that closes its window). After changing the service (or its `Functions\` helper or
-   the start-with-REAPER action), copy it the same way and run its action twice (stop, start): gmem[1] should read 7
+   the start-with-REAPER action), copy it the same way and run its action twice (stop, start): gmem[1] should read 8
    and gmem[0] should keep counting.
 4. Quick checks in REAPER:
    - 214 parameters.
@@ -134,7 +134,7 @@ One-pole smoothing per block in @block (`SLA[L]`, time constant = Slew ms). The 
   - **display clock** `ui_t`: runs on wall time and is pulled towards the audible position (service gmem 44/45, mapped through `b_pp0`/`b_gt0`) or, without the service, towards `gt`. The audio thread renders ahead of playback, in bursts, so everything that shows "now" uses `ui_t`; `lag = gt − ui_t` pulls the envelope/steps markers back. `ui_c` is the same on the continuous clock (`ct_a`); the live graphs scroll with it.
   - lane rail: one row per LFO on show (number, mode icon, ♪ when synced, what it drives, value, on / off switch, waveform over the shared window), then "Add LFO"
   - learning (`lrn`): after "Add parameter" the next knob moved on this track (touched seq gmem 14 changes) joins the selected LFO
-  - destinations panel (one-lane view, under the graph): header "Destinations n", Modulate LFO and the add button (the touched knob in one click, or "Add parameter" to learn), then one `dst_row` per parameter the selected LFO drives (on / off = mute, name, its value now, ×, Depth bipolar slider, Base travel bar: the base, the span the LFO sweeps, an amber cap where it is cut off and a tick for now; on the right "Clips · Fit" (Fit = the largest depth that stays inside) or "1 block late · Move LFO up" (command 11), shortened to "Fit" / "Move LFO up" in a narrow row, else the swept range), a note row when the service needs attention or nothing is driven yet, then one `md_row` per LFO it modulates; `tgt_j` = the hovered row's link, else the LFO's first link (its values label the graph; `tgt_axis` shows a value repeated by clipping once); drags: cap 4 depth, cap 5 base, cap 6 a modulation's amount
+  - destinations panel (one-lane view, under the graph): header "Destinations n", then on the right "● Link service on" with Stop (service v8, command 12), Modulate LFO and the add button (the touched knob in one click, or "Add parameter" to learn; drawn unavailable while the window can't link), then one `dst_row` per parameter the selected LFO drives (on / off = mute, name, its value now, ×, Depth bipolar slider, Base travel bar: the base, the span the LFO sweeps, an amber cap where it is cut off and a tick for now; on the right "Clips · Fit" (Fit = the largest depth that stays inside) or "1 block late · Move LFO up" (command 11), shortened to "Fit" / "Move LFO up" in a narrow row, else the swept range), a note row when the service needs attention or nothing is driven yet (without the service: a callout with the steps to start it), then one `md_row` per LFO it modulates; `tgt_j` = the hovered row's link, else the LFO's first link (its values label the graph; `tgt_axis` shows a value repeated by clipping once); drags: cap 4 depth, cap 5 base, cap 6 a modulation's amount
   - badges on the graph: "LFO n is off", "Faster than parameter updates (every X ms)" when a cycle (or step, rate modulation included) is shorter than 4 blocks, the chips of what modulates this LFO
   - graph (`!view ? ( … )`): live timeline (scroller 0) or, while stopped in Timeline, the preview page from the edit cursor, for Whoosh/Random/Wave; envelope editor; step editor
   - output meter (the value at the playhead when the timeline shows it)
@@ -174,7 +174,7 @@ The namespace keeps the name of the plugin's first version (the single-output Wh
 | Address | Meaning |
 |---|---|
 | 0 | heartbeat |
-| 1 | service version (JSFX warns if < 2; presets need 3; v6 base units / chain order; v7 ids, new list layout) |
+| 1 | service version (JSFX warns if < 2; presets need 3; v6 base units / chain order; v7 ids, new list layout; v8 Stop) |
 | 2 | owner: the running service's id (single-instance guard, v7) |
 | 10 | touched valid |
 | 11 / 12 / 13 | touched track / fx / param |
@@ -182,7 +182,7 @@ The namespace keeps the name of the plugin's first version (the single-output Wh
 | 15 | name len, name bytes at 100.. |
 | 16 | command: the sending LFO Maker's instance id (v7) |
 | 20 | command seq (the JSFX queues: sends when ack = seq or after 0.5 s; the newest command waits) |
-| 21 | type: 1 link, 2 unlink, 3 depth drag, 4 depth commit, 5 save envelope preset, 6 delete envelope preset; v5: 7 mute (amount 1) / unmute (0), 8 base drag, 9 base commit (amount = base 0..1), 10 unlink everything lane (28) drives; v6: 11 move the LFO Maker above the first FX it drives |
+| 21 | type: 1 link, 2 unlink, 3 depth drag, 4 depth commit, 5 save envelope preset, 6 delete envelope preset; v5: 7 mute (amount 1) / unmute (0), 8 base drag, 9 base commit (amount = base 0..1), 10 unlink everything lane (28) drives; v6: 11 move the LFO Maker above the first FX it drives; v8: 12 stop the service (it acknowledges, then ends) |
 | 22 / 23 / 24 / 25 / 26 | track / LFO fx / target fx / param / amount |
 | 27 | ack |
 | 28 | lane + 1 |
@@ -227,32 +227,38 @@ Link maths (REAPER): value = mod.baseline + plink.scale · (source + plink.offse
 
 Mute (v5) sets the depth to 0 and keeps the depth in the project's ext state (`"WhooshLFOLink"`, `"<fx GUID>:<param>"`), so the link keeps modulating and the parameter rests exactly at its base; the service publishes the kept depth as the amount, and depth changes while muted go to the ext state. Turning `plink.active` off instead freezes the parameter at its last value, and setting the value of a parameter whose modulation has no active source makes REAPER drop its modulation altogether (all `mod.*` / `plink.*` keys gone), so the service never does either on a link it keeps. Unlinking clears `plink.effect` too.
 
-## Starting with REAPER
-The service doesn't start by itself; without it the Destinations panel can't link. It can start with REAPER through
-`Scripts\__startup.lua` in the resource folder, which REAPER runs at startup (the user's may already run other
-things, e.g. an update checker: those lines must survive).
-- `Functions\LFO Maker autostart.lua` (shared, `dofile`d from the script's folder) adds and removes a marked block at the
-  end of that file:
+## Starting and stopping the link service
+The service runs only when the user starts it (they don't want it running when they aren't using LFO Maker); without
+it the window can't add or change links, while the links already made keep working (they are REAPER's own
+parameter modulation).
+- **Starting**: the window says how, in a callout in Destinations while the service isn't running (`!lk_alive`; test
+  position 73): "Actions › Show action list, search “LFO Maker - Link service.lua”, Run". REAPER's Action List filter
+  matches every word anywhere in the name, so "LFO Maker - Link service" would also find "…Start link service with
+  REAPER.lua"; the `.lua` makes it unique (`t_service` checks it in the Action List). Add parameter is drawn as
+  unavailable (test position 74; 70 only while it works) until the window can link. The preset menu's note gives the
+  same steps. A JSFX can't open the Action List or run actions itself.
+- **Stopping** (service v8): while it runs, the Destinations header shows "● Link service on" and Stop (test position
+  72; Stop alone when the label doesn't fit). Stop sends command 12; the service acknowledges and returns from its loop,
+  so it ends as when its action runs again (atexit: owner and touched cleared, toggle off). The window counts the
+  service as gone at once (`lk_hbn = 0`).
+- **Starting with REAPER is opt-in**: the action "tRoshan_LFO Maker - Start link service with REAPER.lua" (a toggle,
+  off until the user runs it) adds or removes a marked block at the end of `Scripts\__startup.lua` in the resource
+  folder, which REAPER runs at startup (the user's may already run other things, e.g. an update checker: those lines
+  must survive). The service never asks and never writes that file. `Functions\LFO Maker autostart.lua` (shared,
+  `dofile`d from the script's folder) does the work:
   ```
   -- LFO Maker: start the link service with REAPER (added by LFO Maker; to turn this off, run the action "…")
   do local c = reaper.NamedCommandLookup("_RS…") if c ~= 0 and reaper.GetToggleCommandState(c) ~= 1 then reaper.Main_OnCommand(c, 0) end end
   -- LFO Maker: end
   ```
-  The command ID is the service's own (`get_action_context` + `ReverseNamedCommandLookup`). The block does nothing when
-  the action no longer exists (0) or already runs (running it again would stop it), so starting from it is a normal
-  start, single-instance guard included. The file is read and written as bytes: adding appends the block (in the
-  file's own line breaks; a missing file is created), never twice; removing drops only the block's lines, so the file
-  is exactly as it was. A file that exists but can't be read is never written.
-- **The question**: after the single-instance guard passes and the first tick, the service asks once (Yes / No,
-  "LFO Maker - start with REAPER") when the block isn't there and ext state `LFO Maker` / `autostart` is empty. Yes adds
-  the block; either answer is kept (`yes` / `no`, persisted) and never asked again. A script outside the action list
-  (no command ID) isn't asked. The message box blocks the service (its heartbeat stops) until it is answered.
-- **Turning it off and on**: the action "tRoshan_LFO Maker - Start link service with REAPER.lua" (a toggle) removes or
-  adds the block (`autostart` = `off` / `yes`); it finds the service's command ID by its action name (`M.command`:
-  `kbd_enumerateActions`, a name ending in ": <file name>"). It doesn't start or stop the service. Its toggle state is
-  set when it runs and by the service at every start (`M.show`, the block there or not), so with starting on it shows
-  on from REAPER's start; with it off and the service never run it shows nothing (reads as off).
-- If the helper is missing, the service runs without asking and the action says to reinstall.
+  The command ID is the service's, found by its action name (`M.command`: `kbd_enumerateActions`, a name ending in
+  ": <file name>"). The block does nothing when the action no longer exists (0) or already runs (running it again would
+  stop it), so starting from it is a normal start, single-instance guard included. The file is read and written as
+  bytes: adding appends the block (in the file's own line breaks; a missing file is created), never twice; removing
+  drops only the block's lines, so the file is exactly as it was. A file that exists but can't be read is never
+  written. The action's toggle state is set when it runs and by the service at every start (`M.show`, the block there
+  or not), so with it on it shows on from REAPER's start; with it off and the service never run it shows nothing
+  (reads as off). If the helper is missing, the service runs without it and the action says to reinstall.
 
 ## Undo
 - Ctrl+Z restores envelope, step and preset-load edits (the @serialize data) and redo brings them back (`t_undo`, `t_undo2`).
@@ -286,8 +292,7 @@ check passed.
   (`-ShotsDir`; git-ignored), and warns if files of the installed package or `Scripts\__startup.lua` in your real
   REAPER folder changed during the run.
 - The sandbox's `__startup.lua` runs the tests. The runner puts it back after each test if a test changed it
-  (`t_autostart` changes it on purpose), and before each test sets the service's start-with-REAPER answer to `no`
-  (not persisted), so tests that start the service aren't asked; `t_autostart` clears it.
+  (`t_autostart` changes it on purpose).
 - `-Jsfx` / `-Service` test other copies of the files (default: this repository's), `-Previous` another old-version
   fixture, `-BlockSize` / `-SRate` set the dummy device (default 1024 at 44.1 kHz = 23.2 ms blocks), `-TimeoutSec`
   (default 100 s a test), `-Env @{ NAME = 'value' }` extra environment variables for the sandbox REAPER.
@@ -314,7 +319,8 @@ check passed.
 - `t_timing` (probe): stopped hold at the cursor, no stale first block, values at the block's end (error 0), the same value from different play positions and after a far seek, no jump on a rate change, MIDI restart at the note's sample.
 - `t_honest`: a 0..100 JSFX target keeps its base, Clips · Fit, 1 block late · Move LFO up (the links follow), the speed badge.
 - `t_plumb`: single service, commands reach the plugin they meant after FX moves (ids), a copied LFO Maker gets its own id, a background project tab.
-- `t_autostart`: starting with REAPER, on the sandbox's own `__startup.lua`: the first run asks; No writes nothing and isn't asked again; Yes adds the block after the file's lines (kept byte for byte), never twice (not asked while the block is there); the block starts the service, leaves a running one alone and, with another copy running, stops with the single-instance message; the toggle action removes the block (the file exactly as it was), adds it back and shows its state; a missing file is created; the file is put back.
+- `t_autostart`: starting with REAPER is opt-in, on the sandbox's own `__startup.lua`: the service starts without a question and never writes the file; the action adds the block after the file's lines (kept byte for byte), never twice, removes it (the file exactly as it was), adds it back, creates a missing file and shows its state (the service shows it too); the block starts the service, leaves a running one alone and, with another copy running, stops with the single-instance message; the file is put back.
+- `t_service`: without the service the callout shows the steps and Add parameter is unavailable; with it (v8) the header shows it's on with Stop; Stop ends the service as its action would (toggle off, owner cleared, no heartbeat), the callout comes back and a link keeps moving its parameter; the window's Action List search finds only the service.
 - `t_menu`: menus are drawn in the window: the waveform keeps moving while one is open, an item click picks it, a greyed item does nothing, a click outside closes it without reaching what is under it, Esc closes it, a submenu opens beside its name.
 - `t_rail`: clicking through four LFOs of different speeds leaves the rail alone (no row redrawn live, in all lanes or stopped); the graph follows the selection.
 - `t_mod`: Modulate LFO, offset / depth / rate in the audio and in the window, the row's amount / mute / remove, the chip, a source that is off, the stopped preview, Remove LFO, New LFO.
@@ -327,7 +333,7 @@ check passed.
 - `T.add_lfo(tr)` adds the LFO Maker by its ReaPack path (`T.JSFX`); `T.SERVICE` is the installed link service (`reaper.AddRemoveReaScript(true, 0, T.SERVICE, true)` registers it; run its command to start / stop it). A test that starts the service stops it at the end. `T.TOGGLE` is the start-with-REAPER action, `T.STARTUP` the sandbox's `__startup.lua`.
 - Tests drive the window through the gmem test input. JSFX reads the real cursor (`GetCursorPos`), so posted mouse messages can't aim, and the real mouse is never moved. `T.ui_on()` / `T.ui_off()`, `T.ui_move(x, y, cap, wait)`, `T.ui_click`, `T.ui_rclick`, `T.ui_dclick`, `T.ui_drag(x0, y0, x1, y1, steps, cap)` (cap 9 = with Shift), the wheel is gmem 94, `T.ui_menu(id)` picks the next menu's item, `T.key(27)` = Esc.
 - Tests don't hard-code coordinates: while the test input is on, the window publishes where it drew each control with `tpos(id, x, y)` at gmem `19000 + id·2` (logical px). In `runner.lua`: `T.pos(id)`, `T.click_id(id)`, and `T.g(f, v)` (a point in the graph, f across, v up).
-  - ids: 189 an open menu, 190 + i its item i, 159 the Modulate LFO panel, 160 + row·3 + k its toggles, 0–7 rail rows, 10–14 mode icons, 15 sync, 16/17/18 Free / Timeline / MIDI, 19/20 one lane / all lanes, 21/22 graph top-left / bottom-right, 30 + k setting k (the centre of a knob or of a pick-one row), 24 Add LFO, 25 top bar On / Off, 26 speed badge, 27 background-tab notice, 50 + k the chip of what modulates the LFO's rate / depth / offset, 80 + L an LFO's on / off switch, 70 the destinations' add button, 71 Modulate LFO, 100 + row·4 + (0 on / off, 1 depth or amount, 2 base, 3 ×) a destination or modulation row, 140 + row its fix (Fit / Move LFO up), 23 a quiet spot; ids of what isn't drawn (hidden LFOs, missing rows) are published as −1 (the hint line; `away()` in `t_ui`)
+  - ids: 189 an open menu, 190 + i its item i, 159 the Modulate LFO panel, 160 + row·3 + k its toggles, 0–7 rail rows, 10–14 mode icons, 15 sync, 16/17/18 Free / Timeline / MIDI, 19/20 one lane / all lanes, 21/22 graph top-left / bottom-right, 30 + k setting k (the centre of a knob or of a pick-one row), 24 Add LFO, 25 top bar On / Off, 26 speed badge, 27 background-tab notice, 50 + k the chip of what modulates the LFO's rate / depth / offset, 80 + L an LFO's on / off switch, 70 the destinations' add button (while it works; 74 while it's unavailable), 71 Modulate LFO, 72 the link service's Stop, 73 the callout that says how to start the service, 100 + row·4 + (0 on / off, 1 depth or amount, 2 base, 3 ×) a destination or modulation row, 140 + row its fix (Fit / Move LFO up), 23 a quiet spot; ids of what isn't drawn (hidden LFOs, missing rows) are published as −1 (the hint line; `away()` in `t_ui`)
   - Controls that aren't drawn aren't republished; `t_ui` checks that the all-lanes view hides the graph by writing −1 to gmem 19042 (graph top-left) and seeing it stay.
 - `T.ser(tr, k)` takes the k-th **JSFX** on the track (0 = first), not the FX index. `T.env` / `T.seq` read a lane's envelope / steps from it.
 - `T.answer(title, value)` answers the next dialog whose title contains `title` (text, or `button:Yes`), once; write it before what shows the dialog. `T.dialogs(title)` counts the dialogs whose title contains `title` shown so far (to check that one did or didn't show). While a script's message box is open no other script runs, the runner included: it continues once the harness has answered. `T.shot(name, title)` saves a screenshot of the sandbox window whose title contains `title`.

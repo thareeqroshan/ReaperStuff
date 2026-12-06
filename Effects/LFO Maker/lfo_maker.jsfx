@@ -2926,7 +2926,7 @@ dv_now = (lon_s ? LV[sel] : 0);
     colh(acc, 1); lrn ? ( icon(11, abx + 14, aby + abh / 2, 0.6); ) : ( icon(25, abx + 14, aby + abh / 2, 0.55); );
     gfx_setfont(4); colh(mixc(acc, 0xffffff, 0.45), 1); dtextv(abx + 26, aby, abh, #lbt);
     lw2 > 0 ? ( gfx_setfont(1); colh((lrn ? 0x9aa0aa : 0xe6e8ec), 1); dtextv(abx + 26 + lw + 8, aby, abh, #lb2); );
-    tpos(70, abx + abw / 2, aby + abh / 2);
+    tpos(70, abx + abw / 2, aby + abh / 2); tpos(74, -1, -1);
     ab_hv ? (
       hint = ((lk_tok && lk_tl != sel && !lrn) ? 4 : 18);
       click ? (
@@ -2937,17 +2937,51 @@ dv_now = (lon_s ? LV[sel] : 0);
         click = 0;
       );
     );
-  ) : ( tpos(70, -1, -1); );
+  ) : (
+    // unavailable until this window can link (the row below says why: no link service, an old one, a background tab)
+    gfx_setfont(4); gfx_measurestr("Add parameter", tw, th);
+    abw = 34 + tw / sc; abh = DHH - 6; abx = stx + stw - 4 - abw; aby = dst_y + 3;
+    bbox(abx, aby, abw, abh, 5, BRD, PBG);
+    ic_bg = PBG; colh(0x5a6069, 1); icon(25, abx + 14, aby + abh / 2, 0.55);
+    gfx_setfont(4); dtextv(abx + 26, aby, abh, "Add parameter");
+    tpos(70, -1, -1); tpos(74, abx + abw / 2, aby + abh / 2);
+    (hit(abx, aby, abw, abh) && cap == 0) ? ( hint = 34; );
+  );
   // Modulate LFO: another LFO's rate, depth or offset follows this one (inside the LFO Maker: no link service needed)
   gfx_setfont(4); gfx_measurestr("Modulate LFO", tw, th);
   mbw = 34 + tw / sc; mbh = DHH - 6; mby = dst_y + 3;
-  mbx = ((lk_alive && !lk_old && !lk_inact) ? abx - GP - mbw : stx + stw - 4 - mbw);
+  mbx = abx - GP - mbw;
   mb_hv = hit(mbx, mby, mbw, mbh) && cap == 0; mb_on = (pm_k == 4);
   bbox(mbx, mby, mbw, mbh, 5, ((mb_hv || mb_on) ? 0x4a4e56 : BRD), (mb_on ? mixc(PBG, acc, 0.16) : (mb_hv ? 0x24272c : PBG)));
   colh(((mb_hv || mb_on) ? NEUT : 0x9aa0aa), 1); icon(27, mbx + 15, mby + mbh / 2, 0.6);
   gfx_setfont(4); colh(((mb_hv || mb_on) ? 0xe6e8ec : 0xaab0ba), 1); dtextv(mbx + 28, mby, mbh, "Modulate LFO");
   tpos(71, mbx + mbw / 2, mby + mbh / 2);
   mb_hv ? ( hint = 29; click ? ( md_menu = 1; click = 0; ); );
+  // the link service is on, and Stop (service v8: command 12; it ends as when its action runs again). Left of Modulate
+  // LFO: "● Link service on" and Stop, or Stop alone when the label doesn't fit
+  (lk_alive && gmem[1] >= 8) ? (
+    gfx_setfont(3); gfx_measurestr("Link service on", tw, th); sl_w = tw / sc;
+    gfx_setfont(4); gfx_measurestr("Stop", tw, th); sp_w = tw / sc + 36;
+    sgh = DHH - 6; sgy = dst_y + 3; sgw = 24 + sl_w + sp_w; sgx = mbx - GP - sgw;
+    lim_ = stx + 130 + ((d_pl + d_msg + mr_n) > dvis ? 140 : 0);
+    sgx < lim_ ? ( sl_w = -1; sgw = sp_w; sgx = mbx - GP - sgw; );
+    sgx >= stx + 110 ? (
+      bbox(sgx, sgy, sgw, sgh, 5, BRD, PBG);
+      sl_w >= 0 ? (
+        colh(acc, 1); gfx_circle((sgx + 12) * sc, (sgy + sgh / 2) * sc, 3 * sc, 1, 1);
+        gfx_setfont(3); colh(0x9aa0aa, 1); dtextv(sgx + 21, sgy, sgh, "Link service on");
+      );
+      spx = sgx + sgw - sp_w; sp_hv = hit(spx, sgy, sp_w, sgh) && cap == 0;
+      sp_hv ? ( colh(0x24272c, 1); drrect(spx + 2, sgy + 2, sp_w - 4, sgh - 4, 4); );
+      ic_bg = (sp_hv ? 0x24272c : PBG); colh((sp_hv ? NEUT : 0x9aa0aa), 1); icon(26, spx + 15, sgy + sgh / 2, 0.55);
+      gfx_setfont(4); colh((sp_hv ? 0xe6e8ec : 0xaab0ba), 1); dtextv(spx + 27, sgy, sgh, "Stop");
+      tpos(72, spx + sp_w / 2, sgy + sgh / 2);
+      sp_hv ? (
+        hint = 32; sl_w < 0 ? ( tip(spx + sp_w / 2, sgy + sgh + 4, "Stop the link service"); );
+        click ? ( lk_send(12, 0, 0, 0, sel); lk_hbn = 0; lrn = 0; click = 0; );
+      );
+    ) : ( tpos(72, -1, -1); );
+  ) : ( tpos(72, -1, -1); );
   // rows: its parameters, a note (the link service needs attention, or nothing is driven yet), the LFOs it modulates;
   // scrolled with the wheel over the header when they don't all fit
   d_tot = d_pl + d_msg + mr_n;
@@ -2969,19 +3003,30 @@ dv_now = (lon_s ? LV[sel] : 0);
       i += 1;
     );
   );
-  tpos(27, -1, -1);
+  tpos(27, -1, -1); tpos(73, -1, -1);
   (d_msg && r >= dscr && vi < dvis) ? (
-    gfx_setfont(3); colh(0x80868f, 1);
-    !lk_alive ? ( strcpy(#tmp, "Start the “LFO Maker - Link service” action to link plugin knobs to this LFO (it can start with REAPER)"); ) : (
-      lk_old ? ( strcpy(#tmp, "Restart the “LFO Maker - Link service” action (run it twice) to link parameters"); ) : (
+    !lk_alive ? (
+      // no link service: how to start it, as a callout in the selected LFO's colour (Add parameter waits for it)
+      co_x = stx + 8; co_w = stw - 16; co_y = ry_ + 4; co_h = DRH - 8;
+      bbox(co_x, co_y, co_w, co_h, 6, mixc(PBG, acc, 0.5), mixc(PBG, acc, 0.1));
+      ic_bg = mixc(PBG, acc, 0.1); colh(acc, 1); icon(11, co_x + 18, co_y + co_h / 2, 0.7);
+      gfx_setfont(4); colh(0xe6e8ec, 1); fitstr(#tmp2, "Start the link service to add parameters here", co_w - 48);
+      dtextv(co_x + 36, co_y + 2, co_h / 2 - 1, #tmp2);
+      gfx_setfont(3); colh(0xc8ccd3, 1); fitstr(#tmp2, "Actions › Show action list, search “LFO Maker - Link service.lua”, Run", co_w - 48);
+      dtextv(co_x + 36, co_y + co_h / 2 - 1, co_h / 2 - 1, #tmp2);
+      tpos(73, co_x + co_w / 2, co_y + co_h / 2);
+      (hit(co_x, co_y, co_w, co_h) && cap == 0) ? ( hint = 33; );
+    ) : (
+      gfx_setfont(3); colh(0x80868f, 1);
+      lk_old ? ( strcpy(#tmp, "Restart the link service to link parameters: Actions › Show action list, search “LFO Maker - Link service.lua”, Run it twice"); ) : (
         lk_inact ? ( strcpy(#tmp, "This project isn't the active tab: switch to it to see and link its parameters"); ) : (
         lrn ? ( strcpy(#tmp, "Move any plugin knob on this track: it joins this LFO") )
             : ( strcpy(#tmp, "Nothing yet. Click Add parameter, then move a plugin knob (one LFO can drive many), or Modulate LFO to shape another LFO."); );
         );
       );
+      fitstr(#tmp2, #tmp, stw - 24); dtextv(stx + 12, ry_, DRH - 4, #tmp2);
+      tpos(27, (lk_inact ? stx + 40 : -1), ry_ + 10);
     );
-    fitstr(#tmp2, #tmp, stw - 24); dtextv(stx + 12, ry_, DRH - 4, #tmp2);
-    tpos(27, (lk_inact ? stx + 40 : -1), ry_ + 10);
     ry_ += DRH; vi += 1;
   );
   d_msg ? ( r += 1; );
@@ -3622,6 +3667,15 @@ hn_k = hint + ww * 16 + sel * 100000 + floor(b_dt * 10000) * 7 + (lk_tl + 1) * 1
   (hint >= 26 && hint <= 30) ? ( md_hint(); ) : ( hint == 31 ? ( pm_hint(); ) : (
     strcpy(#hn, "Drag a knob (Shift = fine), wheel to nudge, double-click for default  ·  Low above High inverts  ·  Right-click an LFO: copy, paste, reset, remove");
   ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); );
+  // the link service: Stop (32), the callout that says how to start it (33), Add parameter while it can't link (34)
+  hint == 32 ? ( strcpy(#hn, "Stops the link service (as running its action again)  ·  Links you made keep working: only adding or changing them here and the envelope presets need it"); );
+  hint == 33 ? ( strcpy(#hn, "The link service adds, changes and removes links from this window and keeps the envelope presets  ·  Links you made keep working without it"); );
+  hint == 34 ? (
+    lk_inact ? ( strcpy(#hn, "This project isn't the active tab: switch to it to add parameters"); ) : (
+      lk_old ? ( strcpy(#hn, "Restart the link service (run its action twice) to add parameters"); )
+             : ( strcpy(#hn, "Start the link service to add parameters (how: below)"); );
+    );
+  );
   gfx_setfont(3); fitstr(#hn2, #hn, ww - 2 * MG - 4);
 );
 gfx_setfont(3); colh(0x80868f, 1); dtextv(MG + 2, wh - hint_h, hint_h, #hn2); tpos(23, ww / 2, wh - hint_h / 2);
@@ -3643,7 +3697,8 @@ env_menu ? (
   pr_ok = lk_alive && gmem[1] >= 3;
   pr_n = (pr_ok ? min(max(gmem[41], 0), 64) : 0);
   strcpy(#mn, "Whoosh|Rise|Fall|Triangle|Gate||Flip vertically|Reverse in time||");
-  !pr_ok ? ( strcat(#mn, (lk_alive ? "#Presets: restart the “LFO Maker - Link service” action" : "#Presets: run the “LFO Maker - Link service” action")); ) : (
+  !pr_ok ? ( strcat(#mn, (lk_alive ? "#Presets need a newer link service. To restart it:|#Actions › Show action list, search “LFO Maker - Link service.lua”, Run it twice"
+                                    : "#Presets need the link service. To start it:|#Actions › Show action list, search “LFO Maker - Link service.lua”, Run")); ) : (
     strcat(#mn, ">Load preset|");
     pr_n == 0 ? ( strcat(#mn, "<#(no presets saved yet)|"); ) : (
       i = 0; loop(pr_n, (i == pr_n - 1) ? strcat(#mn, "<"); strcat(#mn, gm_str(#pn, 25001 + i * 48, gmem[25000 + i * 48])); strcat(#mn, "|"); i += 1; );

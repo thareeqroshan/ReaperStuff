@@ -1,14 +1,12 @@
 -- @noindex
 
--- LFO Maker: start the link service with REAPER. Shared by the link service (it asks once) and the toggle action
--- "LFO Maker - Start link service with REAPER". A marked block at the end of Scripts/__startup.lua in REAPER's resource
--- folder runs the service's action by its command ID when REAPER starts (nothing when that action no longer exists).
--- Everything else in that file is kept exactly as it is.
+-- LFO Maker: start the link service with REAPER (opt-in). Used by the action "LFO Maker - Start link service with
+-- REAPER" (a toggle) and by the link service (it shows that action's toggle state). A marked block at the end of
+-- Scripts/__startup.lua in REAPER's resource folder runs the service's action by its command ID when REAPER starts
+-- (nothing when that action no longer exists). Everything else in that file is kept exactly as it is.
 local M = {}
 M.SERVICE = "tRoshan_LFO Maker - Link service.lua"
 M.TOGGLE = "tRoshan_LFO Maker - Start link service with REAPER.lua"
--- ext state: "" = never asked, "yes", "no" (declined when asked), "off" (turned off with the toggle action)
-M.SECTION, M.KEY = "LFO Maker", "autostart"
 local BEGIN = "-- LFO Maker: start the link service with REAPER"
 local CODE = "do local c = reaper.NamedCommandLookup(\""
 local END = "-- LFO Maker: end"

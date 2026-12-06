@@ -135,15 +135,19 @@ Installing **LFO Maker** through ReaPack adds the effect **JS: LFO Maker** and t
 **Script: tRoshan_LFO Maker - Link service.lua** and
 **Script: tRoshan_LFO Maker - Start link service with REAPER.lua**.
 
-1. Run the link service action. It runs in the background until you run it again; a toolbar
-   button for it lights up while it runs. Run only one link service at a time: if you also have
-   a copy you installed by hand, stop it. The service doesn't start while another one is running.
-   After updating LFO Maker, run the action twice (stop, then start) so the new version runs.
-   The first time it runs, it asks whether to start it whenever REAPER starts. **Yes** adds three
-   marked lines to `Scripts\__startup.lua` in REAPER's resource folder (the file is created if
-   needed, and anything else in it stays as it is). **No** isn't asked again. To change your
-   answer later, run **Start link service with REAPER**: it turns starting with REAPER on or off
-   and shows which in the Action List, menus and toolbars. It doesn't start or stop the service
+1. Start the link service when you want to link parameters from the LFO Maker window:
+   **Actions › Show action list**, search `LFO Maker - Link service.lua`, **Run**. The window shows
+   these steps in **Destinations** while the service isn't running. It runs in the background until
+   you click **Stop** in the **Destinations** header or run the action again. A toolbar button for it
+   lights up while it runs. Links you made keep working without it: you only need it to add or
+   change links from the window and for envelope presets. Run only one link service at a time: if
+   you also have a copy you installed by hand, stop it. The service doesn't start while another one
+   is running. After updating LFO Maker, run the action twice (stop, then start) so the new version
+   runs.
+   It never starts by itself. To start it whenever REAPER starts, run **Start link service with
+   REAPER** once; run it again to turn that off. It adds three marked lines to `Scripts\__startup.lua`
+   in REAPER's resource folder (creating the file if needed; anything else in it stays as it is),
+   and shows on or off in the Action List, menus and toolbars. It doesn't start or stop the service
    itself.
 2. Add **JS: LFO Maker** to the track whose plugins you want to modulate. It can only drive
    parameters of plugins on the same track.

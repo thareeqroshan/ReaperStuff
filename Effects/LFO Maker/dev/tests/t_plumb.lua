@@ -7,7 +7,7 @@ return function(T)
   reaper.Main_OnCommand(cmd, 0)
   reaper.gmem_attach("WhooshLFOLink")
   T.wait(function() return reaper.gmem_read(1) >= 7 and reaper.gmem_read(2) > 0 end, 4)
-  T.check("service v7 running", reaper.gmem_read(1) == 7 and reaper.gmem_read(2) > 0, reaper.gmem_read(1))
+  T.check("service v7 or later running", reaper.gmem_read(1) >= 7 and reaper.gmem_read(2) > 0, reaper.gmem_read(1))
   -- a second copy (another file, as a ReaPack install and an older local one would be) refuses to run
   local src = assert(io.open(T.SERVICE, "rb")); local code = src:read("a"); src:close()
   local cp = assert(io.open(dir .. "Link service copy.lua", "wb")); cp:write(code); cp:close()
