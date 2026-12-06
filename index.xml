@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="e88a869592487f9ad327a5f94e36ed5515def0c3">
+<index version="1" name="tRoshan Scripts" commit="6a87adc245dd71040122d687249185f58106166d">
   <category name="Effects/LFO Maker">
     <reapack name="lfo_maker.jsfx" type="effect" desc="LFO Maker">
       <version name="1.0" author="tRoshan" time="2026-12-02T14:38:45Z">
@@ -25,6 +25,11 @@ After updating, run the "LFO Maker - Link service" action twice (stop, then star
         <changelog><![CDATA[Clicking through the LFOs no longer redraws or re-zooms the rail: in the one-lane view each LFO's row keeps its own time window (the graph shows the selected LFO at the same zoom), and All lanes uses one shared window (the longest of the LFOs on show)]]></changelog>
         <source>https://github.com/thareeqroshan/ReaperStuff/raw/e53658cb4e245053698d81a8ccf296c98beece2b/Effects/LFO%20Maker/lfo_maker.jsfx</source>
         <source main="main" type="script" file="tRoshan_LFO Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/e53658cb4e245053698d81a8ccf296c98beece2b/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Link%20service.lua</source>
+      </version>
+      <version name="1.1.2" author="tRoshan" time="2026-12-06T02:17:16Z">
+        <changelog><![CDATA[Menus no longer freeze the window: Modulate LFO, right-clicking an LFO, the envelope menu and the steps menu are drawn inside the LFO Maker, so the waveforms keep moving while one is open. Modulate LFO is now a panel with Rate / Depth / Offset toggles for each LFO (click again to stop, a click outside or Esc closes it)]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/6144f581b8cb6451d189da420ff8d82645c6f29d/Effects/LFO%20Maker/lfo_maker.jsfx</source>
+        <source main="main" type="script" file="tRoshan_LFO Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/6144f581b8cb6451d189da420ff8d82645c6f29d/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Link%20service.lua</source>
       </version>
     </reapack>
   </category>
