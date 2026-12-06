@@ -8,9 +8,9 @@ service.
 - **JS: LFO Maker**: a JSFX modulation source with 8 lanes (Out 1–8).
 - Each lane has its own mode (Whoosh / Random / Envelope / Wave / Steps), its own range, slew, tempo sync, seed, settings, envelope and step levels.
 - Plugin parameters on the same track follow a lane through REAPER parameter-modulation links (plink).
-- LFOs can modulate each other inside the plugin: an LFO's Rate, Depth or Offset can follow another LFO ("Modulate LFO" in the Destinations panel). This needs no link service.
+- LFOs can modulate each other inside the plugin: an LFO's Rate, Depth or Offset can follow another LFO ("Modulate LFO" in the Destinations panel). This needs no link service. On the timeline a rate-modulated LFO is exact too: the same position gives the same value from any play position.
 - One clock for every lane: values are computed for the **end** of each audio block (REAPER's link reaches the new value at the block's last sample, so there is no block of delay). With Trigger = Timeline (the default) every lane follows the project position, so the same moment sounds the same from any play position and in renders.
-- A background Lua "link service" talks to the JSFX over gmem. It lets the JSFX UI link, unlink or re-amount the last-touched knob, lists the existing links, and keeps the shared envelope preset library.
+- A background Lua "link service" talks to the JSFX over gmem. It lets the JSFX UI link, unlink or re-amount the last-touched knob, lists the existing links, and keeps the shared envelope preset library. It runs only when the user starts it (the window says how and has Stop; starting with REAPER is an opt-in action).
 
 ## Files
 This repository is the only source: edit the files here, test them in the sandbox, release them through ReaPack.
@@ -18,14 +18,17 @@ This repository is the only source: edit the files here, test them in the sandbo
 | File | Role |
 |---|---|
 | `Effects/LFO Maker/lfo_maker.jsfx` | **The LFO Maker** (~3,700 lines) and the ReaPack package: its header holds the version, the changelog and `provides:` (the link service as `[script main]`). |
-| `Effects/LFO Maker/tRoshan_LFO Maker - Link service.lua` | The link service, VER 7 (lanes, preset library, audible play position, the linked plugins' values for the graph; v5: mute, base, remove everything an LFO drives; v6: Base in the parameter's own units, chain-order flag, "Move LFO up"; v7: instance and link ids, active-project list, single-instance guard, 512 links). A toggle-style background action. `@noindex`: it ships with the JSFX package. **Run only one link service**: a second copy refuses to start (v7). |
+| `Effects/LFO Maker/tRoshan_LFO Maker - Link service.lua` | The link service, VER 8 (lanes, preset library, audible play position, the linked plugins' values for the graph; v5: mute, base, remove everything an LFO drives; v6: Base in the parameter's own units, chain-order flag, "Move LFO up"; v7: instance and link ids, active-project list, single-instance guard, 512 links; v8: Stop from the window). A toggle-style background action. `@noindex`: it ships with the JSFX package. **Run only one link service**: a second copy refuses to start (v7). It never starts by itself (see "Starting and stopping the link service"). |
+| `Effects/LFO Maker/tRoshan_LFO Maker - Start link service with REAPER.lua` | An opt-in toggle action (off until run): starts the service with REAPER, or stops doing so (`[script main]`, `@noindex`). |
+| `Effects/LFO Maker/Functions/LFO Maker autostart.lua` | What that action and the service share: the `Scripts\__startup.lua` block, the action lookup, the toggle state (`[script nomain]`: installed, not in the action list). |
 | `Effects/LFO Maker/dev/` | These notes and the sandbox test harness (below). `.reapack-index.conf` in the repository root keeps the folder out of the index, so ReaPack never installs it. |
 | `dev/sync_gen.ps1` | Regenerates the window's copy of the generator (see "Code structure"). |
 | `Data\LFO Maker\envelope presets.txt` (REAPER resource folder) | Envelope preset library, written by the service: one preset per line, `name<TAB>n<TAB>t v c t v c …`. |
 
-ReaPack installs the package as `Effects\tRoshan Scripts\Effects\LFO Maker\lfo_maker.jsfx` and
-`Scripts\tRoshan Scripts\Effects\LFO Maker\tRoshan_LFO Maker - Link service.lua` (action "Script: tRoshan_LFO Maker -
-Link service.lua") in the REAPER resource folder; the sandbox installs them in the same places.
+ReaPack installs the package as `Effects\tRoshan Scripts\Effects\LFO Maker\lfo_maker.jsfx` and, in
+`Scripts\tRoshan Scripts\Effects\LFO Maker\`, `tRoshan_LFO Maker - Link service.lua` (action "Script: tRoshan_LFO
+Maker - Link service.lua"), `tRoshan_LFO Maker - Start link service with REAPER.lua` (its action) and
+`Functions\LFO Maker autostart.lua`, all in the REAPER resource folder; the sandbox installs them in the same places.
 
 ## Development workflow
 1. Edit the repository's files (on a branch). Generator changes: edit the `a_` copy only, then run
@@ -35,8 +38,9 @@ Link service.lua") in the REAPER resource folder; the sandbox installs them in t
 3. To try a change in your own REAPER, copy `lfo_maker.jsfx` over the installed one
    (`Effects\tRoshan Scripts\Effects\LFO Maker\` in the resource folder; ReaPack replaces it at the next update), then
    recompile: open the LFO Maker window, **Edit…**, then Ctrl+S in the JSFX IDE (compile errors show there), or set the
-   FX offline and back online (that closes its window). After changing the service, copy it the same way and run its
-   action twice (stop, start): gmem[1] should read 7 and gmem[0] should keep counting.
+   FX offline and back online (that closes its window). After changing the service (or its `Functions\` helper or
+   the start-with-REAPER action), copy it the same way and run its action twice (stop, start): gmem[1] should read 8
+   and gmem[0] should keep counting.
 4. Quick checks in REAPER:
    - 214 parameters.
    - Out 1..8 keep moving.
@@ -92,14 +96,23 @@ One-pole smoothing per block in @block (`SLA[L]`, time constant = Slew ms). The 
 - **Exact alignment, O(1)**: timing variation is jitter around a fixed grid (no drift): a cycle's length = base + A·(h(c+1) − h(c)), its gap likewise (`a_cyc_len` / `a_cyc_gap` / `a_cyc_start`, `a_cyc_b` base, `a_cyc_a` amplitude clamped so nothing goes below its minimum). Cycle n starts within one cycle of n·T, so `a_g_align` finds the cycle from `floor(pos / T)` with a few steps back, at any depth.
 - Random values are deterministic per cycle (`a_rv`): Jump 0 drifts slowly (a value every K cycles, blended), higher Jump mixes in fresh values.
 - **No jumps on rate changes**: generator slot `st[15]` holds the shape length the position was measured against; when the length changes (`a_g_resc`) the position is rescaled, so the wave continues smoothly. Tradeoff: an unsynced Timeline lane keeps its continuity on a rate change and realigns only on play start or a seek.
+- **Rate modulation on the timeline is exact as well**: a lane whose rate follows another LFO is where the sum of its rate from the project start puts it (its sim, see "Modulation between LFOs"); it is aligned there on play start, seeks, loops and while stopped, and stepped by the change of that position while playing. The same position gives the same value from any play position and in renders, whatever the block size.
 
 ### Modulation between LFOs
 - Per lane three slots (Rate, Depth, Offset), each following one other LFO (sliders above). The modulator's value is its final output (after its own range, modulation and slew): this block's for a lower-numbered LFO, the last block's for a higher one, so loops between LFOs are allowed and deterministic. A modulator that is off (or muted, or amount 0) doesn't modulate.
-- **Rate**: the lane's clock runs `2^(3·amount·v)` times faster (+100 % = up to 8× at the modulator's top, −100 % = 1/8). A lane following the timeline drifts from it while modulated and realigns on a jump. Applied to every `a_g_step`.
+- **Rate**: the lane's clock runs `2^(3·amount·v)` times faster (+100 % = up to 8× at the modulator's top, −100 % = 1/8). In Free and MIDI mode every `a_g_step` is scaled by the modulator's latest output.
+- **Rate on the timeline (Trigger = Timeline) is exact**: the lane's position at project position T is P(T) = Σ h·2^(3·amount·v(t_k)) over the grid t_k = k·h from the project start to T, a left Riemann sum (the rate is constant within a step, at the modulator's value at the step's start; P is linear within the last step, `a_xpos`). h = 1/256 s, or 1/128 beat for a synced lane (its position is in beats). The lane is placed with `a_g_align(L, st, P)` on play start, seeks, loops and while stopped, and stepped by the change of P while playing, so the value depends only on the position: not on where playback started or on the block size (renders run the same code). Measured (`t_xrate`): difference 0.000000 between play starts, at 1000 s, at 8500 s and for synced lanes.
+  - Accuracy against the continuous integral: about half a step times the spread of the rate factor (at ±100 %: ≤ 3.5 steps = 14 ms of the LFO's own time, or 3.5/128 beat when synced), and it doesn't grow along the project for a smooth modulator; a modulator that jumps (Random with Jump, Steps, square) adds at most a step's worth per jump.
+  - What v is (the sim: `a_xdesc`, `a_xvals`, `a_x0`, `a_xadv`): every LFO the position depends on is computed on the same grid from position 0: its own position (its rate modulation the same way), its range, its depth / offset modulation (a modulator with a higher number gives its value from the step before, as in @block) and its slew as a one-pole per step (time constant in ms). The rate factors use every value at the step's start, so loops between LFOs (rate, depth or offset) are allowed and deterministic. Only what is needed is computed: a target's position (descriptor 1) needs its rate modulator's value; a value (2) needs the position and the depth / offset modulators' values. The target's own settings are not in the sim (it is placed by `a_g_align`).
+  - Units: two sims, one in seconds (unsynced targets) and one in beats (synced targets). An LFO of the other unit inside a sim is converted with the current tempo, and so is the time constant of a slewed LFO in the beats sim; then the sim depends on the tempo (it is in its key): **exact at a constant tempo only**. Unsynced with unsynced, and synced with synced without slew, are exact under any tempo map (play_position / beat_position).
+  - A one-shot envelope target still starts over at play start (`a_g_align` ignores its position); a one-shot envelope as a modulator counts as played once from the project start. Before position 0, P(T) = T.
+  - Cache: a step costs about 0.6 µs per LFO whose value is needed (a target needs none). Checkpoints of each sim (every 512 steps = 2 s or 4 beats; when 4096 are full, 8192 s, every other one goes and the spacing doubles, `x_thin`) are filled from the start in the background (`x_fill`, its own cursor), within 20 % of the block while stopped and 3 % while playing (`time_precise()` every 16 steps): about 460 s of project per second while stopped for three LFOs modulating one another. Playing moves the play cursor a few steps a block (`x_at`) and stores the checkpoints it passes. A seek lands on the checkpoint before it and computes at most 512 steps. A cache key (`xd[51]`: the settings of every LFO involved, the tempo when it matters) is checked every block; a new key drops the checkpoints.
+  - Until the sim has reached a position (just after a change, far ahead) the lane waits and plays as before (aligned as if unmodulated, stepped by the modulator's latest output; `XR_A`), with the fill at 20 % of each block, and is aligned exactly once it has (an event for the window, `b_xj`). Renders started then begin that way too. A change to an LFO involved while playing keeps the lane's continuity (stepped as in Free mode until the next play start, seek or loop; `XR_E = 0`), like a rate change of an unmodulated timeline lane (`a_g_resc`); so does a lane that was waiting to be aligned (back to the 3 % budget). So while a setting of an LFO involved is automated (or the tempo changes, when it is in the key) the lane behaves as before this feature: following the modulator block by block, not exact.
+  - Measured (1024 samples at 44.1 kHz = 23.2 ms blocks, three LFOs modulating one another): normal playback 0.85 ms longest block (the background fill included); a seek to 4000 s while playing 0.73 ms; the same right after a change 4.8 ms (the 20 % budget), exact after 8.8 s. Budget, checked by `t_xrate`: 25 % of a block.
 - **Depth**: the movement from Low is scaled: `x = Low + (x − Low)·g`, g = 1 − a·(1 − v) (a ≥ 0: all of it at the modulator's top, 1 − a at its bottom), g = 1 + a·v (a < 0: the other way round).
 - **Offset**: `x + a·v`, clamped to 0..1.
-- Depth and offset are applied before the slew. Generator functions `a_md` (the modulator or −1), `a_mw` (rate factor), `a_mv` (depth / offset) are in the `a_` block, so the window has `u_` copies.
-- Window: the live history computes lanes that modulate one another **together, sample by sample in LFO order** (`md_on` → lockstep in the `hs_*` section; `hs_sv` = a modulator's value at a sample); stopped previews of a modulated lane use `md_ser` (the lane and everything it depends on, through any number of steps, aligned to the cursor and computed together). A lane's key `MKP` includes the keys of what modulates it, so it is recomputed when they change. Tested: audio and window agree (offset, depth, rate, the stopped preview's first value).
+- Depth and offset are applied before the slew. Generator functions `a_md` (the modulator or −1), `a_mw` (rate factor), `a_mv` (depth / offset) and the sim (`a_xdesc` … `a_xpos`) are in the `a_` block, so the window has `u_` copies.
+- Window: the live history computes lanes that modulate one another **together, sample by sample in LFO order** (`md_on` → lockstep in the `hs_*` section; `hs_sv` = a modulator's value at a sample); stopped previews of a modulated lane use `md_ser` (the lane and everything it depends on, through any number of steps, aligned to the cursor and computed together). A rate-modulated lane on the timeline is placed by its sim in both (`xw_pos`: the window's own cursor per lane, restored from the audio thread's checkpoints by `xw_get`, a seqlock on `XR_G`, and run on with the `u_` copy, so its positions are the audio thread's to the last bit; it never runs more than 16 checkpoints' worth on its own, so the window doesn't stall; the history steps it with `hs_go` / `hs_xp`, as the audio thread did at its seed, `SNX`). Until the audio thread has computed that far the preview is computed as the audio thread then plays and drawn again 0.15 s later. A lane's key `MKP` includes the keys of what modulates it, so it is recomputed when they change. Tested: audio and window agree (offset, depth, rate, the stopped preview's first value, also 1000 s in, the live history at the same project time after a far seek).
 - UI: **Modulate LFO** (Destinations header, tpos 71) opens a panel in the window (`pm_mod`): a row per other LFO on show and New LFO, each with Rate / Depth / Offset toggles (on, in the selected LFO's colour: it moves that; a dot in another LFO's colour: that LFO does; click again to stop; New LFO adds one, as Add LFO). It stays open while you switch toggles; a click outside or Esc closes it (`md_toggle`, rows `MPL`, test positions 159 panel, 160 + row·3 + k). Each modulation is a row in the source's Destinations (`md_row`: on / off = mute, "LFO 2 › Rate" with its mode in its colour, the effect now, ×; Amount bipolar like Depth, cap 6 drag; on the right the effect over the source's Low..High, e.g. "×1.20 – ×5.28"). The target's graph shows a chip per modulation ("Rate ← LFO 1", tpos 50 + k; click opens the source). A rail row of an LFO that drives only LFOs says what it modulates ("LFO 2 Rate +1"). Remove LFO drops every modulation from it (`md_drop`); Reset clears what modulates it; copy / paste carries it (not onto itself).
 - Not built (low reward today): a per-LFO output curve (every mode already has its curve: Whoosh Curve, Wave Bend, Random Smooth, drawn envelopes and steps) and sample & hold (Random and Steps cover it). MIDI CC output (14-bit, sample-timed) would be the way past REAPER's once-per-block links and its same-chain limit, for synths that MIDI-learn; build it only when needed.
 
@@ -114,13 +127,14 @@ One-pole smoothing per block in @block (`SLA[L]`, time constant = Slew ms). The 
   - images: 2 and 3 = preview pages and 10 + L = rail waveforms while stopped, 4 = envelope / steps editor, 5 = main graph strip and 20 + L = rail strips while live, 6 = scratch for shifting a strip
   - link list (service v6/v7): LK_BS 12600 base, LK_BF 12700 target before the LFO Maker, LK_ID 12800 link id
   - modulation: MDO/MDT/MDK 69000/69010/69020 (how many LFOs lane l modulates, the first and what), MKO/MKP/MKT 69030/69040/69050 (keys), MR_T/MR_K 69100/69130 (the selected LFO's modulation rows), MMT/MMK 69200/69240 (the Modulate menu's items); `md_ser` scratch JV 360000 + l·4000, JST 392000 + l·16, JY/JU/JSM/JBS/JIN 392200.., JC 392300 (cycle numbers)
+  - exact rate modulation (sims u = 0 seconds, 1 beats): audio descriptors XR_D 400000 + u·64, window descriptors XR_W 400200, play cursors XR_PC 400400 + u·164, fill cursors XR_FC 400800, the window's cursor per lane XR_WC 401200 + l·164; per sim XR_F (checkpoints valid) / XR_C (their spacing in steps) / XR_G (seqlock, odd while they are replaced) / XR_K (key) / XR_V / XR_T / XR_R 402600..402660; per lane XR_E (exact now) / XR_A (to be aligned) / XR_P (position) / XR_L (key) / XR_WV (window cursor's key) 402670..402710, SNX / HSX / HPP / HSB / HSB0 / HSR / JX / JP / JC0 / XWQ 402720..402810; checkpoints XR_CK 500000 + (u·4096 + c)·164 (to 1,843,488). A sim state (164): per lane l at +l·20: 0..15 generator state, 16 position, 17 slew, 18 value, 19 rate factor; [160] the step
 - **Generator**: hash PRNG `rnd(seed, cycle, k)`, deterministic per (seed, cycle).
   - 16-slot state per lane: 0 cycle, 1 time in cycle (seconds, or beats when synced), 2/3 random v0/v1, 4 one-shot done, 5/6 cache keys, 7..14 r1..r8, 15 the shape length the time was measured against.
-  - Functions: g_reset / g_step / g_val / g_align / g_resc / g_var, w_val, r_val / rv / r_init / r_next, e_eval, wv_val, s_val / s_lv / s_n (Steps), snap / tl / tr (sync), ease, seg, g_cache, cyc_b / cyc_a / cyc_len / cyc_gap / cyc_start, md / mw / mv (modulation).
+  - Functions: g_reset / g_step / g_val / g_align / g_resc / g_var, w_val, r_val / rv / r_init / r_next, e_eval, wv_val, s_val / s_lv / s_n (Steps), snap / tl / tr (sync), ease, seg, g_cache, cyc_b / cyc_a / cyc_len / cyc_gap / cyc_start, md / mw / mv (modulation), xdesc / xvals / x0 / xadv / xpos (the exact rate modulation sims).
   - **It is emitted TWICE: `a_` (audio thread, @block) and `u_` (UI, @gfx).** Edit only the `a_` copy, then run `dev\sync_gen.ps1` to regenerate the `u_` copy (it replaces `a_name(` with `u_name(` between `function a_rnd(` and `// ---------- lane settings`). EEL function locals aren't thread-safe across @block/@gfx.
 - Lane, envelope, step-pattern (`seq_set`) and clipboard ops, knob setup (`setup_knobs`, `k_norm`/`k_from_norm`/`k_nudge` with note values), drawing helpers (colh, drect, drrect, dtext, button, fitstr, after_sep…), the **plot layer** (`pl_*`, `b_*`, `pbx`/`pby`, `pv_at`, `bubble`, `vtxt`, `tgt_str`, `playhead`), `drawknob`.
 - Start state: envelope and step reset is guarded by `st_ok`, because `ext_noinit = 1`.
-- **@block**: instance id, MIDI retrigger at the note's sample (with MIDI pass-through), the clock (Timeline / Free / MIDI, see "The clock"), per lane: rate modulation → `a_g_step` or `a_g_align` to where the timeline is at the block's end → `a_g_val` → depth / offset modulation → slew → on / off → `slider(1+L)` and LV. `b_pp0`/`b_gt0`/`b_ct0` (play position, LFO time and continuous time at the block start) for the window's clocks. `ct_a` is a continuous clock that restarts don't reset. A snapshot of every lane into SN/SNS (with `pg_t0` = LFO time, `pg_c0` = `ct_a`, `pg_id` += 1) is taken only when the window asks (`pg_new`) or on an event: restart, MIDI retrigger, playback start or seek (`b_rt || b_al`); `ev_n` counts those events and is bumped after the snapshot.
+- **@block**: instance id, MIDI retrigger at the note's sample (with MIDI pass-through), the clock (Timeline / Free / MIDI, see "The clock"), on the timeline each exact-rate sim's play cursor to the block's end (`x_upd`, `x_at`; audio-only functions at the end of @init: `x_ck`, `x_thin`, `x_pass`, `x_fill`, `x_at`, `x_upd`), per lane: rate modulation → `a_g_step` or `a_g_align` to where the timeline is at the block's end (a rate-modulated lane on the timeline: to where its sim puts it, `b_xo`) → `a_g_val` → depth / offset modulation → slew → on / off → `slider(1+L)` and LV, then the sims' background fill (`x_fill`). `b_pp0`/`b_gt0`/`b_ct0` (play position, LFO time and continuous time at the block start) for the window's clocks. `ct_a` is a continuous clock that restarts don't reset. A snapshot of every lane into SN/SNS/SNX (with `pg_t0` = LFO time, `pg_b0` = beats, `pg_c0` = `ct_a`, `pg_id` += 1) is taken only when the window asks (`pg_new`) or on an event: restart, MIDI retrigger, playback start or seek, a lane aligned once its sim was ready (`b_rt || b_al || b_xj`); `ev_n` counts those events and is bumped after the snapshot.
 - **@serialize**: ser_v = 4: sel, ENV (512), STASH (512), LU (8), then (v4) SEQ (256), STASH4 (128). A v3 state loads (steps get the default pattern); tested (`t_lanes`).
 - **@gfx**, in order:
   - test input, input / dclick
@@ -130,7 +144,7 @@ One-pole smoothing per block in @block (`SLA[L]`, time constant = Slew ms). The 
   - **display clock** `ui_t`: runs on wall time and is pulled towards the audible position (service gmem 44/45, mapped through `b_pp0`/`b_gt0`) or, without the service, towards `gt`. The audio thread renders ahead of playback, in bursts, so everything that shows "now" uses `ui_t`; `lag = gt − ui_t` pulls the envelope/steps markers back. `ui_c` is the same on the continuous clock (`ct_a`); the live graphs scroll with it.
   - lane rail: one row per LFO on show (number, mode icon, ♪ when synced, what it drives, value, on / off switch, waveform over the shared window), then "Add LFO"
   - learning (`lrn`): after "Add parameter" the next knob moved on this track (touched seq gmem 14 changes) joins the selected LFO
-  - destinations panel (one-lane view, under the graph): header "Destinations n", Modulate LFO and the add button (the touched knob in one click, or "Add parameter" to learn), then one `dst_row` per parameter the selected LFO drives (on / off = mute, name, its value now, ×, Depth bipolar slider, Base travel bar: the base, the span the LFO sweeps, an amber cap where it is cut off and a tick for now; on the right "Clips · Fit" (Fit = the largest depth that stays inside) or "1 block late · Move LFO up" (command 11), shortened to "Fit" / "Move LFO up" in a narrow row, else the swept range), a note row when the service needs attention or nothing is driven yet, then one `md_row` per LFO it modulates; `tgt_j` = the hovered row's link, else the LFO's first link (its values label the graph; `tgt_axis` shows a value repeated by clipping once); drags: cap 4 depth, cap 5 base, cap 6 a modulation's amount
+  - destinations panel (one-lane view, under the graph): header "Destinations n", then on the right "● Link service on" with Stop (service v8, command 12), Modulate LFO and the add button (the touched knob in one click, or "Add parameter" to learn; drawn unavailable while the window can't link), then one `dst_row` per parameter the selected LFO drives (on / off = mute, name, its value now, ×, Depth bipolar slider, Base travel bar: the base, the span the LFO sweeps, an amber cap where it is cut off and a tick for now; on the right "Clips · Fit" (Fit = the largest depth that stays inside) or "1 block late · Move LFO up" (command 11), shortened to "Fit" / "Move LFO up" in a narrow row, else the swept range), a note row when the service needs attention or nothing is driven yet (without the service: a callout with the steps to start it), then one `md_row` per LFO it modulates; `tgt_j` = the hovered row's link, else the LFO's first link (its values label the graph; `tgt_axis` shows a value repeated by clipping once); drags: cap 4 depth, cap 5 base, cap 6 a modulation's amount
   - badges on the graph: "LFO n is off", "Faster than parameter updates (every X ms)" when a cycle (or step, rate modulation included) is shorter than 4 blocks, the chips of what modulates this LFO
   - graph (`!view ? ( … )`): live timeline (scroller 0) or, while stopped in Timeline, the preview page from the edit cursor, for Whoosh/Random/Wave; envelope editor; step editor
   - output meter (the value at the playhead when the timeline shows it)
@@ -170,7 +184,7 @@ The namespace keeps the name of the plugin's first version (the single-output Wh
 | Address | Meaning |
 |---|---|
 | 0 | heartbeat |
-| 1 | service version (JSFX warns if < 2; presets need 3; v6 base units / chain order; v7 ids, new list layout) |
+| 1 | service version (JSFX warns if < 2; presets need 3; v6 base units / chain order; v7 ids, new list layout; v8 Stop) |
 | 2 | owner: the running service's id (single-instance guard, v7) |
 | 10 | touched valid |
 | 11 / 12 / 13 | touched track / fx / param |
@@ -178,7 +192,7 @@ The namespace keeps the name of the plugin's first version (the single-output Wh
 | 15 | name len, name bytes at 100.. |
 | 16 | command: the sending LFO Maker's instance id (v7) |
 | 20 | command seq (the JSFX queues: sends when ack = seq or after 0.5 s; the newest command waits) |
-| 21 | type: 1 link, 2 unlink, 3 depth drag, 4 depth commit, 5 save envelope preset, 6 delete envelope preset; v5: 7 mute (amount 1) / unmute (0), 8 base drag, 9 base commit (amount = base 0..1), 10 unlink everything lane (28) drives; v6: 11 move the LFO Maker above the first FX it drives |
+| 21 | type: 1 link, 2 unlink, 3 depth drag, 4 depth commit, 5 save envelope preset, 6 delete envelope preset; v5: 7 mute (amount 1) / unmute (0), 8 base drag, 9 base commit (amount = base 0..1), 10 unlink everything lane (28) drives; v6: 11 move the LFO Maker above the first FX it drives; v8: 12 stop the service (it acknowledges, then ends) |
 | 22 / 23 / 24 / 25 / 26 | track / LFO fx / target fx / param / amount |
 | 27 | ack |
 | 28 | lane + 1 |
@@ -187,6 +201,10 @@ The namespace keeps the name of the plugin's first version (the single-output Wh
 | 31 | list count |
 | 40 / 41 | preset list seq / count (max 64) |
 | 44 / 45 | audible play position (`GetPlayPosition`) / `time_precise()` when it was read (service v4) |
+| 75 / 76 | test only: the frame the next two were written in (−1 while writing) / the project time of the value on show (84) while live |
+| 77 / 78 | test only (with 80 = 1): how far the exact rate modulation checkpoints reach, beats sim (beats) / seconds sim (s) |
+| 79 / 82 | test only (with 80 = 1): bit masks of the lanes waiting to be aligned to their sim (`XR_A`) / exact now (`XR_E`) |
+| 80 / 81 | test input: 1 = the audio thread publishes 77..82 / the longest block while playing in ms (the test resets it to 0) |
 | 83 / 84 | test only: the stopped preview page's first value / the value the window shows for the selected LFO now |
 | 85 / 88 | test only: rail strips redrawn in full / rail pictures rendered while stopped |
 | 89 | test input: 27 = Esc for an open menu (`T.key`) |
@@ -223,6 +241,39 @@ Link maths (REAPER): value = mod.baseline + plink.scale · (source + plink.offse
 
 Mute (v5) sets the depth to 0 and keeps the depth in the project's ext state (`"WhooshLFOLink"`, `"<fx GUID>:<param>"`), so the link keeps modulating and the parameter rests exactly at its base; the service publishes the kept depth as the amount, and depth changes while muted go to the ext state. Turning `plink.active` off instead freezes the parameter at its last value, and setting the value of a parameter whose modulation has no active source makes REAPER drop its modulation altogether (all `mod.*` / `plink.*` keys gone), so the service never does either on a link it keeps. Unlinking clears `plink.effect` too.
 
+## Starting and stopping the link service
+The service runs only when the user starts it (they don't want it running when they aren't using LFO Maker); without
+it the window can't add or change links, while the links already made keep working (they are REAPER's own
+parameter modulation).
+- **Starting**: the window says how, in a callout in Destinations while the service isn't running (`!lk_alive`; test
+  position 73): "Actions › Show action list, search “LFO Maker - Link service.lua”, Run". REAPER's Action List filter
+  matches every word anywhere in the name, so "LFO Maker - Link service" would also find "…Start link service with
+  REAPER.lua"; the `.lua` makes it unique (`t_service` checks it in the Action List). Add parameter is drawn as
+  unavailable (test position 74; 70 only while it works) until the window can link. The preset menu's note gives the
+  same steps. A JSFX can't open the Action List or run actions itself.
+- **Stopping** (service v8): while it runs, the Destinations header shows "● Link service on" and Stop (test position
+  72; Stop alone when the label doesn't fit). Stop sends command 12; the service acknowledges and returns from its loop,
+  so it ends as when its action runs again (atexit: owner and touched cleared, toggle off). The window counts the
+  service as gone at once (`lk_hbn = 0`).
+- **Starting with REAPER is opt-in**: the action "tRoshan_LFO Maker - Start link service with REAPER.lua" (a toggle,
+  off until the user runs it) adds or removes a marked block at the end of `Scripts\__startup.lua` in the resource
+  folder, which REAPER runs at startup (the user's may already run other things, e.g. an update checker: those lines
+  must survive). The service never asks and never writes that file. `Functions\LFO Maker autostart.lua` (shared,
+  `dofile`d from the script's folder) does the work:
+  ```
+  -- LFO Maker: start the link service with REAPER (added by LFO Maker; to turn this off, run the action "…")
+  do local c = reaper.NamedCommandLookup("_RS…") if c ~= 0 and reaper.GetToggleCommandState(c) ~= 1 then reaper.Main_OnCommand(c, 0) end end
+  -- LFO Maker: end
+  ```
+  The command ID is the service's, found by its action name (`M.command`: `kbd_enumerateActions`, a name ending in
+  ": <file name>"). The block does nothing when the action no longer exists (0) or already runs (running it again would
+  stop it), so starting from it is a normal start, single-instance guard included. The file is read and written as
+  bytes: adding appends the block (in the file's own line breaks; a missing file is created), never twice; removing
+  drops only the block's lines, so the file is exactly as it was. A file that exists but can't be read is never
+  written. The action's toggle state is set when it runs and by the service at every start (`M.show`, the block there
+  or not), so with it on it shows on from REAPER's start; with it off and the service never run it shows nothing
+  (reads as off). If the helper is missing, the service runs without it and the action says to reinstall.
+
 ## Undo
 - Ctrl+Z restores envelope, step and preset-load edits (the @serialize data) and redo brings them back (`t_undo`, `t_undo2`).
 - Knob edits are undone one gesture at a time: a drag (also a slow 2.5 s one, or a fine one with Shift), a wheel nudge and a double-click reset are each one undo step, and redo brings them back (`t_knob`, `t_undo2`).
@@ -249,9 +300,13 @@ check passed.
   `-newinst -noactivate`. Its `__startup.lua` runs `runner.lua` with the tests. Several runs can go at once, from one
   checkout or several: each stops only its own REAPER (by PID) and deletes only its own folder when it ends (`-Keep`
   keeps it). A run that was killed leaves its folder behind; delete it by hand.
-- It answers dialogs as the tests ask (`T.answer`; an unexpected dialog is cancelled after 8 s), saves the screenshots
-  they ask for (`T.shot`) to `dev\shots` (`-ShotsDir`; git-ignored), and warns if files of the installed package in
-  your real REAPER folder changed during the run.
+- It answers dialogs as the tests ask (`T.answer`: each answer is used once, by the first dialog whose title matches;
+  an unexpected dialog is cancelled after 8 s, a Yes / No message box, which has no Cancel, with No), logs every dialog
+  when it first shows (`out\dialogs.txt`, `T.dialogs`), saves the screenshots they ask for (`T.shot`) to `dev\shots`
+  (`-ShotsDir`; git-ignored), and warns if files of the installed package or `Scripts\__startup.lua` in your real
+  REAPER folder changed during the run.
+- The sandbox's `__startup.lua` runs the tests. The runner puts it back after each test if a test changed it
+  (`t_autostart` changes it on purpose).
 - `-Jsfx` / `-Service` test other copies of the files (default: this repository's), `-Previous` another old-version
   fixture, `-BlockSize` / `-SRate` set the dummy device (default 1024 at 44.1 kHz = 23.2 ms blocks), `-TimeoutSec`
   (default 100 s a test), `-Env @{ NAME = 'value' }` extra environment variables for the sandbox REAPER.
@@ -276,8 +331,11 @@ check passed.
 - `t_knob`: knob drags: a vertical drag turns a knob (up = more, 220 px for the whole range; down = less), Shift makes it fine (900 px), a slow drag works too, a double-click restores the default, and undo / redo take each drag or reset back and bring it back.
 - `t_steps`, `t_slew`, `t_sync`, `t_presets`, `t_links`, `t_lanes` (copy / paste / reset and the upgrade from state v3).
 - `t_timing` (probe): stopped hold at the cursor, no stale first block, values at the block's end (error 0), the same value from different play positions and after a far seek, no jump on a rate change, MIDI restart at the note's sample.
+- `t_xrate` (probe): exact rate modulation on the timeline: three LFOs modulating one another's rate in a loop (a slewed Random, a sine, a triangle) give the same values from two play positions, from 1000 s and 1001 s, and at 8500 s (past the first 4096 checkpoints), synced lanes too (1200 s); the stopped preview starts at the value the audio waits at (1.3 s and 1000.3 s); right after a change, with the cursor far ahead of what the audio thread has filled, the window keeps drawing (≥ 12 frames a second; it used to walk there itself and froze) and its preview is then exact; the live history = the audio at the same project time after a far seek; normal playback < 2 ms a block; a seek to 4000 s while playing within 25 % of a block, also right after a change (then exact once filled). The audio thread publishes its state and longest block with gmem 80 = 1.
 - `t_honest`: a 0..100 JSFX target keeps its base, Clips · Fit, 1 block late · Move LFO up (the links follow), the speed badge.
 - `t_plumb`: single service, commands reach the plugin they meant after FX moves (ids), a copied LFO Maker gets its own id, a background project tab.
+- `t_autostart`: starting with REAPER is opt-in, on the sandbox's own `__startup.lua`: the service starts without a question and never writes the file; the action adds the block after the file's lines (kept byte for byte), never twice, removes it (the file exactly as it was), adds it back, creates a missing file and shows its state (the service shows it too); the block starts the service, leaves a running one alone and, with another copy running, stops with the single-instance message; the file is put back.
+- `t_service`: without the service the callout shows the steps and Add parameter is unavailable; with it (v8) the header shows it's on with Stop; Stop ends the service as its action would (toggle off, owner cleared, no heartbeat), the callout comes back and a link keeps moving its parameter; the window's Action List search finds only the service.
 - `t_menu`: menus are drawn in the window: the waveform keeps moving while one is open, an item click picks it, a greyed item does nothing, a click outside closes it without reaching what is under it, Esc closes it, a submenu opens beside its name.
 - `t_rail`: clicking through four LFOs of different speeds leaves the rail alone (no row redrawn live, in all lanes or stopped); the graph follows the selection.
 - `t_mod`: Modulate LFO, offset / depth / rate in the audio and in the window, the row's amount / mute / remove, the chip, a source that is off, the stopped preview, Remove LFO, New LFO.
@@ -287,13 +345,13 @@ check passed.
 
 ### Writing tests
 - A test file returns `function(T)`; `runner.lua` runs the files one after another in a defer loop (`T.sleep` and `T.wait` yield) and removes every track after each. `T.check(name, ok, detail)` records a check; `T.log` a line.
-- `T.add_lfo(tr)` adds the LFO Maker by its ReaPack path (`T.JSFX`); `T.SERVICE` is the installed link service (`reaper.AddRemoveReaScript(true, 0, T.SERVICE, true)` registers it; run its command to start / stop it). A test that starts the service stops it at the end.
+- `T.add_lfo(tr)` adds the LFO Maker by its ReaPack path (`T.JSFX`); `T.SERVICE` is the installed link service (`reaper.AddRemoveReaScript(true, 0, T.SERVICE, true)` registers it; run its command to start / stop it). A test that starts the service stops it at the end. `T.TOGGLE` is the start-with-REAPER action, `T.STARTUP` the sandbox's `__startup.lua`.
 - Tests drive the window through the gmem test input. JSFX reads the real cursor (`GetCursorPos`), so posted mouse messages can't aim, and the real mouse is never moved. `T.ui_on()` / `T.ui_off()`, `T.ui_move(x, y, cap, wait)`, `T.ui_click`, `T.ui_rclick`, `T.ui_dclick`, `T.ui_drag(x0, y0, x1, y1, steps, cap)` (cap 9 = with Shift), the wheel is gmem 94, `T.ui_menu(id)` picks the next menu's item, `T.key(27)` = Esc.
 - Tests don't hard-code coordinates: while the test input is on, the window publishes where it drew each control with `tpos(id, x, y)` at gmem `19000 + id·2` (logical px). In `runner.lua`: `T.pos(id)`, `T.click_id(id)`, and `T.g(f, v)` (a point in the graph, f across, v up).
-  - ids: 189 an open menu, 190 + i its item i, 159 the Modulate LFO panel, 160 + row·3 + k its toggles, 0–7 rail rows, 10–14 mode icons, 15 sync, 16/17/18 Free / Timeline / MIDI, 19/20 one lane / all lanes, 21/22 graph top-left / bottom-right, 30 + k setting k (the centre of a knob or of a pick-one row), 24 Add LFO, 25 top bar On / Off, 26 speed badge, 27 background-tab notice, 50 + k the chip of what modulates the LFO's rate / depth / offset, 80 + L an LFO's on / off switch, 70 the destinations' add button, 71 Modulate LFO, 100 + row·4 + (0 on / off, 1 depth or amount, 2 base, 3 ×) a destination or modulation row, 140 + row its fix (Fit / Move LFO up), 23 a quiet spot; ids of what isn't drawn (hidden LFOs, missing rows) are published as −1 (the hint line; `away()` in `t_ui`)
+  - ids: 189 an open menu, 190 + i its item i, 159 the Modulate LFO panel, 160 + row·3 + k its toggles, 0–7 rail rows, 10–14 mode icons, 15 sync, 16/17/18 Free / Timeline / MIDI, 19/20 one lane / all lanes, 21/22 graph top-left / bottom-right, 30 + k setting k (the centre of a knob or of a pick-one row), 24 Add LFO, 25 top bar On / Off, 26 speed badge, 27 background-tab notice, 50 + k the chip of what modulates the LFO's rate / depth / offset, 80 + L an LFO's on / off switch, 70 the destinations' add button (while it works; 74 while it's unavailable), 71 Modulate LFO, 72 the link service's Stop, 73 the callout that says how to start the service, 100 + row·4 + (0 on / off, 1 depth or amount, 2 base, 3 ×) a destination or modulation row, 140 + row its fix (Fit / Move LFO up), 23 a quiet spot; ids of what isn't drawn (hidden LFOs, missing rows) are published as −1 (the hint line; `away()` in `t_ui`)
   - Controls that aren't drawn aren't republished; `t_ui` checks that the all-lanes view hides the graph by writing −1 to gmem 19042 (graph top-left) and seeing it stay.
 - `T.ser(tr, k)` takes the k-th **JSFX** on the track (0 = first), not the FX index. `T.env` / `T.seq` read a lane's envelope / steps from it.
-- `T.answer(title, value)` answers the next dialog whose title contains `title` (text, or `button:Yes`); `T.shot(name, title)` saves a screenshot of the sandbox window whose title contains `title`.
+- `T.answer(title, value)` answers the next dialog whose title contains `title` (text, or `button:Yes`), once; write it before what shows the dialog. `T.dialogs(title)` counts the dialogs whose title contains `title` shown so far (to check that one did or didn't show). While a script's message box is open no other script runs, the runner included: it continues once the harness has answered. `T.shot(name, title)` saves a screenshot of the sandbox window whose title contains `title`.
 - Undo tests pause about 1.5 s after an edit, like a person would: REAPER merges FX edits made within about a second.
 
 ## EEL2 / JSFX pitfalls learned
@@ -301,7 +359,7 @@ check passed.
 - No scientific notation: `1e30` is a syntax error; write `1000000000`.
 - Functions must be defined before the code that calls them (single pass), including functions called from other functions.
 - **Variable names are case-insensitive**: `ry` *is* `RY`. A rail loop using `rx/ry/rw/rh` overwrote the row arrays `RY/RH` (now `ro_x/ro_y/ro_w/ro_h`), and the envelope / steps live marker's `lt = …` overwrote the links-per-lane base `LT` (an old bug, now `ltm`). Before adding a top-level name, search for it case-insensitively; function `local()`s and parameters are safe.
-- **That includes function parameters and locals**: `function f(L) local(l)` makes `L` and `l` one variable, so the parameter is overwritten (it broke `md_drop` and `md_ser`). Check every new function's parameters and locals case-insensitively.
+- **That includes function parameters and locals**: `function f(L) local(l)` makes `L` and `l` one variable, so the parameter is overwritten (it broke `md_drop` and `md_ser`). The same goes for a local and a global: a local `sw` in `a_xdesc` made `slider(SW + l)` read the outputs (the sims' cache key changed with every block), and `lane_prev`'s `sw` / `sy` and `hs_ext`'s `sw` read the wrong sliders for sync and slew (fixed). Check every new function's parameters and locals case-insensitively against everything its body uses.
 - `slider(n)` and `slider_automate(slider(n))` work past 64 (211 sliders here; REAPER allows 256).
 - **`str_getchar(s, i, 'C')` is a *signed* char** (uppercase only means big-endian); use `'uc'` for unsigned bytes. The old `after_sep()` never matched "›" because of this; fixed.
 - `gfx_showmenu` is modal: the window doesn't draw while its menu is open. Use the in-window menus (`pm_open`). Its id rule, kept by `pm_open`: ids count only selectable items: separators (empty fields) and submenu parents (`>`) take no id, greyed items (`#`) do; `<` marks the last item of a submenu.
@@ -323,6 +381,12 @@ check passed.
 - `TrackFX_GetNamedConfigParm` costs 0.13–0.29 µs a call, so scanning every parameter every 2 s is negligible.
 - `TrackFX_CopyToTrack` (moving the LFO Maker) keeps its links working.
 - Defer scripts run about every 30 ms. A render uses its own block size, so its blocks can differ from playback's.
+- While a script's message box (`reaper.MB`) is open, no other script's deferred function runs.
+- A script action's named command ID is `RS` + a hash of its path under `Scripts`: the same in the sandbox as in a
+  real REAPER. `AddRemoveReaScript` of an already registered script returns its existing ID. `kbd_enumerateActions`
+  walks the main section's ~4,400 actions in under 2 ms; a script's name there is "Script: <file name>".
+- The generator in EEL2: `a_g_step` + `a_g_val` about 0.6 µs, `a_g_align` + `a_g_val` about 2.2 µs (any mode).
+- A script's gmem is attached to one namespace at a time: the probe helpers attach to "LfoProbe", so a test that reads the LFO Maker's gmem after them attaches "WhooshLFOLink" again (`t_xrate`'s `g` / `gw`).
 
 ## Design principles (keep them)
 - Minimal: a new LFO Maker shows one LFO; "+ Add LFO" for more; clear space for clarity.
@@ -345,7 +409,6 @@ check passed.
 - MIDI CC output (14-bit, sample-timed) for cross-track / MIDI-learn targets: only if needed (see "Modulation between LFOs").
 - Link service support for take FX and containers.
 - The graph's target-value labels and readouts need the link service v4 and a linked parameter; the values are the nearest 2.5 % step of the lane output.
-- Auto-start the link service at REAPER startup (`Scripts\__startup.lua`).
 - Possible features:
   - more lanes / dynamic lane count
   - step presets
