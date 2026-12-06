@@ -1,0 +1,26 @@
+desc:LFO Maker test probe (records two linked sliders per block)
+// Sandbox harness only. gmem "LfoProbe": [0] reset seq, [1] record on; header at 100 (records, srate), records at
+// 1000 + n*NF: play_position, play_state, samplesblock, slider1 at the block start, slider1 at the block's last sample
+// (from slider_next_chg, else the start value), the same for slider2, beat_position.
+options:gmem=LfoProbe
+slider1:0<0,1,0.0000001>-s1
+slider2:0<0,1,0.0000001>-s2
+in_pin:in L
+in_pin:in R
+out_pin:out L
+out_pin:out R
+
+@init
+ext_noinit = 1;
+NF = 8; CAP = 20000;
+
+@block
+gmem[0] != myreset ? ( myreset = gmem[0]; n = 0; gmem[100] = 0; );
+e1 = slider1; k = 0; while ( (k < 100000 && slider_next_chg(1, nv) > 0) ? ( e1 = nv; k += 1; 1; ) : 0; );
+e2 = slider2; k = 0; while ( (k < 100000 && slider_next_chg(2, nv) > 0) ? ( e2 = nv; k += 1; 1; ) : 0; );
+(gmem[1] >= 0.5 && n < CAP) ? (
+  r = 1000 + n * NF;
+  gmem[r] = play_position; gmem[r + 1] = play_state; gmem[r + 2] = samplesblock;
+  gmem[r + 3] = slider1; gmem[r + 4] = e1; gmem[r + 5] = slider2; gmem[r + 6] = e2; gmem[r + 7] = beat_position;
+  n += 1; gmem[100] = n; gmem[101] = srate;
+);
