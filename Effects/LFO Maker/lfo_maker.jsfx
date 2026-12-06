@@ -1,9 +1,9 @@
 desc:LFO Maker
 //author: tRoshan
 //tags: modulation LFO envelope random generator
-//version: 1.1.1
+//version: 1.1.2
 //changelog:
-//  Clicking through the LFOs no longer redraws or re-zooms the rail: in the one-lane view each LFO's row keeps its own time window (the graph shows the selected LFO at the same zoom), and All lanes uses one shared window (the longest of the LFOs on show)
+//  Menus no longer freeze the window: Modulate LFO, right-clicking an LFO, the envelope menu and the steps menu are drawn inside the LFO Maker, so the waveforms keep moving while one is open. Modulate LFO is now a panel with Rate / Depth / Offset toggles for each LFO (click again to stop, a click outside or Esc closes it)
 //provides:
 //  [script main] tRoshan_LFO Maker - Link service.lua
 
@@ -267,9 +267,9 @@ SY = 139; SW = 147; SON = 155; // lane L: sync slider SY + L, slew SW + L, on / 
 MSB = 164; MAB = 188;
 // MDO[l]: how many LFOs lane l modulates (MDT / MDK: the first, and what); MKO / MKP: what a lane's waveform depends on
 // (its own settings / with those of the LFOs that modulate it), MKT scratch; MR_T / MR_K: the selected LFO's modulation
-// rows; MMT / MMK: the Modulate menu's items; JV + l*4000, JST + l*16, JY, JU, JSM, JBS, JIN, JC: md_ser's scratch
+// rows; MPL: the Modulate LFO panel's rows; JV + l*4000, JST + l*16, JY, JU, JSM, JBS, JIN, JC: md_ser's scratch
 MDO = 69000; MDT = 69010; MDK = 69020; MKO = 69030; MKP = 69040; MKT = 69050; MR_T = 69100; MR_K = 69130;
-MMT = 69200; MMK = 69240;
+MPL = 69200;
 // time windows: LWD[l] the window lane l is shown on (its own in the one-lane view, the shared one in all lanes); its
 // history grid HDT[l] (HDN the one wanted this frame), HGN[l] counts its changes; HGR[l] the group of LFOs that modulate
 // one another (they share a grid), HGW / HTW the group's shortest / longest window, HTL[l] how far ahead lane l is
@@ -301,7 +301,8 @@ i = 0; loop(NDIV - 1, DIVM[i] = sqrt(DIV[i] * DIV[i + 1]); i += 1; );
 //  the time was measured against (a new length keeps the position in the shape: no jump when the rate changes)
 // memory: SEQ + L*32 step levels, STASH + L*64 + m*16 (modes 0..3) / STASH4 + L*16 (Steps) stashed P0..P11 (+15 valid),
 //  SLA audio slew state, SNS its page snapshot
-// gmem 90..97 + 18000..: test input for the sandbox harness only (90 = 1: mouse from 91..94 in logical px, menu choice 95)
+// gmem 89..97 + 18000..: test input for the sandbox harness only (90 = 1: mouse from 91..94 in logical px, menu choice 95,
+// 89 = 27: Esc)
 
 // ---------- generator, compiled twice: a_ runs in the audio thread, u_ in the window (EEL locals are not thread-safe)
 // Edit the a_ copy only, then regenerate the u_ copy from it (sync_gen.ps1 in the dev folder: a_ -> u_).
@@ -1076,14 +1077,6 @@ function k_nudge(i, d, fine) (
 function k_set(i, v) local(s) (
   s = lb + K_SL[i];
   slider(s) != v ? ( slider(s) = v; slider_automate(slider(s)); LU[sel] = 1; );
-);
-// gfx_showmenu, or the sandbox harness's choice (gmem[95]) while its test input is on (the menu text goes to gmem 18000..)
-function menu(s) local(r, i, n) (
-  gmem[90] == 1 ? (
-    n = min(strlen(s), 1999); i = 0; loop(n, gmem[18000 + i] = str_getchar(s, i, 'uc'); i += 1; );
-    gmem[97] = n; gmem[96] += 1;
-    r = gmem[95]; gmem[95] = 0; r;
-  ) : gfx_showmenu(s);
 );
 
 // ---------- drawing helpers (logical coordinates * sc)
@@ -2052,6 +2045,254 @@ function md_hint() (
     sprintf(#hn, "LFO %d changes this LFO's %s  ·  Click: open LFO %d to change how much", md_ht + 1, (md_hk == 0 ? "rate" : (md_hk == 1 ? "depth" : "offset")), md_ht + 1);
   ); ); ); );
 );
+// ---------- in-window menus. REAPER's own pop-up menus (gfx_showmenu) are modal: the window stopped drawing, and every
+// waveform stopped moving, while one was open. pm_open(kind, s) shows a menu in gfx_showmenu's format (| between items,
+// an empty item = a separator, # greyed, ! checked, > a submenu's name, < its last item) inside the window instead; the
+// choice (gfx_showmenu's id, 0 = none) arrives on a later frame as pm_done / pm_res for kind pm_dk. While a menu is open
+// it has the mouse (a click outside closes it without reaching what is under it); Esc closes it too, read as a key state
+// so the keys still go to REAPER. Kind 4 is the Modulate LFO panel (pm_mod). PMT[i] 0 item / 1 separator / 2 submenu
+// name, PMG greyed, PMC checked, PMP the submenu it is in (-1: the menu), PMID its id, PMO / PML its label in #pm_s, PMY
+// its row's top. Test input: the menu text goes to gmem 18000.. (length 97, counter 96); gmem[95] = the choice at once
+// (0 = none), or -1 = show the menu in the window; gmem[89] = 27 presses Esc. Test positions: 189 the menu, 190 + i item
+// i; 159 the Modulate LFO panel, 160 + row*3 + k its toggles
+PMT = 69400; PMG = 69600; PMC = 69800; PMP = 70000; PMID = 70200; PMO = 70400; PML = 70600; PMY = 70800;
+function pm_clr() local(i) (
+  gmem[90] == 1 ? (
+    tpos(189, -1, -1); tpos(159, -1, -1);
+    i = 0; loop(190, tpos(190 + i, -1, -1); i += 1; ); i = 0; loop(24, tpos(160 + i, -1, -1); i += 1; );
+  );
+);
+function pm_choose(id) ( pm_res = id; pm_done = 1; pm_k = 0; pm_sub = -1; pm_clr(); );
+function pm_open(kind, s) local(n, i, o, f, c, id, par, len, st, lst, sb) (
+  strcpy(#pm_s, s);
+  pm_cl = 0; pm_esc = 0; pm_escl = 1; pm_wh = 0; pm_sub = -1; pm_ss = 0; pm_lt = now; pm_ax = mxl; pm_ay = myl;
+  pm_mx = mxl; pm_my = myl; pm_ht = -2; pm_hk = -1;
+  (kind != 4 && gmem[90] == 1) ? (
+    n = min(strlen(s), 1999); i = 0; loop(n, gmem[18000 + i] = str_getchar(s, i, 'uc'); i += 1; );
+    gmem[97] = n; gmem[96] += 1;
+  );
+  (kind != 4 && gmem[90] == 1 && gmem[95] != -1) ? (
+    pm_res = gmem[95]; gmem[95] = 0; pm_done = 1; pm_dk = kind;
+  ) : (
+    gmem[90] == 1 ? ( gmem[95] = 0; );
+    pm_n = 0;
+    kind != 4 ? (
+      id = 1; par = -1; len = strlen(#pm_s); st = 0; i = 0;
+      loop(len + 1,
+        (i == len || str_getchar(#pm_s, i) == '|') ? (
+          pm_n < 190 ? (
+            o = st; f = 1; PMG[pm_n] = 0; PMC[pm_n] = 0; lst = 0; sb = 0;
+            while ( (f && o < i) ? (
+              c = str_getchar(#pm_s, o);
+              c == '#' ? ( PMG[pm_n] = 1; o += 1; ) : ( c == '!' ? ( PMC[pm_n] = 1; o += 1; ) : (
+                c == '<' ? ( lst = 1; o += 1; ) : ( c == '>' ? ( sb = 1; o += 1; ) : ( f = 0; ); ); ); );
+              1; ) : 0; );
+            PMO[pm_n] = o; PML[pm_n] = i - o; PMP[pm_n] = par;
+            i == st ? ( PMT[pm_n] = 1; PMID[pm_n] = 0; ) : (
+              sb ? ( PMT[pm_n] = 2; PMID[pm_n] = 0; ) : ( PMT[pm_n] = 0; PMID[pm_n] = id; id += 1; );
+            );
+            sb ? ( par = pm_n; ) : ( lst ? ( par = -1; ); );
+            pm_n += 1;
+          );
+          st = i + 1;
+        );
+        i += 1;
+      );
+    );
+    pm_k = kind; pm_dk = kind;
+  );
+);
+function pm_lab(i) ( strcpy_substr(#pm_t, #pm_s, PMO[i], PML[i]); #pm_t; );
+// lay out list p (-1: the menu, else submenu p): PMY[i] = each row's top; pm_lw / pm_lh its width / height
+function pm_lay(p) local(i, y, w, tw, th) (
+  gfx_setfont(5); y = 0; w = 150; i = 0;
+  loop(pm_n,
+    PMP[i] == p ? (
+      PMY[i] = y;
+      PMT[i] == 1 ? ( y += 9; ) : ( gfx_measurestr(pm_lab(i), tw, th); w = max(w, tw / sc + 58); y += 22; );
+    );
+    i += 1;
+  );
+  pm_lw = w; pm_lh = y;
+);
+// the open submenu's place beside the menu at (x, y, w): pm_x1 / pm_y1 / pm_w1 / pm_h1, rows pm_sh tall, pm_vh of them
+// on show (it scrolls with the wheel when it doesn't fit the window)
+function pm_sgeo(x, y, w) (
+  pm_lay(pm_sub); pm_w1 = pm_lw; pm_sh = pm_lh; pm_vh = min(pm_sh, wh - 16); pm_h1 = pm_vh + 8;
+  pm_ss = min(max(pm_ss, 0), pm_sh - pm_vh);
+  pm_x1 = x + w - 3; (pm_x1 + pm_w1 > ww - 4) ? ( pm_x1 = max(4, x - pm_w1 + 3); );
+  pm_y1 = y + PMY[pm_sub]; (pm_y1 + pm_h1 > wh - 4) ? ( pm_y1 = max(4, wh - 4 - pm_h1); );
+);
+// a raised panel: a dark rim around a bordered box
+function pm_panel(x, y, w, h) ( bbox(x - 1, y - 1, w + 2, h + 2, 7, 0x0b0c0e, 0x0b0c0e); bbox(x, y, w, h, 6, 0x3a3e46, 0x1c1e22); );
+// the rows of list p from y (vh px of them on show, scrolled by scr); hv: the row under the pointer
+function pm_rows(p, x, y, w, vh, scr, hv) local(i, ry, rh, act) (
+  i = 0;
+  loop(pm_n,
+    PMP[i] == p ? (
+      ry = y + PMY[i] - scr; rh = (PMT[i] == 1 ? 9 : 22);
+      (ry >= y - 0.5 && ry + rh <= y + vh + 0.5) ? (
+        PMT[i] == 1 ? ( colh(0x2e3137, 1); drect(x + 10, ry + 4, w - 20, 1); ) : (
+          act = (i == hv && !PMG[i]) || i == pm_sub;
+          act ? ( colh(0x2b2e34, 1); drrect(x + 4, ry, w - 8, rh, 4); );
+          PMC[i] ? ( colh(acc, 1); icon(23, x + 16, ry + 11, 0.62); );
+          gfx_setfont(5); colh((PMG[i] ? 0x5a6069 : (act ? 0xffffff : 0xd0d4da)), 1); dtextv(x + 30, ry, rh, pm_lab(i));
+          PMT[i] == 2 ? (
+            colh((act ? 0xe6e8ec : 0x80868f), 1);
+            gfx_line((x + w - 17) * sc, (ry + 7) * sc, (x + w - 13) * sc, (ry + 11) * sc, 1);
+            gfx_line((x + w - 13) * sc, (ry + 11) * sc, (x + w - 17) * sc, (ry + 15) * sc, 1);
+          );
+          tpos(190 + i, x + w / 2, ry + 11);
+        );
+      ) : ( tpos(190 + i, -1, -1); );
+    );
+    i += 1;
+  );
+);
+// an open menu this frame: the pointer (pm_mx, pm_my), click (pm_cl), wheel and Esc as caught at the frame's start
+function pm_frame() local(x, y, w, h, hv, i, ry, insub, inmain) (
+  pm_lay(-1); w = pm_lw; h = pm_lh + 8;
+  x = pm_ax + 2; (x + w > ww - 4) ? ( x = max(4, pm_ax - 2 - w); );
+  y = pm_ay + 2; (y + h > wh - 4) ? ( y = max(4, wh - 4 - h); );
+  pm_sub >= 0 ? ( pm_sgeo(x, y, w); );
+  // the row under the pointer (the submenu first: it lies over the menu)
+  hv = -1; insub = 0; inmain = 0;
+  (pm_sub >= 0 && pm_mx >= pm_x1 && pm_mx < pm_x1 + pm_w1 && pm_my >= pm_y1 && pm_my < pm_y1 + pm_h1) ? (
+    insub = 1; i = 0;
+    loop(pm_n,
+      ry = pm_y1 + 4 + PMY[i] - pm_ss;
+      (PMP[i] == pm_sub && PMT[i] != 1 && pm_my >= ry && pm_my < ry + 22 && ry >= pm_y1 + 3.5 && ry + 22 <= pm_y1 + 4.5 + pm_vh) ? ( hv = i; );
+      i += 1;
+    );
+  ) : ( (pm_mx >= x && pm_mx < x + w && pm_my >= y && pm_my < y + h) ? (
+    inmain = 1; i = 0;
+    loop(pm_n, ry = y + 4 + PMY[i]; (PMP[i] == -1 && PMT[i] != 1 && pm_my >= ry && pm_my < ry + 22) ? ( hv = i; ); i += 1; );
+  ); );
+  // a submenu opens while its name is under the pointer and closes a moment after the pointer moved on to another item
+  insub ? ( pm_lt = now; ) : (
+    hv >= 0 ? (
+      PMT[hv] == 2 ? ( pm_sub != hv ? ( pm_sub = hv; pm_ss = 0; ); pm_lt = now; ) : ( (pm_sub >= 0 && now - pm_lt > 0.35) ? ( pm_sub = -1; ); );
+    );
+  );
+  (insub && pm_wh != 0) ? ( pm_ss -= (pm_wh > 0 ? 44 : -44); );
+  pm_cl ? (
+    hv >= 0 ? (
+      PMT[hv] == 2 ? ( pm_sub = hv; pm_ss = 0; pm_lt = now; ) : ( (PMT[hv] == 0 && !PMG[hv]) ? ( pm_choose(PMID[hv]); ); );
+    ) : ( (!insub && !inmain) ? ( pm_choose(0); ); );
+  );
+  pm_esc ? ( pm_choose(0); );
+  pm_cl = 0; pm_esc = 0; pm_wh = 0;
+  pm_k ? (
+    pm_panel(x, y, w, h); pm_rows(-1, x, y + 4, w, h - 8, 0, hv); tpos(189, x + w / 2, y + 10);
+    i = 0; loop(pm_n, (PMP[i] >= 0 && PMP[i] != pm_sub) ? ( tpos(190 + i, -1, -1); ); i += 1; );
+    pm_sub >= 0 ? (
+      pm_sgeo(x, y, w);
+      pm_panel(pm_x1, pm_y1, pm_w1, pm_h1); pm_rows(pm_sub, pm_x1, pm_y1 + 4, pm_w1, pm_vh, pm_ss, hv);
+      pm_sh > pm_vh ? ( colh(0x3a3e46, 1); drrect(pm_x1 + pm_w1 - 6, pm_y1 + 4 + pm_ss / pm_sh * pm_vh, 3, max(12, pm_vh * pm_vh / pm_sh), 1.5); );
+    );
+  );
+);
+function md_lname(k) ( k == 0 ? "rate" : (k == 1 ? "depth" : "offset"); );
+// a toggle in the Modulate LFO panel: lane t's rate / depth / offset (k) follows the selected LFO, or stops following it
+// (t = -1: a new LFO, as Add LFO, that follows it)
+function md_toggle(t, k) local(l, cur) (
+  cur = 0;
+  t < 0 ? (
+    l = 0; loop(NL, (t < 0 && !RT[l]) ? ( t = l; ); l += 1; );
+    t >= 0 ? (
+      RT[t] = 1; slider(11 + t * 16 + 3) = 1 + floor(rand(998)); slider_automate(slider(11 + t * 16 + 3));
+      slider(SON + t) = 1; slider_automate(slider(SON + t));
+    );
+  ) : ( cur = floor(slider(MSB + t * 3 + k) + 0.5); );
+  t >= 0 ? (
+    abs(cur) == sel + 1 ? ( slider(MSB + t * 3 + k) = 0; slider_automate(slider(MSB + t * 3 + k)); ) : (
+      slider(MSB + t * 3 + k) = sel + 1; slider_automate(slider(MSB + t * 3 + k));
+      slider(MAB + t * 3 + k) = md_def(k); slider_automate(slider(MAB + t * 3 + k));
+    );
+    LU[t] = 1; commit();
+  );
+);
+// the Modulate LFO panel, by its button: a row for each other LFO on show and New LFO, each with Rate / Depth / Offset
+// toggles (on, in the selected LFO's colour: it moves that of the row's LFO; a dot in another LFO's colour: that LFO
+// does). It stays open while you switch toggles; a click outside or Esc closes it
+function pm_mod() local(n, l, x, y, w, h, gx, cw, rw, i, k, ry, t, m, cur, act, mu, oth, hv, inside, hr, hk) (
+  n = 0; l = 0; loop(NL, (l != sel && RT[l]) ? ( MPL[n] = l; n += 1; ); l += 1; );
+  n_t < NL ? ( MPL[n] = -1; n += 1; );
+  cw = 64; rw = 30; w = 404; h = 36 + n * rw + 6;
+  x = min(max(mbx + mbw - w, 4), ww - 4 - w);
+  y = mby - 6 - h; y < top_y ? ( y = min(mby + mbh + 6, wh - 4 - h); );
+  gx = x + w - 10 - 3 * cw;
+  hr = -1; hk = -1; i = 0;
+  loop(n,
+    ry = y + 36 + i * rw; k = 0;
+    loop(3, (pm_mx >= gx + k * cw && pm_mx < gx + (k + 1) * cw && pm_my >= ry + 3 && pm_my < ry + rw - 3) ? ( hr = i; hk = k; ); k += 1; );
+    i += 1;
+  );
+  inside = (pm_mx >= x && pm_mx < x + w && pm_my >= y && pm_my < y + h);
+  pm_ht = (hr >= 0 ? MPL[hr] : -2); pm_hk = hk;
+  pm_cl ? ( hr >= 0 ? ( md_toggle(MPL[hr], hk); ) : ( !inside ? ( pm_choose(0); ); ); );
+  (pm_esc || view) ? ( pm_choose(0); );
+  pm_cl = 0; pm_esc = 0; pm_wh = 0;
+  pm_k ? (
+    pm_panel(x, y, w, h);
+    colh(acc, 1); gfx_circle((x + 15) * sc, (y + 18) * sc, 3.5 * sc, 1, 1);
+    gfx_setfont(4); colh(0xc8ccd3, 1); sprintf(#mpt, "Let LFO %d move another LFO's", sel + 1); dtextv(x + 25, y + 6, 24, #mpt);
+    i = 0;
+    loop(n,
+      ry = y + 36 + i * rw; t = MPL[i];
+      colh(0x26292e, 1); drect(x + 8, ry, w - 16, 1);
+      t >= 0 ? (
+        m = min(max(floor(slider(11 + t * 16) + 0.5), 0), 4);
+        gfx_setfont(4); colh(LC[t], 1); sprintf(#mpt, "%d", t + 1); dtextv(x + 12, ry, rw, #mpt);
+        icon(5 + m, x + 32, ry + rw / 2, 0.62);
+        gfx_setfont(1);
+        strlen(700 + t) > 0 ? ( fitstr(#mpn, 700 + t, gx - x - 56); ) : ( strcpy(#mpn, 360 + m); );
+        colh(0xc8ccd3, 1); dtextv(x + 46, ry, rw, #mpn);
+      ) : (
+        colh(0x9aa0aa, 1); icon(25, x + 16, ry + rw / 2, 0.6);
+        gfx_setfont(1); colh(0xc8ccd3, 1); dtextv(x + 30, ry, rw, "New LFO");
+      );
+      bbox(gx, ry + 3, 3 * cw, rw - 6, 5, BRD, PBG);
+      k = 0;
+      loop(3,
+        cur = (t >= 0 ? floor(slider(MSB + t * 3 + k) + 0.5) : 0);
+        act = (abs(cur) == sel + 1); mu = (cur == -(sel + 1));
+        oth = ((!act && cur != 0 && abs(cur) <= NL) ? abs(cur) - 1 : -1);
+        hv = (i == hr && k == hk);
+        act ? ( colh(mixc(PBG, acc, (mu ? 0.1 : (hv ? 0.3 : 0.22))), 1); drrect(gx + k * cw + 2, ry + 5, cw - 4, rw - 10, 4); ) : (
+          hv ? ( colh(0x26292e, 1); drrect(gx + k * cw + 2, ry + 5, cw - 4, rw - 10, 4); );
+        );
+        gfx_setfont(5); colh((act ? (mu ? 0x9aa0aa : mixc(acc, 0xffffff, 0.6)) : (hv ? 0xe6e8ec : 0x9aa0aa)), 1);
+        dtextc(gx + k * cw, ry + 3, cw, rw - 6, md_name(k));
+        oth >= 0 ? ( colh(LC[oth], 1); gfx_circle((gx + (k + 1) * cw - 8) * sc, (ry + 9) * sc, 2.5 * sc, 1, 1); );
+        tpos(160 + i * 3 + k, gx + k * cw + cw / 2, ry + rw / 2);
+        k += 1;
+      );
+      i += 1;
+    );
+    k = n * 3; loop(24 - n * 3, tpos(160 + k, -1, -1); k += 1; );
+    tpos(159, x + w / 2, y + 10);
+  );
+);
+// the hint line while a menu (or the Modulate LFO panel) is open
+function pm_hint() local(cur) (
+  pm_k == 4 ? (
+    pm_ht == -2 ? (
+      sprintf(#hn, "Click Rate, Depth or Offset: LFO %d moves that of the LFO in its row  ·  Click again to stop  ·  Esc or a click outside closes this", sel + 1);
+    ) : ( pm_ht == -1 ? (
+      sprintf(#hn, "Click: add an LFO whose %s LFO %d moves", md_lname(pm_hk), sel + 1);
+    ) : (
+      cur = floor(slider(MSB + pm_ht * 3 + pm_hk) + 0.5);
+      abs(cur) == sel + 1 ? (
+        sprintf(#hn, "LFO %d moves LFO %d's %s: click to stop  ·  How much: in its row under Destinations", sel + 1, pm_ht + 1, md_lname(pm_hk));
+      ) : ( (cur != 0 && abs(cur) <= NL) ? (
+        sprintf(#hn, "LFO %d's %s follows LFO %d: click to let LFO %d move it instead", pm_ht + 1, md_lname(pm_hk), abs(cur), sel + 1);
+      ) : (
+        sprintf(#hn, "Click: LFO %d moves LFO %d's %s  ·  How much: in its row under Destinations", sel + 1, pm_ht + 1, md_lname(pm_hk));
+      ); );
+    ); );
+  ) : ( strcpy(#hn, "Click an item  ·  Esc or a click outside closes the menu"); );
+);
 // is setting k in row r of the settings panel (two rows: range and settings above, variation below)
 function kp_inrow(k, r) ( kp_rows == 1 || (r == 0 ? K_GRP[k] < 2 : K_GRP[k] == 2); );
 
@@ -2191,6 +2432,14 @@ lv_on = (trig < 0.5) || (trig >= 1.5) || playing;
 cur_s = play_position; cur_b = beat_position;
 setup_knobs(mode);
 hint = 0; tip_k = -1;
+// an open menu (or the Modulate LFO panel) has the mouse: what is under it gets no hover, click or wheel this frame
+pm_k ? (
+  pm_mx = mxl; pm_my = myl; pm_cl = (click || rclick); pm_wh = mouse_wheel;
+  pe_ = (gmem[90] == 1 ? gmem[89] == 27 : gfx_getchar(27) > 0); gmem[90] == 1 ? ( gmem[89] = 0; );
+  pm_esc = (pe_ && !pm_escl); pm_escl = pe_;
+  click = 0; rclick = 0; dclick = 0; lc_t = 0; mouse_wheel = 0; mxl = -100000; myl = -100000;
+  hint = 31;
+);
 
 // ---------- layout: a bar of labelled buttons on top; the lanes in a rail on the left (the all-lanes view widens it to
 // every lane's waveform on one time line), the selected lane's stage on the right (what it drives, its graph), its
@@ -2691,10 +2940,10 @@ dv_now = (lon_s ? LV[sel] : 0);
   gfx_setfont(4); gfx_measurestr("Modulate LFO", tw, th);
   mbw = 34 + tw / sc; mbh = DHH - 6; mby = dst_y + 3;
   mbx = ((lk_alive && !lk_old && !lk_inact) ? abx - GP - mbw : stx + stw - 4 - mbw);
-  mb_hv = hit(mbx, mby, mbw, mbh) && cap == 0;
-  bbox(mbx, mby, mbw, mbh, 5, (mb_hv ? 0x4a4e56 : BRD), (mb_hv ? 0x24272c : PBG));
-  colh((mb_hv ? NEUT : 0x9aa0aa), 1); icon(27, mbx + 15, mby + mbh / 2, 0.6);
-  gfx_setfont(4); colh((mb_hv ? 0xe6e8ec : 0xaab0ba), 1); dtextv(mbx + 28, mby, mbh, "Modulate LFO");
+  mb_hv = hit(mbx, mby, mbw, mbh) && cap == 0; mb_on = (pm_k == 4);
+  bbox(mbx, mby, mbw, mbh, 5, ((mb_hv || mb_on) ? 0x4a4e56 : BRD), (mb_on ? mixc(PBG, acc, 0.16) : (mb_hv ? 0x24272c : PBG)));
+  colh(((mb_hv || mb_on) ? NEUT : 0x9aa0aa), 1); icon(27, mbx + 15, mby + mbh / 2, 0.6);
+  gfx_setfont(4); colh(((mb_hv || mb_on) ? 0xe6e8ec : 0xaab0ba), 1); dtextv(mbx + 28, mby, mbh, "Modulate LFO");
   tpos(71, mbx + mbw / 2, mby + mbh / 2);
   mb_hv ? ( hint = 29; click ? ( md_menu = 1; click = 0; ); );
   // rows: its parameters, a note (the link service needs attention, or nothing is driven yet), the LFOs it modulates;
@@ -3338,7 +3587,7 @@ tip_k >= 0 ? (
 
 // ---------- hint line
 hn_k = hint + ww * 16 + sel * 100000 + floor(b_dt * 10000) * 7 + (lk_tl + 1) * 1000000 + (LT[sel] > 0) * 100000000 + lrn * 1000000000 + md_ht * 0.37 + md_hk * 0.013;
-hn_k != hn_last ? (
+(hn_k != hn_last || hint == 31) ? (
   hn_last = hn_k;
   hint == 1 ? ( strcpy(#hn, "Free: the LFOs run all the time  ·  Timeline: locked to the project, the same from any play position and in renders  ·  MIDI: restart on each note (put the LFO Maker first)"); ) : (
   hint == 2 ? ( strcpy(#hn, "Click: edit this LFO  ·  Right-click: copy, paste, new seed, reset, remove"); ) : (
@@ -3368,80 +3617,27 @@ hn_k != hn_last ? (
   hint == 23 ? ( strcpy(#hn, "The LFO pushes this parameter past the end of its range, so part of the sweep is cut off  ·  Fit: the largest depth that stays inside"); ) : (
   hint == 24 ? ( strcpy(#hn, "This plugin is above the LFO Maker in the chain, so it follows one audio block late  ·  Click: move the LFO Maker above what it drives"); ) : (
   hint == 25 ? ( sprintf(#hn, "REAPER updates linked parameters once per audio block (every %.1f ms here): this LFO moves faster, so detail is lost  ·  Lower the buffer size, slow the LFO or add Slew", b_dt * 1000); ) : (
-  (hint >= 26 && hint <= 30) ? ( md_hint(); ) : (
+  (hint >= 26 && hint <= 30) ? ( md_hint(); ) : ( hint == 31 ? ( pm_hint(); ) : (
     strcpy(#hn, "Drag a knob (Shift = fine), wheel to nudge, double-click for default  ·  Low above High inverts  ·  Right-click an LFO: copy, paste, reset, remove");
-  ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); );
+  ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); ); );
   gfx_setfont(3); fitstr(#hn2, #hn, ww - 2 * MG - 4);
 );
 gfx_setfont(3); colh(0x80868f, 1); dtextv(MG + 2, wh - hint_h, hint_h, #hn2); tpos(23, ww / 2, wh - hint_h / 2);
 
-// ---------- menus
+// ---------- menus, shown in the window (see pm_open); a choice is handled when it is made (pm_done)
 menu_req ? (
   menu_req = 0;
-  gfx_x = mouse_x; gfx_y = mouse_y;
   sprintf(#mn, "Copy LFO %d|%sPaste into LFO %d|New seed|Reset LFO %d||%sRemove LFO %d", menu_lane + 1, (clip_ok ? "" : "#"), menu_lane + 1,
     menu_lane + 1, (n_t > 1 ? "" : "#"), menu_lane + 1);
-  mr = menu(#mn);
-  mr == 1 ? ( lane_to_clip(menu_lane); clip_ok = 1; ) : (
-    mr == 2 ? ( clip_to_lane(menu_lane); LU[menu_lane] = 1; commit(); ) : (
-      mr == 3 ? ( slider(11 + menu_lane * 16 + 3) = 1 + floor(rand(998)); slider_automate(slider(11 + menu_lane * 16 + 3)); ) : (
-        mr == 4 ? ( lane_reset(menu_lane); commit(); ) : (
-          // remove: unlink what it drives (link service v5), reset it and take it off show
-          (mr == 5 && n_t > 1) ? (
-            (LT[menu_lane] > 0 && lk_alive && gmem[1] >= 5) ? ( lk_send(10, 0, 0, 0, menu_lane); );
-            md_drop(menu_lane); lane_reset(menu_lane); LU[menu_lane] = 0; commit();
-          );
-        );
-      );
-    );
-  );
-  sel = menu_lane; pg_new = 1;
+  pm_lane = menu_lane; sel = menu_lane; pg_new = 1;
+  pm_open(1, #mn);
 );
-// Modulate LFO: the other LFOs on show (or a new one), each with Rate / Depth / Offset (✓ where this LFO already does it)
-md_menu ? (
-  md_menu = 0;
-  gfx_x = mouse_x; gfx_y = mouse_y;
-  strcpy(#mn, ""); mm_n = 0; l = 0;
-  loop(NL,
-    (l != sel && RT[l]) ? (
-      sprintf(#tmp, ">LFO %d|", l + 1); strcat(#mn, #tmp);
-      k = 0;
-      loop(3,
-        k == 2 ? ( strcat(#mn, "<"); );
-        abs(floor(slider(MSB + l * 3 + k) + 0.5)) == sel + 1 ? ( strcat(#mn, "!"); );
-        strcat(#mn, md_name(k)); strcat(#mn, "|");
-        MMT[mm_n] = l; MMK[mm_n] = k; mm_n += 1; k += 1;
-      );
-    );
-    l += 1;
-  );
-  n_t < NL ? (
-    strcat(#mn, ">New LFO|Rate|Depth|<Offset");
-    k = 0; loop(3, MMT[mm_n] = -1; MMK[mm_n] = k; mm_n += 1; k += 1; );
-  ) : ( str_setlen(#mn, strlen(#mn) - 1); );
-  mr = menu(#mn);
-  (mr >= 1 && mr <= mm_n) ? (
-    t_ = MMT[mr - 1]; k_ = MMK[mr - 1];
-    t_ < 0 ? (
-      // a new LFO (as Add LFO), modulated by this one
-      l = 0; loop(NL, (t_ < 0 && !RT[l]) ? ( t_ = l; ); l += 1; );
-      t_ >= 0 ? (
-        LU[t_] = 1; slider(11 + t_ * 16 + 3) = 1 + floor(rand(998)); slider_automate(slider(11 + t_ * 16 + 3));
-        slider(SON + t_) = 1; slider_automate(slider(SON + t_));
-      );
-    );
-    t_ >= 0 ? (
-      slider(MSB + t_ * 3 + k_) = sel + 1; slider_automate(slider(MSB + t_ * 3 + k_));
-      slider(MAB + t_ * 3 + k_) = md_def(k_); slider_automate(slider(MAB + t_ * 3 + k_));
-      LU[t_] = 1; commit();
-    );
-  );
-);
+// Modulate LFO: its panel (pm_mod)
+md_menu ? ( md_menu = 0; pm_open(4, ""); );
 // envelope shapes and the shared preset library (kept by the link service, gmem: 40 seq, 41 count,
 //  20000 + i*64 = n, t v c * n; 25000 + i*48 = name length, name bytes; 29000.. = name / points sent with a command)
 env_menu ? (
   env_menu = 0;
-  gfx_x = mouse_x; gfx_y = mouse_y;
   pr_ok = lk_alive && gmem[1] >= 3;
   pr_n = (pr_ok ? min(max(gmem[41], 0), 64) : 0);
   strcpy(#mn, "Whoosh|Rise|Fall|Triangle|Gate||Flip vertically|Reverse in time||");
@@ -3456,35 +3652,54 @@ env_menu ? (
       i = 0; loop(pr_n, (i == pr_n - 1) ? strcat(#mn, "<"); strcat(#mn, gm_str(#pn, 25001 + i * 48, gmem[25000 + i * 48])); (i < pr_n - 1) ? strcat(#mn, "|"); i += 1; );
     );
   );
-  // ids: 1-5 shapes, 6 flip, 7 reverse, then load (one id per preset, or the greyed placeholder), save, delete
-  mr = menu(#mn);
-  pr_s = 8 + max(pr_n, 1);
-  (mr >= 1 && mr <= 5) ? ( env_set(sel, mr - 1); LU[sel] = 1; commit(); ) : (
-  mr == 6 ? ( env_flip(sel); LU[sel] = 1; commit(); ) : (
-  mr == 7 ? ( env_reverse(sel); LU[sel] = 1; commit(); ) : (
-  (pr_ok && pr_n > 0 && mr >= 8 && mr < 8 + pr_n) ? (
-    pb = 20000 + (mr - 8) * 64; ee = ENV + sel * 64; en = min(max(floor(gmem[pb] + 0.5), 2), 20);
-    memset(ee, 0, 64); ee[0] = en;
-    i = 0; loop(3 * en, ee[1 + i] = gmem[pb + 1 + i]; i += 1; );
-    ee[1] = 0; ee[1 + 3 * (en - 1)] = 1;
-    LU[sel] = 1; commit();
-  ) : (
-  (pr_ok && mr == pr_s) ? (
-    ee = ENV + sel * 64; en = min(max(ee[0], 2), 20);
-    gmem[29000] = 0; gmem[29050] = en;
-    i = 0; loop(3 * en, gmem[29051 + i] = ee[1 + i]; i += 1; );
-    lk_send(5, 0, 0, 0, sel);
-  ) : (
-  (pr_ok && pr_n > 0 && mr > pr_s && mr <= pr_s + pr_n) ? (
-    pb = 25000 + (mr - pr_s - 1) * 48;
-    gmem[29000] = gmem[pb]; i = 0; loop(min(gmem[pb], 47), gmem[29001 + i] = gmem[pb + 1 + i]; i += 1; );
-    lk_send(6, 0, 0, 0, sel);
-  ); ); ); ); ); );
+  pm_prok = pr_ok; pm_prn = pr_n;
+  pm_open(2, #mn);
 );
-seq_menu ? (
-  seq_menu = 0;
-  gfx_x = mouse_x; gfx_y = mouse_y;
-  mr = menu("Ramp up|Ramp down|Triangle|Alternate|Random|All 50%||Flip vertically|Reverse|Shift left|Shift right");
-  mr > 0 ? ( seq_set(sel, mr, u_s_n(lb)); LU[sel] = 1; commit(); );
+seq_menu ? ( seq_menu = 0; pm_open(3, "Ramp up|Ramp down|Triangle|Alternate|Random|All 50%||Flip vertically|Reverse|Shift left|Shift right"); );
+pm_k == 4 ? ( pm_mod(); ) : ( pm_k ? ( pm_frame(); ); );
+pm_done ? (
+  pm_done = 0; mr = pm_res;
+  pm_dk == 1 ? (
+    mr == 1 ? ( lane_to_clip(pm_lane); clip_ok = 1; ) : (
+      mr == 2 ? ( clip_to_lane(pm_lane); LU[pm_lane] = 1; commit(); ) : (
+        mr == 3 ? ( slider(11 + pm_lane * 16 + 3) = 1 + floor(rand(998)); slider_automate(slider(11 + pm_lane * 16 + 3)); ) : (
+          mr == 4 ? ( lane_reset(pm_lane); commit(); ) : (
+            // remove: unlink what it drives (link service v5), reset it and take it off show
+            (mr == 5 && n_t > 1) ? (
+              (LT[pm_lane] > 0 && lk_alive && gmem[1] >= 5) ? ( lk_send(10, 0, 0, 0, pm_lane); );
+              md_drop(pm_lane); lane_reset(pm_lane); LU[pm_lane] = 0; commit();
+            );
+          );
+        );
+      );
+    );
+    sel = pm_lane; pg_new = 1;
+  );
+  pm_dk == 2 ? (
+    // ids: 1-5 shapes, 6 flip, 7 reverse, then load (one id per preset, or the greyed placeholder), save, delete
+    pr_ok = pm_prok; pr_n = pm_prn; pr_s = 8 + max(pr_n, 1);
+    (mr >= 1 && mr <= 5) ? ( env_set(sel, mr - 1); LU[sel] = 1; commit(); ) : (
+    mr == 6 ? ( env_flip(sel); LU[sel] = 1; commit(); ) : (
+    mr == 7 ? ( env_reverse(sel); LU[sel] = 1; commit(); ) : (
+    (pr_ok && pr_n > 0 && mr >= 8 && mr < 8 + pr_n) ? (
+      pb = 20000 + (mr - 8) * 64; ee = ENV + sel * 64; en = min(max(floor(gmem[pb] + 0.5), 2), 20);
+      memset(ee, 0, 64); ee[0] = en;
+      i = 0; loop(3 * en, ee[1 + i] = gmem[pb + 1 + i]; i += 1; );
+      ee[1] = 0; ee[1 + 3 * (en - 1)] = 1;
+      LU[sel] = 1; commit();
+    ) : (
+    (pr_ok && mr == pr_s) ? (
+      ee = ENV + sel * 64; en = min(max(ee[0], 2), 20);
+      gmem[29000] = 0; gmem[29050] = en;
+      i = 0; loop(3 * en, gmem[29051 + i] = ee[1 + i]; i += 1; );
+      lk_send(5, 0, 0, 0, sel);
+    ) : (
+    (pr_ok && pr_n > 0 && mr > pr_s && mr <= pr_s + pr_n) ? (
+      pb = 25000 + (mr - pr_s - 1) * 48;
+      gmem[29000] = gmem[pb]; i = 0; loop(min(gmem[pb], 47), gmem[29001 + i] = gmem[pb + 1 + i]; i += 1; );
+      lk_send(6, 0, 0, 0, sel);
+    ); ); ); ); ); );
+  );
+  pm_dk == 3 ? ( mr > 0 ? ( seq_set(sel, mr, u_s_n(lb)); LU[sel] = 1; commit(); ); );
 );
 mouse_wheel = 0;
