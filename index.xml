@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="06c74c90beaa877697fbe270f802e8d69b42ea74">
+<index version="1" name="tRoshan Scripts" commit="e88a869592487f9ad327a5f94e36ed5515def0c3">
   <category name="Effects/LFO Maker">
     <reapack name="lfo_maker.jsfx" type="effect" desc="LFO Maker">
       <version name="1.0" author="tRoshan" time="2026-12-02T14:38:45Z">
@@ -20,6 +20,11 @@ LFOs can modulate other LFOs' Rate, Depth or Offset (Modulate LFO in the Destina
 After updating, run the "LFO Maker - Link service" action twice (stop, then start)]]></changelog>
         <source>https://github.com/thareeqroshan/ReaperStuff/raw/b553f8143a0ab255f48f3ee4c611ac290a384ae3/Effects/LFO%20Maker/lfo_maker.jsfx</source>
         <source main="main" type="script" file="tRoshan_LFO Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/b553f8143a0ab255f48f3ee4c611ac290a384ae3/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Link%20service.lua</source>
+      </version>
+      <version name="1.1.1" author="tRoshan" time="2026-12-06T00:22:37Z">
+        <changelog><![CDATA[Clicking through the LFOs no longer redraws or re-zooms the rail: in the one-lane view each LFO's row keeps its own time window (the graph shows the selected LFO at the same zoom), and All lanes uses one shared window (the longest of the LFOs on show)]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/e53658cb4e245053698d81a8ccf296c98beece2b/Effects/LFO%20Maker/lfo_maker.jsfx</source>
+        <source main="main" type="script" file="tRoshan_LFO Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/e53658cb4e245053698d81a8ccf296c98beece2b/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Link%20service.lua</source>
       </version>
     </reapack>
   </category>
