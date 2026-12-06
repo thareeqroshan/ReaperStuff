@@ -9,10 +9,12 @@
   each one stops only its own REAPER, by PID, and deletes only its own folder (keep it with -Keep).
 
   The package is installed where ReaPack puts it: Effects\tRoshan Scripts\Effects\LFO Maker\lfo_maker.jsfx and
-  Scripts\tRoshan Scripts\Effects\LFO Maker\tRoshan_LFO Maker - Link service.lua, by default from this repository.
+  Scripts\tRoshan Scripts\Effects\LFO Maker\tRoshan_LFO Maker - Link service.lua, by default from this repository (with
+  the "Start link service with REAPER" action and its Functions\ helper, always from this repository).
   The sandbox's __startup.lua runs runner.lua with the tests (tests\t_*.lua), which write out\result.json. The script
-  answers dialogs as the tests ask (T.answer), saves the screenshots they ask for (T.shot) to .\shots and prints every
-  check. It exits with 0 when every check passed.
+  answers dialogs as the tests ask (T.answer; each answer is used once; a dialog nobody answered is cancelled after
+  8 s, a Yes / No one with No), logs every dialog for T.dialogs, saves the screenshots they ask for (T.shot) to .\shots
+  and prints every check. It exits with 0 when every check passed.
 
   Optional local settings (never committed): sandbox.local.ps1 next to this script, else
   %LOCALAPPDATA%\LFO Maker dev\sandbox.local.ps1, else the file given with -LocalConfig. See
@@ -160,6 +162,12 @@ public static class LfoSandboxWin {
   static readonly Dictionary<string, int> StdIds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) {
     { "OK", 1 }, { "Cancel", 2 }, { "Abort", 3 }, { "Retry", 4 }, { "Ignore", 5 }, { "Yes", 6 }, { "No", 7 }
   };
+  public static bool HasButton(IntPtr dlg, string name) {
+    foreach (var c in Children(dlg)) {
+      if (Cls(c) == "Button" && string.Equals(Text(c).Replace("&", "").Trim(), name, StringComparison.OrdinalIgnoreCase)) return true;
+    }
+    return false;
+  }
   public static string ClickButton(IntPtr dlg, string name) {
     foreach (var c in Children(dlg)) {
       if (Cls(c) == "Button" && string.Equals(Text(c).Replace("&", "").Trim(), name, StringComparison.OrdinalIgnoreCase))
@@ -215,6 +223,11 @@ try {
   Copy-Item -LiteralPath $Jsfx (Join-Path $fxDir 'lfo_maker.jsfx')
   Copy-Item -LiteralPath $Previous (Join-Path $fxDir 'lfo_maker_v3.jsfx')
   Copy-Item -LiteralPath $Service (Join-Path $scDir 'tRoshan_LFO Maker - Link service.lua')
+  # the package's other scripts, from this repository: the start-with-REAPER action and its helper
+  $pkg = Split-Path -Parent $here
+  Copy-Item -LiteralPath (Join-Path $pkg 'tRoshan_LFO Maker - Start link service with REAPER.lua') $scDir
+  New-Item -ItemType Directory -Force (Join-Path $scDir 'Functions') | Out-Null
+  Copy-Item -LiteralPath (Join-Path $pkg 'Functions\LFO Maker autostart.lua') (Join-Path $scDir 'Functions')
   Get-ChildItem (Join-Path $here 'probe') -Filter *.jsfx | Copy-Item -Destination "$app\Effects\Probe"
   foreach ($src in $LocalFiles.Keys) {
     $dst = Join-Path $app $LocalFiles[$src]
@@ -266,7 +279,7 @@ try {
 
   $deadline = (Get-Date).AddSeconds($TimeoutSec)
   $resultFile = Join-Path $out 'result.json'
-  $dialogs = @{}; $pendingDlg = @{}
+  $dialogs = @{}; $pendingDlg = @{}; $usedAns = @{}
   $status = 'timeout'
   while ((Get-Date) -lt $deadline) {
     $abort = Invoke-Guard 'Check'; if ($abort) { $status = "focus guard: $abort"; break }
@@ -275,15 +288,29 @@ try {
     foreach ($w in [LfoSandboxWin]::Visible([uint32]$procId)) {
       if ($w.Class -eq '#32770' -and $w.Title -notmatch '^JS:|^FX:|^VST' -and -not $dialogs.ContainsKey([int64]$w.Handle)) {
         $text = [LfoSandboxWin]::ChildTexts($w.Handle)
-        # answers.txt (written by T.answer): "title substring<TAB>text to type" or "title substring<TAB>button:Yes"
+        # every dialog is logged when it first shows (T.dialogs counts them): "title<TAB>text"
+        if (-not $pendingDlg.ContainsKey([int64]$w.Handle)) {
+          Add-Content -LiteralPath (Join-Path $out 'dialogs.txt') -Value "$($w.Title)`t$($text -replace '\s+', ' ')" -Encoding utf8
+        }
+        # answers.txt (written by T.answer): "title substring<TAB>text to type" or "title substring<TAB>button:Yes";
+        # each line answers one dialog, the first unused line whose title matches
         $ansFile = Join-Path $out 'answers.txt'
-        $ans = if (Test-Path $ansFile) { Get-Content $ansFile | Where-Object { $_ -match "`t" } | Where-Object { $w.Title -like "*$(($_ -split "`t")[0])*" } | Select-Object -First 1 } else { $null }
+        $ans = $null
+        if (Test-Path $ansFile) {
+          $lines = @(Get-Content $ansFile)
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($usedAns.ContainsKey($i) -or $lines[$i] -notmatch "`t") { continue }
+            if ($w.Title -like "*$(($lines[$i] -split "`t")[0])*") { $ans = $lines[$i]; $usedAns[$i] = 1; break }
+          }
+        }
         $auto = ($w.Title -eq 'Portable installation' -or $text -match 'audio device')
         if (-not $ans -and -not $auto) {
           if (-not $pendingDlg.ContainsKey([int64]$w.Handle)) { $pendingDlg[[int64]$w.Handle] = Get-Date; Write-Host "[sandbox] dialog '$($w.Title)': $($text -replace '\s+', ' ')" }
           if (((Get-Date) - $pendingDlg[[int64]$w.Handle]).TotalSeconds -lt 8) { continue }
-          Write-Host "[sandbox] dialog '$($w.Title)' unanswered for 8 s: cancelling it"
-          [LfoSandboxWin]::ClickButton($w.Handle, 'Cancel') | Out-Null
+          # a Yes / No message box has no Cancel and ignores it: No is its cancel
+          $btn = if (-not [LfoSandboxWin]::HasButton($w.Handle, 'Cancel') -and [LfoSandboxWin]::HasButton($w.Handle, 'No')) { 'No' } else { 'Cancel' }
+          Write-Host "[sandbox] dialog '$($w.Title)' unanswered for 8 s: pressing $btn"
+          [LfoSandboxWin]::ClickButton($w.Handle, $btn) | Out-Null
         }
         $dialogs[[int64]$w.Handle] = 1
         $bmp = Get-WindowBitmap $w; if ($bmp) { $bmp.Save((Join-Path $out ("dialog_{0}.png" -f $dialogs.Count)), [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose() }
@@ -332,9 +359,9 @@ try {
     Write-Host "[sandbox] screenshots copied to $([IO.Path]::GetFullPath($ShotsDir)): $($shots.Name -join ', ')"
   }
   if ($proc) {
-    $mine = @('Effects\tRoshan Scripts\Effects\LFO Maker', 'Scripts\tRoshan Scripts\Effects\LFO Maker', 'Data\LFO Maker') |
+    $mine = @('Effects\tRoshan Scripts\Effects\LFO Maker', 'Scripts\tRoshan Scripts\Effects\LFO Maker', 'Data\LFO Maker', 'Scripts\__startup.lua') |
       ForEach-Object { Join-Path $ReaperResource $_ } | Where-Object { Test-Path -LiteralPath $_ }
-    $changed = @($mine | ForEach-Object { Get-ChildItem -LiteralPath $_ -File } | Where-Object { $_.LastWriteTime -gt $proc.StartTime })
+    $changed = @($mine | ForEach-Object { Get-ChildItem -LiteralPath $_ -File -Recurse } | Where-Object { $_.LastWriteTime -gt $proc.StartTime })
     if ($changed) { Write-Host "[sandbox] WARNING real files changed during the run: $($changed.FullName -join ', ')" }
   }
   if ($Keep) { Write-Host "[sandbox] kept $Root" }

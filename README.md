@@ -131,13 +131,20 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## LFO Maker
 
-Installing **LFO Maker** through ReaPack adds the effect **JS: LFO Maker** and the action
-**Script: tRoshan_LFO Maker - Link service.lua**.
+Installing **LFO Maker** through ReaPack adds the effect **JS: LFO Maker** and two actions:
+**Script: tRoshan_LFO Maker - Link service.lua** and
+**Script: tRoshan_LFO Maker - Start link service with REAPER.lua**.
 
 1. Run the link service action. It runs in the background until you run it again; a toolbar
    button for it lights up while it runs. Run only one link service at a time: if you also have
    a copy you installed by hand, stop it. The service doesn't start while another one is running.
    After updating LFO Maker, run the action twice (stop, then start) so the new version runs.
+   The first time it runs, it asks whether to start it whenever REAPER starts. **Yes** adds three
+   marked lines to `Scripts\__startup.lua` in REAPER's resource folder (the file is created if
+   needed, and anything else in it stays as it is). **No** isn't asked again. To change your
+   answer later, run **Start link service with REAPER**: it turns starting with REAPER on or off
+   and shows which in the Action List, menus and toolbars. It doesn't start or stop the service
+   itself.
 2. Add **JS: LFO Maker** to the track whose plugins you want to modulate. It can only drive
    parameters of plugins on the same track.
 3. Pick an LFO in the rail on the left (**Add LFO** shows another, up to eight), choose its mode in
@@ -180,9 +187,11 @@ Packages that ship several scripts use a `@metapackage` file listing them under 
 [Track Navigation](ReaScripts/Track%20Navigation/tRoshan_Track%20Navigation.lua). Every file
 bundled that way needs `@noindex` so it isn't also published as a standalone package.
 
-An effect package can bundle a script too: [LFO Maker](Effects/LFO%20Maker/lfo_maker.jsfx) lists
-its link service as `[script main]` under `provides:`, which installs it under `Scripts` and adds it
-to the Action List. JSFX headers use `//key: value` lines and must end with a blank line.
+An effect package can bundle scripts too: [LFO Maker](Effects/LFO%20Maker/lfo_maker.jsfx) lists
+its link service and its start-with-REAPER action as `[script main]` under `provides:`, which
+installs them under `Scripts` and adds them to the Action List, and their shared helper as
+`[script nomain]` (installed, not added). JSFX headers use `//key: value` lines and must end with a
+blank line.
 
 To validate locally before pushing (optional, needs Ruby):
 

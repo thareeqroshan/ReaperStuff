@@ -6,6 +6,8 @@ desc:LFO Maker
 //  Menus no longer freeze the window: Modulate LFO, right-clicking an LFO, the envelope menu and the steps menu are drawn inside the LFO Maker, so the waveforms keep moving while one is open. Modulate LFO is now a panel with Rate / Depth / Offset toggles for each LFO (click again to stop, a click outside or Esc closes it)
 //provides:
 //  [script main] tRoshan_LFO Maker - Link service.lua
+//  [script main] tRoshan_LFO Maker - Start link service with REAPER.lua
+//  [script nomain] Functions/LFO Maker autostart.lua
 
 // Eight modulation lanes, one per linked plugin parameter (outputs "Out 1" .. "Out 8").
 // Every lane has its own mode (Whoosh, Random, Envelope, Wave, Steps), range, slew, tempo sync, settings and variation.
@@ -2970,7 +2972,7 @@ dv_now = (lon_s ? LV[sel] : 0);
   tpos(27, -1, -1);
   (d_msg && r >= dscr && vi < dvis) ? (
     gfx_setfont(3); colh(0x80868f, 1);
-    !lk_alive ? ( strcpy(#tmp, "Start the “LFO Maker - Link service” action to link plugin knobs to this LFO"); ) : (
+    !lk_alive ? ( strcpy(#tmp, "Start the “LFO Maker - Link service” action to link plugin knobs to this LFO (it can start with REAPER)"); ) : (
       lk_old ? ( strcpy(#tmp, "Restart the “LFO Maker - Link service” action (run it twice) to link parameters"); ) : (
         lk_inact ? ( strcpy(#tmp, "This project isn't the active tab: switch to it to see and link its parameters"); ) : (
         lrn ? ( strcpy(#tmp, "Move any plugin knob on this track: it joins this LFO") )

@@ -7,6 +7,9 @@ local T = {}
 T.JSFX_DIR = "tRoshan Scripts/Effects/LFO Maker"
 T.JSFX = "JS:" .. T.JSFX_DIR .. "/lfo_maker.jsfx"
 T.SERVICE = reaper.GetResourcePath() .. "\\Scripts\\tRoshan Scripts\\Effects\\LFO Maker\\tRoshan_LFO Maker - Link service.lua"
+T.TOGGLE = reaper.GetResourcePath() .. "\\Scripts\\tRoshan Scripts\\Effects\\LFO Maker\\tRoshan_LFO Maker - Start link service with REAPER.lua"
+-- the sandbox's own __startup.lua (it runs this runner): t_autostart changes it, the runner puts it back after each test
+T.STARTUP = reaper.GetResourcePath() .. "\\Scripts\\__startup.lua"
 function T.log(...) local t = {} for i = 1, select("#", ...) do t[#t + 1] = tostring(select(i, ...)) end logs[#logs + 1] = table.concat(t, " ") end
 function T.check(name, ok, detail) checks[#checks + 1] = { name = name, ok = not not ok, detail = detail ~= nil and tostring(detail) or "" } return ok end
 function T.sleep(s) local t = reaper.time_precise() + s; repeat coroutine.yield() until reaper.time_precise() >= t end
@@ -150,6 +153,15 @@ function T.seq(v, L) local q = {} for i = 0, 31 do q[i] = v[1035 + L * 32 + i] e
 function T.answer(title, value) -- the harness answers the next dialog whose title contains `title`
   local f = assert(io.open(OUT .. "\\answers.txt", "a")); f:write(title, "\t", value, "\n"); f:close()
 end
+-- how many dialogs whose title contains `title` have shown so far (the harness logs each one when it first sees it,
+-- within about 0.1 s)
+function T.dialogs(title)
+  local f, n = io.open(OUT .. "\\dialogs.txt", "rb"), 0
+  if not f then return 0 end
+  for line in f:lines() do if (line:match("^[^\t]*") or ""):find(title, 1, true) then n = n + 1 end end
+  f:close()
+  return n
+end
 function T.near(a, b, tol) return math.abs(a - b) <= (tol or 1e-4) end
 -- set lane L's mode, range and all 12 mode settings (setting only the Mode param keeps the old mode's settings)
 function T.lane(tr, fx, L, mode, low, high, p)
@@ -182,13 +194,19 @@ local co = coroutine.create(function()
   if not reaper.Audio_IsRunning() or reaper.Audio_IsRunning() == 0 then reaper.Audio_Init() end
   T.wait(function() local r = reaper.Audio_IsRunning(); return r == true or r == 1 end, 5)
   T.log("audio running:", reaper.Audio_IsRunning(), "js api:", reaper.JS_Window_Find ~= nil, "reaper", reaper.GetAppVersion())
+  local sf = assert(io.open(T.STARTUP, "rb")); local startup = sf:read("a"); sf:close()
   for name in (os.getenv("LFO_TESTS") or ""):gmatch("[^,]+") do
+    -- the link service asks once whether to start with REAPER: every test starts as a user who has answered No
+    -- (t_autostart clears it)
+    reaper.SetExtState("LFO Maker", "autostart", "no", false)
     local ok, err = pcall(function()
       local fn = assert(loadfile(TDIR .. "\\" .. name .. ".lua"))()
       fn(T)
     end)
     if not ok then T.check(name .. " ran without error", false, err) end
     T.clear()
+    local f = io.open(T.STARTUP, "rb"); local now = f and f:read("a"); if f then f:close() end
+    if now ~= startup then f = assert(io.open(T.STARTUP, "wb")); f:write(startup); f:close(); T.log(name, "left __startup.lua changed: restored") end
   end
 end)
 local function finish()
