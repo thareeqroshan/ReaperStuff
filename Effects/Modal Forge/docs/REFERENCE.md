@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Resonance Maker v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
+Quick-lookup reference for **Resonance Maker v2.0**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
 
 ---
 
@@ -11,10 +11,12 @@ Quick-lookup reference for **Resonance Maker v1.0**. Shortcuts are shown up fron
 | Where | Gesture | Action |
 | --- | --- | --- |
 | **Strike / Rub Surface** | Click | Trigger mallet strike (`X` = Strike Position, `Y` = Velocity) |
-| | Left-drag across surface | Continuous stick-slip rub / scrape (`Y` = brightness, speed = intensity) |
+| | Left-drag across surface | Rub / scrape: drag speed sets grain rate and intensity, height sets pressure |
+| **MIDI** | Note-on on the track | Strike with the note's velocity (sample-accurate) |
+| | Click **KEY TRACK** (under Exciter) | Notes also set the pitch (C4 = Pitch knob) · click again for strike-only |
 | **Material Morph Pad** | Left-drag puck · Double-click | Morph smoothly across 4 corners · Re-center `(0.50, 0.50)` |
 | | Click corner chip (`A` / `B` / `C` / `D`) | Pick from 12 recipes + `Custom ▸ Captured / Inspired` |
-| **Knobs** *(Body & Exciter)* | Drag up/down · `Shift` + drag | Adjust value · 5× fine adjustment |
+| **Knobs** *(8 Body, 6 Exciter)* | Drag up/down · `Shift` + drag | Adjust value · 5× fine adjustment |
 | | Mouse wheel · Double-click | Nudge value (`±2%`) · Reset to default |
 | **Modal Harp** *(28 bars)* | Left-drag across bars | Paint per-mode level multipliers (`0×` – `4×`) |
 | | Right-drag or `Shift` + drag | Paint per-mode decay multipliers (`0.05×` – `8×`) |
@@ -26,7 +28,7 @@ Quick-lookup reference for **Resonance Maker v1.0**. Shortcuts are shown up fron
 ## Detailed Reference
 
 <details>
-<summary><strong>Parameter Ranges & Defaults</strong> (all 20 automatable parameters)</summary>
+<summary><strong>Parameter Ranges & Defaults</strong> (all 23 automatable parameters)</summary>
 
 | Param | Name | Range | Default | Note |
 | :-: | --- | --- | :-: | --- |
@@ -37,15 +39,18 @@ Quick-lookup reference for **Resonance Maker v1.0**. Shortcuts are shown up fron
 | 4 | **Body Mix (%)** | `0%` – `100%` | `85%` | Dry conditioned exciter vs. 28-mode resonant body |
 | 5 | **Exciter Brightness (%)** | `0%` – `100%` | `35%` | 1st-order HPF sweeping `20 Hz – 4000 Hz` |
 | 6 | **Input Drive (dB)** | `-12.0` – `+24.0 dB` | `0.0 dB` | Pre-exciter input gain |
-| 7 | **Transient Punch (%)** | `-100%` – `+100%` | `+25%` | Dual-envelope transient enhancer / softener |
-| 8 | **Warmth (%)** | `0%` – `100%` | `20%` | Padé rational tanh body saturation |
-| 9 | **Stereo Spread (%)** | `0%` – `100%` | `60%` | Per-mode alternating golden-ratio stereo panning |
+| 7 | **Transient Punch (%)** | `-100%` – `+100%` | `+25%` | Dual-envelope transient shaper: full on the dry attack, gentle on the body feed |
+| 8 | **Warmth (%)** | `0%` – `100%` | `20%` | Soft body saturation (Padé tanh), level-matched |
+| 9 | **Stereo Spread (%)** | `0%` – `100%` | `60%` | Per-mode alternating golden-ratio panning; also spreads each mode's twin pair when Shimmer is up |
 | 10 | **Strike Position (%)** | `0%` – `100%` | `30%` | `0%` Center (warm) → `100%` Edge (bright/nodal comb) |
 | 11–12 | **Morph X / Y** | `0.000` – `1.000` | `0.50, 0.50` | 2D bilinear weights across Corners A, B, C, D |
 | 13–16 | **Corner A / B / C / D** | `0` – `13` | `0, 1, 2, 3` | Assigned material slot per corner |
 | 17 | **Mallet** | `Hard`, `Soft`, `Metal`, `Wood` | `Hard` | Built-in Strike pad impulse & contact click |
-| 18 | **Output (dB)** | `-24.0` – `+12.0 dB` | `0.0 dB` | Master gain before 0.97 safety peak limiter |
+| 18 | **Output (dB)** | `-24.0` – `+12.0 dB` | `0.0 dB` | Master gain before the transparent soft clip |
 | 19 | **Instance ID** | `0` – `10000000` | *(auto)* | Used to target FFT material capture via `gmem` |
+| 20 | **Shimmer (%)** | `0%` – `100%` | `35%` | Twin-resonator beating (0.3–3 Hz, max 12 cents) and pair width; `0%` = still, single resonators |
+| 21 | **Tension (%)** | `0%` – `100%` | `0%` | Loud ringing raises pitch (up to ~4 st), relaxing as it decays |
+| 22 | **MIDI Key Track** | `Off`, `On` | `Off` | `On`: MIDI notes set pitch, C4 = Pitch knob. Notes always strike |
 
 </details>
 
@@ -88,7 +93,8 @@ Quick-lookup reference for **Resonance Maker v1.0**. Shortcuts are shown up fron
 
 | Path | Purpose |
 | --- | --- |
-| `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` | Main `JS: Resonance Maker` plugin |
+| `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` | Main `JS: Resonance Maker` plugin (parameters and UI) |
+| `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge_engine.jsfx-inc` | Audio engine (materials, modes, exciters, output stage) |
 | `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Resonance Maker - Capture material from selected item.lua` | FFT + T60 material capture action |
 | `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Resonance Maker - Create surface variations.lua` | 4-track surface variation generator |
 | `Scripts/tRoshan Scripts/Effects/Modal Forge/Functions/Modal Forge analyzer.lua` | Shared FFT analyzer & preset library (`@noindex`) |
@@ -123,7 +129,28 @@ Those modes sit above `46%` of your project sample rate (near Nyquist). Resonanc
 <details>
 <summary><strong>Can aggressive morphing or extreme settings make the resonator self-oscillate or clip?</strong></summary>
 
-No. Every complex oscillator pole stays strictly inside the unit circle during coefficient sweeps, denormals are flushed automatically, and a 0.97 (-0.26 dBFS) safety peak limiter protects the output stage.
+No. Every resonator is an energy-preserving complex rotation scaled strictly inside the unit circle, so it stays stable through any sweep. The engine zeroes its states when it goes silent (no denormals), a gentle leveler eases the body down under sustained hot input, and a transparent soft clip keeps the output below 0 dBFS.
+
+</details>
+
+<details>
+<summary><strong>Version 1 sounded loud and squashed. Why does 2.0 sound quieter?</strong></summary>
+
+Version 1 drove its body more than 20 dB too hot into a hard limiter, so every hit came out at the same flattened level with distortion and pumping. 2.0 is calibrated so a typical transient rings at a sensible level and quiet hits stay quiet. If you want it louder, raise **Output** or **Drive**: there is plenty of headroom, and the soft clip only touches the very top.
+
+</details>
+
+<details>
+<summary><strong>MIDI notes do nothing.</strong></summary>
+
+Check that the MIDI item is on the **same track** as Resonance Maker (or the track receives MIDI from a send) and that the transport is playing. The dot on the **KEY TRACK** switch flashes for every note-on that reaches the plugin. A note with velocity 0 counts as a note-off and does not strike.
+
+</details>
+
+<details>
+<summary><strong>How much CPU does it use?</strong></summary>
+
+In headless REAPER 7 on a cloud VM, one instance ringing continuously with Shimmer on rendered 64 s of audio in about 3.3 s (roughly 5% of one core, including REAPER's own overhead). With Shimmer at `0%` it runs single resonators and costs about a third less. When nothing is ringing the body sleeps, which costs about half of what version 1 did at idle.
 
 </details>
 
