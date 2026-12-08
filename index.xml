@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="496d1abe25551b4bad26f30ab738cd2d27fad895">
+<index version="1" name="tRoshan Scripts" commit="23b94811918d177c70b8a49c38740bfd29f90aa3">
+  <category name="Effects/Doppler Forge">
+    <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Forge">
+      <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
+        <changelog><![CDATA[Initial v1.0: Apex-locked physical Doppler & 2D kinetic motion processor with Hermite fractional delay, inverse-square distance attenuation, air absorption LPF, ITD stereo panning, ground reflection, audition exciters, interactive vector flight-deck radar UI, and timeline apex/variation companion scripts]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Doppler%20Forge/doppler_forge.jsfx</source>
+        <source main="main" type="script" file="tRoshan_Doppler Forge - Pin apex to cursor.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Doppler%20Forge/tRoshan_Doppler%20Forge%20-%20Pin%20apex%20to%20cursor.lua</source>
+        <source main="main" type="script" file="tRoshan_Doppler Forge - Create flyby variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Doppler%20Forge/tRoshan_Doppler%20Forge%20-%20Create%20flyby%20variations.lua</source>
+        <source type="script" file="Functions/Doppler Forge helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Doppler%20Forge/Functions/Doppler%20Forge%20helper.lua</source>
+      </version>
+    </reapack>
+  </category>
   <category name="Effects/LFO Maker">
     <reapack name="lfo_maker.jsfx" type="effect" desc="LFO Maker">
       <version name="1.0" author="tRoshan" time="2026-12-02T14:38:45Z">
@@ -41,6 +52,33 @@ After updating, start the link service again (if it is running, run its action t
         <source main="main" type="script" file="tRoshan_LFO Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f477d9efbfc4fcf73343c45620419780e23207c3/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Link%20service.lua</source>
         <source main="main" type="script" file="tRoshan_LFO Maker - Start link service with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f477d9efbfc4fcf73343c45620419780e23207c3/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Start%20link%20service%20with%20REAPER.lua</source>
         <source type="script" file="Functions/LFO Maker autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f477d9efbfc4fcf73343c45620419780e23207c3/Effects/LFO%20Maker/Functions/LFO%20Maker%20autostart.lua</source>
+      </version>
+    </reapack>
+  </category>
+  <category name="Effects/Modal Forge">
+    <reapack name="modal_forge.jsfx" type="effect" desc="Modal Forge">
+      <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
+        <changelog><![CDATA[Initial v1.0: 28-mode unconditionally stable modal resonator bank with Exciter/Body split, 4-corner Material Morph pad (12 physical recipes + Captured + Inspired), playable Strike & Rub surface with living Chladni sand field, paintable 28-bar Modal Harp, Inspire dice, and FFT material capture from timeline items]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Modal%20Forge/modal_forge.jsfx</source>
+        <source main="main" type="script" file="tRoshan_Modal Forge - Capture material from selected item.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Modal%20Forge/tRoshan_Modal%20Forge%20-%20Capture%20material%20from%20selected%20item.lua</source>
+        <source main="main" type="script" file="tRoshan_Modal Forge - Create surface variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Modal%20Forge/tRoshan_Modal%20Forge%20-%20Create%20surface%20variations.lua</source>
+        <source type="script" file="Functions/Modal Forge analyzer.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Modal%20Forge/Functions/Modal%20Forge%20analyzer.lua</source>
+      </version>
+    </reapack>
+  </category>
+  <category name="Effects/Perspective Studio">
+    <reapack name="perspective_studio.jsfx" type="effect" desc="Perspective Studio">
+      <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
+        <changelog><![CDATA[Initial v1.0: interactive architectural blueprint stage with draggable Source, Listener (drag the ring to turn the head) and Wall/Door obstacle (drag ends to resize and rotate)
+Distance attenuation with Logarithmic / Linear / S-Curve / Custom Exponential rolloff, Max Attenuation and air absorption LPF + high-shelf damping
+Real-time occlusion, obstruction and edge diffraction (emerald / amber / coral rays) across 7 wall materials with body resonance
+Distance-driven early reflections + FDN late tail (8 spaces), 8 worldizer color profiles, head shadow + ITD and far-field narrowing
+8 one-click perspective scene cards, Dice randomizer, Test Burst / Voice Spam / Background Bed audition bar
+Companion scripts: snap perspective automation to scene-cut markers, export Wwise/FMOD attenuation table]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Perspective%20Studio/perspective_studio.jsfx</source>
+        <source main="main" type="script" file="tRoshan_Perspective Studio - Snap perspective to scene cuts.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Perspective%20Studio/tRoshan_Perspective%20Studio%20-%20Snap%20perspective%20to%20scene%20cuts.lua</source>
+        <source main="main" type="script" file="tRoshan_Perspective Studio - Export attenuation table.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Perspective%20Studio/tRoshan_Perspective%20Studio%20-%20Export%20attenuation%20table.lua</source>
+        <source type="script" file="Functions/Perspective Studio helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/2384f38b5f557b862d2cbf367c79ea9fa0577ce9/Effects/Perspective%20Studio/Functions/Perspective%20Studio%20helper.lua</source>
       </version>
     </reapack>
   </category>
