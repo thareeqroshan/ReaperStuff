@@ -3,7 +3,7 @@
 **A 16-slot multi-sample and round-robin sampler for REAPER, built for game audio and sound design. Drop in your variations, play them back without repeats, and shape every hit with drag-to-route modulators.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.4](https://img.shields.io/badge/version-1.4-38bdf8?style=flat-square)
+![Version 1.5](https://img.shields.io/badge/version-1.5-38bdf8?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">

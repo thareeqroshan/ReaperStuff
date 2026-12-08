@@ -1,4 +1,4 @@
-// Variation Maker edit helpers (undo/redo, typed value entry)
+// Variation Maker undo/redo
 // Imported by phase_sampler.jsfx. UI-thread (@gfx) helpers only.
 //
 // Undo model: a snapshot is 400 floats + 16 sample paths.
@@ -103,43 +103,4 @@ function un_frame_end(busy) (
   );
 );
 
-// ---------- typed value entry (Alt-click a knob or value) ----------
-// te_parse: reads a number from a user string; accepts "+3.5", "-12 dB",
-// "1.5k" (x1000), "250ms", "30L"/"30R" (pan). Sets te_ok, te_has_l, te_has_r.
-function te_parse(str) local(i, n, c, v, sign, frac, seen, k) (
-  n = strlen(str);
-  v = 0; sign = 1; frac = 0; seen = 0; k = 0;
-  te_has_l = 0; te_has_r = 0;
-  i = 0;
-  while (i < n) (
-    c = str_getchar(str, i);
-    c >= '0' && c <= '9' ? (
-      frac > 0 ? (v += (c - '0') * frac; frac *= 0.1;) : (v = v * 10 + (c - '0'));
-      seen = 1;
-    ) : c == '.' && frac == 0 ? (
-      frac = 0.1;
-    ) : c == '-' && !seen ? (
-      sign = -1;
-    ) : (c == 'k' || c == 'K') && seen ? (
-      k = 1;
-    ) : (c == 'l' || c == 'L') ? (
-      te_has_l = 1;
-    ) : (c == 'r' || c == 'R') ? (
-      te_has_r = 1;
-    );
-    i += 1;
-  );
-  te_ok = seen;
-  v = v * sign;
-  k ? v *= 1000;
-  v;
-);
-
-function te_open(id, x, y, w, init_str) (
-  te_id = id; te_x = x; te_y = y; te_w = w;
-  strcpy(#te_buf, init_str);
-  te_fresh = 1; // first typed character replaces the shown value
-  te_t0 = time_precise();
-);
-
-function te_cancel() ( te_id = -1; );
+// Typed value entry (te_parse, te_open, te_cancel) lives in maker_kit.jsfx-inc.

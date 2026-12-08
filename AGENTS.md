@@ -26,7 +26,8 @@ Runs:
 1. `luac5.4 -p` syntax check on all `.lua` files in `ReaScripts/`, `Effects/`, and `tests/`
 2. `sync-lfo-gen --check` (ensures LFO Maker's `u_` UI generator matches `a_`)
 3. `lua5.4 tests/reascript_regressions.lua` (mocked Lua 5.4 regression suite)
-4. `BUNDLE_PATH=vendor/bundle bundle exec reapack-index --check` (ReaPack package header validation)
+4. `bash .agents/sync-maker-kit.sh --check` (every plugin's Maker Kit copy matches `Effects/Maker Kit/`)
+5. `BUNDLE_PATH=vendor/bundle bundle exec reapack-index --check` (ReaPack package header validation)
 
 ### Tier 2 — Fast headless REAPER iteration (5–10s per run)
 Run **any ReaScript** (including ReaImGui GUIs) in a real headless REAPER instance and capture a screenshot:
@@ -42,6 +43,7 @@ Screenshots are copied to `Effects/LFO Maker/dev/shots/` (git-ignored) unless `-
 - Add `--sheet sheet` to tile every shot of a run into one labelled half-size PNG: review that one image instead of opening each shot (much cheaper in tokens).
 - `--jsfx` fails the run if the window is narrower than the JSFX's `@gfx` width. A JSFX with a compile error still loads and exposes its sliders, but its window only shows the error text.
 - Scripted UI states: `Effects/Phase Sampler/dev/ui_shots.lua` loads generated samples through the real loader scripts and runs a scenario file (`--env PS_SCEN=/abs/path.lua`). It can set params, click and drag through the gmem mouse hook, and take shots. Copy that pattern for other JSFX.
+- UI regression: `Effects/Modal Forge/dev/ui_test.lua` clicks through a Maker Kit `@gfx` (mouse hook in logical px, screenshot y − 29), reads telemetry the plugin writes to `gmem[40..45]`, reports pass/fail checks plus a frame-time budget, and takes shots. Copy it when porting another plugin to the kit.
 
 ### Cloud environment notes
 - Network: the environment must allow `www.reaper.fm` **and** `dlcf.reaper.fm` (the tarball redirects there), plus `raw.githubusercontent.com`, `github.com`, and `release-assets.githubusercontent.com` for the extensions.
@@ -73,6 +75,8 @@ For wider parallelism (4+ runners), dispatch the GitHub Actions workflow `.githu
 - ReaImGui scripts check `reaper.ImGui_CreateContext` and use `reaper.ImGui_*` directly (avoid pulling in SWS unless explicitly required).
 
 ### JSFX (especially LFO Maker)
+- **Maker Kit:** the shared UI lives in `Effects/Maker Kit/` (`maker_kit.jsfx-inc`, `maker_undo.jsfx-inc`; read its README). Each plugin folder that imports it holds a byte-identical copy because ReaPack installs packages separately. Edit only the `Effects/Maker Kit/` source, then run `bash .agents/sync-maker-kit.sh`; list the copies in the plugin's `//provides:`.
+- **EEL2 names are case-insensitive:** `MKU_PEND` and `mku_pend`, or a local `shp` and a global `SHP`, are the same variable. Grep for case-only collisions when adding globals.
 - Read `Effects/LFO Maker/dev/README.md` before modifying `Effects/LFO Maker/lfo_maker.jsfx` or its link service.
 - **Dual generator rule:** In `lfo_maker.jsfx`, edit only the `a_` (audio thread) functions, then run `sync-lfo-gen` to regenerate the `u_` (UI thread) copy. EEL2 locals are not thread-safe across `@block`/`@gfx`.
 - **Headless Dummy Audio:** Linux REAPER uses `linux_audio_mode=2` for Dummy Audio and `audiocloseinactive=0` so outputs do not freeze when the window isn't active.

@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Resonance Maker v2.0**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
+Quick-lookup reference for **Resonance Maker v2.1**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
 
 ---
 
@@ -10,25 +10,33 @@ Quick-lookup reference for **Resonance Maker v2.0**. Shortcuts are shown up fron
 
 | Where | Gesture | Action |
 | --- | --- | --- |
-| **Strike / Rub Surface** | Click | Trigger mallet strike (`X` = Strike Position, `Y` = Velocity) |
+| **Strike** surface | Click | Trigger mallet strike (`X` = Strike Position, `Y` = Velocity) |
 | | Left-drag across surface | Rub / scrape: drag speed sets grain rate and intensity, height sets pressure |
+| | `Space` (window focused) | Strike again at the last spot |
 | **MIDI** | Note-on on the track | Strike with the note's velocity (sample-accurate) |
-| | Click **KEY TRACK** (under Exciter) | Notes also set the pitch (C4 = Pitch knob) · click again for strike-only |
-| **Material Morph Pad** | Left-drag puck · Double-click | Morph smoothly across 4 corners · Re-center `(0.50, 0.50)` |
+| | Click **Key Track** (header) | Notes also set the pitch (C4 = Pitch knob) · click again for strike-only |
+| **Material** pad | Left-drag puck · Double-click | Morph smoothly across 4 corners · Re-center `(0.50, 0.50)` |
 | | Click corner chip (`A` / `B` / `C` / `D`) | Pick from 12 recipes + `Custom ▸ Captured / Inspired` |
 | **Knobs** *(8 Body, 6 Exciter)* | Drag up/down · `Shift` + drag | Adjust value · 5× fine adjustment |
 | | Mouse wheel · Double-click | Nudge value (`±2%`) · Reset to default |
-| **Modal Harp** *(28 bars)* | Left-drag across bars | Paint per-mode level multipliers (`0×` – `4×`) |
+| | `Alt` + click | Type a value (`Enter` sets, `Esc` cancels) |
+| **Shape** strip | Click a cell · drag across · double-click | Pick `Material`, `Bar`, `Plate`, `Shell`, `Drum`, `Tube` · blend between neighbours · back to `Material` |
+| **Size** slider | Click / drag · `Shift` + drag · wheel | Set size (`Tiny` → `Huge`) · fine · nudge |
+| | Double-click · `Alt` + click | Reset to `0%` · type a value |
+| **Partials** *(28 bars)* | Left-drag across bars | Paint per-mode level multipliers (`0×` – `4×`) |
 | | Right-drag or `Shift` + drag | Paint per-mode decay multipliers (`0.05×` – `8×`) |
-| | Double-click or click **`FLAT`** | Reset all 28 level and decay sculpt multipliers to `1.0×` |
-| **Header Bar** | Click **Mallet** pill · **`INSPIRE`** | Switch mallet impulse · Generate procedural material into nearest corner |
+| | Double-click or click **`Flat`** | Reset all 28 level and decay sculpt multipliers to `1.0×` |
+| **Header** | Click a **Mallet** cell · **`Inspire`** | Switch mallet impulse · Generate procedural material into nearest corner |
+| | **Undo** / **Redo** · `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Step back / forward through edits (32 steps; strikes are not recorded) |
+| | Click **A** / **B** · Right-click A/B | Switch between two sounds · Copy this sound to the other slot |
+| **Anywhere** | Hover | The hint line at the bottom explains the control under the mouse |
 
 ---
 
 ## Detailed Reference
 
 <details>
-<summary><strong>Parameter Ranges & Defaults</strong> (all 23 automatable parameters)</summary>
+<summary><strong>Parameter Ranges & Defaults</strong> (all 25 automatable parameters)</summary>
 
 | Param | Name | Range | Default | Note |
 | :-: | --- | --- | :-: | --- |
@@ -51,6 +59,8 @@ Quick-lookup reference for **Resonance Maker v2.0**. Shortcuts are shown up fron
 | 20 | **Shimmer (%)** | `0%` – `100%` | `35%` | Twin-resonator beating (0.3–3 Hz, max 12 cents) and pair width; `0%` = still, single resonators |
 | 21 | **Tension (%)** | `0%` – `100%` | `0%` | Loud ringing raises pitch (up to ~4 st), relaxing as it decays |
 | 22 | **MIDI Key Track** | `Off`, `On` | `Off` | `On`: MIDI notes set pitch, C4 = Pitch knob. Notes always strike |
+| 23 | **Shape** | `0` – `5` | `0` (Material) | `0` Material ratios · `1` Bar · `2` Plate · `3` Shell · `4` Drum · `5` Tube; fractional values blend neighbours |
+| 24 | **Size (%)** | `-100%` – `+100%` | `0%` | `+100%`: 2 octaves lower, ~2.5× longer ring, darker tilt · `-100%`: the opposite |
 
 </details>
 
@@ -72,7 +82,7 @@ Quick-lookup reference for **Resonance Maker v2.0**. Shortcuts are shown up fron
 | 10 | **Plastic Hollow** | Steep rolloff and heavily damped short hollow knock |
 | 11 | **Sci-Fi Armor** | Ring-modulated carrier/sideband metallic armor resonance |
 | 12 | **Captured Custom** | Populated by `Capture material from selected item.lua` (defaults to Bronze Bell until captured) |
-| 13 | **Inspired** | Procedurally generated on demand via **`INSPIRE`** |
+| 13 | **Inspired** | Procedurally generated on demand via **`Inspire`** |
 
 </details>
 
@@ -94,7 +104,9 @@ Quick-lookup reference for **Resonance Maker v2.0**. Shortcuts are shown up fron
 | Path | Purpose |
 | --- | --- |
 | `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` | Main `JS: Resonance Maker` plugin (parameters and UI) |
-| `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge_engine.jsfx-inc` | Audio engine (materials, modes, exciters, output stage) |
+| `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge_engine.jsfx-inc` | Audio engine (materials, shapes, modes, exciters, output stage) |
+| `Effects/tRoshan Scripts/Effects/Modal Forge/maker_kit.jsfx-inc` | Shared Maker Kit UI (theme, knobs, sliders, menus, hint line) |
+| `Effects/tRoshan Scripts/Effects/Modal Forge/maker_undo.jsfx-inc` | Shared Maker Kit undo/redo and A/B snapshots |
 | `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Resonance Maker - Capture material from selected item.lua` | FFT + T60 material capture action |
 | `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Resonance Maker - Create surface variations.lua` | 4-track surface variation generator |
 | `Scripts/tRoshan Scripts/Effects/Modal Forge/Functions/Modal Forge analyzer.lua` | Shared FFT analyzer & preset library (`@noindex`) |
@@ -106,9 +118,9 @@ Quick-lookup reference for **Resonance Maker v2.0**. Shortcuts are shown up fron
 ## FAQ & Troubleshooting
 
 <details>
-<summary><strong>Do captured materials and Modal Harp edits save with my REAPER project?</strong></summary>
+<summary><strong>Do captured materials and Partials edits save with my REAPER project?</strong></summary>
 
-**Yes.** Both the **Captured Custom** slot (slot 12), the **Inspired** slot (slot 13), and all 28 **Modal Harp** level & decay sculpt curves are stored directly inside the plugin's project state (`@serialize`).
+**Yes.** Both the **Captured Custom** slot (slot 12), the **Inspired** slot (slot 13), and all 28 **Partials** level & decay sculpt curves are stored directly inside the plugin's project state (`@serialize`).
 
 </details>
 
@@ -120,9 +132,16 @@ Clean single hits or rings with at least ~100–300 ms of audible decay (bells, 
 </details>
 
 <details>
-<summary><strong>Why are some frequency labels on the right side of the Modal Harp dimmed?</strong></summary>
+<summary><strong>Why are some frequency labels on the right side of Partials dimmed?</strong></summary>
 
 Those modes sit above `46%` of your project sample rate (near Nyquist). Resonance Maker smoothly fades them out so they never alias — lower **`Pitch`** or **`Inharm`** to pull them back into the audible band.
+
+</details>
+
+<details>
+<summary><strong>Do Undo and A/B save with my project?</strong></summary>
+
+The **current** sound always saves with the project. The undo history and the other A/B slot live only while the project is open, so they start fresh after reloading. Use REAPER presets for sounds you want to keep.
 
 </details>
 
@@ -143,7 +162,7 @@ Version 1 drove its body more than 20 dB too hot into a hard limiter, so every h
 <details>
 <summary><strong>MIDI notes do nothing.</strong></summary>
 
-Check that the MIDI item is on the **same track** as Resonance Maker (or the track receives MIDI from a send) and that the transport is playing. The dot on the **KEY TRACK** switch flashes for every note-on that reaches the plugin. A note with velocity 0 counts as a note-off and does not strike.
+Check that the MIDI item is on the **same track** as Resonance Maker (or the track receives MIDI from a send) and that the transport is playing. The dot on the **Key Track** switch flashes for every note-on that reaches the plugin. A note with velocity 0 counts as a note-off and does not strike.
 
 </details>
 
