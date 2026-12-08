@@ -1,4 +1,4 @@
-# MultiSampler: developer notes
+# Variation Maker: developer notes
 
 [← Overview](../README.md)
 
@@ -9,8 +9,8 @@
 | `phase_sampler.jsfx` | Engine (`@init` memory map, voice allocation, slot picking, SVF filter, modulation) and the `@gfx` layout |
 | `phase_sampler_ui.jsfx-inc` | UI-thread widgets and input: palette, `u_pp_knob`, `u_pp_val`, `u_drag_pill`, `u_flat_btn`, `u_dropdown`, `u_mod_plus`, `u_fit_name`, `L_row`/`L_left`/`L_right` layout cursor, `u_input_frame` (mouse test hook) |
 | `phase_sampler_edit.jsfx-inc` | Undo/redo snapshots (`un_save`, `un_differs`, `un_frame_begin/end`) and typed entry |
-| `Functions/MultiSampler loader.lua` | Collects Timeline / Media Explorer selections and sends them over `gmem` |
-| `tRoshan_MultiSampler - *.lua` | The two loader actions |
+| `Functions/Variation Maker loader.lua` | Collects Timeline / Media Explorer selections and sends them over `gmem` |
+| `tRoshan_Variation Maker - *.lua` | The two loader actions |
 | `dev/test_sampler.lua` | End-to-end test: generated WAVs → Create from selection → audio + screenshots |
 | `dev/ui_shots.lua` + `ui_scenarios.lua` | Scripted screenshots of UI states (see below) |
 | `dev/ui_undo_test.lua` | Undo/redo regression scenario |

@@ -1,4 +1,4 @@
-# MultiSampler
+# Variation Maker
 
 **A 16-slot multi-sample and round-robin sampler for REAPER, built for game audio and sound design. Drop in your variations, play them back without repeats, and shape every hit with drag-to-route modulators.**
 
@@ -7,10 +7,10 @@
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/hero-overview.gif" alt="MultiSampler going from an empty drop target to six loaded variations, Key Map, Velocity lanes and Route Mode" width="100%">
+  <img src="docs/media/hero-overview.gif" alt="Variation Maker going from an empty drop target to six loaded variations, Key Map, Velocity lanes and Route Mode" width="100%">
 </p>
 
-**JS: MultiSampler** turns a handful of recorded variations (footsteps, impacts, cloth, UI clicks, weapon foley) into one playable instrument. Each MIDI note picks a slot with **Shuffle**, **Round Robin**, **No-Repeat**, **Random**, **Velocity**, **Key Map** or **Stack**, so repeated triggers never sound like a machine gun. Seven modulators (Mod Env, LFO, per-note Random, Velocity, Note, two Macros) route onto any knob when you drag their **`+`**.
+**JS: Variation Maker** turns a handful of recorded variations (footsteps, impacts, cloth, UI clicks, weapon foley) into one playable instrument. Each MIDI note picks a slot with **Shuffle**, **Round Robin**, **No-Repeat**, **Random**, **Velocity**, **Key Map** or **Stack**, so repeated triggers never sound like a machine gun. Seven modulators (Mod Env, LFO, per-note Random, Velocity, Note, two Macros) route onto any knob when you drag their **`+`**.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
@@ -18,7 +18,7 @@
 
 ---
 
-## Why MultiSampler?
+## Why Variation Maker?
 
 - **Variations without thinking about them.** Drop 2 to 16 files, or select trimmed Timeline items, and every note plays a different one. Shuffle deals every slot once before it repeats, and never plays the same slot twice in a row.
 - **The screen only shows what matters.** An empty plugin is one big drop target. The slot strip, Slot Mode and per-slot Gain/Tune/Root appear once there is something to control. The Key Map keyboard or Velocity lanes appear only in those modes, and controls that do nothing right now are dimmed.
@@ -35,15 +35,15 @@ In REAPER, go to **Extensions › ReaPack › Import repositories…** and paste
 ```text
 https://github.com/thareeqroshan/ReaperStuff/raw/master/index.xml
 ```
-Then open **Browse packages**, install **`MultiSampler`**, and click **Apply**.
+Then open **Browse packages**, install **`Variation Maker`**, and click **Apply**.
 
 <details>
 <summary>What gets installed</summary>
 
-- **JS: MultiSampler**: the sampler, in REAPER's FX Browser (file `Effects/Phase Sampler/phase_sampler.jsfx`, with its `phase_sampler_ui.jsfx-inc` and `phase_sampler_edit.jsfx-inc` helpers).
-- **Script: tRoshan_MultiSampler - Create from selection.lua**: makes a new MIDI-armed track with MultiSampler and loads the selected Timeline items or Media Explorer files.
-- **Script: tRoshan_MultiSampler - Load selection into sampler.lua**: appends the selection into the next empty slots of the focused or selected track's MultiSampler.
-- **Functions/MultiSampler loader.lua**: shared helper (not added to the Action List).
+- **JS: Variation Maker**: the sampler, in REAPER's FX Browser (file `Effects/Phase Sampler/phase_sampler.jsfx`, with its `phase_sampler_ui.jsfx-inc` and `phase_sampler_edit.jsfx-inc` helpers).
+- **Script: tRoshan_Variation Maker - Create from selection.lua**: makes a new MIDI-armed track with Variation Maker and loads the selected Timeline items or Media Explorer files.
+- **Script: tRoshan_Variation Maker - Load selection into sampler.lua**: appends the selection into the next empty slots of the focused or selected track's Variation Maker.
+- **Functions/Variation Maker loader.lua**: shared helper (not added to the Action List).
 - Loading from the Media Explorer needs the optional **js_ReaScriptAPI** extension. Timeline items work without it.
 
 </details>
@@ -51,10 +51,10 @@ Then open **Browse packages**, install **`MultiSampler`**, and click **Apply**.
 ### 2. Load your variations
 
 <p align="center">
-  <img src="docs/media/demo-load.gif" alt="An empty MultiSampler receiving six variations, then Audition cycling through them with the slot tabs flashing" width="100%">
+  <img src="docs/media/demo-load.gif" alt="An empty Variation Maker receiving six variations, then Audition cycling through them with the slot tabs flashing" width="100%">
 </p>
 
-1. Select a few takes on the Timeline (for example four footsteps) and run **`MultiSampler - Create from selection`**. Or add **JS: MultiSampler** to a track and drag audio files onto its window.
+1. Select a few takes on the Timeline (for example four footsteps) and run **`Variation Maker - Create from selection`**. Or add **JS: Variation Maker** to a track and drag audio files onto its window.
 2. Play MIDI notes: each hit picks a different slot and its tab flashes. Click **`> Audition`** to preview without a keyboard.
 3. Click a slot tab to edit it: drag the flags to trim, drag the amber dots for fades, and press **Space** to hear that slot.
 
@@ -67,7 +67,7 @@ Then open **Browse packages**, install **`MultiSampler`**, and click **Apply**.
 ## Interface at a Glance
 
 <p align="center">
-  <img src="docs/media/ui-anatomy-labeled.png" alt="MultiSampler interface with numbered sections 1 to 6" width="100%">
+  <img src="docs/media/ui-anatomy-labeled.png" alt="Variation Maker interface with numbered sections 1 to 6" width="100%">
 </p>
 
 | # | Section | Role |

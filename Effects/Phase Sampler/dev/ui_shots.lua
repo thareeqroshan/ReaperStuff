@@ -1,4 +1,4 @@
--- Scripted UI screenshots for MultiSampler: loads up to 17 generated SFX through the real
+-- Scripted UI screenshots for Variation Maker: loads up to 17 generated SFX through the real
 -- loader scripts, then runs a scenario file that sets params, drives the mouse test hook and
 -- takes shots. Run with:
 --   reaper-sandbox --script "Effects/Phase Sampler/dev/ui_shots.lua" --shots-dir /tmp/shots
@@ -164,10 +164,10 @@ local co = coroutine.create(function()
     for i = a, b do reaper.SetMediaItemSelected(items[i], true) end
     reaper.UpdateArrange()
   end
-  E.create = function(a, b) E.select(a, b); run_script("tRoshan_MultiSampler - Create from selection.lua")
+  E.create = function(a, b) E.select(a, b); run_script("tRoshan_Variation Maker - Create from selection.lua")
     E.wait(function() return E.loaded() == b - a + 1 end, 5); E.tr = reaper.GetTrack(0, 1); sleep(0.3) end
   E.add = function(a, b) local n0 = E.loaded(); E.select(a, b); reaper.SetOnlyTrackSelected(E.tr)
-    run_script("tRoshan_MultiSampler - Load selection into sampler.lua")
+    run_script("tRoshan_Variation Maker - Load selection into sampler.lua")
     E.wait(function() return E.loaded() == n0 + b - a + 1 end, 5); sleep(0.3) end
   E.param = function(i, v) reaper.TrackFX_SetParam(E.tr, 0, i, v) end
   E.mouse = function(x, y, cap) reaper.gmem_write(95, -2); reaper.gmem_write(91, x); reaper.gmem_write(92, y); reaper.gmem_write(93, cap or 0); reaper.gmem_write(90, 1) end

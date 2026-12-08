@@ -7,7 +7,7 @@ return function(E)
     n[demo] = (n[demo] or 0) + 1
     local name = string.format("g_%s_%03d", demo, n[demo])
     E.sleep(0.06)
-    local a = E.shot(name, "MultiSampler")
+    local a = E.shot(name, "Variation Maker")
     mf:write(string.format("%s %d %d %d %d\n", name, cur.x, cur.y, cur.cap, hold or 1)); mf:flush()
   end
   local function mv(x, y, cap) cur.x, cur.y, cur.cap = x, y, cap or 0; E.mouse(x, y, cap or 0) end

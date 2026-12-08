@@ -1,8 +1,8 @@
-# MultiSampler: Shortcuts, Reference & FAQ
+# Variation Maker: Shortcuts, Reference & FAQ
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **MultiSampler v1.4** (formerly Phase Sampler). Shortcuts come first. Expand a section below for parameter ranges, modulation scales, slot settings, the loader actions, installed files and troubleshooting.
+Quick-lookup reference for **Variation Maker v1.4** (formerly Phase Sampler). Shortcuts come first. Expand a section below for parameter ranges, modulation scales, slot settings, the loader actions, installed files and troubleshooting.
 
 ---
 
@@ -150,8 +150,8 @@ Amp Env shapes each voice's volume and is not a routable source.
 
 | Action | Does |
 | --- | --- |
-| `tRoshan_MultiSampler - Create from selection.lua` | Adds a track named after the first sample, arms it for all MIDI inputs, adds MultiSampler, opens it, and loads the selection into slots 1 … |
-| `tRoshan_MultiSampler - Load selection into sampler.lua` | Uses the focused MultiSampler, else one on a selected track, else adds one to the selected track (or a new track), then appends the selection into empty slots |
+| `tRoshan_Variation Maker - Create from selection.lua` | Adds a track named after the first sample, arms it for all MIDI inputs, adds Variation Maker, opens it, and loads the selection into slots 1 … |
+| `tRoshan_Variation Maker - Load selection into sampler.lua` | Uses the focused Variation Maker, else one on a selected track, else adds one to the selected track (or a new track), then appends the selection into empty slots |
 
 Both read the selected **Timeline items** first, or the selected **Media Explorer** files when no items are selected (needs js_ReaScriptAPI). Up to 16 entries per run. Instances saved under the old name "Phase Sampler" are found too.
 
@@ -164,10 +164,10 @@ Both read the selected **Timeline items** first, or the selected **Media Explore
 | --- | --- |
 | `Effects/tRoshan Scripts/Effects/Phase Sampler/phase_sampler.jsfx` | The plugin (the path keeps its old name so existing projects load) |
 | `…/phase_sampler_ui.jsfx-inc`, `…/phase_sampler_edit.jsfx-inc` | UI widgets and the undo engine |
-| `Scripts/tRoshan Scripts/Effects/Phase Sampler/tRoshan_MultiSampler - *.lua` | The two actions |
-| `Scripts/tRoshan Scripts/Effects/Phase Sampler/Functions/MultiSampler loader.lua` | Shared loader helper |
+| `Scripts/tRoshan Scripts/Effects/Phase Sampler/tRoshan_Variation Maker - *.lua` | The two actions |
+| `Scripts/tRoshan Scripts/Effects/Phase Sampler/Functions/Variation Maker loader.lua` | Shared loader helper |
 
-Samples are referenced by path. MultiSampler doesn't copy audio into the project.
+Samples are referenced by path. Variation Maker doesn't copy audio into the project.
 
 </details>
 
@@ -178,7 +178,7 @@ Samples are referenced by path. MultiSampler doesn't copy audio into the project
 <details>
 <summary><strong>I updated and "Phase Sampler" is gone from the FX browser</strong></summary>
 
-It is now called **MultiSampler**. It is the same file, so existing projects keep loading it with all their settings. The actions are now `tRoshan_MultiSampler - …`. Re-assign any shortcuts or toolbar buttons that pointed at the old action names.
+It is now called **Variation Maker**. It is the same file, so existing projects keep loading it with all their settings. The actions are now `tRoshan_Variation Maker - …`. Re-assign any shortcuts or toolbar buttons that pointed at the old action names.
 
 </details>
 

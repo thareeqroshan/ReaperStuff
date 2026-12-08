@@ -1,22 +1,22 @@
-# MultiSampler: Tutorial & Sound Design Guide
+# Variation Maker: Tutorial & Sound Design Guide
 
 [← Overview](../README.md) · [Shortcuts, Reference & FAQ →](REFERENCE.md)
 
-Hands-on walkthroughs for **MultiSampler v1.4**, from the first drop to finished, playable variation sets. Each section stands on its own, and the animations show the exact gestures. The pointer ring means a mouse button is held.
+Hands-on walkthroughs for **Variation Maker v1.4**, from the first drop to finished, playable variation sets. Each section stands on its own, and the animations show the exact gestures. The pointer ring means a mouse button is held.
 
 ---
 
 ## 1. Loading Samples
 
 <p align="center">
-  <img src="media/demo-load.gif" alt="An empty MultiSampler receiving six variations, then Audition cycling through them" width="100%">
+  <img src="media/demo-load.gif" alt="An empty Variation Maker receiving six variations, then Audition cycling through them" width="100%">
 </p>
 
-An empty MultiSampler is one big drop target. There are three ways to fill its 16 slots:
+An empty Variation Maker is one big drop target. There are three ways to fill its 16 slots:
 
 | From | How | What carries over |
 | --- | --- | --- |
-| **Timeline items** | Select items, run **`MultiSampler - Create from selection`** (new track) or **`Load selection into sampler`** (append to the selected track's sampler) | Item trim (start offset and length), fades, item × take volume, pan, take pitch, reverse |
+| **Timeline items** | Select items, run **`Variation Maker - Create from selection`** (new track) or **`Load selection into sampler`** (append to the selected track's sampler) | Item trim (start offset and length), fades, item × take volume, pan, take pitch, reverse |
 | **Media Explorer** | Select files, run either action *(needs js_ReaScriptAPI)* | Whole files |
 | **Drag and drop** | Drop audio files onto the plugin window | Whole files, appended to the next empty slots |
 
