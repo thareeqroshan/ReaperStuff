@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="fb1a149ac13ef1b03dafa154f6c3f6fab81b0086">
+<index version="1" name="tRoshan Scripts" commit="ebf861eb8be0902e2cfa91bc6b7f444f2583015f">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -79,6 +79,21 @@ Initial v1.0: 28-mode unconditionally stable modal resonator bank with Exciter/B
         <source main="main" type="script" file="tRoshan_Resonance Maker - Capture material from selected item.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Modal%20Forge/tRoshan_Resonance%20Maker%20-%20Capture%20material%20from%20selected%20item.lua</source>
         <source main="main" type="script" file="tRoshan_Resonance Maker - Create surface variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Modal%20Forge/tRoshan_Resonance%20Maker%20-%20Create%20surface%20variations.lua</source>
         <source type="script" file="Functions/Modal Forge analyzer.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Modal%20Forge/Functions/Modal%20Forge%20analyzer.lua</source>
+      </version>
+      <version name="2.0" author="tRoshan" time="2026-12-08T16:09:24Z">
+        <changelog><![CDATA[New audio engine: smooth and dynamic instead of loud and squashed. Fixed gain staging so hits keep their dynamics (the old engine ran 20+ dB too hot into a hard limiter, which pumped and distorted), every change glides at a fixed 0.7 ms control rate (morphs, pitch, material swaps, sculpting and Inspire no longer step or click, at any buffer size), and knobs are zipper-free
+Richer body: each of the 28 modes is now a pair of twin resonators that can beat slowly against each other like the doublets of a real bell or plate (new Shimmer knob), with stereo width from the pairs
+New Tension knob: hard hits raise the pitch a little and it relaxes as the ring dies away, like a drum head, gong or metal sheet
+Play it from MIDI: note-ons strike the surface with velocity, sample-accurate. Key Track (header toggle) makes notes set the pitch, with C4 at the Pitch knob
+Rubbing on the surface is now a smooth friction model whose grain follows drag speed and pressure, instead of crackling with the screen frame rate
+Mallets: softer hits are now darker as well as quieter, and contact noise is filtered per mallet. A transparent soft clip replaces the hard limiter; a gentle leveler only rides the body when sustained input makes it run hot. The engine sleeps when silent to save CPU
+Renamed from Modal Forge to Resonance Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Resonance Maker - ..." (reassign any shortcuts you had on the old ones)
+Initial v1.0: 28-mode unconditionally stable modal resonator bank with Exciter/Body split, 4-corner Material Morph pad (12 physical recipes + Captured + Inspired), playable Strike & Rub surface with living Chladni sand field, paintable 28-bar Modal Harp, Inspire dice, and FFT material capture from timeline items]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/812f4869be293f5c7042b06eebe6841d2cd334fc/Effects/Modal%20Forge/modal_forge.jsfx</source>
+        <source file="modal_forge_engine.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/812f4869be293f5c7042b06eebe6841d2cd334fc/Effects/Modal%20Forge/modal_forge_engine.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Resonance Maker - Capture material from selected item.lua">https://github.com/thareeqroshan/ReaperStuff/raw/812f4869be293f5c7042b06eebe6841d2cd334fc/Effects/Modal%20Forge/tRoshan_Resonance%20Maker%20-%20Capture%20material%20from%20selected%20item.lua</source>
+        <source main="main" type="script" file="tRoshan_Resonance Maker - Create surface variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/812f4869be293f5c7042b06eebe6841d2cd334fc/Effects/Modal%20Forge/tRoshan_Resonance%20Maker%20-%20Create%20surface%20variations.lua</source>
+        <source type="script" file="Functions/Modal Forge analyzer.lua">https://github.com/thareeqroshan/ReaperStuff/raw/812f4869be293f5c7042b06eebe6841d2cd334fc/Effects/Modal%20Forge/Functions/Modal%20Forge%20analyzer.lua</source>
       </version>
     </reapack>
   </category>
