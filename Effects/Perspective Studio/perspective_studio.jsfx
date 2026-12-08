@@ -1,8 +1,9 @@
-desc:Perspective Studio
+desc:Distance Maker
 //author: tRoshan
 //tags: spatial distance occlusion worldizing perspective game-audio post-production
-//version: 1.0
+//version: 1.1
 //changelog:
+//  Renamed from Perspective Studio to Distance Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Distance Maker - ..." (reassign any shortcuts you had on the old ones)
 //  Initial v1.0: interactive architectural blueprint stage with draggable Source, Listener (drag the ring to turn the head) and Wall/Door obstacle (drag ends to resize and rotate)
 //  Distance attenuation with Logarithmic / Linear / S-Curve / Custom Exponential rolloff, Max Attenuation and air absorption LPF + high-shelf damping
 //  Real-time occlusion, obstruction and edge diffraction (emerald / amber / coral rays) across 7 wall materials with body resonance
@@ -10,11 +11,11 @@ desc:Perspective Studio
 //  8 one-click perspective scene cards, Dice randomizer, Test Burst / Voice Spam / Background Bed audition bar
 //  Companion scripts: snap perspective automation to scene-cut markers, export Wwise/FMOD attenuation table
 //provides:
-//  [script main] tRoshan_Perspective Studio - Snap perspective to scene cuts.lua
-//  [script main] tRoshan_Perspective Studio - Export attenuation table.lua
+//  [script main] tRoshan_Distance Maker - Snap perspective to scene cuts.lua
+//  [script main] tRoshan_Distance Maker - Export attenuation table.lua
 //  [script nomain] Functions/Perspective Studio helper.lua
 
-// Perspective Studio: a spatial-context / distance / occlusion simulator and worldizer for
+// Distance Maker: a spatial-context / distance / occlusion simulator and worldizer for
 // game audio and post-production. Drag the Source, the Listener and the Wall on the blueprint
 // stage and hear distance rolloff, air absorption, occlusion, diffraction, space and head
 // orientation update smoothly. Scene cards recall complete perspectives in one click.

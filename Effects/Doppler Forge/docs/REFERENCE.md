@@ -1,8 +1,8 @@
-# Doppler Forge — Shortcuts, Reference & FAQ
+# Doppler Maker — Shortcuts, Reference & FAQ
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Doppler Forge v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, preset coordinates, scripting hooks, and troubleshooting.
+Quick-lookup reference for **Doppler Maker v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, preset coordinates, scripting hooks, and troubleshooting.
 
 ---
 
@@ -81,9 +81,9 @@ Quick-lookup reference for **Doppler Forge v1.0**. Shortcuts are shown up front;
 
 | Path | Purpose |
 | --- | --- |
-| `Effects/tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx` | Main `JS: Doppler Forge` plugin |
-| `Scripts/tRoshan Scripts/Effects/Doppler Forge/tRoshan_Doppler Forge - Pin apex to cursor.lua` | Timeline apex pinning action |
-| `Scripts/tRoshan Scripts/Effects/Doppler Forge/tRoshan_Doppler Forge - Create flyby variations.lua` | Batch L↔R flyby variation generator |
+| `Effects/tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx` | Main `JS: Doppler Maker` plugin |
+| `Scripts/tRoshan Scripts/Effects/Doppler Forge/tRoshan_Doppler Maker - Pin apex to cursor.lua` | Timeline apex pinning action |
+| `Scripts/tRoshan Scripts/Effects/Doppler Forge/tRoshan_Doppler Maker - Create flyby variations.lua` | Batch L↔R flyby variation generator |
 | `Scripts/tRoshan Scripts/Effects/Doppler Forge/Functions/Doppler Forge helper.lua` | Shared helper library (`@noindex`) |
 
 </details>
@@ -102,14 +102,14 @@ By default **Audition Exciter** is set to **`Pass In`** (processes incoming trac
 <details>
 <summary><strong>Why does my pass sound quiet or already finished when I press Play?</strong></summary>
 
-In **`Timeline Apex`** mode, the orb crosses the apex at **`Apex Time`** (default `2.00 s`). If your audio item sits later on the timeline (for example at `0:45`), select the item, place the Edit Cursor or item Snap Offset on your apex frame, and run **`Script: tRoshan_Doppler Forge - Pin apex to cursor.lua`** — or switch to **`Loop / Free`** while designing.
+In **`Timeline Apex`** mode, the orb crosses the apex at **`Apex Time`** (default `2.00 s`). If your audio item sits later on the timeline (for example at `0:45`), select the item, place the Edit Cursor or item Snap Offset on your apex frame, and run **`Script: tRoshan_Doppler Maker - Pin apex to cursor.lua`** — or switch to **`Loop / Free`** while designing.
 
 </details>
 
 <details>
 <summary><strong>Can I hear extreme pitch shifts without delay-line clicks or artifacts?</strong></summary>
 
-Yes. Doppler Forge uses 4-point cubic Hermite interpolation, clamps per-sample delay slew below Mach 1 (`0.24× – 3.10×` pitch ratio) so it never reverses time in the buffer, and applies an automatic 18 ms dual-tap crossfade on seeks, loop wraps, and one-shot retriggers.
+Yes. Doppler Maker uses 4-point cubic Hermite interpolation, clamps per-sample delay slew below Mach 1 (`0.24× – 3.10×` pitch ratio) so it never reverses time in the buffer, and applies an automatic 18 ms dual-tap crossfade on seeks, loop wraps, and one-shot retriggers.
 
 </details>
 

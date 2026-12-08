@@ -1,22 +1,23 @@
-desc:Modal Forge
+desc:Resonance Maker
 //author: tRoshan
 //tags: modal resonator foley physical-modeling material sound-design
-//version: 1.0
+//version: 1.1
 //changelog:
+//  Renamed from Modal Forge to Resonance Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Resonance Maker - ..." (reassign any shortcuts you had on the old ones)
 //  Initial v1.0: 28-mode unconditionally stable modal resonator bank with Exciter/Body split, 4-corner Material Morph pad (12 physical recipes + Captured + Inspired), playable Strike & Rub surface with living Chladni sand field, paintable 28-bar Modal Harp, Inspire dice, and FFT material capture from timeline items
 //provides:
-//  [script main] tRoshan_Modal Forge - Capture material from selected item.lua
-//  [script main] tRoshan_Modal Forge - Create surface variations.lua
+//  [script main] tRoshan_Resonance Maker - Capture material from selected item.lua
+//  [script main] tRoshan_Resonance Maker - Create surface variations.lua
 //  [script nomain] Functions/Modal Forge analyzer.lua
 
-// Modal Forge - tactile physical-modeling modal surface & material resonator.
+// Resonance Maker - tactile physical-modeling modal surface & material resonator.
 // Incoming audio is split into a crisp Exciter (dry transient punch) and a Resonant Body made of
 // 28 damped complex oscillators (one-pole complex resonators: z = r*e^(jw)*z + x). The rotation
 // is energy-preserving so the bank stays unconditionally stable for any frequency below Nyquist,
 // and coefficient ramps are convex blends that can never leave the unit circle.
 // Click the STRIKE surface to hit it with a mallet, drag across it to rub/scrape, paint the Modal
 // Harp to sculpt partial levels (left-drag) or decays (right-drag / shift-drag).
-// Run "tRoshan_Modal Forge - Capture material from selected item.lua" to analyse a real recording
+// Run "tRoshan_Resonance Maker - Capture material from selected item.lua" to analyse a real recording
 // via FFT and load its resonant modes as the "Captured Custom" material.
 
 options:gmem=tRoshanModalForge

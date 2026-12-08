@@ -1,6 +1,6 @@
 -- @noindex
 -- Analyzes the selected audio item via FFT + two-window modal decay estimation
--- and loads its dominant resonant partials (up to 28 modes) into Modal Forge's "Captured Custom" slot.
+-- and loads its dominant resonant partials (up to 28 modes) into Resonance Maker's "Captured Custom" slot.
 
 local sep = package.config:sub(1, 1)
 local script_path = select(2, reaper.get_action_context())
@@ -12,7 +12,7 @@ if not item then
   if not _G.MODAL_FORGE_SILENT then
     reaper.ShowMessageBox(
       "Select an audio item on the timeline to capture its modal resonance profile, then run this action again.",
-      "Modal Forge - Capture Material",
+      "Resonance Maker - Capture Material",
       0
     )
   end
@@ -25,7 +25,7 @@ if not profile then
   if not _G.MODAL_FORGE_SILENT then
     reaper.ShowMessageBox(
       "Could not extract modal profile:\n" .. tostring(analyze_err),
-      "Modal Forge - Capture Material",
+      "Resonance Maker - Capture Material",
       0
     )
   end
@@ -43,11 +43,11 @@ local ok, err = pcall(function()
       local idx = reaper.CountTracks(0)
       reaper.InsertTrackAtIndex(idx, true)
       tr = reaper.GetTrack(0, idx)
-      reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "Modal Forge: " .. tostring(profile.name), true)
+      reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "Resonance Maker: " .. tostring(profile.name), true)
     end
     fx = analyzer.add_modal_forge_fx(tr)
     if fx < 0 then
-      error("Could not find 'JS: Modal Forge'. Make sure Modal Forge is installed in Effects/.")
+      error("Could not find 'JS: Resonance Maker'. Make sure Resonance Maker is installed in Effects/.")
     end
   end
 
@@ -58,11 +58,11 @@ local ok, err = pcall(function()
   reaper.TrackFX_Show(tr, fx, 3)
 end)
 reaper.PreventUIRefresh(-1)
-reaper.Undo_EndBlock("Modal Forge: Capture material from selected item", -1)
+reaper.Undo_EndBlock("Resonance Maker: Capture material from selected item", -1)
 reaper.UpdateArrange()
 
 _G.MODAL_FORGE_LAST_CAPTURE = { ok = ok, err = ok and nil or err, profile = profile }
 if not ok and not _G.MODAL_FORGE_SILENT then
-  reaper.ShowMessageBox("Modal Forge material capture failed:\n" .. tostring(err), "Modal Forge", 0)
+  reaper.ShowMessageBox("Resonance Maker material capture failed:\n" .. tostring(err), "Resonance Maker", 0)
 end
 return _G.MODAL_FORGE_LAST_CAPTURE

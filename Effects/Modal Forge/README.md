@@ -1,4 +1,4 @@
-# Modal Forge
+# Resonance Maker
 
 **A 28-mode tactile physical-modeling resonator for REAPER — morph surfaces, strike or rub in real time, sculpt every partial, and capture real recordings via FFT.**
 
@@ -7,16 +7,16 @@
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/hero-overview.gif" alt="Modal Forge live mallet strikes morphing across materials with animated Chladni sand patterns and Modal Harp" width="100%">
+  <img src="docs/media/hero-overview.gif" alt="Resonance Maker live mallet strikes morphing across materials with animated Chladni sand patterns and Modal Harp" width="100%">
 </p>
 
-**JS: Modal Forge** turns dry footsteps, impacts, hits, foley, or its own built-in mallet & rub exciters into resonant wood, metal, glass, stone, bells, and sci-fi surfaces. Twenty-eight unconditionally stable complex oscillators drive a living Chladni sand surface and a paintable 28-bar Modal Harp.
+**JS: Resonance Maker** turns dry footsteps, impacts, hits, foley, or its own built-in mallet & rub exciters into resonant wood, metal, glass, stone, bells, and sci-fi surfaces. Twenty-eight unconditionally stable complex oscillators drive a living Chladni sand surface and a paintable 28-bar Modal Harp.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
 ---
 
-## Why Modal Forge?
+## Why Resonance Maker?
 
 - **Unconditionally Stable 28-Mode Bank** — Complex oscillators ramp convexly inside the unit circle, so aggressive morphing, extreme inharmonicity, and live sculpting never blow up.
 - **Playable Strike & Rub Surface** — Click anywhere to hit with **Hard**, **Soft**, **Metal**, or **Wood** mallets (`X` = strike position, `Y` = velocity), or drag across the plate for continuous stick-slip friction — even on an empty track.
@@ -32,36 +32,36 @@ In REAPER, go to **Extensions › ReaPack › Import repositories…** and paste
 ```text
 https://github.com/thareeqroshan/ReaperStuff/raw/master/index.xml
 ```
-Then open **Browse packages**, install **`Modal Forge`**, and click **Apply**.
+Then open **Browse packages**, install **`Resonance Maker`**, and click **Apply**.
 
 <details>
 <summary>What gets installed</summary>
 
-- **JS: Modal Forge** — the 28-mode physical-modeling resonator in REAPER's FX Browser.
-- **Script: tRoshan_Modal Forge - Capture material from selected item.lua** — analyzes the selected timeline audio item via 8192-point FFT + two-window T60 decay estimation and loads up to 28 partials into `Captured Custom`.
-- **Script: tRoshan_Modal Forge - Create surface variations.lua** — duplicates selected dry impact/footstep item(s) onto four pre-dialed tracks (`Surface - Wood`, `Surface - Metal`, `Surface - Stone`, `Surface - Glass`).
+- **JS: Resonance Maker** — the 28-mode physical-modeling resonator in REAPER's FX Browser.
+- **Script: tRoshan_Resonance Maker - Capture material from selected item.lua** — analyzes the selected timeline audio item via 8192-point FFT + two-window T60 decay estimation and loads up to 28 partials into `Captured Custom`.
+- **Script: tRoshan_Resonance Maker - Create surface variations.lua** — duplicates selected dry impact/footstep item(s) onto four pre-dialed tracks (`Surface - Wood`, `Surface - Metal`, `Surface - Stone`, `Surface - Glass`).
 - **Functions/Modal Forge analyzer.lua** — pure-Lua FFT/T60 analyzer & preset library installed automatically (`@noindex`).
 
 </details>
 
 ### 2. Play, Morph & Sculpt Immediately
-1. Add **JS: Modal Forge** to any audio track — or an empty track — and click the **Strike / Rub Surface** to audition hits (or drag across it to rub/scrape).
+1. Add **JS: Resonance Maker** to any audio track — or an empty track — and click the **Strike / Rub Surface** to audition hits (or drag across it to rub/scrape).
 2. Drag the **Material Morph** puck to blend across the four assigned corners, or click **`INSPIRE`** (top-right) to generate fresh procedural materials on the fly:
 
 <p align="center">
-  <img src="docs/media/demo-morph-inspire.gif" alt="Clicking INSPIRE and striking Modal Forge to explore procedural materials live" width="100%">
+  <img src="docs/media/demo-morph-inspire.gif" alt="Clicking INSPIRE and striking Resonance Maker to explore procedural materials live" width="100%">
 </p>
 
 ### 3. Capture a Real Recording or Create Surface Layers
-- **Capture a sound:** Select any resonant audio item on the timeline (a bell, metal clang, pot hit, glass ping) and run **`Script: tRoshan_Modal Forge - Capture material from selected item.lua`** to load its extracted modes into **Captured Custom** at exact pitch.
-- **Build surface variations:** Select dry footsteps or impacts and run **`Script: tRoshan_Modal Forge - Create surface variations.lua`** to create four layered surface tracks in one undo step.
+- **Capture a sound:** Select any resonant audio item on the timeline (a bell, metal clang, pot hit, glass ping) and run **`Script: tRoshan_Resonance Maker - Capture material from selected item.lua`** to load its extracted modes into **Captured Custom** at exact pitch.
+- **Build surface variations:** Select dry footsteps or impacts and run **`Script: tRoshan_Resonance Maker - Create surface variations.lua`** to create four layered surface tracks in one undo step.
 
 ---
 
 ## Interface at a Glance
 
 <p align="center">
-  <img src="docs/media/ui-anatomy-labeled.png" alt="Modal Forge interface layout with numbered sections 1 to 6" width="100%">
+  <img src="docs/media/ui-anatomy-labeled.png" alt="Resonance Maker interface layout with numbered sections 1 to 6" width="100%">
 </p>
 
 | # | Section | Role |

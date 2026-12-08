@@ -1,5 +1,5 @@
 -- @noindex
--- End-to-end integration test & visual verification for Doppler Forge
+-- End-to-end integration test & visual verification for Doppler Maker
 -- Run with: reaper-sandbox --script "Effects/Doppler Forge/dev/test_doppler.lua" --shots-dir "Effects/Doppler Forge/dev/shots"
 
 local OUT = os.getenv("REAPER_SANDBOX_OUT")
@@ -138,11 +138,11 @@ local co = coroutine.create(function()
 
   -- 2. Load JS:tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx directly & verify compilation
   local fx = reaper.TrackFX_AddByName(tr, "JS:tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx", false, -1)
-  check("Doppler Forge JSFX loaded", fx >= 0, "fx=" .. tostring(fx))
+  check("Doppler Maker JSFX loaded", fx >= 0, "fx=" .. tostring(fx))
   if fx < 0 then return end
 
   local num_params = reaper.TrackFX_GetNumParams(tr, fx)
-  check("Doppler Forge compiled with all 23+ parameters", num_params >= 23, "num_params=" .. tostring(num_params))
+  check("Doppler Maker compiled with all 23+ parameters", num_params >= 23, "num_params=" .. tostring(num_params))
 
   -- Open floating @gfx UI and capture default screenshot
   reaper.SetEditCurPos(1.60, false, false)
@@ -153,12 +153,12 @@ local co = coroutine.create(function()
   local inst_id = reaper.gmem_read(0)
   check("JSFX audio block active & publishing gmem telemetry", inst_id >= 10000, "inst_id=" .. tostring(inst_id))
 
-  local ack1 = shot("doppler_default", "Doppler Forge")
+  local ack1 = shot("doppler_default", "Doppler Maker")
   check("Captured doppler_default screenshot", ack1:find("^ok ") ~= nil, ack1)
 
-  -- 3. Test companion script 1: "tRoshan_Doppler Forge - Pin apex to cursor.lua" (both Snap Offset & Edit Cursor)
+  -- 3. Test companion script 1: "tRoshan_Doppler Maker - Pin apex to cursor.lua" (both Snap Offset & Edit Cursor)
   reaper.SetMediaItemInfo_Value(item, "D_SNAPOFFSET", 1.45) -- 0.30 + 1.45 = 1.75s
-  local ok_pin1, err_pin1 = run_companion_script("tRoshan_Doppler Forge - Pin apex to cursor.lua")
+  local ok_pin1, err_pin1 = run_companion_script("tRoshan_Doppler Maker - Pin apex to cursor.lua")
   check("Pin apex to cursor script ran cleanly (Snap Offset)", ok_pin1, ok_pin1 and "" or tostring(err_pin1))
   local pinned_snap = reaper.TrackFX_GetParam(tr, fx, 1)
   local pinned_dur = reaper.TrackFX_GetParam(tr, fx, 2)
@@ -169,7 +169,7 @@ local co = coroutine.create(function()
   -- Now clear Snap Offset and pin to Edit Cursor at 1.60s
   reaper.SetMediaItemInfo_Value(item, "D_SNAPOFFSET", 0.0)
   reaper.SetEditCurPos(1.60, false, false)
-  local ok_pin2, err_pin2 = run_companion_script("tRoshan_Doppler Forge - Pin apex to cursor.lua")
+  local ok_pin2, err_pin2 = run_companion_script("tRoshan_Doppler Maker - Pin apex to cursor.lua")
   check("Pin apex to cursor script ran cleanly (Edit Cursor)", ok_pin2, ok_pin2 and "" or tostring(err_pin2))
   local pinned_cur = reaper.TrackFX_GetParam(tr, fx, 1)
   check("Apex pinned accurately to Edit Cursor (1.60s)", math.abs(pinned_cur - 1.60) < 0.005, string.format("apex=%.3f", pinned_cur))
@@ -297,7 +297,7 @@ local co = coroutine.create(function()
     is_finite_nonzero(aud_pk) and aud_pk > 0.05 and aud_u > 0.15 and aud_on >= 0.5,
     string.format("peak=%.3f u=%.2f active=%.0f", aud_pk, aud_u, aud_on))
 
-  local ack2 = shot("doppler_active_flyby", "Doppler Forge")
+  local ack2 = shot("doppler_active_flyby", "Doppler Maker")
   check("Captured doppler_active_flyby screenshot mid-pass", ack2:find("^ok ") ~= nil, ack2)
 
   -- 6. Switch to Orbit preset + Sci-Fi Pulse exciter, trigger Launch, and capture doppler_orbit_preset
@@ -308,17 +308,17 @@ local co = coroutine.create(function()
   reaper.gmem_write(91, 1) -- Launch orbital pass
   sleep(0.85)
 
-  local ack3 = shot("doppler_orbit_preset", "Doppler Forge")
+  local ack3 = shot("doppler_orbit_preset", "Doppler Maker")
   check("Captured doppler_orbit_preset screenshot", ack3:find("^ok ") ~= nil, ack3)
 
-  -- 7. Test companion script 2: "tRoshan_Doppler Forge - Create flyby variations.lua"
+  -- 7. Test companion script 2: "tRoshan_Doppler Maker - Create flyby variations.lua"
   reaper.SetMediaItemInfo_Value(item, "B_MUTE", 0)
   reaper.SelectAllMediaItems(0, false)
   reaper.SetMediaItemSelected(item, true)
   reaper.SetExtState("tRoshan_DopplerForge", "variation_count", "4", false)
   reaper.SetExtState("tRoshan_DopplerForge", "variation_seed", "202612", false)
 
-  local ok_var, err_var = run_companion_script("tRoshan_Doppler Forge - Create flyby variations.lua")
+  local ok_var, err_var = run_companion_script("tRoshan_Doppler Maker - Create flyby variations.lua")
   check("Create flyby variations script ran cleanly", ok_var, ok_var and "" or tostring(err_var))
 
   local total_tracks = reaper.CountTracks(0)
@@ -331,7 +331,7 @@ local co = coroutine.create(function()
       local vtr = reaper.GetTrack(0, ti)
       local vfx = 0
       local _, vname = reaper.TrackFX_GetFXName(vtr, vfx)
-      if vname and vname:find("Doppler Forge", 1, true) then
+      if vname and vname:find("Doppler Maker", 1, true) then
         valid_fx_count = valid_fx_count + 1
       end
       local sx = reaper.TrackFX_GetParam(vtr, vfx, 13)
@@ -347,7 +347,7 @@ local co = coroutine.create(function()
     end
     local distinct_h = 0
     for _ in pairs(seen_heights) do distinct_h = distinct_h + 1 end
-    check("All variation tracks configured with Doppler Forge, alternating L<->R directions & varied heights",
+    check("All variation tracks configured with Doppler Maker, alternating L<->R directions & varied heights",
       valid_fx_count == 4 and lr_count >= 1 and rl_count >= 1 and distinct_h >= 2,
       string.format("fx=%d L>R=%d R>L=%d heights=%d", valid_fx_count, lr_count, rl_count, distinct_h))
   end

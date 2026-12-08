@@ -1,8 +1,8 @@
 -- @noindex
--- Shared helper module for Perspective Studio companion ReaScripts:
---   - Locates or inserts Perspective Studio JSFX on tracks
+-- Shared helper module for Distance Maker companion ReaScripts:
+--   - Locates or inserts Distance Maker JSFX on tracks
 --   - Maps project markers / regions to the 8 Perspective Scenes and writes square-step automation
---   - Evaluates Perspective Studio's exact distance rolloff, air-absorption LPF, and reverb send math
+--   - Evaluates Distance Maker's exact distance rolloff, air-absorption LPF, and reverb send math
 --     to generate Wwise / FMOD-ready attenuation breakpoint tables.
 
 local M = {}
@@ -90,7 +90,7 @@ local FX_CANDIDATES = {
   "JS:tRoshan Scripts/Effects/Perspective Studio/perspective_studio.jsfx",
   "JS:Perspective Studio/perspective_studio.jsfx",
   "JS:SandboxTarget/perspective_studio.jsfx",
-  "JS:Perspective Studio",
+  "JS:Distance Maker",
 }
 
 local function clamp(v, lo, hi)
@@ -110,7 +110,7 @@ end
 function M.is_perspective_fx(track, fx)
   if not track or not fx or fx < 0 then return false end
   local _, name = reaper.TrackFX_GetFXName(track, fx)
-  if name and name:lower():find("perspective studio", 1, true) then
+  if name and (name:lower():find("distance maker", 1, true) or name:lower():find("perspective studio", 1, true)) then
     return true
   end
   if reaper.TrackFX_GetNamedConfigParm then
@@ -133,7 +133,7 @@ function M.find_fx_on_track(track)
   return -1
 end
 
--- Locate active Perspective Studio: focused FX -> selected track -> any project track
+-- Locate active Distance Maker: focused FX -> selected track -> any project track
 function M.find_active_fx()
   if reaper.GetFocusedFX2 then
     local rv, tr_idx, _, fx_idx = reaper.GetFocusedFX2()
@@ -313,11 +313,11 @@ function M.env_value_to_scene(val, env_min, env_max)
   return clamp(round_int(norm * 8.0), 0, 8)
 end
 
--- Writes clean square-step Perspective Scene automation points onto track's Perspective Studio FX
+-- Writes clean square-step Perspective Scene automation points onto track's Distance Maker FX
 function M.write_scene_cut_envelope(track, fx, cuts, opts)
   opts = opts or {}
   if not track or not fx or fx < 0 then
-    return false, "Invalid track or Perspective Studio FX index"
+    return false, "Invalid track or Distance Maker FX index"
   end
   if not cuts or #cuts == 0 then
     return false, "No scene-cut markers or regions provided"
@@ -511,7 +511,7 @@ end
 function M.format_table_tsv(rows, params)
   local p = params or M.default_curve_params()
   local lines = {
-    string.format("# Perspective Studio Attenuation Table | Curve: %s | Min: %.2fm | Max: %.2fm | MaxAtten: %.1fdB | Air: %.0f%% | Space: %s (%.0f%%)",
+    string.format("# Distance Maker Attenuation Table | Curve: %s | Min: %.2fm | Max: %.2fm | MaxAtten: %.1fdB | Air: %.0f%% | Space: %s (%.0f%%)",
       M.ROLLOFF_NAMES[p.rolloff_curve] or "Log", p.min_dist, p.max_dist, p.max_atten, p.air_absorb,
       M.SPACE_NAMES[p.space_type] or "Room", p.space_amt),
     "Distance_m\tGain_dB\tAir_LPF_Hz\tWwise_LPF_Pct\tReverb_Wet_Pct\tFMOD_Linear_Gain",
@@ -537,7 +537,7 @@ end
 function M.format_table_markdown(rows, params)
   local p = params or M.default_curve_params()
   local lines = {
-    string.format("## Perspective Studio — Wwise / FMOD Attenuation ShareSet (%s, %.1fm..%.1fm)",
+    string.format("## Distance Maker — Wwise / FMOD Attenuation ShareSet (%s, %.1fm..%.1fm)",
       M.ROLLOFF_NAMES[p.rolloff_curve] or "Log", p.min_dist, p.max_dist),
     "",
     "| Distance (m) | Output Gain (dB) | Air LPF (Hz) | Wwise LPF (%) | Reverb Wet (%) |",

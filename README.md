@@ -33,9 +33,9 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | Pan item 10 units to the left / right | Pans the selected items and shows the take pan envelope |
 | [LFO Maker](Effects/LFO%20Maker/README.md) | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
 | [Phase Sampler](Effects/Phase%20Sampler/README.md) | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
-| [Doppler Forge](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition exciters, interactive vector flight-deck radar, and timeline apex/variation companion scripts |
-| [Modal Forge](Effects/Modal%20Forge/README.md) | A 28-mode physical-modeling modal resonator JSFX with Exciter/Body split, 4-corner Material Morph pad, playable Strike & Rub Chladni surface, paintable 28-bar Modal Harp, FFT Material Capture from timeline items, and surface-variation companion scripts |
-| [Perspective Studio](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a 2D architectural blueprint stage, real-time wall occlusion/diffraction rays, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
+| [Doppler Maker](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition exciters, interactive vector flight-deck radar, and timeline apex/variation companion scripts |
+| [Resonance Maker](Effects/Modal%20Forge/README.md) | A 28-mode physical-modeling modal resonator JSFX with Exciter/Body split, 4-corner Material Morph pad, playable Strike & Rub Chladni surface, paintable 28-bar Modal Harp, FFT Material Capture from timeline items, and surface-variation companion scripts |
+| [Distance Maker](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a 2D architectural blueprint stage, real-time wall occlusion/diffraction rays, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
 
 ## Requirements
 
@@ -43,7 +43,7 @@ REAPER 7. Most scripts need nothing else — these are the exceptions:
 
 | Requirement | Needed by |
 | --- | --- |
-| [ReaImGui](https://github.com/cfillion/reaimgui) | Video Scene Detect, Randomise Take Files by Group, Item Properties Randomizer, Rename Selected Regions / Tracks, Create Regions From Selected Items; *(optional)* Perspective Studio companion dialogs |
+| [ReaImGui](https://github.com/cfillion/reaimgui) | Video Scene Detect, Randomise Take Files by Group, Item Properties Randomizer, Rename Selected Regions / Tracks, Create Regions From Selected Items; *(optional)* Distance Maker companion dialogs |
 | [PySceneDetect](https://www.scenedetect.com/) ([CLI reference](https://www.scenedetect.com/cli/)) | Video Scene Detect |
 | js_ReaScriptAPI *(optional)* | Track Navigation (scroll-into-view), Phase Sampler (loading directly from Media Explorer selection) |
 | LFO Maker - Link service *(installed with LFO Maker)* | LFO Maker, only to link parameters from its window and to save envelope presets |
@@ -159,7 +159,7 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 </details>
 
-## Doppler Forge
+## Doppler Maker
 
 **Apex-locked physical Doppler & 2D kinetic motion engine** (`Timeline Apex`, `Loop / Free`, `One-Shot`, `Live Fly`) with Hermite fractional-delay Doppler, inverse-square attenuation, air absorption, micro-ITD panning, ground bounce, and built-in audition exciters.
 
@@ -167,24 +167,24 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 <p align="center">
   <a href="Effects/Doppler%20Forge/README.md">
-    <img src="Effects/Doppler%20Forge/docs/media/hero-overview.gif" alt="Doppler Forge live flyby pass with wavefront rings, telemetry, and S-curve pitch scope" width="100%">
+    <img src="Effects/Doppler%20Forge/docs/media/hero-overview.gif" alt="Doppler Maker live flyby pass with wavefront rings, telemetry, and S-curve pitch scope" width="100%">
   </a>
 </p>
 
-1. Add **JS: Doppler Forge** to your track (or an empty track with **Audition Exciter** set to `Jet Noise`, `Eng Saw`, or `Sci-Fi`) and click **LAUNCH FLYBY** to preview.
+1. Add **JS: Doppler Maker** to your track (or an empty track with **Audition Exciter** set to `Jet Noise`, `Eng Saw`, or `Sci-Fi`) and click **LAUNCH FLYBY** to preview.
 2. Drag **`[S]`**, **`[C]`**, **`[E]`**, or the **Listener** on the vector radar, pick from 8 **Flight Presets**, or click **MUTATE** to generate fresh trajectories.
-3. Run **Actions › `Doppler Forge - Pin apex to cursor.lua`** to lock **Apex Time** to an item's Snap Offset or Edit Cursor, or **`Create flyby variations.lua`** to spawn staggered L↔R variation tracks ready for batch rendering.
+3. Run **Actions › `Doppler Maker - Pin apex to cursor.lua`** to lock **Apex Time** to an item's Snap Offset or Edit Cursor, or **`Create flyby variations.lua`** to spawn staggered L↔R variation tracks ready for batch rendering.
 
 <details>
 <summary>Installed actions & modes notes</summary>
 
-- Installing **Doppler Forge** via ReaPack adds **JS: Doppler Forge**, **Script: tRoshan_Doppler Forge - Pin apex to cursor.lua**, and **Script: tRoshan_Doppler Forge - Create flyby variations.lua**.
+- Installing **Doppler Maker** via ReaPack adds **JS: Doppler Maker**, **Script: tRoshan_Doppler Maker - Pin apex to cursor.lua**, and **Script: tRoshan_Doppler Maker - Create flyby variations.lua**.
 - **Timeline Apex** (default) locks the Closest Point of Approach (CPA) to `Apex Time` on REAPER's timeline so playback from any bar and offline renders always match.
 - **One-Shot** also responds to MIDI Note-On (pitch & velocity drive built-in exciters; MIDI passes through). Custom handle positions save automatically with your project.
 
 </details>
 
-## Modal Forge
+## Resonance Maker
 
 **28-mode tactile physical-modeling modal resonator** with a playable **Strike / Rub** Chladni surface, 4-corner **Material Morph** pad (12 physical recipes + `Captured Custom` + `Inspired`), paintable 28-bar **Modal Harp**, and FFT material capture.
 
@@ -192,24 +192,24 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 <p align="center">
   <a href="Effects/Modal%20Forge/README.md">
-    <img src="Effects/Modal%20Forge/docs/media/hero-overview.gif" alt="Modal Forge live mallet strikes morphing across materials with animated Chladni sand field and Modal Harp" width="100%">
+    <img src="Effects/Modal%20Forge/docs/media/hero-overview.gif" alt="Resonance Maker live mallet strikes morphing across materials with animated Chladni sand field and Modal Harp" width="100%">
   </a>
 </p>
 
-1. Add **JS: Modal Forge** to dry footsteps/impacts (or an empty track) and click or drag the **Strike / Rub Surface** to trigger **Hard**, **Soft**, **Metal**, or **Wood** mallets and stick-slip friction.
+1. Add **JS: Resonance Maker** to dry footsteps/impacts (or an empty track) and click or drag the **Strike / Rub Surface** to trigger **Hard**, **Soft**, **Metal**, or **Wood** mallets and stick-slip friction.
 2. Drag the **Material Morph** puck across four assignable corners (or hit **INSPIRE** for procedural recipes), and paint per-mode levels (**left-drag**) or decays (**right-drag** / **Shift-drag**) on the 28-bar **Modal Harp**.
-3. Run **Actions › `Modal Forge - Capture material from selected item.lua`** to extract resonant partials from any timeline audio item via FFT, or **`Create surface variations.lua`** to build four pre-dialed surface tracks (**Wood**, **Metal**, **Stone**, **Glass**).
+3. Run **Actions › `Resonance Maker - Capture material from selected item.lua`** to extract resonant partials from any timeline audio item via FFT, or **`Create surface variations.lua`** to build four pre-dialed surface tracks (**Wood**, **Metal**, **Stone**, **Glass**).
 
 <details>
 <summary>Installed actions & persistence notes</summary>
 
-- Installing **Modal Forge** via ReaPack adds **JS: Modal Forge**, **Script: tRoshan_Modal Forge - Capture material from selected item.lua**, and **Script: tRoshan_Modal Forge - Create surface variations.lua**.
+- Installing **Resonance Maker** via ReaPack adds **JS: Resonance Maker**, **Script: tRoshan_Resonance Maker - Capture material from selected item.lua**, and **Script: tRoshan_Resonance Maker - Create surface variations.lua**.
 - Complex resonator poles ramp convexly inside the unit circle for unconditional stability across fast morphs and extreme inharmonicity.
 - All Modal Harp sculpting, `Captured Custom` partials, and `Inspired` recipes persist automatically inside the REAPER project.
 
 </details>
 
-## Perspective Studio
+## Distance Maker
 
 **Interactive 2D spatial-context, distance/occlusion simulator & post-production worldizer** with live Emerald/Amber/Coral acoustic rays, 4 rolloff curves, distance-driven FDN space, 8 one-click Perspective Scenes, and Wwise/FMOD export.
 
@@ -217,18 +217,18 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 <p align="center">
   <a href="Effects/Perspective%20Studio/README.md">
-    <img src="Effects/Perspective%20Studio/docs/media/hero-overview.gif" alt="Perspective Studio sweeping a sound source from Clear LOS to Edge Diffraction and Concrete Wall Occlusion" width="100%">
+    <img src="Effects/Perspective%20Studio/docs/media/hero-overview.gif" alt="Distance Maker sweeping a sound source from Clear LOS to Edge Diffraction and Concrete Wall Occlusion" width="100%">
   </a>
 </p>
 
-1. Add **JS: Perspective Studio** to a dialogue, SFX, or foley track and drag the **Source**, **Listener** (outer ring rotates head facing), and **Wall / Door** obstacle on the 2D blueprint stage.
+1. Add **JS: Distance Maker** to a dialogue, SFX, or foley track and drag the **Source**, **Listener** (outer ring rotates head facing), and **Wall / Door** obstacle on the 2D blueprint stage.
 2. Pick from 8 **Perspective Scenes** (*Intimate* through *Underwater*), snapshot custom layouts with **STORE CUSTOM**, and audition against built-in **Test Burst**, **Voice Spam**, and non-spatialized **Background Beds** (*Room*, *Battle*, *Crowd*).
-3. Run **Actions › `Perspective Studio - Snap perspective to scene cuts.lua`** to write square-step Scene automation from timeline markers/regions, or **`Export attenuation table.lua`** to copy/save Wwise & FMOD breakpoint tables (TSV/CSV/Markdown).
+3. Run **Actions › `Distance Maker - Snap perspective to scene cuts.lua`** to write square-step Scene automation from timeline markers/regions, or **`Export attenuation table.lua`** to copy/save Wwise & FMOD breakpoint tables (TSV/CSV/Markdown).
 
 <details>
 <summary>Installed actions & ReaImGui notes</summary>
 
-- Installing **Perspective Studio** via ReaPack adds **JS: Perspective Studio**, **Script: tRoshan_Perspective Studio - Snap perspective to scene cuts.lua**, and **Script: tRoshan_Perspective Studio - Export attenuation table.lua**.
+- Installing **Distance Maker** via ReaPack adds **JS: Distance Maker**, **Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua**, and **Script: tRoshan_Distance Maker - Export attenuation table.lua**.
 - Both companion scripts open clean ReaImGui dialogs when ReaImGui is installed and fall back automatically to direct apply / clipboard + console output otherwise.
 - Switch **Background Bed** back to **No Bed** before rendering final stems.
 

@@ -1,4 +1,4 @@
-# Modal Forge — Tutorial & Sound Design Guide
+# Resonance Maker — Tutorial & Sound Design Guide
 
 [← Overview](../README.md) · [Shortcuts & Reference →](REFERENCE.md)
 
@@ -60,23 +60,23 @@ You don't need audio on the track to design or audition materials. **Panel 01 (S
 
 ## 4. FFT Material Capture & Surface Variations
 
-Both companion actions install automatically with Modal Forge in REAPER's Action List:
+Both companion actions install automatically with Resonance Maker in REAPER's Action List:
 
 ### Capture Material from Selected Item
-Run **`Script: tRoshan_Modal Forge - Capture material from selected item.lua`**:
+Run **`Script: tRoshan_Resonance Maker - Capture material from selected item.lua`**:
 1. Select any resonant audio item on the timeline (a real bell, wrench hit, glass clink, ceramic tap, or metal door slam).
-2. Run the action. It reads up to `2.5 s` from the active take, locates the onset, runs an 8192-point pure-Lua FFT with parabolic peak picking and two-window T60 decay estimation, and transfers up to 28 modes into Modal Forge's **`Captured Custom`** slot at its exact fundamental pitch:
+2. Run the action. It reads up to `2.5 s` from the active take, locates the onset, runs an 8192-point pure-Lua FFT with parabolic peak picking and two-window T60 decay estimation, and transfers up to 28 modes into Resonance Maker's **`Captured Custom`** slot at its exact fundamental pitch:
 
 <p align="center">
-  <img src="media/captured-material.png" alt="Captured 330 Hz bell partials loaded into Modal Forge Corner A with exact frequencies visible on the Modal Harp" width="100%">
+  <img src="media/captured-material.png" alt="Captured 330 Hz bell partials loaded into Resonance Maker Corner A with exact frequencies visible on the Modal Harp" width="100%">
 </p>
 
 3. Play your captured object on the Strike/Rub pad, drive it with dry footsteps or drum hits, or morph it against any of the 12 built-in materials in the other three corners!
 
 ### Create Surface Variations
-Run **`Script: tRoshan_Modal Forge - Create surface variations.lua`**:
+Run **`Script: tRoshan_Resonance Maker - Create surface variations.lua`**:
 1. Select one or more dry impact or footstep items on the timeline.
-2. Run the action: it creates four color-coded tracks beneath your source (**`Surface - Wood`**, **`Surface - Metal`**, **`Surface - Stone`**, **`Surface - Glass`**), duplicates your item(s) onto each track, and loads a tailored Modal Forge preset on every track in one undo step.
+2. Run the action: it creates four color-coded tracks beneath your source (**`Surface - Wood`**, **`Surface - Metal`**, **`Surface - Stone`**, **`Surface - Glass`**), duplicates your item(s) onto each track, and loads a tailored Resonance Maker preset on every track in one undo step.
 
 ---
 
@@ -97,7 +97,7 @@ Run **`Script: tRoshan_Modal Forge - Create surface variations.lua`**:
 <summary><strong>Recipe 1:</strong> Turning One Dry Thud into Four Game Footstep Surfaces</summary>
 
 1. Select a dry shoe-tap or cloth-thump item on the timeline.
-2. Run **`Script: tRoshan_Modal Forge - Create surface variations.lua`**.
+2. Run **`Script: tRoshan_Resonance Maker - Create surface variations.lua`**.
 3. Solo each generated track (`Wood`, `Metal`, `Stone`, `Glass`) and fine-tune **`Body Mix`** (`55–80%`) and **`Decay`** (`0.25–1.5 s`) so the dry shoe transient stays grounded while the surface body sells the material.
 
 </details>
@@ -105,7 +105,7 @@ Run **`Script: tRoshan_Modal Forge - Create surface variations.lua`**:
 <details>
 <summary><strong>Recipe 2:</strong> Sci-Fi Forcefield / Hull Scrape (Rub Surface)</summary>
 
-1. Put **JS: Modal Forge** on an empty track and arm track output recording.
+1. Put **JS: Resonance Maker** on an empty track and arm track output recording.
 2. Assign Corner A = **`Sci-Fi Hull`**, Corner B = **`Sci-Fi Armor`**, Corner C = **`Crystal Glass`**, Corner D = **`Anvil`**.
 3. Set **`Decay = 3.2 s`**, **`Inharm = 64% (PLATE)`**, **`Warmth = 45%`**, **`Spread = 85%`**, **`Body Mix = 100%`**.
 4. Drag slowly across the **Strike / Rub Surface** (top for screeching metallic friction, bottom for low hull groans) while nudging the **Morph** puck.
@@ -116,7 +116,7 @@ Run **`Script: tRoshan_Modal Forge - Create surface variations.lua`**:
 <summary><strong>Recipe 3:</strong> Resynthesizing & Morphing a Real Kitchen Pot or Bell</summary>
 
 1. Record or drop a single hit of a real pot, pan, or bell onto the timeline and select the item.
-2. Run **`Script: tRoshan_Modal Forge - Capture material from selected item.lua`** (loads into Corner A = `Captured`).
+2. Run **`Script: tRoshan_Resonance Maker - Capture material from selected item.lua`** (loads into Corner A = `Captured`).
 3. Assign Corner B = **`Crystal Glass`** and Corner C = **`Stone Cavern`**, then feed dry snare hits or synth plucks into the track while automating **Morph X / Y** and **Pitch**.
 
 </details>
@@ -124,7 +124,7 @@ Run **`Script: tRoshan_Modal Forge - Create surface variations.lua`**:
 <details>
 <summary><strong>Recipe 4:</strong> Harmonic Kalimba / Plucked Resonator from Noise Bursts</summary>
 
-1. Feed short pink-noise bursts or drum transients into **JS: Modal Forge**.
+1. Feed short pink-noise bursts or drum transients into **JS: Resonance Maker**.
 2. Assign **`Hollow Wood`** + **`Tension Wire`**, pull **`Inharm`** down to **`0–15% (HARM)`**, set **`Pitch`** to your song key (`0 st = A3 / 220 Hz`), **`Decay = 1.6 s`**, **`Tilt = +25%`**, and **`Body Mix = 92%`**.
 3. Left-drag the **Modal Harp** to mute dissonant upper partials for a clean pitched instrument.
 

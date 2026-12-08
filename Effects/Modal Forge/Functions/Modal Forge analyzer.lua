@@ -1,5 +1,5 @@
 -- @noindex
--- Shared modal analysis, gmem transfer, and surface preset helper for Modal Forge.
+-- Shared modal analysis, gmem transfer, and surface preset helper for Resonance Maker.
 -- Extracts up to 28 dominant resonant modes (frequency ratios, amplitudes, per-mode T60 decays)
 -- from a selected audio item via CreateTakeAudioAccessor + pure-Lua Radix-2 FFT + two-window decay estimation.
 
@@ -520,7 +520,7 @@ function M.add_modal_forge_fx(track)
     "JS:tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx",
     "JS:Modal Forge/modal_forge.jsfx",
     "JS:SandboxTarget/modal_forge.jsfx",
-    "JS:Modal Forge",
+    "JS:Resonance Maker",
   }
   for _, name in ipairs(candidates) do
     local fx = reaper.TrackFX_AddByName(track, name, false, -1)
@@ -532,7 +532,7 @@ end
 function M.is_modal_forge_fx(track, fx)
   if not track or fx < 0 then return false end
   local _, name = reaper.TrackFX_GetFXName(track, fx)
-  if name and name:lower():find("modal forge", 1, true) then
+  if name and (name:lower():find("resonance maker", 1, true) or name:lower():find("modal forge", 1, true)) then
     return true
   end
   local _, ident = reaper.TrackFX_GetNamedConfigParm(track, fx, "fx_ident")
@@ -572,13 +572,13 @@ function M.apply_preset(track, fx, preset)
   end
 end
 
--- Transfer captured modal profile to Modal Forge over gmem("tRoshanModalForge") and select Captured Custom
+-- Transfer captured modal profile to Resonance Maker over gmem("tRoshanModalForge") and select Captured Custom
 function M.apply_captured_to_fx(track, fx, profile)
   if not track or fx < 0 or not profile or not profile.modes or #profile.modes == 0 then
     return nil, "Invalid captured modal profile."
   end
 
-  -- Dial Modal Forge so Corner A = Captured Custom (100% Morph weight) with exact captured pitch & decay
+  -- Dial Resonance Maker so Corner A = Captured Custom (100% Morph weight) with exact captured pitch & decay
   reaper.TrackFX_SetParam(track, fx, M.PARAM.PITCH, profile.pitch_st or 0.0)
   reaper.TrackFX_SetParam(track, fx, M.PARAM.INHARM, 50.0) -- 50% TRUE = exact captured ratios
   reaper.TrackFX_SetParam(track, fx, M.PARAM.DECAY, profile.ref_t60 or 1.2)
