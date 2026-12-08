@@ -52,7 +52,7 @@ fi
 # Download Linux x86_64 js_ReaScriptAPI extension
 if [ ! -f "$JSAPI_PATH" ]; then
   echo "[setup] downloading reaper_js_ReaScriptAPI64.so v${JSAPI_VERSION}"
-  curl -fsSL "https://github.com/juliansader/ReaExtensions/raw/master/js_ReaScriptAPI/v${JSAPI_VERSION}/reaper_js_ReaScriptAPI64.so" -o "$JSAPI_PATH"
+  curl -fsSL "https://raw.githubusercontent.com/juliansader/ReaExtensions/master/js_ReaScriptAPI/v${JSAPI_VERSION}/reaper_js_ReaScriptAPI64.so" -o "$JSAPI_PATH"
 fi
 
 # Download Linux x86_64 ReaImGui extension
