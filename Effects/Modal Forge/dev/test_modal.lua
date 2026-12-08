@@ -1,5 +1,5 @@
 -- @noindex
--- End-to-end integration test & visual verification harness for Modal Forge
+-- End-to-end integration test & visual verification harness for Resonance Maker
 -- Run with:
 --   reaper-sandbox --script "Effects/Modal Forge/dev/test_modal.lua" --shots-dir "Effects/Modal Forge/dev/shots"
 
@@ -180,7 +180,7 @@ local co = coroutine.create(function()
   make_dry_impulse_wav(imp_wav, 2.0)
   make_metal_bell_wav(bell_wav, 1.8)
 
-  -- 1. Create track with dry impact item + load Modal Forge JSFX
+  -- 1. Create track with dry impact item + load Resonance Maker JSFX
   reaper.InsertTrackAtIndex(0, true)
   local tr = reaper.GetTrack(0, 0)
   reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "Modal Foley", true)
@@ -195,12 +195,12 @@ local co = coroutine.create(function()
 
   local jsfx_name = "JS:tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx"
   local fx = reaper.TrackFX_AddByName(tr, jsfx_name, false, -1)
-  check("Modal Forge JSFX loaded", fx >= 0, jsfx_name)
+  check("Resonance Maker JSFX loaded", fx >= 0, jsfx_name)
   if fx < 0 then return end
 
   local np = reaper.TrackFX_GetNumParams(tr, fx)
   local _, fx_disp = reaper.TrackFX_GetFXName(tr, fx)
-  check("Modal Forge compiled with all 20 parameters", np >= 20, string.format("%s (params=%d)", tostring(fx_disp), np))
+  check("Resonance Maker compiled with all 20 parameters", np >= 20, string.format("%s (params=%d)", tostring(fx_disp), np))
 
   reaper.gmem_attach("tRoshanModalForge")
   local inst_id = math.floor((reaper.TrackFX_GetParam(tr, fx, 19) or 0) + 0.5)
@@ -216,7 +216,7 @@ local co = coroutine.create(function()
   sleep(0.5)
 
   -- Capture default idle UI screenshot
-  local ack1 = shot("modal_default", "Modal Forge")
+  local ack1 = shot("modal_default", "Resonance Maker")
   check("Captured Default UI screenshot (modal_default)", ack1:find("^ok ") ~= nil, ack1)
 
   -- 2. Test dry impulse excitation -> rich resonant tail (Hollow Wood vs Crystal Glass)
@@ -281,13 +281,13 @@ local co = coroutine.create(function()
     string.format("strikes=%d->%d peak=%.3f energy=%.3f nan=%.0f",
       sc_before, math.floor(reaper.gmem_read(13) + 0.5), pk_strike, e_strike, nan_strike))
 
-  local ack2 = shot("modal_active_strike", "Modal Forge")
+  local ack2 = shot("modal_active_strike", "Resonance Maker")
   check("Captured Active Strike screenshot (modal_active_strike)", ack2:find("^ok ") ~= nil, ack2)
 
   -- 4. Test Companion Script 1: Capture material from selected item.lua on Metal Bell WAV
   local scripts_dir = reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Modal Forge"
-  local cap_script = scripts_dir .. "/tRoshan_Modal Forge - Capture material from selected item.lua"
-  local var_script = scripts_dir .. "/tRoshan_Modal Forge - Create surface variations.lua"
+  local cap_script = scripts_dir .. "/tRoshan_Resonance Maker - Capture material from selected item.lua"
+  local var_script = scripts_dir .. "/tRoshan_Resonance Maker - Create surface variations.lua"
 
   -- Put the bell WAV on track 2 and select it
   reaper.InsertTrackAtIndex(1, true)
@@ -300,7 +300,7 @@ local co = coroutine.create(function()
   reaper.SetMediaItemTake_Source(bell_take, reaper.PCM_Source_CreateFromFile(bell_wav))
   reaper.SelectAllMediaItems(0, false)
   reaper.SetMediaItemSelected(bell_item, true)
-  reaper.SetOnlyTrackSelected(tr) -- Target existing Modal Forge on Track 1
+  reaper.SetOnlyTrackSelected(tr) -- Target existing Resonance Maker on Track 1
   reaper.UpdateArrange()
 
   local cap_seq_before = math.floor(reaper.gmem_read(34) + 0.5)
@@ -322,7 +322,7 @@ local co = coroutine.create(function()
   local freqs = {}
   for k = 0, 27 do freqs[#freqs + 1] = reaper.gmem_read(440 + k) end
 
-  -- Verify at least 4 of our 6 synthesized bell partial frequencies appear within 3% in Modal Forge's loaded modes
+  -- Verify at least 4 of our 6 synthesized bell partial frequencies appear within 3% in Resonance Maker's loaded modes
   local matched = 0
   for _, bp in ipairs(BELL_PARTIALS) do
     for _, f in ipairs(freqs) do
@@ -341,7 +341,7 @@ local co = coroutine.create(function()
   reaper.gmem_write(21, 0.42)
   reaper.gmem_write(20, 0.85)
   sleep(0.18)
-  local ack3 = shot("modal_captured_material", "Modal Forge")
+  local ack3 = shot("modal_captured_material", "Resonance Maker")
   check("Captured Material screenshot (modal_captured_material)", ack3:find("^ok ") ~= nil, ack3)
 
   -- 5. Test Companion Script 2: Create surface variations.lua
@@ -364,7 +364,7 @@ local co = coroutine.create(function()
     end
   end
 
-  check("Create surface variations script created 4 surface tracks (Wood/Metal/Stone/Glass) with Modal Forge & items",
+  check("Create surface variations script created 4 surface tracks (Wood/Metal/Stone/Glass) with Resonance Maker & items",
     ok_var and (tracks_after - tracks_before) == 4 and var_fx_ok == 4 and var_items_ok == 4,
     string.format("tracks=%d->%d fx=%d/4 items=%d/4 err=%s", tracks_before, tracks_after, var_fx_ok, var_items_ok, tostring(err_var or "")))
 end)

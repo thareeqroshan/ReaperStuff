@@ -1,9 +1,9 @@
-# Doppler Forge – developer notes
+# Doppler Maker – developer notes
 
-How Doppler Forge works inside, how to change it and how to test it: the path geometry and CPA solver, the sub-block motion clock, the fractional-delay Doppler and acoustic chain, the code and memory layout, the `gmem` protocol, the companion scripts, the sandbox test suite, and the JSFX/REAPER pitfalls learned along the way. Read this before editing `doppler_forge.jsfx` or its companion ReaScripts.
+How Doppler Maker works inside, how to change it and how to test it: the path geometry and CPA solver, the sub-block motion clock, the fractional-delay Doppler and acoustic chain, the code and memory layout, the `gmem` protocol, the companion scripts, the sandbox test suite, and the JSFX/REAPER pitfalls learned along the way. Read this before editing `doppler_forge.jsfx` or its companion ReaScripts.
 
 ## What it is
-- **JS: Doppler Forge** (`Effects/Doppler Forge/doppler_forge.jsfx`): an apex-locked physical Doppler and 2D kinetic motion processor for game audio and post-production.
+- **JS: Doppler Maker** (`Effects/Doppler Forge/doppler_forge.jsfx`): an apex-locked physical Doppler and 2D kinetic motion processor for game audio and post-production.
 - **Four motion modes** (`slider1`):
   - **Timeline Apex** (default): locks the trajectory's Closest Point of Approach (CPA) to `Apex Time` on the project timeline (`play_position`), so playback from any starting point and offline renders hit the exact same frame.
   - **Loop / Free**: cycles continuously from `u = 0` to `1` over `Pass Duration`, with an 18 ms dual-tap crossfade on wrap so there is no pitch chirp.
@@ -11,7 +11,7 @@ How Doppler Forge works inside, how to change it and how to test it: the path ge
   - **Live Mouse Fly**: drag the orb directly around the listener on the radar to perform velocity-derived Doppler in real time.
 - **DSP chain**: optional built-in Audition Exciter (`Pass Input`, `Jet / Whoosh`, `Engine Saw`, `Sci-Fi Pulse`) summed with track input → distance-dependent M/S stereo width collapse → stereo circular delay buffer with 4-point cubic Hermite fractional-delay Doppler + Mach clamp + 18 ms jump crossfade → optional height-based ground bounce reflection through a 3.2 kHz LPF → 2-pole distance + rear-head air absorption LPF → equal-power azimuth panning + binaural micro-ITD + inverse-square distance rolloff → master gain, soft-knee ceiling and finite guard.
 - **Two companion ReaScripts** bundled via `//provides:`:
-  - **Pin apex to cursor**: inserts/reuses Doppler Forge on the selected item's or focused track, matches `Pass Duration` to the time selection or item span, and pins `Apex Time` to the item's Snap Offset or the Edit Cursor.
+  - **Pin apex to cursor**: inserts/reuses Doppler Maker on the selected item's or focused track, matches `Pass Duration` to the time selection or item span, and pins `Apex Time` to the item's Snap Offset or the Edit Cursor.
   - **Create flyby variations**: takes selected media item(s) and creates variation tracks with alternating L→R / R→L trajectories, varied flight presets, stage radii, speeds, and source heights, each apex-locked to its item.
 
 ## Files
@@ -20,22 +20,22 @@ This repository is the only source: edit the files here, test them in the headle
 | File | Role |
 |---|---|
 | `Effects/Doppler Forge/doppler_forge.jsfx` | Main JSFX (~1,922 lines) and the ReaPack package: header carries `//version:`, `//changelog:`, and `//provides:`. `ext_noinit = 1` preserves delay buffers, `prev_preset`, and instance ID across transport start/stop. |
-| `Effects/Doppler Forge/tRoshan_Doppler Forge - Pin apex to cursor.lua` | `[script main]`, `-- @noindex` (48 lines). Inserts or reuses Doppler Forge, matches `Pass Duration`, and pins `Apex Time` to item Snap Offset (if `> 0.5 ms`) or Edit Cursor. |
-| `Effects/Doppler Forge/tRoshan_Doppler Forge - Create flyby variations.lua` | `[script main]`, `-- @noindex` (80 lines). Spawns randomized alternating-direction flyby variation tracks for selected item(s) and selects the spawned items for batch rendering. |
+| `Effects/Doppler Forge/tRoshan_Doppler Maker - Pin apex to cursor.lua` | `[script main]`, `-- @noindex` (48 lines). Inserts or reuses Doppler Maker, matches `Pass Duration`, and pins `Apex Time` to item Snap Offset (if `> 0.5 ms`) or Edit Cursor. |
+| `Effects/Doppler Forge/tRoshan_Doppler Maker - Create flyby variations.lua` | `[script main]`, `-- @noindex` (80 lines). Spawns randomized alternating-direction flyby variation tracks for selected item(s) and selects the spawned items for batch rendering. |
 | `Effects/Doppler Forge/Functions/Doppler Forge helper.lua` | `[script nomain]`, `-- @noindex` (332 lines). Shared FX lookup/insertion, apex context resolution, item/take cloning, deterministic 6-archetype variation generator, and headless-safe error reporting. |
 | `Effects/Doppler Forge/dev/` | Ignored by `.reapack-index.conf` (never installed by ReaPack). Contains these notes, `.gitignore` (ignores `shots/` and `*.wav`), and `test_doppler.lua` (362 lines). |
 
-ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx` and the scripts under `Scripts/tRoshan Scripts/Effects/Doppler Forge/` (`tRoshan_Doppler Forge - Pin apex to cursor.lua`, `tRoshan_Doppler Forge - Create flyby variations.lua`, and `Functions/Doppler Forge helper.lua`), all inside REAPER's resource folder. The headless sandbox installs them at the same paths.
+ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx` and the scripts under `Scripts/tRoshan Scripts/Effects/Doppler Forge/` (`tRoshan_Doppler Maker - Pin apex to cursor.lua`, `tRoshan_Doppler Maker - Create flyby variations.lua`, and `Functions/Doppler Forge helper.lua`), all inside REAPER's resource folder. The headless sandbox installs them at the same paths.
 
 ## Development workflow
 1. Edit the files in `Effects/Doppler Forge/` on a branch.
-   - If you change any path-evaluation math in `a_eval_path`, apply the identical change to `ui_eval_path` (Doppler Forge keeps both copies manually rather than via a generator script).
+   - If you change any path-evaluation math in `a_eval_path`, apply the identical change to `ui_eval_path` (Doppler Maker keeps both copies manually rather than via a generator script).
 2. Run a fast Lua syntax check on the companion scripts and test harness:
    ```bash
    luac5.4 -p \
      "Effects/Doppler Forge/Functions/Doppler Forge helper.lua" \
-     "Effects/Doppler Forge/tRoshan_Doppler Forge - Pin apex to cursor.lua" \
-     "Effects/Doppler Forge/tRoshan_Doppler Forge - Create flyby variations.lua" \
+     "Effects/Doppler Forge/tRoshan_Doppler Maker - Pin apex to cursor.lua" \
+     "Effects/Doppler Forge/tRoshan_Doppler Maker - Create flyby variations.lua" \
      "Effects/Doppler Forge/dev/test_doppler.lua"
    ```
 3. Run the headless REAPER 7 integration suite and inspect the 3 generated screenshots:
@@ -215,15 +215,15 @@ All 8 presets reset Listener to `(0, 0)` except `Swoop-In` (`(0, 0.02)`). `a_mut
 | `93` | `>= 0.5` | Run `a_mutate_path()` |
 | `94` | `>= 1.0` | Load Flight Preset `clamp(floor(val - 1 + 0.5), 0, 7)` and set `a_cpa_dirty = 1` |
 
-Note: `gmem` slots are shared across instances; when multiple Doppler Forge instances exist on a project, the last instance running `@block` writes `gmem[0..17]`, and commands `91..94` are consumed by whichever instance runs `@block` first.
+Note: `gmem` slots are shared across instances; when multiple Doppler Maker instances exist on a project, the last instance running `@block` writes `gmem[0..17]`, and commands `91..94` are consumed by whichever instance runs `@block` first.
 
 ## Companion scripts & `ExtState` hooks
 Both companion scripts load `Functions/Doppler Forge helper.lua` via `dofile`, wrap mutations in `Undo_BeginBlock` / `PreventUIRefresh` / `pcall` / `Undo_EndBlock`, and route errors to `ExtState` instead of `ShowMessageBox` when `REAPER_SANDBOX_OUT` is set or `ExtState("tRoshan_DopplerForge", "silent") == "1"`.
 
 - **`Pin apex to cursor.lua`:**
-  - Resolves context from selected media items (first selected item's track; spans all selected items on that track) or falls back to the focused Doppler Forge FX / first selected track.
+  - Resolves context from selected media items (first selected item's track; spans all selected items on that track) or falls back to the focused Doppler Maker FX / first selected track.
   - Uses the first selected item's `D_SNAPOFFSET` (if `> 0.0005 s`) as `Apex Time`, otherwise the Edit Cursor. Sets `Pass Duration` from the time selection (if `> 0.05 s`), else the selected item span clamped to `[0.2, 16.0]`, else preserves the current duration.
-  - Inserts Doppler Forge (trying ReaPack path, short path, `SandboxTarget`, and display name) or reuses the existing instance, switches it to `Timeline Apex`, and floats its window.
+  - Inserts Doppler Maker (trying ReaPack path, short path, `SandboxTarget`, and display name) or reuses the existing instance, switches it to `Timeline Apex`, and floats its window.
 - **`Create flyby variations.lua`:**
   - Single selected item: spawns `variation_count` (`2..12`, default `4`) tracks below the source track, staggering cloned items with a `0.40 s` gap. Multiple selected items: spawns one variation track per item at each item's original position.
   - Deterministic LCG generator cycles through **6 archetypes** (`Close Flyby` [preset 0], `High Swoop` [1], `Whip-Pan` [3], `Dive-Bomb` [4], `Ricochet` [5], `Orbital Pass` [2] — presets 6 Spiral and 7 Hover-Dart are omitted from batch variations), strictly alternating L→R (odd) and R→L (even), randomizing stage radius, height, Doppler scale, skew, ground bounce (`20..65%`), and stereo width (`95..125%`).
@@ -257,7 +257,7 @@ Runs inside `reaper-sandbox` (`Effects/LFO Maker/dev/sandbox.py`), which launche
    - L→R azimuth pan: `mean(pkL - pkR) > 0.005` on approach and `mean(pkR - pkL) > 0.005` on recession.
 6. **Built-in Audition Exciter & One-Shot** (item muted, `Mode = One-Shot`, `Jet / Whoosh`, `Swoop-In`, `gmem[91] = 1`): produces finite non-zero audio (`gmem[12] > 0.05`), advances `gmem[1] > 0.15`, and captures **Screenshot 2 (`doppler_active_flyby.png`)**.
 7. Switches to `Orbit` + `Sci-Fi Pulse` (`Doppler Scale = 125%`), launches, and captures **Screenshot 3 (`doppler_orbit_preset.png`)**.
-8. `Create flyby variations.lua` (`variation_count = 4`, `variation_seed = 202612`): spawns 4 tracks (`CountTracks == 5`), every track has Doppler Forge at FX 0, includes both L→R and R→L directions, and `>= 2` distinct source heights.
+8. `Create flyby variations.lua` (`variation_count = 4`, `variation_seed = 202612`): spawns 4 tracks (`CountTracks == 5`), every track has Doppler Maker at FX 0, includes both L→R and R→L directions, and `>= 2` distinct source heights.
 
 ## EEL2 / JSFX & REAPER pitfalls learned
 - **Variable names are case-insensitive:** `dR` in `@sample` (right-channel delay) is identical to `dr`. `@gfx` uses `ui_dr` for the apex reticle radius to avoid corrupting `@sample`'s right-channel delay. Always prefix new `@gfx` scratch globals with `ui_` and search case-insensitively before adding top-level names.

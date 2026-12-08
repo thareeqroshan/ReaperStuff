@@ -1,6 +1,6 @@
 -- @noindex
--- Perspective Studio companion script:
--- Reads active Perspective Studio distance curve parameters and displays / copies a
+-- Distance Maker companion script:
+-- Reads active Distance Maker distance curve parameters and displays / copies a
 -- Wwise & FMOD-ready Distance (m) -> Gain (dB) -> Air LPF (Hz) -> Reverb Wet (%) breakpoint table.
 
 local r = reaper
@@ -62,7 +62,7 @@ end
 if not r.ImGui_CreateContext then
   local track, fx = helper.find_active_fx()
   if not track or fx < 0 then
-    r.ShowMessageBox("Insert or select a track with Perspective Studio first.", "Perspective Studio", 0)
+    r.ShowMessageBox("Insert or select a track with Distance Maker first.", "Distance Maker", 0)
     return
   end
   local result = build_export(track, fx)
@@ -72,14 +72,14 @@ if not r.ImGui_CreateContext then
 end
 
 -- Interactive ReaImGui Wwise / FMOD Attenuation Breakpoint Table Viewer & Exporter
-local TITLE = "Perspective Studio — Wwise / FMOD Attenuation Table"
+local TITLE = "Distance Maker — Wwise / FMOD Attenuation Table"
 local ctx = r.ImGui_CreateContext(TITLE)
 local track0, fx0 = helper.find_active_fx()
 local export_data = build_export(track0, fx0)
 helper.copy_to_clipboard(export_data.tsv, ctx)
 local status = (track0 and fx0 >= 0)
-  and "Copied TSV breakpoint table to clipboard from active Perspective Studio."
-  or "No Perspective Studio instance found yet (showing default curve; select track & click Refresh)."
+  and "Copied TSV breakpoint table to clipboard from active Distance Maker."
+  or "No Distance Maker instance found yet (showing default curve; select track & click Refresh)."
 
 local function loop()
   r.ImGui_SetNextWindowSize(ctx, 680, 450, r.ImGui_Cond_FirstUseEver())
@@ -111,7 +111,7 @@ local function loop()
     if r.ImGui_Button(ctx, "Refresh from FX", 128, 0) then
       local tr, fx = helper.find_active_fx()
       export_data = build_export(tr, fx)
-      status = (tr and fx >= 0) and "Refreshed curve from active Perspective Studio." or "No Perspective Studio FX found."
+      status = (tr and fx >= 0) and "Refreshed curve from active Distance Maker." or "No Distance Maker FX found."
     end
     r.ImGui_SameLine(ctx)
     if r.ImGui_Button(ctx, "Copy TSV (Wwise/Excel)", 168, 0) then

@@ -1,6 +1,6 @@
 -- @noindex
 -- Takes selected dry impact / footstep / foley items and creates surface-variant tracks
--- (Wood, Metal, Stone, Glass) with Modal Forge pre-dialed to each physical surface.
+-- (Wood, Metal, Stone, Glass) with Resonance Maker pre-dialed to each physical surface.
 
 local sep = package.config:sub(1, 1)
 local script_path = select(2, reaper.get_action_context())
@@ -28,7 +28,7 @@ if #items == 0 then
   if not _G.MODAL_FORGE_SILENT then
     reaper.ShowMessageBox(
       "Select one or more dry impact or footstep audio items on the timeline, then run this action again.",
-      "Modal Forge - Create Surface Variations",
+      "Resonance Maker - Create Surface Variations",
       0
     )
   end
@@ -93,7 +93,7 @@ local ok, err = pcall(function()
 
     local fx = analyzer.add_modal_forge_fx(tr)
     if fx < 0 then
-      error("Could not find 'JS: Modal Forge'. Make sure Modal Forge is installed in Effects/.")
+      error("Could not find 'JS: Resonance Maker'. Make sure Resonance Maker is installed in Effects/.")
     end
     analyzer.apply_preset(tr, fx, surf)
 
@@ -103,9 +103,9 @@ local ok, err = pcall(function()
   end
 end)
 reaper.PreventUIRefresh(-1)
-reaper.Undo_EndBlock("Modal Forge: Create surface variations", -1)
+reaper.Undo_EndBlock("Resonance Maker: Create surface variations", -1)
 reaper.UpdateArrange()
 
 if not ok and not _G.MODAL_FORGE_SILENT then
-  reaper.ShowMessageBox("Could not create Modal Forge surface variations:\n" .. tostring(err), "Modal Forge", 0)
+  reaper.ShowMessageBox("Could not create Resonance Maker surface variations:\n" .. tostring(err), "Resonance Maker", 0)
 end

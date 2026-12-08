@@ -1,5 +1,5 @@
 -- @noindex
--- Inserts or reuses Doppler Forge on the selected item's track (or selected/focused track),
+-- Inserts or reuses Doppler Maker on the selected item's track (or selected/focused track),
 -- matches Pass Duration to the time selection or selected item length, and pins Apex Time
 -- frame-accurately to the item's Snap Offset (if > 0) or the Edit Cursor.
 
@@ -19,7 +19,7 @@ reaper.PreventUIRefresh(1)
 local ok, err = pcall(function()
   local fx, inserted = helper.find_or_insert_fx(ctx.track)
   if fx < 0 then
-    error("Could not find 'JS: Doppler Forge'. Ensure doppler_forge.jsfx is installed in Effects/Doppler Forge/.")
+    error("Could not find 'JS: Doppler Maker'. Ensure doppler_forge.jsfx is installed in Effects/Doppler Forge/.")
   end
 
   local dur = ctx.duration
@@ -41,8 +41,8 @@ local ok, err = pcall(function()
   )
 end)
 reaper.PreventUIRefresh(-1)
-reaper.Undo_EndBlock("Doppler Forge: Pin apex to cursor", -1)
+reaper.Undo_EndBlock("Doppler Maker: Pin apex to cursor", -1)
 
 if not ok then
-  helper.notify_error("Doppler Forge could not pin apex:\n" .. tostring(err))
+  helper.notify_error("Doppler Maker could not pin apex:\n" .. tostring(err))
 end

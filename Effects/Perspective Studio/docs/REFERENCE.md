@@ -1,8 +1,8 @@
-# Perspective Studio — Shortcuts, Reference & FAQ
+# Distance Maker — Shortcuts, Reference & FAQ
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Perspective Studio v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
+Quick-lookup reference for **Distance Maker v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
 
 ---
 
@@ -110,9 +110,9 @@ Explicit scene numbers (`scene: 3`, `[4]`, `2 - ...`) match first. Otherwise mar
 
 | Path | Purpose |
 | --- | --- |
-| `Effects/tRoshan Scripts/Effects/Perspective Studio/perspective_studio.jsfx` | Main `JS: Perspective Studio` plugin |
-| `Scripts/tRoshan Scripts/Effects/Perspective Studio/tRoshan_Perspective Studio - Snap perspective to scene cuts.lua` | Marker/region square-step Scene automation writer |
-| `Scripts/tRoshan Scripts/Effects/Perspective Studio/tRoshan_Perspective Studio - Export attenuation table.lua` | Wwise/FMOD attenuation table viewer & exporter |
+| `Effects/tRoshan Scripts/Effects/Perspective Studio/perspective_studio.jsfx` | Main `JS: Distance Maker` plugin |
+| `Scripts/tRoshan Scripts/Effects/Perspective Studio/tRoshan_Distance Maker - Snap perspective to scene cuts.lua` | Marker/region square-step Scene automation writer |
+| `Scripts/tRoshan Scripts/Effects/Perspective Studio/tRoshan_Distance Maker - Export attenuation table.lua` | Wwise/FMOD attenuation table viewer & exporter |
 | `Scripts/tRoshan Scripts/Effects/Perspective Studio/Functions/Perspective Studio helper.lua` | Shared helper & Lua curve parity library (`@noindex`) |
 
 </details>
@@ -145,7 +145,7 @@ Explicit scene numbers (`scene: 3`, `[4]`, `2 - ...`) match first. Otherwise mar
 <details>
 <summary><strong>Why did my manual tweaks reset when playing past a scene-cut envelope point?</strong></summary>
 
-Whenever the **`Perspective Scene`** parameter (`slider1`) changes via automation, Perspective Studio recalls all 24 parameters of that scene (leaving `Effect Mix`, `Output Gain`, and the Audition bar untouched). To automate a custom setup alongside scenes, save it to **`0: CUSTOM`** (`STORE CUSTOM`) and select `0` at that cut.
+Whenever the **`Perspective Scene`** parameter (`slider1`) changes via automation, Distance Maker recalls all 24 parameters of that scene (leaving `Effect Mix`, `Output Gain`, and the Audition bar untouched). To automate a custom setup alongside scenes, save it to **`0: CUSTOM`** (`STORE CUSTOM`) and select `0` at that cut.
 
 </details>
 

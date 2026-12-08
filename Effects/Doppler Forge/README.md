@@ -1,4 +1,4 @@
-# Doppler Forge
+# Doppler Maker
 
 **An apex-locked physical Doppler & 2D kinetic motion processor for REAPER — draw flyby paths, hear physical wavefronts, and lock every pass to an exact frame.**
 
@@ -7,16 +7,16 @@
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/hero-overview.gif" alt="Doppler Forge live flyby pass with wavefront rings, telemetry, and S-curve pitch scope" width="100%">
+  <img src="docs/media/hero-overview.gif" alt="Doppler Maker live flyby pass with wavefront rings, telemetry, and S-curve pitch scope" width="100%">
 </p>
 
-**JS: Doppler Forge** turns static sound effects, engines, whooshes, or its own built-in audition exciters into realistic 2D/3D pass-bys. Drag **Start `[S]`**, **Curve `[C]`**, **End `[E]`**, or the **Listener** on the vector radar while Hermite fractional-delay Doppler, inverse-square distance attenuation, air absorption, micro-ITD panning, and height-based ground bounce respond in real time.
+**JS: Doppler Maker** turns static sound effects, engines, whooshes, or its own built-in audition exciters into realistic 2D/3D pass-bys. Drag **Start `[S]`**, **Curve `[C]`**, **End `[E]`**, or the **Listener** on the vector radar while Hermite fractional-delay Doppler, inverse-square distance attenuation, air absorption, micro-ITD panning, and height-based ground bounce respond in real time.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
 ---
 
-## Why Doppler Forge?
+## Why Doppler Maker?
 
 - **Exact Timeline Apex Lock** — Locks the trajectory's Closest Point of Approach (CPA) to `Apex Time`, so playback from any bar and offline renders always hit the exact picture frame.
 - **Physical Acoustics, Not Just Pitch Bend** — Combines 4-point cubic Hermite fractional-delay Doppler (`c = 343 m/s`), inverse-square distance rolloff, distance + rear-head air absorption, binaural micro-ITD, and height-derived ground reflection bounce.
@@ -32,37 +32,37 @@ In REAPER, go to **Extensions › ReaPack › Import repositories…** and paste
 ```text
 https://github.com/thareeqroshan/ReaperStuff/raw/master/index.xml
 ```
-Then open **Browse packages**, install **`Doppler Forge`**, and click **Apply**.
+Then open **Browse packages**, install **`Doppler Maker`**, and click **Apply**.
 
 <details>
 <summary>What gets installed</summary>
 
-- **JS: Doppler Forge** — the physical Doppler & kinetic motion processor in REAPER's FX Browser.
-- **Script: tRoshan_Doppler Forge - Pin apex to cursor.lua** — inserts/reuses Doppler Forge, matches `Pass Duration` to the time selection or selected item span, and pins `Apex Time` to the item's Snap Offset or Edit Cursor.
-- **Script: tRoshan_Doppler Forge - Create flyby variations.lua** — spawns randomized alternating L→R / R→L variation tracks for selected media item(s), each apex-locked to its item.
+- **JS: Doppler Maker** — the physical Doppler & kinetic motion processor in REAPER's FX Browser.
+- **Script: tRoshan_Doppler Maker - Pin apex to cursor.lua** — inserts/reuses Doppler Maker, matches `Pass Duration` to the time selection or selected item span, and pins `Apex Time` to the item's Snap Offset or Edit Cursor.
+- **Script: tRoshan_Doppler Maker - Create flyby variations.lua** — spawns randomized alternating L→R / R→L variation tracks for selected media item(s), each apex-locked to its item.
 - **Functions/Doppler Forge helper.lua** — shared helper installed automatically (not added to the Action List).
 
 </details>
 
 ### 2. Audition a Pass on Any Track
-1. Add **JS: Doppler Forge** to a track with your source audio — or to an empty track and switch **Audition Exciter** to **`Jet Noise`**, **`Eng Saw`**, or **`Sci-Fi`**.
+1. Add **JS: Doppler Maker** to a track with your source audio — or to an empty track and switch **Audition Exciter** to **`Jet Noise`**, **`Eng Saw`**, or **`Sci-Fi`**.
 2. Click **`LAUNCH FLYBY`** (top-right) to preview the pass immediately, even while REAPER's transport is stopped.
 3. Drag **`[S]`**, **`[C]`**, **`[E]`**, or the **Listener** on the radar, click any of the **8 Flight Presets**, or hit **`MUTATE`** to roll fresh trajectories:
 
 <p align="center">
-  <img src="docs/media/demo-presets-mutate.gif" alt="Cycling through Doppler Forge's 8 Flight Presets and rolling MUTATE trajectories" width="100%">
+  <img src="docs/media/demo-presets-mutate.gif" alt="Cycling through Doppler Maker's 8 Flight Presets and rolling MUTATE trajectories" width="100%">
 </p>
 
 ### 3. Frame-Lock to Picture or Spawn Variations
-- **Pin to a frame:** Select your audio item (or track), place the item's **Snap Offset** or the **Edit Cursor** on the apex frame, and run **`Script: tRoshan_Doppler Forge - Pin apex to cursor.lua`**.
-- **Generate variations:** Select one or more source items and run **`Script: tRoshan_Doppler Forge - Create flyby variations.lua`** to create staggered L↔R variation tracks ready for batch rendering.
+- **Pin to a frame:** Select your audio item (or track), place the item's **Snap Offset** or the **Edit Cursor** on the apex frame, and run **`Script: tRoshan_Doppler Maker - Pin apex to cursor.lua`**.
+- **Generate variations:** Select one or more source items and run **`Script: tRoshan_Doppler Maker - Create flyby variations.lua`** to create staggered L↔R variation tracks ready for batch rendering.
 
 ---
 
 ## Interface at a Glance
 
 <p align="center">
-  <img src="docs/media/ui-anatomy-labeled.png" alt="Doppler Forge interface layout with numbered sections 1 to 7" width="100%">
+  <img src="docs/media/ui-anatomy-labeled.png" alt="Doppler Maker interface layout with numbered sections 1 to 7" width="100%">
 </p>
 
 | # | Section | Role |
