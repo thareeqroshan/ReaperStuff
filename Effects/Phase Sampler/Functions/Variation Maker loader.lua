@@ -1,6 +1,6 @@
 -- @noindex
--- Shared loader helper for Phase Sampler: collects selected Timeline items (including trimmed slices)
--- or selected Media Explorer files and sends them to a Phase Sampler JSFX instance via gmem.
+-- Shared loader helper for Variation Maker: collects selected Timeline items (including trimmed slices)
+-- or selected Media Explorer files and sends them to a Variation Maker JSFX instance via gmem.
 
 local M = {}
 local SEP = package.config:sub(1, 1)
@@ -235,13 +235,15 @@ function M.collect_selection(max_count)
   return {}, nil, hint
 end
 
--- Add Phase Sampler JSFX to a track, checking standard ReaPack and local dev paths
+-- Add Variation Maker JSFX to a track, checking standard ReaPack and local dev paths
 function M.add_sampler_fx(track)
   local candidates = {
     "JS:tRoshan Scripts/Effects/Phase Sampler/phase_sampler.jsfx",
     "JS:Phase Sampler/phase_sampler.jsfx",
     "JS:SandboxTarget/phase_sampler.jsfx",
-    "JS:Phase Sampler",
+    "JS:Variation Maker",
+    "JS:MultiSampler",
+    "JS:Phase Sampler", -- name before 1.4
   }
   for _, name in ipairs(candidates) do
     local fx = reaper.TrackFX_AddByName(track, name, false, -1)
@@ -253,7 +255,9 @@ end
 function M.is_phase_sampler_fx(track, fx)
   if not track or fx < 0 then return false end
   local _, name = reaper.TrackFX_GetFXName(track, fx)
-  if name and name:lower():find("phase sampler", 1, true) then
+  local lname = name and name:lower() or ""
+  -- "phase sampler" = instances saved before the 1.4 rename
+  if lname:find("variation maker", 1, true) or lname:find("multisampler", 1, true) or lname:find("phase sampler", 1, true) then
     return true
   end
   local _, ident = reaper.TrackFX_GetNamedConfigParm(track, fx, "fx_ident")
@@ -263,7 +267,7 @@ function M.is_phase_sampler_fx(track, fx)
   return false
 end
 
--- Find an existing Phase Sampler (last focused FX -> selected track -> any track)
+-- Find an existing Variation Maker (last focused FX -> selected track -> any track)
 function M.find_existing_sampler()
   local rv, tr_idx, item_idx, fx_idx = reaper.GetFocusedFX2()
   if rv == 1 and tr_idx > 0 then
@@ -282,7 +286,7 @@ function M.find_existing_sampler()
   return nil, -1
 end
 
--- Send batch of entries to a specific Phase Sampler instance via gmem("tRoshanPhaseSampler")
+-- Send batch of entries to a specific Variation Maker instance via gmem("tRoshanPhaseSampler")
 -- cmd: 1 = replace all slots, 2 = append to empty slots
 function M.send_to_sampler(track, fx, entries, cmd, on_done)
   if not entries or #entries == 0 then
@@ -343,7 +347,7 @@ function M.send_to_sampler(track, fx, entries, cmd, on_done)
       return
     end
     if reaper.time_precise() >= deadline then
-      if on_done then on_done(false, "timeout waiting for Phase Sampler ack") end
+      if on_done then on_done(false, "timeout waiting for Variation Maker ack") end
       return
     end
     reaper.defer(poll)

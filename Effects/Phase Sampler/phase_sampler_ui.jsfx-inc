@@ -1,4 +1,4 @@
-// Phase Sampler UI kit: palette, input, layout and widgets for @gfx.
+// Variation Maker UI kit: palette, input, layout and widgets for @gfx.
 // @noindex
 // Imported by phase_sampler.jsfx. Every u_* / L_* function here is UI-thread only:
 // never call them from @block/@sample (EEL2 function locals are not thread-safe).

@@ -1,4 +1,4 @@
-# Phase Sampler: developer notes
+# Variation Maker: developer notes
 
 [← Overview](../README.md)
 
@@ -9,11 +9,12 @@
 | `phase_sampler.jsfx` | Engine (`@init` memory map, voice allocation, slot picking, SVF filter, modulation) and the `@gfx` layout |
 | `phase_sampler_ui.jsfx-inc` | UI-thread widgets and input: palette, `u_pp_knob`, `u_pp_val`, `u_drag_pill`, `u_flat_btn`, `u_dropdown`, `u_mod_plus`, `u_fit_name`, `L_row`/`L_left`/`L_right` layout cursor, `u_input_frame` (mouse test hook) |
 | `phase_sampler_edit.jsfx-inc` | Undo/redo snapshots (`un_save`, `un_differs`, `un_frame_begin/end`) and typed entry |
-| `Functions/Phase Sampler loader.lua` | Collects Timeline / Media Explorer selections and sends them over `gmem` |
-| `tRoshan_Phase Sampler - *.lua` | The two loader actions |
+| `Functions/Variation Maker loader.lua` | Collects Timeline / Media Explorer selections and sends them over `gmem` |
+| `tRoshan_Variation Maker - *.lua` | The two loader actions |
 | `dev/test_sampler.lua` | End-to-end test: generated WAVs → Create from selection → audio + screenshots |
 | `dev/ui_shots.lua` + `ui_scenarios.lua` | Scripted screenshots of UI states (see below) |
 | `dev/ui_undo_test.lua` | Undo/redo regression scenario |
+| `dev/gif_scenario.lua` + `make_gifs.py` | Records the docs GIF frames and assembles them (cursor overlay, header crop) |
 
 `u_*` functions are UI-thread only. EEL2 function locals are not thread-safe, so never call them from `@block`/`@sample`.
 
@@ -29,6 +30,17 @@ reaper-sandbox --script "Effects/Phase Sampler/dev/test_sampler.lua" --shots-dir
 ```
 
 Review `/tmp/shots/sheet.png` (all states, half size) instead of opening every shot.
+
+### Docs GIFs
+
+```bash
+reaper-sandbox --script "Effects/Phase Sampler/dev/ui_shots.lua" \
+  --env PS_SCEN="$PWD/Effects/Phase Sampler/dev/gif_scenario.lua" --env PS_GIF_MANIFEST=/tmp/gif/manifest.txt \
+  --shots-dir /tmp/gif/frames --timeout 900
+python3 "Effects/Phase Sampler/dev/make_gifs.py" /tmp/gif/manifest.txt /tmp/gif/frames "Effects/Phase Sampler/docs/media"
+```
+
+Each demo is a sequence of `frame()` calls in `gif_scenario.lua`. The manifest records the hook mouse position per frame so `make_gifs.py` can draw a pointer (with a ring while a button is held). Keyboard input can't be injected headless, so typed values aren't animated.
 
 ### Scenario files
 `ui_shots.lua` generates 17 short SFX, puts them on a track, and passes a helper table `E` to the scenario function:
