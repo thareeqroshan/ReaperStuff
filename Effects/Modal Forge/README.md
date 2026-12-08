@@ -1,18 +1,36 @@
 # Resonance Maker
 
-**Make any sound ring like wood, metal, glass or stone, or play the surface yourself. Morph between materials, strike or rub in real time, play it from MIDI, sculpt every partial, and capture real objects from a recording.**
+**Make any sound ring like wood, metal, glass or stone, or play the surface yourself. Morph between materials, strike, bow or pluck in real time, play it from MIDI, sculpt every partial, and capture real objects from a recording.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 2.0](https://img.shields.io/badge/version-2.1-e0522b?style=flat-square)
+![Version 2.2](https://img.shields.io/badge/version-2.2-e0522b?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/hero-overview.gif" alt="Striking, morphing and rubbing Resonance Maker while the Chladni sand field and partials react" width="100%">
+  <img src="docs/media/hero-overview.gif" alt="Striking, morphing and bowing Resonance Maker while the Chladni sand field and partials react" width="100%">
 </p>
 
-**JS: Resonance Maker** turns dry footsteps, impacts, drums, foley, or its own mallet and rub exciters into resonant wood, metal, glass, stone, bells and sci-fi surfaces. Its body is 28 modes, each a pair of twin resonators that can drift and beat against each other like a real bell, drawn live as a Chladni sand surface and a paintable 28-bar partials display.
+**JS: Resonance Maker** turns dry footsteps, impacts, drums, foley, or its own mallet and bow into resonant wood, metal, glass, stone, bells and sci-fi surfaces. Its body is 28 modes, each a pair of twin resonators that can drift and beat against each other like a real bell, drawn live as a Chladni sand surface and a paintable 28-bar partials display.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
+
+---
+
+## What's new in 2.2: bow it, pluck it, rattle it
+
+- **Bowing.** Dragging on the pad is now a real stick-slip bow, like a violin bow on a string or a wet finger on a glass rim: the body locks into a sustained, singing tone at its own pitch for as long as you move. Drag speed is bow speed, height is pressure, and the new **Bow** knob sets how hard it presses (airy and glassy to gritty growl).
+- **Play Mode: Strike | Bow.** In `Bow` mode, held MIDI notes bow the body (velocity = bow speed, release lifts the bow) and input audio bows it by its level, so a pad or a voice can make a cymbal or a glass sing.
+- **String.** A new `String` cell in the Shape strip swaps the 28 modes for a waveguide string: a true harmonic string you can pluck from audio, the pad or MIDI, or bow. Drag past `Tube` to crossfade into it.
+- **Rattle.** A loose part that buzzes against the body when it swings hard, like snare wires, a sitar bridge or loose sheet metal. It follows the body's motion, so only loud hits buzz.
+
+<p align="center">
+  <img src="docs/media/demo-bow.gif" alt="Bowing the pad slowly low, then faster near the top, then switching Play Mode to Bow" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/media/demo-string.gif" alt="Clicking String, plucking it twice, then bowing it" width="49%">
+  <img src="docs/media/demo-rattle.gif" alt="Turning Rattle up between drum hits" width="49%">
+</p>
 
 ---
 
@@ -49,11 +67,11 @@ Version 1 ran its body more than 20 dB too hot into a hard limiter, so every hit
 
 ## Why Resonance Maker?
 
-- **Playable surface** — Click anywhere to hit with a **Hard**, **Soft**, **Metal** or **Wood** mallet (`X` = strike position, `Y` = how hard), or drag across it to rub and scrape, even on an empty track with the transport stopped.
+- **Playable surface** — Click anywhere to hit with a **Hard**, **Soft**, **Metal** or **Wood** mallet (`X` = strike position, `Y` = how hard), or drag across it to bow it into a sustained tone, even on an empty track with the transport stopped.
 - **Play from MIDI** — Put a MIDI item or your keyboard on the track: every note-on strikes the surface with its velocity. Turn on **Key Track** to play melodies.
-- **Material, Shape and Size** — Blend 4 materials from 12 physical recipes plus **Captured Custom** and procedural **Inspired**, choose a **Shape** (bar, plate, shell, drum, tube) and a **Size**, then paint per-partial levels and decays in **Partials**.
+- **Material, Shape and Size** — Blend 4 materials from 12 physical recipes plus **Captured Custom** and procedural **Inspired**, choose a **Shape** (bar, plate, shell, drum, tube, or a waveguide string) and a **Size**, then paint per-partial levels and decays in **Partials**.
 - **Safe to explore** — Undo/Redo for every edit, **A/B** compare, and typed values. Nothing renders for you.
-- **Always stable** — Energy-preserving complex resonators stay stable through any morph, sweep or sculpt; nothing can blow up or self-oscillate.
+- **Always stable** — Energy-preserving complex resonators stay stable through any morph, sweep or sculpt. Only the bow sustains a tone, and it stops the moment you lift it.
 - **Material capture and surface variations** — Pull the resonant partials out of any recording in one action, or spread dry impacts across four ready-made surface tracks (`Wood`, `Metal`, `Stone`, `Glass`).
 - **Light on CPU when silent** — the body sleeps when nothing is ringing.
 
@@ -78,18 +96,14 @@ Then open **Browse packages**, install **`Resonance Maker`**, and click **Apply*
 
 </details>
 
-### 2. Strike, rub, audition
+### 2. Strike, bow, audition
 1. Add **JS: Resonance Maker** to any track, with or without audio, and click the **Strike** surface. Higher up hits harder; further right hits nearer the edge (brighter).
 
 <p align="center">
   <img src="docs/media/demo-strike.gif" alt="Hard, medium and soft strikes: the soft hit is quieter and lights fewer partials" width="100%">
 </p>
 
-2. Drag across the surface to rub it. Faster strokes grind harder; higher strokes press harder.
-
-<p align="center">
-  <img src="docs/media/demo-rub.gif" alt="Rubbing the surface slowly then quickly, with the sand field lighting up" width="100%">
-</p>
+2. Drag across the surface to bow it: keep moving and it sings. Faster strokes are louder; higher strokes press harder. Click **Bow** in the Exciter header to let held MIDI notes and input audio bow it too.
 
 3. Drag the **Material** puck, or click **Inspire** to roll a fresh procedural material into the nearest corner. Keep striking while you move: every change glides.
 
@@ -97,7 +111,7 @@ Then open **Browse packages**, install **`Resonance Maker`**, and click **Apply*
   <img src="docs/media/demo-morph-inspire.gif" alt="Dragging the morph puck around the pad while hitting, then rolling Inspire twice" width="100%">
 </p>
 
-4. Pick a **Shape** and drag **Size** in the Body panel while you strike: the same material becomes a bar, a plate, a bell, a drum or a tube, from tiny to huge.
+4. Pick a **Shape** and drag **Size** in the Body panel while you strike: the same material becomes a bar, a plate, a bell, a drum, a tube or a **String**, from tiny to huge. Turn up **Rattle** to make loud hits buzz.
 
 5. Turn up **Shimmer** for slow beating and width, and **Tension** for pitch that drops as the ring dies away.
 
@@ -129,11 +143,11 @@ Nothing is ever rendered for you: audition, tweak and re-roll live, then render 
 | # | Section | Role |
 | :-: | --- | --- |
 | **1** | **Header** | **Mallet** (`Hard`, `Soft`, `Metal`, `Wood`), MIDI **Key Track** (its dot flashes on incoming notes), **Undo** / **Redo**, **A/B**, **Inspire**, stereo output meter. |
-| **2** | **Strike** | Hit or rub the surface; the sand field shows which partials are ringing, ripples show each hit, and the bottom guide shows **Strike Position** (`Centre` → `Edge`). |
+| **2** | **Strike** | Hit or bow the surface; the sand field shows which partials are ringing, ripples show each hit, and the bottom guide shows **Strike Position** (`Centre` → `Edge`). |
 | **3** | **Material** | 4 corner material menus and the 2D morph pad (double-click to centre). The line below names the material that dominates. |
-| **4** | **Body** | **Shape** strip (`Material`, `Bar`, `Plate`, `Shell`, `Drum`, `Tube`), **Size** slider, and 8 knobs: `Pitch`, `Decay`, `Inharm`, `Tilt`, `Shimmer`, `Tension`, `Strike Pos`, `Spread`. |
+| **4** | **Body** | **Shape** strip (`Material`, `Bar`, `Plate`, `Shell`, `Drum`, `Tube`, `String`), **Size** slider, and 8 knobs: `Pitch`, `Decay`, `Inharm`, `Tilt`, `Shimmer`, `Tension`, `Strike Pos`, `Spread`. |
 | **5** | **Partials** | 28 bars: level (teal), ringing now (orange), decay ticks (amber), frequencies, and **Flat** to clear sculpting. |
-| **6** | **Exciter** | 6 knobs for the input audio and mallet: `Bright`, `Punch`, `Warmth`, `Drive`, `Body Mix`, `Output`. |
+| **6** | **Exciter** | **Play Mode** (`Strike` / `Bow`) and 8 knobs: `Bright`, `Punch`, `Drive`, `Warmth`, `Bow`, `Rattle`, `Body Mix`, `Output`. |
 | **7** | **Hint line** | What the control under the mouse does and how to use it; on the right, the body's pitch and ring time. |
 
 ---
@@ -145,7 +159,8 @@ Nothing is ever rendered for you: audition, tweak and re-roll live, then render 
 | **12 Physical Recipes** | Wood, Steel Plate, Crystal Glass, Sci-Fi Hull, Stone, Shattered Glass, Ceramic, Anvil, Tension Wire, Bronze Bell, Plastic, Sci-Fi Armor | [Morph & Materials guide](docs/TUTORIAL.md#3-4-corner-material-morph--14-material-slots) |
 | **Shimmer & Tension** | Living bells and plates, drum and gong pitch drops | [Body guide](docs/TUTORIAL.md#6-body--exciter-shaping) |
 | **MIDI strikes & Key Track** | Sequenced impacts, tuned percussion, melodic bells | [MIDI guide](docs/TUTORIAL.md#2-playing-from-midi) |
-| **Shape & Size** | One material as a bar, plate, bell, drum or tube, tiny to huge | [Shape & Size guide](docs/TUTORIAL.md#4-shape-and-size) |
+| **Shape & Size** | One material as a bar, plate, bell, drum, tube or string, tiny to huge | [Shape & Size guide](docs/TUTORIAL.md#4-shape-and-size) |
+| **Bow, String & Rattle** | Bowed glass and cymbals, plucked and bowed strings, snare wires and buzzing junk | [Bow guide](docs/TUTORIAL.md#1-playing-the-strike--bow-surface) · [String](docs/TUTORIAL.md#4-shape-and-size) · [Rattle](docs/TUTORIAL.md#6-body--exciter-shaping) |
 | **Partials Sculpting** | Painting partial levels (`Left-drag`) and decays (`Right-drag` / `Shift-drag`) | [Partials guide](docs/TUTORIAL.md#5-sculpting-the-partials) |
 | **Material Capture** | Exact frequencies and decay times from a real recording | [Capture guide](docs/TUTORIAL.md#7-material-capture--surface-variations) |
 | **Surface Variations** | One dry impact → 4 surface tracks (`Wood`, `Metal`, `Stone`, `Glass`) | [Surface Variations guide](docs/TUTORIAL.md#7-material-capture--surface-variations) |
@@ -156,8 +171,8 @@ Nothing is ever rendered for you: audition, tweak and re-roll live, then render 
 
 | Guide | What's Inside |
 | --- | --- |
-| **[Tutorial & Recipes](docs/TUTORIAL.md)** | Strike and rub, MIDI and Key Track, morph and Inspire, Shape and Size, sculpting partials, Shimmer and Tension, undo and A/B, capture, surface variations, and sound-design recipes |
-| **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** | Mouse cheat sheet, all 25 parameters with ranges and defaults, the 14 materials, surface presets, installed files, troubleshooting |
+| **[Tutorial & Recipes](docs/TUTORIAL.md)** | Strike and bow, strings and rattle, MIDI and Key Track, morph and Inspire, Shape and Size, sculpting partials, Shimmer and Tension, undo and A/B, capture, surface variations, and sound-design recipes |
+| **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** | Mouse cheat sheet, all 29 parameters with ranges and defaults, the 14 materials, surface presets, installed files, troubleshooting |
 | **[Developer Notes](dev/README.md)** | Maker Kit UI, undo/A-B, UI regression test, engine signal flow, control-rate smoothing, twin resonators, gain staging, memory map, `gmem` protocol, render/analysis harness, GIF tooling |
 
 <sub>GPL v3 · Part of <a href="../../README.md">tRoshan Scripts</a></sub>

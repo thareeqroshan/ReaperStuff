@@ -54,7 +54,7 @@ ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Modal Forge/modal_
 5. Release: bump `//version:` and update `//changelog:` in `modal_forge.jsfx`, run `reaper-check` (it also checks the Maker Kit copies), commit, push, and open a PR to `master`. Never hand-edit `index.xml` — the `deploy` GitHub Action regenerates it on merge.
 
 ## Parameter layout
-All 23 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` use 0-based index `sliderN - 1` with raw values. REAPER reports **26 total params** (23 sliders + Bypass, Wet, Delta). Sliders 21–23 were appended in v2 so v1 projects and automation keep their indices.
+All 29 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` use 0-based index `sliderN - 1` with raw values. REAPER reports **32 total params** (29 sliders + Bypass, Wet, Delta). New sliders are always appended (21–23 in 2.0, 24–25 in 2.1, 26–29 in 2.2) so older projects and automation keep their indices.
 
 | Param | Slider | Default | Range | Step | Name / Enum |
 |---:|---:|---:|---|---:|---|
@@ -78,6 +78,12 @@ All 23 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` 
 | 20 | `slider21` | `35` | `0..100` | `0.1` | Shimmer (%) — twin-resonator beating and pair width |
 | 21 | `slider22` | `0` | `0..100` | `0.1` | Tension (%) — level-dependent pitch rise |
 | 22 | `slider23` | `0` | `0..1` | `1` | MIDI Key Track: `0:Off`, `1:On` |
+| 23 | `slider24` | `0` | `0..5` | `0.01` | Shape: `0` Material, `1` Bar, `2` Plate, `3` Shell, `4` Drum, `5` Tube (fractions blend) |
+| 24 | `slider25` | `0` | `-100..100` | `0.1` | Size (%) |
+| 25 | `slider26` | `0` | `0..100` | `0.1` | String (%) — crossfade from the modal bank to the waveguide string. The UI's Shape strip treats `slider24 + slider26/100` as one 0..6 axis |
+| 26 | `slider27` | `50` | `0..100` | `0.1` | Bow Pressure (%) |
+| 27 | `slider28` | `0` | `0..100` | `0.1` | Rattle (%) |
+| 28 | `slider29` | `0` | `0..1` | `1` | Play Mode: `0:Strike`, `1:Bow` (what MIDI notes and input audio do) |
 
 ## DSP & physical modeling internals (engine v2)
 
@@ -86,8 +92,10 @@ All DSP lives in `modal_forge_engine.jsfx-inc`; every function there is `a_*` (a
 ### Signal flow
 ```
 input -> drive -> transient punch -> brightness HPF --+--> dry exciter path (punch at full strength) ----------+
-mallet pulse + contact noise + rub friction ----------+--> body feed (140 Hz HPF, punch at 1/4)               |
-body feed -> 28 modes x 2 twin resonators -> leveler -> warmth -> body mix -----------------------------------+-> output gain -> soft clip
+mallet pulse + contact noise + rosin grain ----------+--> body feed fx (140 Hz HPF, punch at 1/4)            |
+fx + bow force (from last sample's modal velocity) -> 28 modes x 2 twins --+                                    |
+fx -> leaky integral -> waveguide string (+ its own bow) ------------------+-> String crossfade -> rattle      |
+                                                         -> leveler -> warmth -> body mix -----------------------+-> output gain -> soft clip
 ```
 
 ### Three rates
@@ -110,7 +118,15 @@ body feed -> 28 modes x 2 twin resonators -> leveler -> warmth -> body mix -----
 ### Exciters
 - **Mallet (`a_fire_strike`):** raised-cosine force pulse; contact time by mallet and velocity: Hard `0.65 - 0.45v` ms, Soft `6.5 - 3.5v` ms, Metal `0.28 - 0.16v` ms, Wood `1.3 - 0.6v` ms. Area `K_MAL·1.6·v^1.15`, so soft hits are quieter and (via longer contact) darker. Contact noise is a one-pole-filtered exponential burst per mallet (Metal 1.2 ms bright, Wood 0.5 ms, Hard 0.25 ms, Soft none). Routing: body gets `mal + 0.5·noise`, dry path gets `0.5·mal + noise`.
 - **MIDI:** `a_midi_in` queues note-ons (status `0x90`, velocity > 0) with their offsets and passes every message through. `a_fire_note` strikes at `slider11` with `velocity/127`; with Key Track on it sets `key_st = note - 60`, recomputes targets and snaps the smoothed log-frequencies (phase continuous, masked by the new strike).
-- **Rub (`ui_scrape_amt`, `ui_scrape_y`, `gmem[25]`):** target smoothed with 40 ms. Friction noise is low-passed white noise (cutoff up with pressure and speed) through a DC blocker; stick-slip grains come from a phase accumulator at `(35 + 420·speed)` Hz with ±30% jitter, each grain a smoothed pulse weighted by pressure. The UI measures drag speed in design px/s with a 70 ms time-based smoother, so it never follows frame-rate hiccups.
+- **Rosin grain (`ui_scrape_amt`, `ui_scrape_y`, `gmem[25]`):** the old rub texture, now at 35% under the bow (`1 − 0.65·bow_c`). Target smoothed with 40 ms. Friction noise is low-passed white noise (cutoff up with pressure and speed) through a DC blocker; stick-slip grains come from a phase accumulator at `(35 + 420·speed)` Hz with ±30% jitter, each grain a smoothed pulse weighted by pressure. The UI measures drag speed in design px/s with a 70 ms time-based smoother, so it never follows frame-rate hiccups.
+
+### Bow, String and Rattle (2.2)
+- **Bow speed** `vb_t = max(pad drag speed, Bow mode ? max(held-note speed, input level × 3.5) : 0)`, smoothed over 15 ms. Held-note speed is `0.25 + 0.75·vel/127`; `a_midi_in` now queues note-offs too (velocity 0), and `midi_held` counts held notes. In Bow mode the input's strike feed drops to 15% and its envelope (4 ms attack, 80 ms release) bows instead.
+- **Contact** `bow_c` rises with the bow (15 ms) and falls linearly to 0 in 12 ms when the bow speed target is 0; the friction force is scaled by `bow_c²`. Without this the sticking friction acts as a huge damper while the bow slows down, killing the ring on release.
+- **Modal bow:** the driving-point velocity is `vm = Σ gin·Re(z)` over both twins, accumulated inside the resonator loop and used on the next sample (`vmod`), so no extra pass. `vrel = vb·BOW_VM − vmod`; STK bow table `t = min(1, (|vrel·(5 − 4p)·BOW_TS| + 0.75)^−4)`; force `vrel·t·bow_kf·bow_c²` is added to the feed. `bow_kf = 0.25/Σgin²` with twins (0.5 single) is computed per control tick so one sample of force moves the velocity by about half the slip, whatever the material. The pad's height scales pressure `p` by `0.35 + 1.65·(1 − y)`.
+- **String:** STK-style two-delay bowed string at `WG_NB = 66000` and `WG_BB = 82400` (16384 floats each, ring masks, linear-interpolated reads). Total delay `srate/f − 1.5` (clamped 4..16000), split at `β = 0.04 + 0.42·strike pos` (neck `(1 − β)`, bridge `β`). Bridge reflection `−lp(br)·g` with one-pole `a = 0.6 − 0.45·tilt` and `g = 10^(−3/(T60·f))`; nut reflection `−nut`. `f` follows the body pitch (with Size, Key Track and Tension) through a 22 ms log-frequency smoother. Force input is turned into velocity by a leaky integral (`2πf/srate` gain, 25 Hz leak) so hits sound like a hammer, not a click; `K_STR = 26` level-matches it to the modal bank. The string bow uses the same table with `BOW_VS = 0.05` and no extra gain (the delay junction is the velocity). Output = bridge velocity × `K_SO`; R mixes in the inverted nut wave by Spread. At `str_s ≥ 0.999` the modal feed is cut, so the bank sleeps.
+- **Rattle:** on body output `d = (L + R)/2`, a jittered gap `(0.3·(1 − rattle) + 0.012)·(0.85..1.15)`; each new crossing (with hysteresis) adds `min(1, 3|d|)·(0.55..1)` to an envelope that decays in 1.6 ms. The buzz is high-passed noise × envelope (independent L/R), plus a light peak slap (`0.25·rattle` of the excess over the gap is removed). It runs before the leveler, so it can't run away.
+- **Calibration** (render harness, `wet` = Body Mix 100%): string pluck and mallet within 1 dB of the modal bank (-28 dB RMS from `hits.wav`), modal and string bow about -28 to -30 dB RMS.
 
 ### Output stage
 - **Leveler:** peak detector on the body (2 ms attack, 250 ms release); above `LV_THR = 0.36` gain is `(LV_THR/env)^0.8`, interpolated per sample across each control tick. Transients mostly pass; sustained or tonal input is held down smoothly.
@@ -142,7 +158,7 @@ Slots `0..11` and `13` are sorted ascending by ratio (`a_sort_mat`) and normaliz
 
 ## Code structure & memory map
 
-### Local memory map (highest address about `65650`, default 8M limit)
+### Local memory map (highest address `98783`, default 8M limit)
 | Symbol | Base | Size / Layout | Range | Owner / Purpose |
 |---|---:|---|---:|---|
 | `MAT` | `10000` | `14 × 96` (`+0..27` ratios, `+32..59` amps, `+64..91` decays) | `10000..11343` | Audio / `@serialize` — 14 material tables |
@@ -157,7 +173,9 @@ Slots `0..11` and `13` are sorted ascending by ratio (`a_sort_mat`) and normaliz
 | `T_*` / `S_*` | `55000..55159` / `55200..55359` | `5 × 32` each | | Audio — per-mode targets and smoothed values: log Hz, log T60, gain, input gain, pan |
 | `DT` / `MQ` | `55400` / `56000` | `28` / `64 × 3` | `55400..55427` / `56000..56191` | Audio — twin beat hashes; MIDI note queue (offset, note, velocity) |
 | `SHP` / `UN_SEED` | `57000` / `57300` | `5 × 32` / `1` | `57000..57159` / `57300` | Audio — shape ratio tables · `@gfx` — Inspire seed mirrored so undo can restore it |
-| `MKU_*` | `60000` | config `128` + `(2·32 + 4) × 81` floats (24 sliders + `SC_A` + `SC_D` + seed) | `60000..~65650` | `@gfx`-only — Maker Kit undo ring, redo ring, pending, current, A/B snapshots |
+| `MKU_*` | `60000` | config `128` + `(2·32 + 4) × 85` floats (28 sliders + `SC_A` + `SC_D` + seed) | `60000..~65900` | `@gfx`-only — Maker Kit undo ring, redo ring, pending, current, A/B snapshots |
+
+| `WG_NB` / `WG_BB` | `66000` / `82400` | `16384` each | `66000..98783` | Audio — waveguide string delay lines (neck side, bridge side) |
 
 Offscreen `@gfx` image buffer `2` = Strike well (window-sized, blitted into the well so ripples stay clipped). The Morph pad and Partials draw straight to the window.
 
@@ -253,7 +271,7 @@ reaper-sandbox --script "Effects/Modal Forge/dev/gif_scenario.lua" \
   --env RM_GIF_MANIFEST=/tmp/rmgif/manifest.txt --shots-dir /tmp/rmgif/frames --timeout 900
 python3 "Effects/Modal Forge/dev/make_gifs.py" /tmp/rmgif/manifest.txt /tmp/rmgif/frames /tmp/rmgif/out --width 680
 ```
-Writes `demo-hero`, `demo-strike`, `demo-rub`, `demo-shimmer-tension`, `demo-morph-inspire`, `demo-midi`, `demo-shape-size` (copy `demo-hero.gif` to `hero-overview.gif`). Mouse goes through the `gmem[90..93]` hook; leave ~150 ms between mouse-up and the next press or the UI misses the click.
+Writes `demo-hero`, `demo-strike`, `demo-bow`, `demo-shimmer-tension`, `demo-morph-inspire`, `demo-midi`, `demo-shape-size`, `demo-string`, `demo-rattle` (copy `demo-hero.gif` to `hero-overview.gif`). Mouse goes through the `gmem[90..93]` hook; leave ~150 ms between mouse-up and the next press or the UI misses the click.
 
 ## EEL2 / JSFX & REAPER pitfalls learned
 - **Case-insensitive names bite engines too:** v2's first draft named the resonator stride `RS`, which was silently overwritten by the slow-envelope release `rS`, and a global `NR` collided with a local `nr` in `a_process`, so the bank produced silence. Grep for case-only collisions when adding globals (the stride is now `M_STR`).
@@ -271,7 +289,7 @@ Writes `demo-hero`, `demo-strike`, `demo-rub`, `demo-shimmer-tension`, `demo-mor
 - **`gmem[90..93]` UI test override is global:** unlike `gmem[9]` and `gmem[23]`, it is not filtered by Instance ID.
 
 ## Design principles (keep them)
-- **Unconditionally stable by construction:** energy-preserving rotations with `r < 1`, idle zeroing and a soft clip mean aggressive morphs, high inharmonicity, and captured materials never explode.
+- **Unconditionally stable by construction:** energy-preserving rotations with `r < 1`, idle zeroing and a soft clip mean aggressive morphs, high inharmonicity, and captured materials never explode. The bow is the only feedback path, and its force is bounded by the bow table and gated by contact, so it sustains but cannot grow without limit.
 - **Dynamics first:** no gain riding on normal material; calibrate levels with the render harness instead of adding limiting.
 - **Everything glides:** any new parameter that changes mode frequencies, decays or gains goes through the control-rate targets, never straight into coefficients.
 - **Renders are user-initiated:** nothing renders or writes files on its own; workflows invite live auditioning and re-rolling.
@@ -285,4 +303,6 @@ Writes `demo-hero`, `demo-strike`, `demo-rub`, `demo-shimmer-tension`, `demo-mor
 - Move `slider20` auto-assignment inside `slider20 <= 0` so a sample-rate change doesn't rotate an instance's ID mid-session.
 - Polyphony for Key Track (a second bank or voice stealing), and pitch bend / mod wheel to Tension.
 - CPU: the twin bank costs ~2x v1 while ringing. Ideas: cull modes whose gain is tiny in the middle of the list, or run twins only for the loudest N modes.
-- Next sound work (approved): bow/stick-slip feedback exciter, waveguide body type, rattle/buzz; then FDN cavity, grain/scatter breaking, coupled bodies.
+- Next sound work: FDN cavity, grain/scatter breaking exciter, coupled bodies. Bow, String and Rattle shipped in 2.2.
+- String: the Chladni field and Partials still show the modal body while String is on (the Partials title says so). A string view (standing wave) would be more honest.
+- Bow mode is monophonic like Key Track; the string has one bow/pluck point.

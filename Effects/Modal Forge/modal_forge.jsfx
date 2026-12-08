@@ -1,8 +1,13 @@
 desc:Resonance Maker
 //author: tRoshan
 //tags: modal resonator foley physical-modeling material sound-design
-//version: 2.1
+//version: 2.2
 //changelog:
+//  Bow it: dragging on the pad is now a real stick-slip bow, like a violin bow or a wet finger on a glass. The body sings a sustained tone at its own pitch while you move; drag speed is bow speed, height is pressure, and the new Bow knob sets how hard it presses. Letting go lifts the bow and the body rings on
+//  New Play Mode (Strike | Bow) in the Exciter header: in Bow mode held MIDI notes bow the body (velocity = bow speed, release lifts the bow) and input audio bows it by its level
+//  New String shape: the last cell of the Shape strip swaps the 28 modes for a waveguide string you can pluck (audio, pad, MIDI) or bow. Pitch, Decay, Tilt (tone), Strike Pos (pluck point) and Spread shape it; drag past Tube to crossfade into it
+//  New Rattle knob: a loose part that buzzes against the body when it swings hard, like snare wires, a sitar bridge or loose sheet metal. Only loud hits buzz
+//  Exciter panel is now a 4 x 2 grid (Bright, Punch, Drive, Warmth / Bow, Rattle, Body Mix, Output). The four new parameters are appended, so older projects load unchanged
 //  New Shape and Size controls: turn any material into a bar, plate, shell, drum or tube (or blend between them), and grow it from tiny to huge (lower, longer, darker). Both glide while it rings
 //  New Maker look shared with Variation Maker: flat and clean, snappier, 980x620 window, hint line that explains whatever is under the mouse, in-window material menus that keep the sand field moving, Key Track moved to the header
 //  Undo/Redo for every edit (Ctrl+Z, Ctrl+Shift+Z), A/B compare (right-click to copy), Alt-click to type any value, Space strikes again. Strikes are auditions, so they never fill the undo list
@@ -54,6 +59,10 @@ slider22:0<0,100,0.1>-Tension (%)
 slider23:0<0,1,1{Off,On}>-MIDI Key Track
 slider24:0<0,5,0.01>-Shape (0 Material, 1 Bar, 2 Plate, 3 Shell, 4 Drum, 5 Tube)
 slider25:0<-100,100,0.1>-Size (%)
+slider26:0<0,100,0.1>-String (%)
+slider27:50<0,100,0.1>-Bow Pressure (%)
+slider28:0<0,100,0.1>-Rattle (%)
+slider29:0<0,1,1{Strike,Bow}>-Play Mode
 
 in_pin:left input
 in_pin:right input
@@ -98,7 +107,7 @@ a_gen_shapes();
 K_ACC = 0xe0522b; // Resonance Maker accent (Maker Kit)
 // Undo/A-B (Maker Kit): every slider except the instance id, the sculpt tables and the Inspire seed
 mk_un_init(60000, 32);
-k = 1; loop(25, k != 20 ? mk_un_slider(k); k += 1; );
+k = 1; loop(29, k != 20 ? mk_un_slider(k); k += 1; );
 mk_un_mem(SC_A, NM); mk_un_mem(SC_D, NM); mk_un_mem(UN_SEED, 1);
 mk_un_ready();
 
@@ -257,14 +266,14 @@ function rm_corner_w(c) (
   c == 2 ? (1 - slider12) * slider13 : slider12 * slider13;
 );
 function rm_shape_name(i) (
-  i == 0 ? "Material" : i == 1 ? "Bar" : i == 2 ? "Plate" : i == 3 ? "Shell" : i == 4 ? "Drum" : "Tube";
+  i == 0 ? "Material" : i == 1 ? "Bar" : i == 2 ? "Plate" : i == 3 ? "Shell" : i == 4 ? "Drum" : i == 5 ? "Tube" : "String";
 );
 
 // ---- knob table (index -> slider) ----
 function rm_kget(i) (
   i == 0 ? slider1 : i == 1 ? slider2 : i == 2 ? slider3 : i == 3 ? slider4 : i == 4 ? slider11 : i == 5 ? slider10 :
   i == 6 ? slider6 : i == 7 ? slider7 : i == 8 ? slider8 : i == 9 ? slider9 : i == 10 ? slider5 : i == 11 ? slider19 :
-  i == 12 ? slider21 : i == 13 ? slider22 : slider25;
+  i == 12 ? slider21 : i == 13 ? slider22 : i == 14 ? slider25 : i == 15 ? slider27 : slider28;
 );
 function rm_kset(i, v) (
   v = max(GK[i * 4], min(GK[i * 4 + 1], v));
@@ -275,12 +284,13 @@ function rm_kset(i, v) (
   i == 8 ? (slider8 = v; slider_automate(slider8)) : i == 9 ? (slider9 = v; slider_automate(slider9)) :
   i == 10 ? (slider5 = v; slider_automate(slider5)) : i == 11 ? (slider19 = v; slider_automate(slider19)) :
   i == 12 ? (slider21 = v; slider_automate(slider21)) : i == 13 ? (slider22 = v; slider_automate(slider22)) :
-  (slider25 = v; slider_automate(slider25));
+  i == 14 ? (slider25 = v; slider_automate(slider25)) : i == 15 ? (slider27 = v; slider_automate(slider27)) :
+  (slider28 = v; slider_automate(slider28));
 );
 function rm_kname(i) (
   i == 0 ? "Pitch" : i == 1 ? "Inharm" : i == 2 ? "Decay" : i == 3 ? "Tilt" : i == 4 ? "Strike Pos" : i == 5 ? "Spread" :
   i == 6 ? "Bright" : i == 7 ? "Drive" : i == 8 ? "Punch" : i == 9 ? "Warmth" : i == 10 ? "Body Mix" : i == 11 ? "Output" :
-  i == 12 ? "Shimmer" : i == 13 ? "Tension" : "Size";
+  i == 12 ? "Shimmer" : i == 13 ? "Tension" : i == 14 ? "Size" : i == 15 ? "Bow" : "Rattle";
 );
 function rm_kdesc(i) (
   i == 0 ? "Pitch of the body" : i == 1 ? "Partials from harmonic (left) to clangy and chaotic (right)" :
@@ -290,7 +300,9 @@ function rm_kdesc(i) (
   i == 8 ? "Boost or soften the input's attack" : i == 9 ? "Gentle saturation on the output" :
   i == 10 ? "Dry input versus ringing body" : i == 11 ? "Output level" :
   i == 12 ? "Slow beating between twin partials, like a bell" : i == 13 ? "Hard hits bend the pitch down as they ring out" :
-  "Size of the object: smaller is higher and shorter, bigger is lower and rings longer";
+  i == 14 ? "Size of the object: smaller is higher and shorter, bigger is lower and rings longer" :
+  i == 15 ? "Bow pressure: light is airy and glassy, heavy grinds and growls" :
+  "A loose part that buzzes against the body, like snare wires or a sitar bridge";
 );
 function rm_knorm(i) local(v, lo, hi) (
   v = rm_kget(i); lo = GK[i * 4]; hi = GK[i * 4 + 1];
@@ -332,6 +344,8 @@ function rm_init_tables() local(i, n, m, k, cnt, gx, gy, x, y, sg, mi, ni) (
   GK[48] = 0;   GK[49] = 100; GK[50] = 35;  GK[51] = 0;
   GK[52] = 0;   GK[53] = 100; GK[54] = 0;   GK[55] = 0;
   GK[56] = -100; GK[57] = 100; GK[58] = 0;  GK[59] = 1;
+  GK[60] = 0;   GK[61] = 100; GK[62] = 50;  GK[63] = 0;
+  GK[64] = 0;   GK[65] = 100; GK[66] = 0;   GK[67] = 0;
   // Chladni basis for a square plate: cos(m pi x)cos(n pi y) +/- cos(n pi x)cos(m pi y)
   cnt = 0; n = 1;
   while (cnt < NM && n < 10) (
@@ -379,7 +393,7 @@ function rm_knob(i, cx, cy, acc) local(n, nn, hv) (
 // Typed value for a knob (ids 100 + knob index), in the knob's own units
 function rm_te_apply(id, v) local(i) (
   i = id - 100;
-  i >= 0 && i <= 14 ? (
+  i >= 0 && i <= 16 ? (
     i == 2 ? ( match("*ms*", #te_buf) ? v /= 1000; );
     rm_kset(i, v);
   );
@@ -443,7 +457,7 @@ function rm_spawn_ripple(x, y, v, kind) local(i, b, oldest, ot) (
 function rm_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, etot, x, y, a, sand, i, b, age, rad, j, col, nx, ny, sp, dd, idx, kb, dt, hv, ex, cx, cy) (
   px = MG; py = 58; pw = 356; ph = 302;
   u_panel(px, py, pw, ph, "STRIKE", K_ACC);
-  u_text_r(px + pw - 10, py + 9, "Tap to strike · Drag to rub", 4, K_DIM, 1);
+  u_text_r(px + pw - 10, py + 9, "Tap to strike · Drag to bow", 4, K_DIM, 1);
   wx = px + 8; wy = py + 30; ww = pw - 16; wh = ph - 38;
   SPAD_X = wx; SPAD_Y = wy; SPAD_W = ww; SPAD_H = wh;
   hv = u_in(wx, wy, ww, wh);
@@ -513,7 +527,7 @@ function rm_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, e
   u_text_r(wx + ww - 10, y - 6, "Edge", 4, K_DIM, 1);
   u_text_r(wx + ww - 10, wy + 8, "Hard", 4, K_DIM, 1);
   u_text_r(wx + ww - 10, y - 24, "Soft", 4, K_DIM, 1);
-  rm_scr_vis > 0.02 ? u_text(wx + 10, wy + 8, "Rubbing", 4, K_AMBER, min(1, rm_scr_vis * 3))
+  rm_scr_vis > 0.02 ? u_text(wx + 10, wy + 8, "Bowing", 4, K_AMBER, min(1, rm_scr_vis * 3))
                     : rm_now - rm_strike_t < 1.5 ? ( sprintf(#rm_ps, "Velocity %.2f", strike_last_v); u_text(wx + 10, wy + 8, #rm_ps, 4, K_SUB, 1); );
   // hover crosshair: shows where a click would land
   hv && rm_drag != 2 ? (
@@ -527,7 +541,7 @@ function rm_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, e
   nx = max(0, min(1, (mx - wx) / ww)); ny = max(0, min(1, (my - wy) / wh));
   hv ? (
     u_cursor(32649);
-    sprintf(#hint_str, "Click to strike: left = centre, right = edge, top = hard, bottom = soft · Drag to rub · Space strikes again");
+    sprintf(#hint_str, "Click to strike: left = centre, right = edge, top = hard, bottom = soft · Drag to bow (speed = bow speed, height = pressure) · Space strikes again");
   );
   hv && m_click && rm_drag == 0 ? (
     rm_drag = 2;
@@ -630,14 +644,22 @@ function rm_morph() local(px, py, pw, ph, wx, wy, ww, wh, s, t, colA, colB, colC
 );
 
 // --------------------------- shape, size and body ---------------------------
+// Seven cells: six modal shapes (slider24) and String (slider26 crossfades the waveguide in).
+// Dragging past Tube blends into String, so the strip reads as one continuous axis.
+function rm_shape_get() ( max(0, min(5, slider24)) + max(0, min(1, slider26 / 100)); );
+function rm_shape_set(v) (
+  v = max(0, min(6, v));
+  v > 5 ? ( slider24 = 5; slider26 = (v - 5) * 100; ) : ( slider24 = v; slider26 = 0; );
+  slider_automate(slider24); slider_automate(slider26);
+);
 function rm_shape_strip(x, y, w, h) local(i, cw, hv, s, sx, act, nearest) (
-  cw = w / 6;
-  s = max(0, min(5, slider24));
+  cw = w / 7;
+  s = rm_shape_get();
   nearest = floor(s + 0.5);
   hv = u_in(x, y, w, h);
   u_seg_bg(x, y, w, h);
   i = 0;
-  loop(6,
+  loop(7,
     act = (i == nearest);
     act ? u_fill_rr(x + i * cw + 1, y + 1, cw - 2, h - 2, 3, u_mixc(K_SURF2, K_ACC, 0.18 + 0.22 * (1 - abs(s - i) * 2)));
     u_text_c(x + i * cw, y, cw, h - 4, rm_shape_name(i), act ? 2 : 3, act ? K_TXT : (hv ? u_mixc(K_TXT, K_SUB, 0.3) : K_SUB), 1);
@@ -648,17 +670,18 @@ function rm_shape_strip(x, y, w, h) local(i, cw, hv, s, sx, act, nearest) (
   u_colh(K_ACC, 1); g_rect(sx - 6, y + h - 3, 12, 2);
   hv ? (
     u_cursor(32644);
+    nearest == 6 ? strcpy(#hint_str, "Shape: String · A plucked or bowed string at the Pitch · Decay sets the sustain, Tilt the tone, Strike Pos the pluck point") :
     sprintf(#hint_str, "Shape: %s · Click a shape, or drag across to blend between neighbours · Material uses each material's own partials", rm_shape_name(nearest));
   );
   hv && m_dclick ? (
-    slider24 = 0; slider_automate(slider24); rm_drag = 9;
+    rm_shape_set(0); rm_drag = 9;
   ) : hv && m_click && rm_drag == 0 ? (
     rm_drag = 6; rm_shape_x0 = mx; rm_shape_moved = 0;
-    slider24 = max(0, min(5, floor((mx - x) / cw))); slider_automate(slider24);
+    rm_shape_set(floor((mx - x) / cw));
   );
   rm_drag == 6 ? (
     abs(mx - rm_shape_x0) > 3 ? rm_shape_moved = 1;
-    rm_shape_moved ? ( slider24 = max(0, min(5, (mx - x) / cw - 0.5)); slider_automate(slider24); );
+    rm_shape_moved ? rm_shape_set((mx - x) / cw - 0.5);
   );
 );
 
@@ -683,14 +706,21 @@ function rm_body() local(px, py, pw, ph, nn, n, sx, i, cx) (
   );
 );
 
-function rm_exciter() local(px, py, pw, ph, i) (
+function rm_exciter() local(px, py, pw, ph, i, sx) (
   px = 648; py = 368; pw = 320; ph = 222;
   u_panel(px, py, pw, ph, "EXCITER", K_AMBER);
-  u_text_r(px + pw - 10, py + 9, "Input audio and mallet", 4, K_DIM, 1);
+  // Play mode: what MIDI notes and input audio do
+  sx = px + pw - 128;
+  u_seg_bg(sx, py + 5, 120, 20);
+  u_seg_cell(sx, py + 5, 60, 20, "Strike", slider29 < 0.5, K_AMBER) ? ( slider29 = 0; slider_automate(slider29); );
+  u_seg_cell(sx + 60, py + 5, 60, 20, "Bow", slider29 >= 0.5, K_AMBER) ? ( slider29 = 1; slider_automate(slider29); );
+  u_in(sx, py + 5, 120, 20) ? strcpy(#hint_str, slider29 >= 0.5
+    ? "Bow: held MIDI notes and input audio bow the body (velocity or level = bow speed) · The pad always bows when dragged"
+    : "Strike: MIDI notes and input audio hit the body · Drag on the pad to bow it");
   i = 0;
-  loop(6,
-    rm_knob(i == 0 ? 6 : i == 1 ? 8 : i == 2 ? 9 : i == 3 ? 7 : i == 4 ? 10 : 11,
-            px + 60 + (i % 3) * 100, py + (i < 3 ? 78 : 164), K_AMBER);
+  loop(8,
+    rm_knob(i == 0 ? 6 : i == 1 ? 8 : i == 2 ? 7 : i == 3 ? 9 : i == 4 ? 15 : i == 5 ? 16 : i == 6 ? 10 : 11,
+            px + 42 + (i % 4) * 79, py + (i < 4 ? 76 : 162), K_AMBER);
     i += 1;
   );
 );
@@ -714,6 +744,10 @@ function rm_harp() local(px, py, pw, ph, wx, wy, ww, wh, bx0, cw, bw, top, bot, 
   sculpted = 0; k = 0; loop(NM, (abs(SC_A[k] - 1) > 0.001 || abs(SC_D[k] - 1) > 0.001) ? sculpted = 1; k += 1; );
   // legend
   u_colh(K_TEAL, 1); g_rect(px + 100, py + 12, 8, 8); u_text(px + 112, py + 9, "Level", 4, K_SUB, 1);
+  slider26 > 0.5 ? (
+    sprintf(#rm_hs, slider26 >= 99.5 ? "String on: it plays its own harmonics" : "String %.0f%% blended in", slider26);
+    u_text_r(px + pw - 76, py + 9, #rm_hs, 4, K_AMBER, 0.9);
+  );
   u_colh(K_ACC, 1); g_rect(px + 160, py + 12, 8, 8); u_text(px + 172, py + 9, "Ringing now", 4, K_SUB, 1);
   u_colh(K_AMBER, 1); g_rect(px + 252, py + 15, 10, 2); u_text(px + 266, py + 9, "Decay", 4, K_SUB, 1);
   UIA = sculpted ? 1 : 0.4;
