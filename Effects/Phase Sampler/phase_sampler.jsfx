@@ -1,10 +1,10 @@
 desc:Phase Sampler
 //author: tRoshan
 //tags: sampler instrument multisample round-robin modulation
-//version: 1.2
+//version: 1.3
 //changelog:
-//  UX pass: all 16 slot tabs reachable (scrolling strip, wheel, Left/Right keys); selected slot's Gain/Tune/Root grouped in its own color, global knobs labelled ALL SLOTS; Key Map uses per-slot root notes with a clickable keyboard zone view (drag or right-click to set roots, shared roots become round-robin layers); Velocity mode shows its lanes; bigger waveform handles with hover values and cursors; clicking the waveform no longer plays (use the play button, double-click or Space); Clear all asks twice; UI widgets moved to phase_sampler_ui.jsfx-inc; slot tabs drop file extensions and keep take numbers visible (Footst.._01) and stretch to fill the strip when it scrolls; Key Map legacy layout marks the real C4, C#4... keys and fades the wrapped repeats, shared roots show "N+", octave labels readable on colored keys
 //  Adaptive screen: empty plugin shows one big drop target; the slot strip and Multi-Sample Mode appear once there are 2+ samples; Cutoff/Reso dim while the filter is off (touching them turns on Lowpass) and Release dims in One-Shot. Routing: drag a modulator's '+' onto any knob to route it, Done button and click-on-waveform to leave Route Mode. Undo/Redo buttons (Ctrl+Z / Ctrl+Shift+Z) for knobs, routing and slot edits, including removed samples. Alt-click any knob or value to type a number (250, -6, 1.5k, 30L). HiDPI/Retina rendering via gfx_ext_retina
+//  UX pass: all 16 slot tabs reachable (scrolling strip, wheel, Left/Right keys); selected slot's Gain/Tune/Root grouped in its own color, global knobs labelled ALL SLOTS; Key Map uses per-slot root notes with a clickable keyboard zone view (drag or right-click to set roots, shared roots become round-robin layers); Velocity mode shows its lanes; bigger waveform handles with hover values and cursors; clicking the waveform no longer plays (use the play button, double-click or Space); Clear all asks twice; UI widgets moved to phase_sampler_ui.jsfx-inc; slot tabs drop file extensions and keep take numbers visible (Footst.._01) and stretch to fill the strip when it scrolls; Key Map legacy layout marks the real C4, C#4... keys and fades the wrapped repeats, shared roots show "N+", octave labels readable on colored keys
 //  Redesigned UI to match Kilohearts Phase Plant aesthetic: flat matte charcoal surfaces, full-width waveform, compact horizontal multi-sample strip (only loaded slots), top-bar Macros, clean dropdown menus, filled modulator graphs with draggable value fields, and corner '+' modulation routing
 //  Initial v1.0: 16-slot multi-sampler with Shuffle/Round-Robin/No-Repeat/Velocity/Key/Stack modes, 7 modulators, SVF filter, drag-and-drop, and Timeline/Media Explorer loader actions
 //provides:
@@ -1270,7 +1270,7 @@ function un_restore(src, sidx) local(s, k, want, i, mask, bit) (
 function un_undo() local(idx) (
   un_n > 0 ? (
     rd_n < UN_MAX ? (
-      un_save(UN_REDO + rd_n * UN_SZ, UN_SR_REDO + rd_n * 16);
+      un_save(UNB_REDO + rd_n * UN_SZ, UN_SR_REDO + rd_n * 16);
       rd_n += 1;
     );
     un_head = (un_head + UN_MAX - 1) % UN_MAX;
@@ -1288,7 +1288,7 @@ function un_redo() (
     un_head = (un_head + 1) % UN_MAX;
     un_n = min(UN_MAX, un_n + 1);
     rd_n -= 1;
-    un_restore(UN_REDO + rd_n * UN_SZ, UN_SR_REDO + rd_n * 16);
+    un_restore(UNB_REDO + rd_n * UN_SZ, UN_SR_REDO + rd_n * 16);
     un_pend = 0;
     un_msg_t = time_precise(); strcpy(#un_msg, "Redo");
   );

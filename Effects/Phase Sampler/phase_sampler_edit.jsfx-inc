@@ -25,9 +25,10 @@ function un_setup() local(k) (
   UN_ARRS[12] = SL_ON;     UN_ARRS[13] = SL_SOLO;  UN_ARRS[14] = SL_ROOT;
   // Snapshot storage lives above the audio pool (AUDIO_POOL_MAX = 15.8M)
   UN_RING  = 16000000;                     // undo ring: UN_MAX snapshots
-  UN_REDO  = UN_RING + UN_MAX * UN_SZ;     // redo stack: UN_MAX snapshots
-  UN_PEND  = UN_REDO + UN_MAX * UN_SZ;     // pending (gesture start) snapshot
-  UN_CUR   = UN_PEND + UN_SZ;              // scratch for comparisons
+  // EEL2 names are case-insensitive: these must not share a name with any flag/function (un_pend, un_redo)
+  UNB_REDO  = UN_RING + UN_MAX * UN_SZ;     // redo stack: UN_MAX snapshots
+  UNB_PEND  = UNB_REDO + UN_MAX * UN_SZ;     // pending (gesture start) snapshot
+  UN_CUR   = UNB_PEND + UN_SZ;              // scratch for comparisons
   // Sample path strings: ring 200.., redo 600.., pending 990..1005
   UN_SR_RING = 200;
   UN_SR_REDO = 600;
@@ -80,7 +81,7 @@ function un_copy_snap(dst, dsidx, src, ssidx) local(s) (
 
 // Push the pending snapshot (a finished edit) and drop the redo history
 function un_commit_pending() (
-  un_copy_snap(UN_RING + un_head * UN_SZ, UN_SR_RING + un_head * 16, UN_PEND, UN_SR_PEND);
+  un_copy_snap(UN_RING + un_head * UN_SZ, UN_SR_RING + un_head * 16, UNB_PEND, UN_SR_PEND);
   un_head = (un_head + 1) % UN_MAX;
   un_n = min(UN_MAX, un_n + 1);
   rd_n = 0;
@@ -89,7 +90,7 @@ function un_commit_pending() (
 // Call once per frame BEFORE widgets run. `starting` = a gesture began this frame.
 function un_frame_begin(starting) (
   starting && !un_pend ? (
-    un_save(UN_PEND, UN_SR_PEND);
+    un_save(UNB_PEND, UN_SR_PEND);
     un_pend = 1;
   );
 );
@@ -97,7 +98,7 @@ function un_frame_begin(starting) (
 // Call once per frame AFTER widgets ran. `busy` = gesture still in progress.
 function un_frame_end(busy) (
   un_pend && !busy ? (
-    un_differs(UN_PEND, UN_SR_PEND) ? un_commit_pending();
+    un_differs(UNB_PEND, UN_SR_PEND) ? un_commit_pending();
     un_pend = 0;
   );
 );
