@@ -1,4 +1,4 @@
-// Phase Sampler edit helpers (undo/redo, typed value entry)
+// MultiSampler edit helpers (undo/redo, typed value entry)
 // Imported by phase_sampler.jsfx. UI-thread (@gfx) helpers only.
 //
 // Undo model: a snapshot is 400 floats + 16 sample paths.

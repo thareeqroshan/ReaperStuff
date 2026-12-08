@@ -1,8 +1,9 @@
-desc:Phase Sampler
+desc:MultiSampler
 //author: tRoshan
 //tags: sampler instrument multisample round-robin modulation
-//version: 1.3
+//version: 1.4
 //changelog:
+//  Renamed to MultiSampler (same file, so saved projects keep loading it); loader actions renamed to match; Multi-Sample Mode parameter is now Slot Mode
 //  Adaptive screen: empty plugin shows one big drop target; the slot strip and Multi-Sample Mode appear once there are 2+ samples; Cutoff/Reso dim while the filter is off (touching them turns on Lowpass) and Release dims in One-Shot. Routing: drag a modulator's '+' onto any knob to route it, Done button and click-on-waveform to leave Route Mode. Undo/Redo buttons (Ctrl+Z / Ctrl+Shift+Z) for knobs, routing and slot edits, including removed samples. Alt-click any knob or value to type a number (250, -6, 1.5k, 30L). HiDPI/Retina rendering via gfx_ext_retina
 //  UX pass: all 16 slot tabs reachable (scrolling strip, wheel, Left/Right keys); selected slot's Gain/Tune/Root grouped in its own color, global knobs labelled ALL SLOTS; Key Map uses per-slot root notes with a clickable keyboard zone view (drag or right-click to set roots, shared roots become round-robin layers); Velocity mode shows its lanes; bigger waveform handles with hover values and cursors; clicking the waveform no longer plays (use the play button, double-click or Space); Clear all asks twice; UI widgets moved to phase_sampler_ui.jsfx-inc; slot tabs drop file extensions and keep take numbers visible (Footst.._01) and stretch to fill the strip when it scrolls; Key Map legacy layout marks the real C4, C#4... keys and fades the wrapped repeats, shared roots show "N+", octave labels readable on colored keys
 //  Redesigned UI to match Kilohearts Phase Plant aesthetic: flat matte charcoal surfaces, full-width waveform, compact horizontal multi-sample strip (only loaded slots), top-bar Macros, clean dropdown menus, filled modulator graphs with draggable value fields, and corner '+' modulation routing
@@ -10,13 +11,13 @@ desc:Phase Sampler
 //provides:
 //  phase_sampler_edit.jsfx-inc
 //  phase_sampler_ui.jsfx-inc
-//  [script main] tRoshan_Phase Sampler - Create from selection.lua
-//  [script main] tRoshan_Phase Sampler - Load selection into sampler.lua
-//  [script nomain] Functions/Phase Sampler loader.lua
+//  [script main] tRoshan_MultiSampler - Create from selection.lua
+//  [script main] tRoshan_MultiSampler - Load selection into sampler.lua
+//  [script nomain] Functions/MultiSampler loader.lua
 
 // Phase Plant-inspired multi-sample / round-robin sampler for game audio and sound design.
 // Drop audio files onto the window, or select items on the Timeline / Media Explorer and run
-// "tRoshan_Phase Sampler - Create from selection.lua" or "Load selection into sampler.lua".
+// "tRoshan_MultiSampler - Create from selection.lua" or "Load selection into sampler.lua".
 
 import phase_sampler_edit.jsfx-inc
 import phase_sampler_ui.jsfx-inc
@@ -35,7 +36,7 @@ slider7:20000<20,20000,1>-Filter Cutoff (Hz)
 slider8:10<0,95,0.5>-Filter Resonance (%)
 slider9:0<0,100,0.5>-Drive (%)
 slider10:0<0,3,1{One-Shot,Gate,Loop Fwd,Loop Ping-Pong}>-Play Mode
-slider11:0<0,6,1{Shuffle,Round Robin,No-Repeat,Random,Velocity,Key Map,Stack}>-Multi-Sample Mode
+slider11:0<0,6,1{Shuffle,Round Robin,No-Repeat,Random,Velocity,Key Map,Stack}>-Slot Mode
 slider12:1<0,1,1{Off,On}>-Keytrack Pitch
 slider13:12<1,16,1>-Polyphony
 slider14:1<0.5,4000,0.5>-Amp Attack (ms)
@@ -234,7 +235,7 @@ TEAL  = 0x42b8a8;
   ui_drag_id = -1;
   ui_wf_drag = 0;
   ui_hover_hint = 0;
-  strcpy(#hint_str, "Drop audio files anywhere, or select items and run 'Phase Sampler - Load selection into sampler'");
+  strcpy(#hint_str, "Drop audio files anywhere, or select items and run 'MultiSampler - Load selection into sampler'");
 );
 
 // Assign unique instance ID if unset
@@ -1447,7 +1448,7 @@ function draw_empty_state(x, y, w, h) local(t, pulse, cx, cy, i, bh, d, ix, tw, 
   u_colh(K_SUB, 1); gfx_x = cx - tw * 0.5; gfx_y = cy + 62; g_str(#es2);
   // secondary path, as a quiet card
   strcpy(#es3, "Or select items on the Timeline / files in Media Explorer and run");
-  strcpy(#es4, "Phase Sampler - Load selection into sampler");
+  strcpy(#es4, "MultiSampler - Load selection into sampler");
   gfx_setfont(4); gfx_measurestr(#es3, tw, th); tw /= UIS; th /= UIS;
   bx = max(tw, 300) + 32;
   u_fill_rr(cx - bx * 0.5, cy + 92, bx, 44, 4, u_mixc(K_SURF, K_BG, 0.5));
@@ -1514,7 +1515,7 @@ g_circ(MG + 16, tb_y + tb_h * 0.5, 4.0, 1);
 gfx_setfont(1);
 u_colh(K_TXT, 1);
 gfx_x = MG + 27; gfx_y = tb_y + 13;
-g_str("PHASE SAMPLER");
+g_str("MULTISAMPLER");
 
 // Subtle vertical divider
 u_colh(K_LINE, 1);
@@ -1936,7 +1937,7 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
   g_str(#em1);
 
   gfx_setfont(3);
-  strcpy(#em2, "or select items on Timeline / Media Explorer and run  'Phase Sampler - Create from selection'");
+  strcpy(#em2, "or select items on Timeline / Media Explorer and run  'MultiSampler - Create from selection'");
   gfx_measurestr(#em2, tw, th); tw /= UIS; th /= UIS;
   u_colh(K_DIM, 1);
   gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wave_h * 0.5 + 8;

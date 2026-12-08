@@ -32,7 +32,7 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | Paste FX parameters to the last focused FX | Applies previously copied parameters to the last focused FX |
 | Pan item 10 units to the left / right | Pans the selected items and shows the take pan envelope |
 | [LFO Maker](Effects/LFO%20Maker/README.md) | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
-| [Phase Sampler](Effects/Phase%20Sampler/README.md) | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
+| [MultiSampler](Effects/Phase%20Sampler/README.md) | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
 | [Doppler Forge](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition exciters, interactive vector flight-deck radar, and timeline apex/variation companion scripts |
 | [Modal Forge](Effects/Modal%20Forge/README.md) | A 28-mode physical-modeling modal resonator JSFX with Exciter/Body split, 4-corner Material Morph pad, playable Strike & Rub Chladni surface, paintable 28-bar Modal Harp, FFT Material Capture from timeline items, and surface-variation companion scripts |
 | [Perspective Studio](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a 2D architectural blueprint stage, real-time wall occlusion/diffraction rays, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
@@ -45,7 +45,7 @@ REAPER 7. Most scripts need nothing else — these are the exceptions:
 | --- | --- |
 | [ReaImGui](https://github.com/cfillion/reaimgui) | Video Scene Detect, Randomise Take Files by Group, Item Properties Randomizer, Rename Selected Regions / Tracks, Create Regions From Selected Items; *(optional)* Perspective Studio companion dialogs |
 | [PySceneDetect](https://www.scenedetect.com/) ([CLI reference](https://www.scenedetect.com/cli/)) | Video Scene Detect |
-| js_ReaScriptAPI *(optional)* | Track Navigation (scroll-into-view), Phase Sampler (loading directly from Media Explorer selection) |
+| js_ReaScriptAPI *(optional)* | Track Navigation (scroll-into-view), MultiSampler (loading directly from Media Explorer selection) |
 | LFO Maker - Link service *(installed with LFO Maker)* | LFO Maker, only to link parameters from its window and to save envelope presets |
 
 ReaImGui and js_ReaScriptAPI both install through ReaPack. For PySceneDetect, use the
@@ -234,26 +234,26 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 </details>
 
-## Phase Sampler
+## MultiSampler
 
-**16-slot multi-sample & round-robin sampler** for game audio and sound design: Shuffle / Round Robin / No-Repeat / Random / Velocity / Key Map / Stack modes, drag-to-route modulators (Mod Env, LFO, per-voice Random, Velocity, Note, two Macros), one-click Humanize, undo/redo, and Timeline / Media Explorer loader actions.
+*(Formerly Phase Sampler.)* **16-slot multi-sample & round-robin sampler** for game audio and sound design: Shuffle / Round Robin / No-Repeat / Random / Velocity / Key Map / Stack modes, drag-to-route modulators (Mod Env, LFO, per-voice Random, Velocity, Note, two Macros), one-click Humanize, undo/redo, and Timeline / Media Explorer loader actions.
 
 > **[Product README & Quick Start](Effects/Phase%20Sampler/README.md)** · **[Tutorial & Sound Design Recipes](Effects/Phase%20Sampler/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/Phase%20Sampler/docs/REFERENCE.md)**
 
 <p align="center">
   <a href="Effects/Phase%20Sampler/README.md">
-    <img src="Effects/Phase%20Sampler/docs/media/hero-overview.gif" alt="Phase Sampler going from an empty drop target to six loaded variations, Key Map, Velocity lanes and Route Mode" width="100%">
+    <img src="Effects/Phase%20Sampler/docs/media/hero-overview.gif" alt="MultiSampler going from an empty drop target to six loaded variations, Key Map, Velocity lanes and Route Mode" width="100%">
   </a>
 </p>
 
-1. Select a few takes on the Timeline (footsteps, impacts, foley) and run **Actions › `Phase Sampler - Create from selection.lua`**, or drag audio files onto **JS: Phase Sampler**.
+1. Select a few takes on the Timeline (footsteps, impacts, foley) and run **Actions › `MultiSampler - Create from selection.lua`**, or drag audio files onto **JS: MultiSampler**.
 2. Play MIDI: every note picks a different slot. Switch **Multi-Sample Mode** to **Key Map** or **Velocity** to map slots to keys or velocity layers.
 3. Click **Humanize**, or drag any modulator's **`+`** onto a knob, for per-hit variation.
 
 <details>
 <summary>Installed actions notes</summary>
 
-- Installing **Phase Sampler** via ReaPack adds **JS: Phase Sampler**, **Script: tRoshan_Phase Sampler - Create from selection.lua**, and **Script: tRoshan_Phase Sampler - Load selection into sampler.lua**.
+- Installing **MultiSampler** via ReaPack adds **JS: MultiSampler**, **Script: tRoshan_MultiSampler - Create from selection.lua**, and **Script: tRoshan_MultiSampler - Load selection into sampler.lua**.
 - Loading from the Media Explorer needs **js_ReaScriptAPI**. Timeline items work without it.
 
 </details>

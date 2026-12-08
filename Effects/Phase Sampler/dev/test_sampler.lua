@@ -1,4 +1,4 @@
--- End-to-end integration test & visual verification for Phase Sampler
+-- End-to-end integration test & visual verification for MultiSampler
 -- Run with: reaper-sandbox --script "Effects/Phase Sampler/dev/test_sampler.lua" --shots-dir "Effects/Phase Sampler/dev/shots"
 
 local OUT = os.getenv("REAPER_SANDBOX_OUT")
@@ -167,7 +167,7 @@ local co = coroutine.create(function()
   reaper.UpdateArrange()
 
   -- 3. Run the companion ReaScript "Create from selection"!
-  local create_path = reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Phase Sampler/tRoshan_Phase Sampler - Create from selection.lua"
+  local create_path = reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Phase Sampler/tRoshan_MultiSampler - Create from selection.lua"
   local _orig_ctx = reaper.get_action_context
   reaper.get_action_context = function()
     local a, _, c, d, e, f, g, h = _orig_ctx()
@@ -180,13 +180,13 @@ local co = coroutine.create(function()
   reaper.gmem_attach("tRoshanPhaseSampler")
   local loaded_ok = wait(function() return math.floor(reaper.gmem_read(13) + 0.5) == 6 end, 5)
   local loaded_cnt = math.floor(reaper.gmem_read(13) + 0.5)
-  check("All 6 timeline items (4 WAVs + 2 trimmed slices) loaded into Phase Sampler", loaded_ok, "loaded=" .. loaded_cnt)
+  check("All 6 timeline items (4 WAVs + 2 trimmed slices) loaded into MultiSampler", loaded_ok, "loaded=" .. loaded_cnt)
   check("New sampler track created", reaper.CountTracks(0) == 2, "tracks=" .. reaper.CountTracks(0))
 
   local sampler_tr = reaper.GetTrack(0, 1)
   local fx = 0
   local _, fx_name = reaper.TrackFX_GetFXName(sampler_tr, fx)
-  check("Phase Sampler FX inserted on new track", fx_name:find("Phase Sampler", 1, true) ~= nil, fx_name)
+  check("MultiSampler FX inserted on new track", fx_name:find("MultiSampler", 1, true) ~= nil, fx_name)
 
   -- 4. Trigger 8 audition notes in Shuffle mode -> verify multiple distinct slots fire & audio output > 0
   reaper.gmem_write(12, 0) -- reset peak meter telemetry
@@ -213,21 +213,21 @@ local co = coroutine.create(function()
   sleep(0.2)
   reaper.gmem_write(94, 1) -- trigger voice so playhead & slot flash are live!
   sleep(0.12)
-  local ack1 = shot("sampler_loaded", "Phase Sampler")
+  local ack1 = shot("sampler_loaded", "MultiSampler")
   check("Captured loaded multi-sample + Humanize screenshot", ack1:find("^ok ") ~= nil, ack1)
 
   -- 6. Enter Route Mode for Random (source 2) and capture screenshot of Phase Plant glowing knob targets & depth badges!
   reaper.gmem_write(90, 1)
   reaper.gmem_write(95, 2) -- Route Mode: RANDOM
   sleep(0.3)
-  local ack2 = shot("sampler_route_mode", "Phase Sampler")
+  local ack2 = shot("sampler_route_mode", "MultiSampler")
   check("Captured Phase Plant Route Mode screenshot", ack2:find("^ok ") ~= nil, ack2)
 
   -- Also select trimmed slice slot 5 (index 4) and capture screenshot showing trimmed Start/End handles!
   reaper.gmem_write(95, -1) -- exit Route Mode
   reaper.TrackFX_SetParam(sampler_tr, fx, 30, 5) -- slider31 = slot index 5 (Slice B: 0.8..1.45s of 1.6s sheet)
   sleep(0.3)
-  local ack3 = shot("sampler_trimmed_slice", "Phase Sampler")
+  local ack3 = shot("sampler_trimmed_slice", "MultiSampler")
   check("Captured trimmed Timeline slice screenshot", ack3:find("^ok ") ~= nil, ack3)
   reaper.gmem_write(90, 0)
 end)
