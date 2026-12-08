@@ -299,8 +299,8 @@ Developer notes and sandbox test harnesses live under each JSFX package's `dev/`
 - [Effects/Doppler Forge/dev/README.md](Effects/Doppler%20Forge/dev/README.md)
 - [Effects/Modal Forge/dev/README.md](Effects/Modal%20Forge/dev/README.md)
 - [Effects/Perspective Studio/dev/README.md](Effects/Perspective%20Studio/dev/README.md)
-
 - [Effects/Phase Sampler/dev/README.md](Effects/Phase%20Sampler/dev/README.md)
+
 Both workflows use `.github/actions/setup-reapack` to cache the gems pinned in `Gemfile.lock`.
 An exact cache hit skips Bundler installation and configures it through environment variables;
 the key includes the lockfile, Ruby version, OS version and architecture. When only the lockfile
