@@ -1,0 +1,2210 @@
+desc:Phase Sampler
+//author: tRoshan
+//tags: sampler instrument multisample round-robin modulation
+//version: 1.0
+//changelog:
+//  Initial release: Phase Plant-inspired 16-slot multi-sampler with Shuffle/Round-Robin/No-Repeat/Velocity/Key/Stack modes
+//  Built-in modulators ready out of the box: Amp ADSR, Mod ADSR, tempo-syncable LFO, Per-Voice Random, Velocity, Note/Key, and 2 Macros
+//  Inline knob modulation routing with live animated modulation arcs, Cytomic SVF filter, Drive, and 1-click Humanize
+//  Supports drag-and-drop audio loading plus companion actions to load selected Timeline items (including trimmed slices) or Media Explorer files
+//provides:
+//  [script main] tRoshan_Phase Sampler - Create from selection.lua
+//  [script main] tRoshan_Phase Sampler - Load selection into sampler.lua
+//  [script nomain] Functions/Phase Sampler loader.lua
+
+// Phase Plant-inspired multi-sample / round-robin sampler for game audio and sound design.
+// Drop audio files onto the window, or select items on the Timeline / Media Explorer and run
+// "tRoshan_Phase Sampler - Create from selection.lua" or "Load selection into sampler.lua".
+
+options:gmem=tRoshanPhaseSampler
+options:maxmem=16777216
+options:no_meter
+
+slider1:0<-24,12,0.1>-Master Gain (dB)
+slider2:0<-100,100,0.5>-Master Pan (%)
+slider3:0<-24,24,0.1>-Pitch (st)
+slider4:0<-100,100,1>-Fine Tune (ct)
+slider5:0<0,100,0.1>-Sample Start (%)
+slider6:1<0,4,1{Off,Lowpass,Highpass,Bandpass,Notch}>-Filter Mode
+slider7:20000<20,20000,1>-Filter Cutoff (Hz)
+slider8:10<0,95,0.5>-Filter Resonance (%)
+slider9:0<0,100,0.5>-Drive (%)
+slider10:0<0,3,1{One-Shot,Gate,Loop Fwd,Loop Ping-Pong}>-Play Mode
+slider11:0<0,6,1{Shuffle,Round Robin,No-Repeat,Random,Velocity,Key Map,Stack}>-Multi-Sample Mode
+slider12:1<0,1,1{Off,On}>-Keytrack Pitch
+slider13:12<1,16,1>-Polyphony
+slider14:1<0.5,4000,0.5>-Amp Attack (ms)
+slider15:250<1,5000,1>-Amp Decay (ms)
+slider16:100<0,100,0.5>-Amp Sustain (%)
+slider17:120<1,5000,1>-Amp Release (ms)
+slider18:5<0.5,4000,0.5>-Mod Attack (ms)
+slider19:300<1,5000,1>-Mod Decay (ms)
+slider20:0<0,100,0.5>-Mod Sustain (%)
+slider21:200<1,5000,1>-Mod Release (ms)
+slider22:0<0,4,1{Sine,Tri,Saw,Square,S&H}>-LFO Shape
+slider23:2.0<0.05,20,0.01>-LFO Rate (Hz)
+slider24:0<0,1,1{Free,Sync}>-LFO Sync
+slider25:1<0,1,1{Free,Retrig}>-LFO Retrig
+slider26:100<0,100,0.5>-LFO Amount (%)
+slider27:0<0,100,0.5>-Macro 1 (%)
+slider28:0<0,100,0.5>-Macro 2 (%)
+slider29:50<0,100,0.5>-Vel to Amp (%)
+slider30:0<0,1000000,1>-Edit Count
+slider31:0<0,15,1>-Selected Slot
+slider32:0<0,1,1{Bipolar,Unipolar}>-Random Mode
+slider33:0<0,10000000,1>-Instance ID
+
+in_pin:none
+out_pin:left output
+out_pin:right output
+
+@init
+ext_noinit = 1;
+PI = 3.141592653589793;
+TWO_PI = 6.283185307179586;
+
+// ---------- constants & memory layout ----------
+MAX_SLOTS = 16;
+MAX_VOICES = 16;
+NUM_SRCS = 7;   // 0=ModEnv, 1=LFO1, 2=Random, 3=Velocity, 4=Note/Key, 5=Macro1, 6=Macro2
+NUM_TGTS = 14;  // 0=Pitch,1=Start,2=Gain,3=Pan,4=Cut,5=Res,6=Drive,7=LoopLen,8=AmpA,9=AmpD,10=AmpR,11=ModD,12=LfoRate,13=LfoAmt
+
+// Slot metadata arrays (16 entries each)
+SL_LOADED = 1000;
+SL_OFF    = 1020; // offset in floats inside AUDIO_POOL (interleaved L,R)
+SL_LEN    = 1040; // frame count (stereo frames)
+SL_SR     = 1060;
+SL_CH     = 1080;
+SL_PK     = 1100;
+SL_START  = 1120; // 0..1
+SL_END    = 1140; // 0..1
+SL_LSTART = 1160; // 0..1
+SL_LEND   = 1180; // 0..1
+SL_FIN    = 1200; // 0..0.5
+SL_FOUT   = 1220; // 0..0.5
+SL_GAIN   = 1240; // dB (-24..+12)
+SL_PAN    = 1260; // -1..+1
+SL_TUNE   = 1280; // semitones (-24..+24)
+SL_REV    = 1300; // 0/1
+SL_NORM   = 1320; // 0/1
+SL_ON     = 1340; // 0/1
+SL_SOLO   = 1360; // 0/1
+SL_ROOT   = 1380; // MIDI note (default 60)
+SL_FLASH  = 1400; // UI trigger activity glow (0..1)
+
+// Shuffle bag (16 entries)
+SHUF_BAG  = 1500;
+ACTIVE_SL = 1540;
+
+// Modulator matrix: MOD_MAT[src * 16 + tgt] in -1..+1 (112 slots)
+MOD_MAT   = 2000;
+MOD_VIS   = 2200; // last active modulated normalized offset per target (for live UI arcs)
+SRC_VIS   = 2240; // live value per modulator source (-1..+1 or 0..1)
+RND_HIST  = 2260; // last 10 random rolls for Random card visualization
+
+// Modulator colors & names
+SRC_COL   = 2300;
+SRC_COL[0] = 0xf09046; // Mod Env (amber/orange)
+SRC_COL[1] = 0x38c8d8; // LFO 1 (electric cyan)
+SRC_COL[2] = 0xb478f0; // Random (violet)
+SRC_COL[3] = 0x4ec986; // Velocity (emerald)
+SRC_COL[4] = 0x52b6b0; // Note / Key (teal)
+SRC_COL[5] = 0xe6c24c; // Macro 1 (gold)
+SRC_COL[6] = 0xe66a8e; // Macro 2 (coral/rose)
+
+// Sync LFO note divisions (beats per cycle)
+LFO_DIV = 2320;
+LFO_DIV[0] = 0.125; // 1/32
+LFO_DIV[1] = 0.25;  // 1/16
+LFO_DIV[2] = 0.333333; // 1/8T
+LFO_DIV[3] = 0.5;   // 1/8
+LFO_DIV[4] = 0.75;  // 1/8.
+LFO_DIV[5] = 1.0;   // 1/4
+LFO_DIV[6] = 1.5;   // 1/4.
+LFO_DIV[7] = 2.0;   // 1/2
+LFO_DIV[8] = 4.0;   // 1 bar
+LFO_DIV[9] = 8.0;   // 2 bars
+LFO_DIV[10] = 16.0; // 4 bars
+LFO_NDIV = 11;
+
+// Voices: 16 voices * 32 floats
+VOICES = 4000;
+V_STRIDE = 32;
+// Voice field offsets:
+// +0 active (0=off, 1=playing, 2=steal-fade)
+// +1 slot (0..15)
+// +2 note (0..127)
+// +3 vel (0..1)
+// +4 keytrack (-1..+1)
+// +5 pos (float frame index in slot)
+// +6 dir (+1 or -1)
+// +7 age (samples)
+// +8 a_stage (0=atk, 1=dec, 2=sus, 3=rel, 4=done)
+// +9 a_val (0..1)
+// +10 m_stage (0=atk, 1=dec, 2=sus, 3=rel, 4=done)
+// +11 m_val (0..1)
+// +12 rnd_a (-1..+1 or 0..1)
+// +13 rnd_b
+// +14 rnd_c
+// +15 lfo_ph (0..1)
+// +16 lfo_sh (current S&H val)
+// +17 lfo_prev_cy
+// +18 ic1L, +19 ic2L, +20 ic1R, +21 ic2R (SVF filter state)
+// +22 steal_gain (1..0)
+// +23 gate_on (1=held, 0=released)
+// +24 start_fr, +25 end_fr (clamped frames for this voice)
+
+// Waveform overview peaks: 16 slots * 1024 floats (512 bins * (min,max))
+WF_PEAKS = 10000;
+WF_BINS = 512;
+
+// Temp read buffer for file loading (up to 65536 floats per chunk)
+TMP_BUF = 30000;
+
+// Audio sample pool (interleaved stereo L,R)
+AUDIO_POOL = 100000;
+AUDIO_POOL_MAX = 15800000; // ~7.9M stereo frames (~179s @ 44.1kHz)
+
+// Palette (Phase Plant dark slate + clean borders + glowing accents)
+WBG   = 0x111317;
+PBG   = 0x181b21;
+PHDR  = 0x1e222a;
+WWELL = 0x0c0e12;
+BRD   = 0x2a2f3a;
+BRDH  = 0x3f4758;
+TXT   = 0xe6eaf0;
+TXTD  = 0x8e96a6;
+TXTM  = 0x5c6473;
+CYAN  = 0x46b3e6;
+TEAL  = 0x42b8a8;
+
+// One-time state initialization (guarded by init_done because ext_noinit = 1)
+!init_done ? (
+  init_done = 1;
+  pool_top = AUDIO_POOL;
+  rr_idx = 0;
+  shuf_pos = 0;
+  shuf_cnt = 0;
+  last_slot = -1;
+  last_note = 60;
+  last_vel = 0.8;
+  route_src = -1; // -1 = normal mode, 0..6 = Phase Plant inline Route Mode
+  gmem_last_seq = 0;
+  audition_req = 0;
+  audition_rel_timer = 0;
+  humanize_on = 0;
+  prng_s = 2463534242;
+  glfo_ph = 0;
+  glfo_sh = 0;
+  glfo_prev = -1;
+  meter_l = 0;
+  meter_r = 0;
+  load_lock = 0;
+  ser_ver = 1;
+  s = 0;
+  loop(MAX_SLOTS,
+    SL_LOADED[s] = 0;
+    SL_OFF[s] = 0; SL_LEN[s] = 0; SL_SR[s] = 44100; SL_CH[s] = 2; SL_PK[s] = 1;
+    SL_START[s] = 0; SL_END[s] = 1;
+    SL_LSTART[s] = 0.15; SL_LEND[s] = 0.85;
+    SL_FIN[s] = 0.002; SL_FOUT[s] = 0.005;
+    SL_GAIN[s] = 0; SL_PAN[s] = 0; SL_TUNE[s] = 0;
+    SL_REV[s] = 0; SL_NORM[s] = 0; SL_ON[s] = 1; SL_SOLO[s] = 0; SL_ROOT[s] = 60;
+    SL_FLASH[s] = 0;
+    strcpy(100 + s, "");
+    strcpy(120 + s, "");
+    s += 1;
+  );
+  memset(MOD_MAT, 0, 128);
+  memset(MOD_VIS, 0, 32);
+  memset(SRC_VIS, 0, 16);
+  memset(RND_HIST, 0, 16);
+  memset(VOICES, 0, MAX_VOICES * V_STRIDE);
+  // Friendly out-of-the-box musical/SFX default routing:
+  // Mod Env slightly opens Filter Cutoff when cutoff is pulled down (0 by default so raw sample plays pure),
+  // Macro 1 ready as Tone/Cutoff macro (subtle), user can route anything with 1 click!
+  ui_drag_id = -1;
+  ui_wf_drag = 0;
+  ui_hover_hint = 0;
+  strcpy(#hint_str, "Drop audio files anywhere, or run 'Phase Sampler - Create from selection' on Timeline / Media Explorer");
+);
+
+// Assign unique instance ID if unset
+slider33 <= 0 ? (
+  slider33 = floor(rand(8999999) + 1000000);
+);
+
+// ---------- shared utility helpers (audio-only / load-only, no @gfx overlap) ----------
+function dsp_prng() (
+  prng_s = (prng_s * 1664525 + 1013904223) & 0x7fffffff;
+  prng_s / 2147483647.0;
+);
+
+function extract_basename(src_str, dst_str) local(len, i, last_sep, c) (
+  len = strlen(src_str);
+  last_sep = -1;
+  i = 0;
+  loop(len,
+    c = str_getchar(src_str, i);
+    (c == 47 || c == 92) ? last_sep = i; // '/' or '\'
+    i += 1;
+  );
+  last_sep >= 0 ? (
+    strcpy_substr(dst_str, src_str, last_sep + 1, len - last_sep - 1);
+  ) : (
+    strcpy(dst_str, src_str);
+  );
+);
+
+function build_wf_peaks(s) local(len, off, base, b, f0, f1, f, mn, mx, v, fl, fr) (
+  base = WF_PEAKS + s * 1024;
+  len = SL_LEN[s];
+  off = SL_OFF[s];
+  len <= 0 ? (
+    memset(base, 0, 1024);
+  ) : (
+    b = 0;
+    loop(WF_BINS,
+      f0 = floor(b * len / WF_BINS);
+      f1 = floor((b + 1) * len / WF_BINS);
+      f1 <= f0 ? f1 = f0 + 1;
+      f1 > len ? f1 = len;
+      mn = 1; mx = -1;
+      // Stride if very large bin so building peaks stays instant (<1ms)
+      step = max(1, floor((f1 - f0) / 64));
+      f = f0;
+      while (f < f1) (
+        fl = off[f * 2];
+        fr = off[f * 2 + 1];
+        v = 0.5 * (fl + fr);
+        v < mn ? mn = v;
+        v > mx ? mx = v;
+        f += step;
+      );
+      mn > mx ? (mn = 0; mx = 0;);
+      base[b * 2] = mn;
+      base[b * 2 + 1] = mx;
+      b += 1;
+    );
+  );
+);
+
+function stop_slot_voices(s) local(v, vp) (
+  v = 0;
+  loop(MAX_VOICES,
+    vp = VOICES + v * V_STRIDE;
+    vp[0] && vp[1] == s ? vp[0] = 0;
+    v += 1;
+  );
+);
+
+function repack_pool() local(s, new_top, len, old_off, i, nfloats) (
+  load_lock = 1;
+  // Stop all voices safely during pool compaction
+  memset(VOICES, 0, MAX_VOICES * V_STRIDE);
+  new_top = AUDIO_POOL;
+  s = 0;
+  loop(MAX_SLOTS,
+    SL_LOADED[s] && SL_LEN[s] > 0 ? (
+      old_off = SL_OFF[s];
+      nfloats = SL_LEN[s] * 2;
+      old_off != new_top ? (
+        memcpy(new_top, old_off, nfloats);
+        SL_OFF[s] = new_top;
+      );
+      new_top += nfloats;
+    ) : (
+      SL_OFF[s] = 0;
+      SL_LEN[s] = 0;
+    );
+    s += 1;
+  );
+  pool_top = new_top;
+  load_lock = 0;
+);
+
+function clear_slot(s) (
+  s >= 0 && s < MAX_SLOTS ? (
+    load_lock = 1;
+    stop_slot_voices(s);
+    SL_LOADED[s] = 0;
+    SL_LEN[s] = 0;
+    SL_OFF[s] = 0;
+    SL_PK[s] = 1;
+    SL_FLASH[s] = 0;
+    strcpy(100 + s, "");
+    strcpy(120 + s, "");
+    memset(WF_PEAKS + s * 1024, 0, 1024);
+    repack_pool();
+    shuf_cnt = 0;
+    load_lock = 0;
+  );
+);
+
+function clear_all_slots() local(s) (
+  load_lock = 1;
+  memset(VOICES, 0, MAX_VOICES * V_STRIDE);
+  s = 0;
+  loop(MAX_SLOTS,
+    SL_LOADED[s] = 0;
+    SL_LEN[s] = 0;
+    SL_OFF[s] = 0;
+    SL_PK[s] = 1;
+    SL_START[s] = 0; SL_END[s] = 1;
+    SL_LSTART[s] = 0.15; SL_LEND[s] = 0.85;
+    SL_FIN[s] = 0.002; SL_FOUT[s] = 0.005;
+    SL_GAIN[s] = 0; SL_PAN[s] = 0; SL_TUNE[s] = 0;
+    SL_REV[s] = 0; SL_NORM[s] = 0; SL_ON[s] = 1; SL_SOLO[s] = 0; SL_ROOT[s] = 60;
+    SL_FLASH[s] = 0;
+    strcpy(100 + s, "");
+    strcpy(120 + s, "");
+    memset(WF_PEAKS + s * 1024, 0, 1024);
+    s += 1;
+  );
+  pool_top = AUDIO_POOL;
+  shuf_cnt = 0;
+  rr_idx = 0;
+  last_slot = -1;
+  load_lock = 0;
+);
+
+function load_slot_from_path(s, path_str, st_n, en_n, fi_n, fo_n, g_db, pan_v, tune_v, rev_v)
+local(h, nch, sr, avail, max_frames, frames_read, dst, chunk, got, f_got, i, l_v, r_v, pk, space_floats) (
+  (s < 0 || s >= MAX_SLOTS) ? 0 : (
+    strlen(path_str) <= 0 ? 0 : (
+      load_lock = 1;
+      stop_slot_voices(s);
+      // Free old memory first if replacing an already-loaded slot
+      SL_LOADED[s] ? (
+        SL_LOADED[s] = 0; SL_LEN[s] = 0;
+        repack_pool();
+        load_lock = 1;
+      );
+      h = file_open(path_str);
+      h >= 0 ? (
+        nch = 0; sr = 0;
+        file_riff(h, nch, sr);
+        nch > 0 && sr > 0 ? (
+          space_floats = AUDIO_POOL_MAX - pool_top;
+          // Cap each slot at most ~20s stereo (or remaining pool) so 16 slots fit comfortably
+          max_frames = min(floor(space_floats / 2), floor(sr * 30));
+          frames_read = 0;
+          dst = pool_top;
+          pk = 0.0001;
+          while (frames_read < max_frames && (avail = file_avail(h)) > 0) (
+            chunk = min(avail, min(32768, (max_frames - frames_read) * nch));
+            chunk = floor(chunk / nch) * nch;
+            chunk <= 0 ? avail = 0 : (
+              got = file_mem(h, TMP_BUF, chunk);
+              got <= 0 ? avail = 0 : (
+                f_got = floor(got / nch);
+                i = 0;
+                nch == 1 ? (
+                  loop(f_got,
+                    l_v = TMP_BUF[i];
+                    dst[0] = l_v; dst[1] = l_v;
+                    abs(l_v) > pk ? pk = abs(l_v);
+                    dst += 2; i += 1;
+                  );
+                ) : (
+                  loop(f_got,
+                    l_v = TMP_BUF[i * nch];
+                    r_v = TMP_BUF[i * nch + 1];
+                    dst[0] = l_v; dst[1] = r_v;
+                    abs(l_v) > pk ? pk = abs(l_v);
+                    abs(r_v) > pk ? pk = abs(r_v);
+                    dst += 2; i += 1;
+                  );
+                );
+                frames_read += f_got;
+              );
+            );
+          );
+          file_close(h);
+          frames_read > 0 ? (
+            SL_LOADED[s] = 1;
+            SL_OFF[s] = pool_top;
+            SL_LEN[s] = frames_read;
+            SL_SR[s] = sr;
+            SL_CH[s] = nch;
+            SL_PK[s] = pk;
+            SL_START[s] = max(0, min(0.99, st_n));
+            SL_END[s] = (en_n > SL_START[s] + 0.001 && en_n <= 1.0) ? en_n : 1.0;
+            SL_LSTART[s] = SL_START[s] + (SL_END[s] - SL_START[s]) * 0.15;
+            SL_LEND[s] = SL_START[s] + (SL_END[s] - SL_START[s]) * 0.85;
+            SL_FIN[s] = max(0, min(0.5, fi_n));
+            SL_FOUT[s] = max(0, min(0.5, fo_n));
+            SL_GAIN[s] = max(-24, min(12, g_db));
+            SL_PAN[s] = max(-1, min(1, pan_v));
+            SL_TUNE[s] = max(-24, min(24, tune_v));
+            SL_REV[s] = rev_v >= 0.5 ? 1 : 0;
+            SL_ON[s] = 1;
+            SL_SOLO[s] = 0;
+            SL_ROOT[s] = 60;
+            pool_top += frames_read * 2;
+            strcpy(100 + s, path_str);
+            extract_basename(100 + s, 120 + s);
+            build_wf_peaks(s);
+            shuf_cnt = 0;
+            load_lock = 0;
+            1;
+          ) : (
+            load_lock = 0;
+            0;
+          );
+        ) : (
+          file_close(h);
+          load_lock = 0;
+          0;
+        );
+      ) : (
+        load_lock = 0;
+        0;
+      );
+    );
+  );
+);
+
+function count_loaded_slots() local(s, c) (
+  c = 0; s = 0;
+  loop(MAX_SLOTS, SL_LOADED[s] ? c += 1; s += 1;);
+  c;
+);
+
+function find_first_empty_slot() local(s, found) (
+  found = -1; s = 0;
+  loop(MAX_SLOTS,
+    found < 0 && !SL_LOADED[s] ? found = s;
+    s += 1;
+  );
+  found;
+);
+
+function collect_active_slots() local(s, has_solo, n) (
+  has_solo = 0; s = 0;
+  loop(MAX_SLOTS,
+    SL_LOADED[s] && SL_SOLO[s] ? has_solo = 1;
+    s += 1;
+  );
+  n = 0; s = 0;
+  loop(MAX_SLOTS,
+    SL_LOADED[s] && (has_solo ? SL_SOLO[s] : SL_ON[s]) ? (
+      ACTIVE_SL[n] = s;
+      n += 1;
+    );
+    s += 1;
+  );
+  n;
+);
+
+function rebuild_shuffle_bag(n) local(i, j, tmp) (
+  i = 0;
+  loop(n, SHUF_BAG[i] = ACTIVE_SL[i]; i += 1;);
+  // Fisher-Yates shuffle
+  i = n - 1;
+  while (i > 0) (
+    j = floor(dsp_prng() * (i + 1));
+    tmp = SHUF_BAG[i]; SHUF_BAG[i] = SHUF_BAG[j]; SHUF_BAG[j] = tmp;
+    i -= 1;
+  );
+  // Avoid back-to-back repeat across bag boundary when n >= 2
+  n >= 2 && SHUF_BAG[0] == last_slot ? (
+    j = 1 + floor(dsp_prng() * (n - 1));
+    tmp = SHUF_BAG[0]; SHUF_BAG[0] = SHUF_BAG[j]; SHUF_BAG[j] = tmp;
+  );
+  shuf_cnt = n;
+  shuf_pos = 0;
+);
+
+function pick_slot_for_note(note, vel_n) local(n, mode, idx, tries, sl) (
+  n = collect_active_slots();
+  n <= 0 ? -1 : (
+    mode = floor(slider11 + 0.5);
+    mode == 0 ? ( // Shuffle
+      (shuf_cnt != n || shuf_pos >= shuf_cnt) ? rebuild_shuffle_bag(n);
+      sl = SHUF_BAG[shuf_pos];
+      shuf_pos += 1;
+      // Validate still loaded
+      !SL_LOADED[sl] ? (rebuild_shuffle_bag(n); sl = SHUF_BAG[0]; shuf_pos = 1;);
+      sl;
+    ) : mode == 1 ? ( // Round Robin
+      idx = rr_idx % n;
+      rr_idx = (rr_idx + 1) % n;
+      ACTIVE_SL[idx];
+    ) : mode == 2 ? ( // No-Repeat
+      n == 1 ? ACTIVE_SL[0] : (
+        sl = ACTIVE_SL[floor(dsp_prng() * n)];
+        tries = 0;
+        while (sl == last_slot && tries < 8) (
+          sl = ACTIVE_SL[floor(dsp_prng() * n)];
+          tries += 1;
+        );
+        sl;
+      );
+    ) : mode == 3 ? ( // Random
+      ACTIVE_SL[floor(dsp_prng() * n)];
+    ) : mode == 4 ? ( // Velocity layers
+      idx = min(n - 1, max(0, floor(vel_n * n)));
+      ACTIVE_SL[idx];
+    ) : mode == 5 ? ( // Key Map (C3 = 60 -> slot 0, C#3 -> slot 1, ...)
+      idx = note - 60;
+      (idx >= 0 && idx < n) ? ACTIVE_SL[idx] : ACTIVE_SL[((note % n) + n) % n];
+    ) : ( // Stack handled by caller
+      ACTIVE_SL[0];
+    );
+  );
+);
+
+function alloc_voice() local(v, vp, max_v, best_free, best_rel, best_rel_age, best_act, best_act_age) (
+  max_v = max(1, min(MAX_VOICES, floor(slider13 + 0.5)));
+  best_free = -1; best_rel = -1; best_rel_age = -1; best_act = 0; best_act_age = -1;
+  v = 0;
+  loop(max_v,
+    vp = VOICES + v * V_STRIDE;
+    !vp[0] ? (
+      best_free < 0 ? best_free = v;
+    ) : (
+      vp[8] == 3 && vp[7] > best_rel_age ? (best_rel = v; best_rel_age = vp[7];);
+      vp[7] > best_act_age ? (best_act = v; best_act_age = vp[7];);
+    );
+    v += 1;
+  );
+  best_free >= 0 ? best_free : (best_rel >= 0 ? best_rel : best_act);
+);
+
+function trigger_voice_slot(sl, note, vel_n) local(v, vp, len, s0, s1, span, start_off, rnd_a, rnd_b, rnd_c, st_mod, kt, mv, m1, m2, rev) (
+  (sl < 0 || sl >= MAX_SLOTS || !SL_LOADED[sl] || SL_LEN[sl] <= 1) ? 0 : (
+    v = alloc_voice();
+    vp = VOICES + v * V_STRIDE;
+    // Generate fresh per-voice random values
+    slider32 >= 0.5 ? (
+      rnd_a = dsp_prng(); rnd_b = dsp_prng(); rnd_c = dsp_prng();
+    ) : (
+      rnd_a = dsp_prng() * 2 - 1; rnd_b = dsp_prng() * 2 - 1; rnd_c = dsp_prng() * 2 - 1;
+    );
+    // Push to random history for UI visualization
+    memcpy(RND_HIST + 1, RND_HIST, 9);
+    RND_HIST[0] = rnd_a;
+    SRC_VIS[2] = rnd_a;
+    SRC_VIS[3] = vel_n;
+    kt = max(-1, min(1, (note - SL_ROOT[sl]) / 36.0));
+    SRC_VIS[4] = kt;
+    last_note = note;
+    last_vel = vel_n;
+
+    // Compute Sample Start modulation (target 1) at voice trigger
+    m1 = slider27 * 0.01; m2 = slider28 * 0.01;
+    st_mod = MOD_MAT[2 * 16 + 1] * rnd_a
+           + MOD_MAT[3 * 16 + 1] * vel_n
+           + MOD_MAT[4 * 16 + 1] * kt
+           + MOD_MAT[5 * 16 + 1] * m1
+           + MOD_MAT[6 * 16 + 1] * m2
+           + MOD_MAT[1 * 16 + 1] * SRC_VIS[1];
+    MOD_VIS[1] = st_mod;
+
+    len = SL_LEN[sl];
+    s0 = floor(SL_START[sl] * (len - 1));
+    s1 = floor(SL_END[sl] * (len - 1));
+    s1 <= s0 + 4 ? s1 = min(len - 1, s0 + 4);
+    span = s1 - s0;
+    start_off = max(0, min(0.98, slider5 * 0.01 + st_mod));
+    rev = SL_REV[sl] >= 0.5;
+
+    vp[0] = 1;
+    vp[1] = sl;
+    vp[2] = note;
+    vp[3] = vel_n;
+    vp[4] = kt;
+    vp[5] = rev ? (s1 - start_off * span) : (s0 + start_off * span);
+    vp[6] = rev ? -1 : 1;
+    vp[7] = 0;
+    vp[8] = 0; vp[9] = 0;   // Amp Env attack
+    vp[10] = 0; vp[11] = 0; // Mod Env attack
+    vp[12] = rnd_a; vp[13] = rnd_b; vp[14] = rnd_c;
+    vp[15] = slider25 >= 0.5 ? 0 : glfo_ph;
+    vp[16] = rnd_b;
+    vp[17] = -1;
+    vp[18] = 0; vp[19] = 0; vp[20] = 0; vp[21] = 0; // SVF state reset
+    vp[22] = 1.0;
+    vp[23] = 1; // gate held
+    vp[24] = s0;
+    vp[25] = s1;
+
+    SL_FLASH[sl] = 1.0;
+    last_slot = sl;
+    gmem[10] = sl;
+    1;
+  );
+);
+
+function handle_note_on(note, vel) local(vel_n, mode, n, i, sl, v, vp) (
+  vel_n = max(0.001, min(1.0, vel / 127.0));
+  // Mono / choke mode (polyphony == 1): release existing voices immediately
+  floor(slider13 + 0.5) <= 1 ? (
+    v = 0;
+    loop(MAX_VOICES,
+      vp = VOICES + v * V_STRIDE;
+      vp[0] == 1 ? (vp[0] = 2; vp[22] = 1.0;);
+      v += 1;
+    );
+  );
+  mode = floor(slider11 + 0.5);
+  mode == 6 ? ( // Stack: fire every active slot
+    n = collect_active_slots();
+    i = 0;
+    loop(n,
+      trigger_voice_slot(ACTIVE_SL[i], note, vel_n);
+      i += 1;
+    );
+  ) : (
+    sl = pick_slot_for_note(note, vel_n);
+    sl >= 0 ? trigger_voice_slot(sl, note, vel_n);
+  );
+);
+
+function handle_note_off(note) local(v, vp, pmode) (
+  pmode = floor(slider10 + 0.5);
+  v = 0;
+  loop(MAX_VOICES,
+    vp = VOICES + v * V_STRIDE;
+    vp[0] == 1 && vp[2] == note && vp[23] ? (
+      vp[23] = 0;
+      // In Gate / Loop modes, enter Release on note-off; One-Shot plays through
+      pmode >= 1 ? (
+        vp[8] < 3 ? vp[8] = 3;
+        vp[10] < 3 ? vp[10] = 3;
+      );
+    );
+    v += 1;
+  );
+);
+
+function toggle_humanize() (
+  humanize_on = !humanize_on;
+  humanize_on ? (
+    MOD_MAT[2 * 16 + 0] = 0.0625;  // Random -> Pitch ±1.5 st
+    MOD_MAT[2 * 16 + 1] = 0.03;    // Random -> Start +3%
+    MOD_MAT[2 * 16 + 2] = 0.08;    // Random -> Gain ±1.5 dB
+    MOD_MAT[2 * 16 + 3] = 0.14;    // Random -> Pan ±14%
+    MOD_MAT[2 * 16 + 4] = 0.12;    // Random -> Filter Cutoff ±12%
+  ) : (
+    MOD_MAT[2 * 16 + 0] = 0;
+    MOD_MAT[2 * 16 + 1] = 0;
+    MOD_MAT[2 * 16 + 2] = 0;
+    MOD_MAT[2 * 16 + 3] = 0;
+    MOD_MAT[2 * 16 + 4] = 0;
+  );
+  slider30 += 1;
+  slider_automate(slider30);
+);
+
+function process_gmem_commands() local(seq, tgt_id, cmd, cnt, i, base, plen, j, dst_sl, st_n, en_n, fi_n, fo_n, gdb, panv, tunev, revv, loaded_any) (
+  seq = gmem[0];
+  seq != gmem_last_seq && seq > 0 ? (
+    tgt_id = gmem[1];
+    (tgt_id == 0 || tgt_id == slider33) ? (
+      gmem_last_seq = seq;
+      cmd = floor(gmem[2] + 0.5);
+      cnt = max(0, min(MAX_SLOTS, floor(gmem[4] + 0.5)));
+      loaded_any = 0;
+      cmd == 1 ? clear_all_slots();
+      (cmd == 1 || cmd == 2 || cmd == 3) && cnt > 0 ? (
+        i = 0;
+        loop(cnt,
+          base = 1000 + i * 600;
+          st_n  = gmem[base + 0];
+          en_n  = gmem[base + 1];
+          fi_n  = gmem[base + 2];
+          fo_n  = gmem[base + 3];
+          gdb   = gmem[base + 4];
+          panv  = gmem[base + 5];
+          tunev = gmem[base + 6];
+          revv  = gmem[base + 7];
+          plen  = max(0, min(500, floor(gmem[base + 8] + 0.5)));
+          strcpy(#gpath, "");
+          j = 0;
+          loop(plen,
+            str_setchar(#gpath, j, floor(gmem[base + 10 + j] + 0.5), 'c');
+            j += 1;
+          );
+          dst_sl = (cmd == 3) ? max(0, min(MAX_SLOTS - 1, floor(gmem[3] + 0.5))) : find_first_empty_slot();
+          dst_sl >= 0 && plen > 0 ? (
+            load_slot_from_path(dst_sl, #gpath, st_n, en_n, fi_n, fo_n, gdb, panv, tunev, revv) ? (
+              !loaded_any ? slider31 = dst_sl;
+              loaded_any += 1;
+            );
+          );
+          i += 1;
+        );
+        loaded_any > 0 ? (
+          slider30 += 1;
+          slider_automate(slider30);
+        );
+      );
+      gmem[5] = seq;
+    );
+  );
+  // Test hook commands (for automated sandbox verification)
+  gmem[94] > 0 ? (
+    gmem[94] = 0;
+    audition_req = 1;
+  );
+  gmem[96] > 0 ? (
+    gmem[96] = 0;
+    toggle_humanize();
+  );
+  gmem[95] >= -1 && gmem[90] >= 0.5 ? (
+    route_src = floor(gmem[95] + 0.5);
+  );
+);
+
+function eval_lfo_shape(shape, ph, sh_val) (
+  shape == 0 ? sin(ph * TWO_PI)
+  : shape == 1 ? (ph < 0.25 ? ph * 4 : (ph < 0.75 ? 2 - ph * 4 : ph * 4 - 4))
+  : shape == 2 ? (1 - 2 * ph)
+  : shape == 3 ? (ph < 0.5 ? 1 : -1)
+  : sh_val;
+);
+
+// ---------- serialization (stores paths + slices + per-slot params + mod matrix) ----------
+@serialize
+file_var(0, ser_ver);
+file_var(0, humanize_on);
+// Mod matrix (112 floats)
+file_mem(0, MOD_MAT, 112);
+// Per-slot metadata & paths
+s = 0;
+loop(MAX_SLOTS,
+  file_var(0, SL_LOADED[s]);
+  file_var(0, SL_START[s]);
+  file_var(0, SL_END[s]);
+  file_var(0, SL_LSTART[s]);
+  file_var(0, SL_LEND[s]);
+  file_var(0, SL_FIN[s]);
+  file_var(0, SL_FOUT[s]);
+  file_var(0, SL_GAIN[s]);
+  file_var(0, SL_PAN[s]);
+  file_var(0, SL_TUNE[s]);
+  file_var(0, SL_REV[s]);
+  file_var(0, SL_NORM[s]);
+  file_var(0, SL_ON[s]);
+  file_var(0, SL_SOLO[s]);
+  file_var(0, SL_ROOT[s]);
+  file_string(0, 100 + s);
+  s += 1;
+);
+// On load: reload audio from stored file paths
+file_avail(0) >= 0 ? (
+  pool_top = AUDIO_POOL;
+  memset(VOICES, 0, MAX_VOICES * V_STRIDE);
+  s = 0;
+  loop(MAX_SLOTS,
+    SL_LOADED[s] && strlen(100 + s) > 0 ? (
+      _st = SL_START[s]; _en = SL_END[s]; _ls = SL_LSTART[s]; _le = SL_LEND[s];
+      _fi = SL_FIN[s]; _fo = SL_FOUT[s]; _gn = SL_GAIN[s]; _pn = SL_PAN[s];
+      _tn = SL_TUNE[s]; _rv = SL_REV[s]; _nm = SL_NORM[s]; _on = SL_ON[s];
+      _so = SL_SOLO[s]; _rt = SL_ROOT[s];
+      SL_LOADED[s] = 0;
+      strcpy(#ser_p, 100 + s);
+      load_slot_from_path(s, #ser_p, _st, _en, _fi, _fo, _gn, _pn, _tn, _rv) ? (
+        SL_LSTART[s] = _ls; SL_LEND[s] = _le;
+        SL_NORM[s] = _nm; SL_ON[s] = _on; SL_SOLO[s] = _so; SL_ROOT[s] = _rt;
+      );
+    ) : (
+      SL_LOADED[s] = 0;
+      SL_LEN[s] = 0;
+    );
+    s += 1;
+  );
+);
+
+// ---------- audio block & sample DSP ----------
+@block
+// Publish instance ID & telemetry
+gmem[6] = slider33;
+process_gmem_commands();
+
+// Handle UI audition button trigger
+audition_req ? (
+  audition_req = 0;
+  handle_note_on(60, 110);
+  audition_rel_timer = floor(srate * 0.35);
+);
+audition_rel_timer > 0 ? (
+  audition_rel_timer -= samplesblock;
+  audition_rel_timer <= 0 ? (
+    audition_rel_timer = 0;
+    handle_note_off(60);
+  );
+);
+
+// Process incoming MIDI
+while (midirecv(m_ofs, m_msg1, m_msg2, m_msg3)) (
+  m_st = m_msg1 & 0xF0;
+  m_st == 0x90 && m_msg3 > 0 ? (
+    handle_note_on(m_msg2, m_msg3);
+  ) : (m_st == 0x80 || (m_st == 0x90 && m_msg3 == 0)) ? (
+    handle_note_off(m_msg2);
+  ) : m_st == 0xB0 && (m_msg2 == 120 || m_msg2 == 123) ? (
+    // All sound/notes off
+    memset(VOICES, 0, MAX_VOICES * V_STRIDE);
+  );
+  midisend(m_ofs, m_msg1, m_msg2, m_msg3);
+);
+
+// Compute global LFO rate (Hz or tempo synced)
+b_lfo_sync = slider24 >= 0.5;
+b_lfo_hz = b_lfo_sync ? (
+  _di = max(0, min(LFO_NDIV - 1, floor(slider23 / 20.0 * (LFO_NDIV - 1) + 0.5)));
+  (tempo / 60.0) / LFO_DIV[_di];
+) : slider23;
+b_lfo_shape = floor(slider22 + 0.5);
+b_lfo_amt = slider26 * 0.01;
+b_m1 = slider27 * 0.01;
+b_m2 = slider28 * 0.01;
+SRC_VIS[5] = b_m1;
+SRC_VIS[6] = b_m2;
+
+// Advance global LFO for UI & free-running voices
+glfo_ph += b_lfo_hz * (samplesblock / srate);
+glfo_ph >= 1.0 ? (
+  glfo_ph -= floor(glfo_ph);
+  glfo_sh = dsp_prng() * 2 - 1;
+);
+SRC_VIS[1] = eval_lfo_shape(b_lfo_shape, glfo_ph, glfo_sh) * b_lfo_amt;
+
+// Decay slot flash indicators
+s = 0;
+loop(MAX_SLOTS,
+  SL_FLASH[s] > 0.001 ? SL_FLASH[s] *= 0.88 : SL_FLASH[s] = 0;
+  s += 1;
+);
+
+// Block-rate telemetry & fallback live mod preview when no voices are active
+b_active_v = 0;
+v = 0;
+loop(MAX_VOICES,
+  VOICES[v * V_STRIDE] ? b_active_v += 1;
+  v += 1;
+);
+gmem[11] = b_active_v;
+gmem[13] = count_loaded_slots();
+!b_active_v ? (
+  SRC_VIS[0] = 0;
+  t = 0;
+  loop(NUM_TGTS,
+    MOD_VIS[t] = MOD_MAT[1 * 16 + t] * SRC_VIS[1]
+               + MOD_MAT[5 * 16 + t] * b_m1
+               + MOD_MAT[6 * 16 + t] * b_m2;
+    t += 1;
+  );
+);
+
+b_pmode = floor(slider10 + 0.5);
+b_fmode = floor(slider6 + 0.5);
+b_keytrack = slider12 >= 0.5;
+b_vel_amp = slider29 * 0.01;
+b_base_gain = slider1;
+b_base_pan = slider2 * 0.01;
+b_base_pitch = slider3 + slider4 * 0.01;
+b_base_cut_n = log(max(20, slider7) / 20.0) / log(1000.0); // 0..1 log norm
+b_base_res = slider8 * 0.01;
+b_base_drv = slider9 * 0.01;
+b_amp_s = slider16 * 0.01;
+b_mod_s = slider20 * 0.01;
+b_ctrl_cnt = 0;
+b_blk_pk = 0;
+
+@sample
+load_lock ? (
+  spl0 = 0; spl1 = 0;
+) : (
+  outL = 0; outR = 0;
+  b_ctrl_tick = (b_ctrl_cnt & 7) == 0; // Update modulations & filter coeffs every 8 samples (0.18ms!)
+  b_ctrl_cnt += 1;
+  last_vis_v = -1;
+
+  v = 0;
+  loop(MAX_VOICES,
+    vp = VOICES + v * V_STRIDE;
+    vp[0] ? (
+      sl = vp[1];
+      s_len = SL_LEN[sl];
+      s_off = SL_OFF[sl];
+      s_len <= 1 ? (
+        vp[0] = 0;
+      ) : (
+        vp[7] += 1;
+        // Voice steal fast fade-out (3ms)
+        vp[0] == 2 ? (
+          vp[22] -= 1.0 / (0.003 * srate);
+          vp[22] <= 0 ? vp[0] = 0;
+        );
+
+        vp[0] ? (
+          // Per-voice modulators
+          v_vel = vp[3];
+          v_kt  = vp[4];
+          v_rnd = vp[12];
+          v_menv = vp[11];
+
+          // LFO rate & depth modulation (targets 12 & 13)
+          lfo_rmod = MOD_MAT[0 * 16 + 12] * v_menv + MOD_MAT[2 * 16 + 12] * v_rnd
+                   + MOD_MAT[3 * 16 + 12] * v_vel + MOD_MAT[4 * 16 + 12] * v_kt
+                   + MOD_MAT[5 * 16 + 12] * b_m1 + MOD_MAT[6 * 16 + 12] * b_m2;
+          lfo_amod = MOD_MAT[0 * 16 + 13] * v_menv + MOD_MAT[2 * 16 + 13] * v_rnd
+                   + MOD_MAT[3 * 16 + 13] * v_vel + MOD_MAT[4 * 16 + 13] * v_kt
+                   + MOD_MAT[5 * 16 + 13] * b_m1 + MOD_MAT[6 * 16 + 13] * b_m2;
+          v_lfo_hz = max(0.02, min(40.0, b_lfo_hz * (2 ^ (lfo_rmod * 3.0))));
+          v_lfo_ph = vp[15] + v_lfo_hz / srate;
+          v_lfo_ph >= 1.0 ? (
+            v_lfo_ph -= 1.0;
+            vp[16] = dsp_prng() * 2 - 1;
+          );
+          vp[15] = v_lfo_ph;
+          v_lfo = eval_lfo_shape(b_lfo_shape, v_lfo_ph, vp[16]) * max(0, min(1, b_lfo_amt + lfo_amod));
+
+          // Mod Env step (modulated decay: target 11)
+          m_st = vp[10];
+          m_val = vp[11];
+          m_st == 0 ? (
+            m_inc = 1.0 / max(1, slider18 * 0.001 * srate);
+            m_val += m_inc;
+            m_val >= 1.0 ? (m_val = 1.0; m_st = 1;);
+          ) : m_st == 1 ? (
+            md_mod = MOD_MAT[2 * 16 + 11] * v_rnd + MOD_MAT[3 * 16 + 11] * v_vel + MOD_MAT[5 * 16 + 11] * b_m1 + MOD_MAT[6 * 16 + 11] * b_m2;
+            md_ms = max(1, slider19 * (2 ^ (md_mod * 3.0)));
+            m_val += (b_mod_s - m_val) * (1.0 - exp(-4.5 / max(1, md_ms * 0.001 * srate)));
+            abs(m_val - b_mod_s) < 0.0005 ? (m_val = b_mod_s; m_st = 2;);
+          ) : m_st == 3 ? (
+            m_val *= exp(-4.5 / max(1, slider21 * 0.001 * srate));
+            m_val < 0.0002 ? (m_val = 0; m_st = 4;);
+          );
+          vp[10] = m_st; vp[11] = m_val;
+          v_menv = m_val;
+
+          // Amp Env step (modulated A/D/R: targets 8, 9, 10)
+          a_st = vp[8];
+          a_val = vp[9];
+          a_st == 0 ? (
+            aa_mod = MOD_MAT[2 * 16 + 8] * v_rnd + MOD_MAT[3 * 16 + 8] * v_vel + MOD_MAT[5 * 16 + 8] * b_m1 + MOD_MAT[6 * 16 + 8] * b_m2;
+            aa_ms = max(0.3, slider14 * (2 ^ (aa_mod * 3.0)));
+            a_val += 1.0 / max(1, aa_ms * 0.001 * srate);
+            a_val >= 1.0 ? (a_val = 1.0; a_st = 1;);
+          ) : a_st == 1 ? (
+            ad_mod = MOD_MAT[2 * 16 + 9] * v_rnd + MOD_MAT[3 * 16 + 9] * v_vel + MOD_MAT[5 * 16 + 9] * b_m1 + MOD_MAT[6 * 16 + 9] * b_m2;
+            ad_ms = max(1, slider15 * (2 ^ (ad_mod * 3.0)));
+            a_val += (b_amp_s - a_val) * (1.0 - exp(-4.5 / max(1, ad_ms * 0.001 * srate)));
+            abs(a_val - b_amp_s) < 0.0005 ? (a_val = b_amp_s; a_st = 2;);
+          ) : a_st == 3 ? (
+            ar_mod = MOD_MAT[2 * 16 + 10] * v_rnd + MOD_MAT[3 * 16 + 10] * v_vel + MOD_MAT[5 * 16 + 10] * b_m1 + MOD_MAT[6 * 16 + 10] * b_m2;
+            ar_ms = max(1, slider17 * (2 ^ (ar_mod * 3.0)));
+            a_val *= exp(-4.5 / max(1, ar_ms * 0.001 * srate));
+            a_val < 0.0002 ? (a_val = 0; a_st = 4; vp[0] = 0;);
+          );
+          vp[8] = a_st; vp[9] = a_val;
+
+          vp[0] ? (
+            // Sum modulations for targets 0 (Pitch), 2 (Gain), 3 (Pan), 4 (Cutoff), 5 (Reso), 6 (Drive)
+            p_mod = MOD_MAT[0*16+0]*v_menv + MOD_MAT[1*16+0]*v_lfo + MOD_MAT[2*16+0]*v_rnd + MOD_MAT[3*16+0]*v_vel + MOD_MAT[4*16+0]*v_kt + MOD_MAT[5*16+0]*b_m1 + MOD_MAT[6*16+0]*b_m2;
+            g_mod = MOD_MAT[0*16+2]*v_menv + MOD_MAT[1*16+2]*v_lfo + MOD_MAT[2*16+2]*v_rnd + MOD_MAT[3*16+2]*v_vel + MOD_MAT[4*16+2]*v_kt + MOD_MAT[5*16+2]*b_m1 + MOD_MAT[6*16+2]*b_m2;
+            pn_mod = MOD_MAT[0*16+3]*v_menv + MOD_MAT[1*16+3]*v_lfo + MOD_MAT[2*16+3]*v_rnd + MOD_MAT[3*16+3]*v_vel + MOD_MAT[4*16+3]*v_kt + MOD_MAT[5*16+3]*b_m1 + MOD_MAT[6*16+3]*b_m2;
+            c_mod = MOD_MAT[0*16+4]*v_menv + MOD_MAT[1*16+4]*v_lfo + MOD_MAT[2*16+4]*v_rnd + MOD_MAT[3*16+4]*v_vel + MOD_MAT[4*16+4]*v_kt + MOD_MAT[5*16+4]*b_m1 + MOD_MAT[6*16+4]*b_m2;
+            r_mod = MOD_MAT[0*16+5]*v_menv + MOD_MAT[1*16+5]*v_lfo + MOD_MAT[2*16+5]*v_rnd + MOD_MAT[3*16+5]*v_vel + MOD_MAT[4*16+5]*v_kt + MOD_MAT[5*16+5]*b_m1 + MOD_MAT[6*16+5]*b_m2;
+            d_mod = MOD_MAT[0*16+6]*v_menv + MOD_MAT[1*16+6]*v_lfo + MOD_MAT[2*16+6]*v_rnd + MOD_MAT[3*16+6]*v_vel + MOD_MAT[4*16+6]*v_kt + MOD_MAT[5*16+6]*b_m1 + MOD_MAT[6*16+6]*b_m2;
+
+            // Publish latest voice modulation telemetry for UI arcs
+            last_vis_v = v;
+            b_ctrl_tick ? (
+              SRC_VIS[0] = v_menv;
+              SRC_VIS[1] = v_lfo;
+              MOD_VIS[0] = p_mod; MOD_VIS[2] = g_mod; MOD_VIS[3] = pn_mod;
+              MOD_VIS[4] = c_mod; MOD_VIS[5] = r_mod; MOD_VIS[6] = d_mod;
+              MOD_VIS[12] = lfo_rmod; MOD_VIS[13] = lfo_amod;
+            );
+
+            // Playback rate with Hermite 4-point interpolation
+            kt_st = b_keytrack ? (vp[2] - SL_ROOT[sl]) : 0;
+            tot_st = b_base_pitch + SL_TUNE[sl] + kt_st + p_mod * 24.0;
+            rate = (SL_SR[sl] / srate) * (2 ^ (tot_st / 12.0));
+
+            pos = vp[5];
+            s0 = vp[24]; s1 = vp[25];
+            span = max(1, s1 - s0);
+            i0 = floor(pos);
+            frac = pos - i0;
+            im1 = max(0, min(s_len - 1, i0 - 1)) * 2;
+            i0c = max(0, min(s_len - 1, i0)) * 2;
+            ip1 = max(0, min(s_len - 1, i0 + 1)) * 2;
+            ip2 = max(0, min(s_len - 1, i0 + 2)) * 2;
+
+            // Hermite L
+            y0 = s_off[im1]; y1 = s_off[i0c]; y2 = s_off[ip1]; y3 = s_off[ip2];
+            c0 = y1;
+            c1 = 0.5 * (y2 - y0);
+            c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+            c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+            sigL = ((c3 * frac + c2) * frac + c1) * frac + c0;
+
+            // Hermite R
+            y0 = s_off[im1+1]; y1 = s_off[i0c+1]; y2 = s_off[ip1+1]; y3 = s_off[ip2+1];
+            c0 = y1;
+            c1 = 0.5 * (y2 - y0);
+            c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3;
+            c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+            sigR = ((c3 * frac + c2) * frac + c1) * frac + c0;
+
+            // Edge fade-in / fade-out envelope (clickless slices!)
+            rel_p = (pos - s0) / span;
+            f_env = 1.0;
+            fin_n = SL_FIN[sl]; fout_n = SL_FOUT[sl];
+            fin_n > 0.0001 && rel_p < fin_n ? f_env *= max(0, rel_p / fin_n);
+            fout_n > 0.0001 && rel_p > (1.0 - fout_n) ? f_env *= max(0, (1.0 - rel_p) / fout_n);
+
+            // Slot normalize + gain
+            norm_g = SL_NORM[sl] >= 0.5 ? (0.891 / max(0.001, SL_PK[sl])) : 1.0;
+            sigL *= f_env * norm_g;
+            sigR *= f_env * norm_g;
+
+            // Drive (smooth soft saturation)
+            drv = max(0, min(1, b_base_drv + d_mod));
+            drv > 0.001 ? (
+              dg = 1.0 + drv * 8.0;
+              inv_dg = 1.0 / (1.0 + drv * 2.4);
+              // Fast smooth tanh approximation: x*(27+x^2)/(27+9*x^2)
+              x = max(-3, min(3, sigL * dg)); sigL = x * (27 + x * x) / (27 + 9 * x * x) * inv_dg;
+              x = max(-3, min(3, sigR * dg)); sigR = x * (27 + x * x) / (27 + 9 * x * x) * inv_dg;
+            );
+
+            // Cytomic TPT SVF Filter per voice
+            b_fmode > 0 ? (
+              cut_n = max(0, min(1, b_base_cut_n + c_mod));
+              fc = min(srate * 0.45, 20.0 * (1000.0 ^ cut_n));
+              res = max(0, min(0.96, b_base_res + r_mod));
+              g_f = tan(PI * fc / srate);
+              k_f = 2.0 - 1.92 * res;
+              a1 = 1.0 / (1.0 + g_f * (g_f + k_f));
+              a2 = g_f * a1;
+              a3 = g_f * a2;
+              // Left
+              v3 = sigL - vp[19];
+              v1 = a1 * vp[18] + a2 * v3;
+              v2 = vp[19] + a2 * vp[18] + a3 * v3;
+              vp[18] = 2 * v1 - vp[18];
+              vp[19] = 2 * v2 - vp[19];
+              sigL = b_fmode == 1 ? v2 : b_fmode == 2 ? (sigL - k_f * v1 - v2) : b_fmode == 3 ? v1 : (sigL - k_f * v1);
+              // Right
+              v3 = sigR - vp[21];
+              v1 = a1 * vp[20] + a2 * v3;
+              v2 = vp[21] + a2 * vp[20] + a3 * v3;
+              vp[20] = 2 * v1 - vp[20];
+              vp[21] = 2 * v2 - vp[21];
+              sigR = b_fmode == 1 ? v2 : b_fmode == 2 ? (sigR - k_f * v1 - v2) : b_fmode == 3 ? v1 : (sigR - k_f * v1);
+            );
+
+            // Gain (Amp Env + Velocity + Slot Gain + Master Gain + Gain Mod + Steal Fade)
+            vel_sc = (1.0 - b_vel_amp) + b_vel_amp * v_vel;
+            tot_db = max(-60, min(18, b_base_gain + SL_GAIN[sl] + g_mod * 24.0));
+            amp = a_val * vel_sc * vp[22] * (10 ^ (tot_db / 20.0));
+
+            // Pan (equal-power)
+            pan = max(-1, min(1, b_base_pan + SL_PAN[sl] + pn_mod));
+            pan_a = (pan + 1.0) * 0.25 * PI;
+            gL = cos(pan_a) * 1.41421356 * amp;
+            gR = sin(pan_a) * 1.41421356 * amp;
+            outL += sigL * gL;
+            outR += sigR * gR;
+
+            // Advance playhead & handle end/loop boundaries
+            pos += rate * vp[6];
+            (b_pmode == 2 || b_pmode == 3) && vp[23] ? (
+              ls = max(s0, floor(SL_LSTART[sl] * (s_len - 1)));
+              le = min(s1, floor(SL_LEND[sl] * (s_len - 1)));
+              le <= ls + 16 ? (ls = s0; le = s1;);
+              b_pmode == 2 ? (
+                vp[6] > 0 && pos >= le ? pos = ls + (pos - le);
+                vp[6] < 0 && pos <= ls ? pos = le - (ls - pos);
+              ) : (
+                pos >= le ? (pos = le - (pos - le); vp[6] = -1;);
+                pos <= ls ? (pos = ls + (ls - pos); vp[6] = 1;);
+              );
+            ) : (
+              (vp[6] > 0 && pos >= s1) || (vp[6] < 0 && pos <= s0) ? (
+                vp[0] = 0;
+              );
+            );
+            vp[5] = pos;
+          );
+        );
+      );
+    );
+    v += 1;
+  );
+
+  // Soft output protection above +6 dBFS
+  abs(outL) > 2.0 ? outL = 2.0 * sign(outL);
+  abs(outR) > 2.0 ? outR = 2.0 * sign(outR);
+  spl0 = outL;
+  spl1 = outR;
+
+  // Meter tracking
+  meter_l = max(abs(outL), meter_l * 0.9994);
+  meter_r = max(abs(outR), meter_r * 0.9994);
+  b_blk_pk = max(b_blk_pk, max(abs(outL), abs(outR)));
+  gmem[12] = max(gmem[12] * 0.9998, b_blk_pk);
+);
+
+// ============================================================================
+// PHASE PLANT-INSPIRED @GFX INTERFACE
+// ============================================================================
+@gfx 1100 700
+
+// ---------- UI drawing helpers (UI-thread only!) ----------
+function u_colh(h, a) (
+  gfx_set(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255, a);
+);
+
+function u_mixc(c1, c2, t) local(r1, g1, b1, r2, g2, b2) (
+  r1 = (c1 >> 16) & 255; g1 = (c1 >> 8) & 255; b1 = c1 & 255;
+  r2 = (c2 >> 16) & 255; g2 = (c2 >> 8) & 255; b2 = c2 & 255;
+  (floor(r1 + (r2 - r1) * t + 0.5) << 16) | (floor(g1 + (g2 - g1) * t + 0.5) << 8) | floor(b1 + (b2 - b1) * t + 0.5);
+);
+
+function u_rrect(x, y, w, h, r, fill, border) (
+  fill >= 0 ? (
+    u_colh(fill, 1);
+    gfx_rect(x + r, y, w - 2 * r, h);
+    gfx_rect(x, y + r, w, h - 2 * r);
+    gfx_circle(x + r, y + r, r, 1, 1);
+    gfx_circle(x + w - r - 1, y + r, r, 1, 1);
+    gfx_circle(x + r, y + h - r - 1, r, 1, 1);
+    gfx_circle(x + w - r - 1, y + h - r - 1, r, 1, 1);
+  );
+  border >= 0 ? (
+    u_colh(border, 1);
+    gfx_roundrect(x, y, w - 1, h - 1, r, 1);
+  );
+);
+
+function u_card(x, y, w, h, title_str, accent_col, glow) local(hdr_h, bc) (
+  hdr_h = 24;
+  bc = glow ? accent_col : BRD;
+  u_rrect(x, y, w, h, 5, PBG, bc);
+  // Header strip
+  u_colh(glow ? u_mixc(PHDR, accent_col, 0.22) : PHDR, 1);
+  gfx_rect(x + 1, y + 1, w - 2, hdr_h - 1);
+  u_colh(BRD, 1);
+  gfx_line(x + 1, y + hdr_h, x + w - 2, y + hdr_h);
+  // Phase Plant accent bar on left of header
+  accent_col >= 0 ? (
+    u_colh(accent_col, 1);
+    gfx_rect(x + 1, y + 1, 3, hdr_h - 1);
+  );
+  // Title text
+  gfx_setfont(2);
+  u_colh(glow ? TXT : u_mixc(TXT, TXTD, 0.15), 1);
+  gfx_x = x + 10; gfx_y = y + 5;
+  gfx_drawstr(title_str);
+);
+
+function u_in(x, y, w, h) (
+  mx >= x && mx < x + w && my >= y && my < y + h;
+);
+
+function u_btn(x, y, w, h, label, active, acc) local(hv, bg, bc, tw, th) (
+  hv = u_in(x, y, w, h);
+  bg = active ? u_mixc(PBG, acc, 0.24) : (hv ? 0x252a34 : 0x1a1e25);
+  bc = active ? u_mixc(BRD, acc, 0.75) : (hv ? BRDH : BRD);
+  u_rrect(x, y, w, h, 4, bg, bc);
+  gfx_setfont(3);
+  gfx_measurestr(label, tw, th);
+  u_colh(active ? TXT : (hv ? TXT : TXTD), 1);
+  gfx_x = x + (w - tw) * 0.5;
+  gfx_y = y + (h - th) * 0.5;
+  gfx_drawstr(label);
+  hv && m_click;
+);
+
+function u_route_btn(x, y, src_idx) local(r, cx, cy, hv, act, col, n_rt, t) (
+  r = 9; cx = x + r; cy = y + r;
+  hv = ((mx - cx) * (mx - cx) + (my - cy) * (my - cy)) <= (r + 2) * (r + 2);
+  act = (route_src == src_idx);
+  col = SRC_COL[src_idx];
+  // Count active routes from this modulator
+  n_rt = 0; t = 0;
+  loop(NUM_TGTS, abs(MOD_MAT[src_idx * 16 + t]) > 0.005 ? n_rt += 1; t += 1;);
+
+  u_colh(act ? col : (n_rt > 0 ? u_mixc(PBG, col, 0.28) : (hv ? 0x2a303c : 0x161920)), 1);
+  gfx_circle(cx, cy, r, 1, 1);
+  u_colh(act ? TXT : (hv || n_rt > 0 ? col : BRDH), 1);
+  gfx_circle(cx, cy, r, 0, 1);
+
+  // '+' icon
+  u_colh(act ? WBG : (n_rt > 0 || hv ? TXT : TXTD), 1);
+  gfx_line(cx - 4, cy, cx + 4, cy);
+  gfx_line(cx, cy - 4, cx, cy + 4);
+
+  hv ? (
+    sprintf(#hint_str, "Click '+' to route this modulator (%d active target%s) — drag any glowing knob to assign depth", n_rt, n_rt == 1 ? "" : "s");
+  );
+  hv && m_click ? (
+    route_src = act ? -1 : src_idx;
+  );
+);
+
+// Phase Plant Knob with inline modulation routing & live animated modulation arcs!
+// id: unique integer control id
+// tgt: modulation target index (0..13), or -1 if non-modulatable
+// norm: current normalized value (0..1)
+// def_norm: double-click default normalized value (0..1)
+// Returns updated normalized value
+function u_knob(id, cx, cy, rad, label, val_str, norm, def_norm, acc, tgt)
+local(hv, a0, a1, a_cur, ang, s, d, da0, da1, mv, ma, r_out, tw, th, cur_d, new_n, changed, r_mod) (
+  a0 = -2.356194; // -135 deg
+  a1 =  2.356194; // +135 deg
+  r_out = rad + 5;
+  hv = ((mx - cx) * (mx - cx) + (my - cy) * (my - cy)) <= (r_out + 4) * (r_out + 4);
+  changed = 0;
+  new_n = norm;
+
+  // Handle Route Mode interaction on this target knob
+  (route_src >= 0 && tgt >= 0) ? (
+    cur_d = MOD_MAT[route_src * 16 + tgt];
+    hv && m_dclick ? (
+      MOD_MAT[route_src * 16 + tgt] = 0;
+      slider30 += 1; slider_automate(slider30);
+    ) : hv && m_click ? (
+      ui_drag_id = 1000 + tgt;
+      ui_drag_y0 = my;
+      ui_drag_v0 = cur_d;
+    );
+    ui_drag_id == (1000 + tgt) ? (
+      m_cap & 1 ? (
+        sens = (m_cap & 8) ? 600.0 : 140.0;
+        cur_d = max(-1, min(1, ui_drag_v0 + (ui_drag_y0 - my) / sens));
+        abs(cur_d) < 0.015 ? cur_d = 0;
+        MOD_MAT[route_src * 16 + tgt] = cur_d;
+      ) : (
+        ui_drag_id = -1;
+        slider30 += 1; slider_automate(slider30);
+      );
+    );
+    hv ? (
+      sprintf(#hint_str, "ROUTING -> %s: drag vertically for depth (current %+.0f%%) · Double-click to clear", label, cur_d * 100);
+    );
+  ) : (
+    // Normal knob interaction
+    hv && m_dclick ? (
+      new_n = def_norm; changed = 1;
+    ) : hv && m_rclick && tgt >= 0 ? (
+      // Right-click clears all modulation routes on this knob
+      s = 0;
+      loop(NUM_SRCS, MOD_MAT[s * 16 + tgt] = 0; s += 1;);
+      slider30 += 1; slider_automate(slider30);
+    ) : hv && m_click ? (
+      ui_drag_id = id;
+      ui_drag_y0 = my;
+      ui_drag_v0 = norm;
+    );
+    ui_drag_id == id ? (
+      m_cap & 1 ? (
+        sens = (m_cap & 8) ? 700.0 : 180.0;
+        new_n = max(0, min(1, ui_drag_v0 + (ui_drag_y0 - my) / sens));
+        changed = 1;
+      ) : (
+        ui_drag_id = -1;
+      );
+    );
+    hv && m_wheel != 0 ? (
+      new_n = max(0, min(1, norm + (m_wheel > 0 ? 1 : -1) * ((m_cap & 8) ? 0.005 : 0.03)));
+      changed = 1;
+    );
+    hv ? (
+      tgt >= 0 ? (
+        sprintf(#hint_str, "%s: %s · Drag (Shift = fine) · Double-click = reset · Right-click = clear modulations", label, val_str);
+      ) : (
+        sprintf(#hint_str, "%s: %s · Drag (Shift = fine) · Double-click = reset", label, val_str);
+      );
+    );
+  );
+
+  // Draw outer Phase Plant modulation rings / Route Mode target halo
+  tgt >= 0 ? (
+    route_src >= 0 ? (
+      // Glowing target halo in active modulator's color
+      r_mod = SRC_COL[route_src];
+      u_colh(r_mod, hv ? 0.45 : 0.22);
+      gfx_circle(cx, cy, r_out + 1, 0, 1);
+      gfx_circle(cx, cy, r_out, 0, 1);
+      cur_d = MOD_MAT[route_src * 16 + tgt];
+      abs(cur_d) > 0.005 ? (
+        a_cur = a0 + new_n * (a1 - a0);
+        da1 = max(a0, min(a1, a_cur + cur_d * (a1 - a0)));
+        u_colh(r_mod, 0.95);
+        gfx_arc(cx, cy, r_out, min(a_cur, da1), max(a_cur, da1), 1);
+        gfx_arc(cx, cy, r_out - 1, min(a_cur, da1), max(a_cur, da1), 1);
+      );
+    ) : (
+      // Normal mode: show colored modulation range arcs for every active source
+      a_cur = a0 + new_n * (a1 - a0);
+      s = 0;
+      loop(NUM_SRCS,
+        d = MOD_MAT[s * 16 + tgt];
+        abs(d) > 0.005 ? (
+          da1 = max(a0, min(a1, a_cur + d * (a1 - a0)));
+          u_colh(SRC_COL[s], 0.72);
+          gfx_arc(cx, cy, r_out, min(a_cur, da1), max(a_cur, da1), 1);
+          gfx_arc(cx, cy, r_out - 1, min(a_cur, da1), max(a_cur, da1), 1);
+        );
+        s += 1;
+      );
+      // Animated live modulated value dot on outer ring
+      mv = MOD_VIS[tgt];
+      abs(mv) > 0.003 ? (
+        ma = max(a0, min(a1, a_cur + mv * (a1 - a0)));
+        u_colh(TXT, 0.95);
+        gfx_circle(cx + sin(ma) * r_out, cy - cos(ma) * r_out, 2.3, 1, 1);
+      );
+    );
+  );
+
+  // Knob track arc (background)
+  u_colh(0x2a2f3b, 1);
+  gfx_arc(cx, cy, rad, a0, a1, 1);
+  gfx_arc(cx, cy, rad - 1, a0, a1, 1);
+
+  // Knob body
+  u_colh(hv ? 0x262b35 : 0x1e222b, 1);
+  gfx_circle(cx, cy, rad - 3, 1, 1);
+  u_colh(hv ? BRDH : 0x323846, 1);
+  gfx_circle(cx, cy, rad - 3, 0, 1);
+
+  // Value arc
+  a_cur = a0 + new_n * (a1 - a0);
+  u_colh(acc, 1);
+  gfx_arc(cx, cy, rad, a0, a_cur, 1);
+  gfx_arc(cx, cy, rad - 1, a0, a_cur, 1);
+
+  // Crisp pointer needle
+  u_colh(TXT, 1);
+  gfx_line(cx + sin(a_cur) * (rad * 0.25), cy - cos(a_cur) * (rad * 0.25),
+           cx + sin(a_cur) * (rad - 4), cy - cos(a_cur) * (rad - 4), 1);
+
+  // Route Mode depth badge pill over knob if routed
+  (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
+    sprintf(#rb, "%+.0f%%", MOD_MAT[route_src * 16 + tgt] * 100);
+    gfx_setfont(4);
+    gfx_measurestr(#rb, tw, th);
+    u_rrect(cx - tw * 0.5 - 3, cy - th * 0.5 - 1, tw + 6, th + 2, 3, SRC_COL[route_src], -1);
+    u_colh(WBG, 1);
+    gfx_x = cx - tw * 0.5; gfx_y = cy - th * 0.5;
+    gfx_drawstr(#rb);
+  );
+
+  // Label above & value below
+  gfx_setfont(4);
+  gfx_measurestr(label, tw, th);
+  u_colh(TXTD, 1);
+  gfx_x = cx - tw * 0.5; gfx_y = cy - rad - 19;
+  gfx_drawstr(label);
+
+  gfx_measurestr(val_str, tw, th);
+  u_colh(TXT, 0.9);
+  gfx_x = cx - tw * 0.5; gfx_y = cy + rad + 6;
+  gfx_drawstr(val_str);
+
+  new_n;
+);
+
+// ---------- input & drag-and-drop handling ----------
+gfx_setfont(1, "DejaVu Sans", 14, 'b');
+gfx_setfont(2, "DejaVu Sans", 11, 'b');
+gfx_setfont(3, "DejaVu Sans", 11);
+gfx_setfont(4, "DejaVu Sans", 10);
+
+// Handle drag-and-drop audio files directly onto the window
+df_i = 0;
+df_loaded = 0;
+while (gfx_getdropfile(df_i, #drop_f)) (
+  dst_sl = (mouse_cap & 8) ? max(0, min(MAX_SLOTS - 1, floor(slider31 + 0.5))) : find_first_empty_slot();
+  dst_sl >= 0 ? (
+    load_slot_from_path(dst_sl, #drop_f, 0, 1, 0.002, 0.005, 0, 0, 0, 0) ? (
+      !df_loaded ? slider31 = dst_sl;
+      df_loaded += 1;
+    );
+  );
+  df_i += 1;
+);
+df_i > 0 ? (
+  gfx_getdropfile(-1);
+  df_loaded > 0 ? (slider30 += 1; slider_automate(slider30););
+);
+
+// Keyboard: Esc exits Route Mode, Space triggers Audition
+k_ch = gfx_getchar();
+k_ch == 27 ? route_src = -1;
+
+// Mouse state (supports test hook via gmem[90..93])
+gmem[90] >= 0.5 ? (
+  mx = gmem[91]; my = gmem[92]; m_cap = gmem[93]; m_wheel = 0;
+) : (
+  mx = mouse_x; my = mouse_y; m_cap = mouse_cap; m_wheel = mouse_wheel; mouse_wheel = 0;
+);
+m_click = (m_cap & 1) && !(prev_cap & 1);
+m_rclick = (m_cap & 2) && !(prev_cap & 2);
+m_dclick = 0;
+m_click ? (
+  now_t = time_precise();
+  (now_t - last_click_t < 0.32 && abs(mx - last_click_x) < 6 && abs(my - last_click_y) < 6) ? (
+    m_dclick = 1; last_click_t = 0;
+  ) : (
+    last_click_t = now_t; last_click_x = mx; last_click_y = my;
+  );
+);
+prev_cap = m_cap;
+
+// Clear background
+W = gfx_w; H = gfx_h;
+u_colh(WBG, 1);
+gfx_rect(0, 0, W, H);
+
+MG = 8; GP = 6;
+sel = max(0, min(MAX_SLOTS - 1, floor(slider31 + 0.5)));
+
+// ============================================================================
+// 1. TOP BAR
+// ============================================================================
+tb_h = 34; tb_y = MG;
+u_rrect(MG, tb_y, W - 2 * MG, tb_h, 5, PBG, BRD);
+
+// Brand badge
+u_colh(CYAN, 1);
+gfx_circle(MG + 16, tb_y + tb_h * 0.5, 4.5, 1, 1);
+gfx_setfont(1);
+u_colh(TXT, 1);
+gfx_x = MG + 27; gfx_y = tb_y + 9;
+gfx_drawstr("PHASE SAMPLER");
+
+// Multi-sample mode pill group
+bx = MG + 164; by = tb_y + 5; bh = 24;
+mm = floor(slider11 + 0.5);
+u_btn(bx,      by, 54, bh, "Shuffle", mm == 0, CYAN) ? (slider11 = 0; slider_automate(slider11);); bx += 56;
+u_btn(bx,      by, 34, bh, "RR",      mm == 1, CYAN) ? (slider11 = 1; slider_automate(slider11);); bx += 36;
+u_btn(bx,      by, 54, bh, "No-Rep",  mm == 2, CYAN) ? (slider11 = 2; slider_automate(slider11);); bx += 56;
+u_btn(bx,      by, 40, bh, "Rnd",     mm == 3, CYAN) ? (slider11 = 3; slider_automate(slider11);); bx += 42;
+u_btn(bx,      by, 36, bh, "Vel",     mm == 4, CYAN) ? (slider11 = 4; slider_automate(slider11);); bx += 38;
+u_btn(bx,      by, 38, bh, "Key",     mm == 5, CYAN) ? (slider11 = 5; slider_automate(slider11);); bx += 40;
+u_btn(bx,      by, 46, bh, "Stack",   mm == 6, CYAN) ? (slider11 = 6; slider_automate(slider11);); bx += 54;
+
+// Play mode pill group
+pm = floor(slider10 + 0.5);
+u_btn(bx,      by, 62, bh, "One-Shot", pm == 0, TEAL) ? (slider10 = 0; slider_automate(slider10);); bx += 64;
+u_btn(bx,      by, 42, bh, "Gate",     pm == 1, TEAL) ? (slider10 = 1; slider_automate(slider10);); bx += 44;
+u_btn(bx,      by, 44, bh, "Loop",     pm == 2, TEAL) ? (slider10 = 2; slider_automate(slider10);); bx += 46;
+u_btn(bx,      by, 60, bh, "PingPong", pm == 3, TEAL) ? (slider10 = 3; slider_automate(slider10);); bx += 68;
+
+// Keytrack & Polyphony
+u_btn(bx, by, 62, bh, slider12 >= 0.5 ? "KeyTrk" : "Fixed", slider12 >= 0.5, CYAN) ? (
+  slider12 = slider12 >= 0.5 ? 0 : 1; slider_automate(slider12);
+); bx += 66;
+sprintf(#poly_s, "Poly %d", floor(slider13 + 0.5));
+u_btn(bx, by, 58, bh, #poly_s, floor(slider13 + 0.5) == 1, 0xf09046) ? (
+  _p = floor(slider13 + 0.5);
+  slider13 = (_p == 1) ? 4 : (_p == 4) ? 8 : (_p == 8) ? 12 : (_p == 12) ? 16 : 1;
+  slider_automate(slider13);
+);
+
+// Right side: Humanize + Audition + Output Meter
+rx = W - MG - 8;
+// Stereo mini meter
+mw = 44; mh = 18;
+rx -= mw;
+u_rrect(rx, tb_y + 8, mw, mh, 3, WWELL, BRD);
+ml_w = min(mw - 4, floor(min(1, sqrt(meter_l)) * (mw - 4)));
+mr_w = min(mw - 4, floor(min(1, sqrt(meter_r)) * (mw - 4)));
+u_colh(meter_l > 0.95 ? 0xe85a5a : CYAN, 1);
+ml_w > 0 ? gfx_rect(rx + 2, tb_y + 11, ml_w, 5);
+u_colh(meter_r > 0.95 ? 0xe85a5a : CYAN, 1);
+mr_w > 0 ? gfx_rect(rx + 2, tb_y + 18, mr_w, 5);
+rx -= 8;
+
+// Audition button
+rx -= 76;
+u_btn(rx, by, 76, bh, "> Audition", audition_rel_timer > 0, CYAN) ? (
+  audition_req = 1;
+);
+rx -= 6;
+
+// Humanize quick button
+rx -= 78;
+u_btn(rx, by, 78, bh, "* Humanize", humanize_on, SRC_COL[2]) ? (
+  toggle_humanize();
+);
+
+// ============================================================================
+// LAYOUT REGIONS (Middle Area + Bottom Modulator Tray)
+// ============================================================================
+hint_h = 20;
+tray_h = 212;
+mid_y = tb_y + tb_h + GP;
+mid_h = max(240, H - mid_y - tray_h - hint_h - GP * 2 - MG);
+tray_y = mid_y + mid_h + GP;
+
+rail_w = 224;
+stage_x = MG + rail_w + GP;
+stage_w = W - stage_x - MG;
+ctrl_h = 122;
+wf_h = max(120, mid_h - ctrl_h - GP);
+ctrl_y = mid_y + wf_h + GP;
+
+// ============================================================================
+// 2. LEFT SAMPLE SLOT RAIL (16 Multi-Sample Slots)
+// ============================================================================
+n_loaded = count_loaded_slots();
+sprintf(#rail_t, "SAMPLES  (%d / %d)", n_loaded, MAX_SLOTS);
+u_card(MG, mid_y, rail_w, mid_h, #rail_t, CYAN, 0);
+
+// Clear All button in rail header
+n_loaded > 0 ? (
+  u_btn(MG + rail_w - 48, mid_y + 3, 42, 18, "Clear", 0, 0xe85a5a) ? (
+    clear_all_slots();
+    slider30 += 1; slider_automate(slider30);
+  );
+);
+
+// Slot rows
+row_area_y = mid_y + 28;
+row_area_h = mid_h - 34;
+row_h = min(24, floor((row_area_h - 16) / MAX_SLOTS));
+row_h = max(18, row_h);
+s = 0;
+loop(MAX_SLOTS,
+  ry = row_area_y + s * (row_h + 1);
+  (ry + row_h <= mid_y + mid_h - 4) ? (
+    is_sel = (s == sel);
+    is_ld = SL_LOADED[s];
+    hv_r = u_in(MG + 5, ry, rail_w - 10, row_h);
+    fl = SL_FLASH[s];
+
+    bg = is_sel ? u_mixc(PBG, CYAN, 0.16) : (hv_r ? 0x20242d : (is_ld ? 0x15181e : 0x13151a));
+    fl > 0.05 ? bg = u_mixc(bg, CYAN, fl * 0.35);
+    bc = is_sel ? u_mixc(BRD, CYAN, 0.7) : (is_ld ? 0x242934 : 0x1c2028);
+    u_rrect(MG + 5, ry, rail_w - 10, row_h, 3, bg, bc);
+
+    // Left accent bar for selected slot
+    is_sel ? (
+      u_colh(CYAN, 1);
+      gfx_rect(MG + 5, ry + 2, 3, row_h - 4);
+    );
+
+    // Activity LED / On-Off dot
+    dot_x = MG + 17; dot_y = ry + row_h * 0.5;
+    is_ld ? (
+      u_colh(fl > 0.08 ? TXT : (SL_ON[s] ? CYAN : TXTM), 1);
+      gfx_circle(dot_x, dot_y, 3.2, 1, 1);
+    ) : (
+      u_colh(0x2d323e, 1);
+      gfx_circle(dot_x, dot_y, 2.4, 0, 1);
+    );
+
+    // Slot index + name
+    gfx_setfont(4);
+    sprintf(#idx_s, "%02d", s + 1);
+    u_colh(is_ld ? (is_sel ? TXT : TXTD) : TXTM, 1);
+    gfx_x = MG + 25; gfx_y = ry + (row_h - 10) * 0.5;
+    gfx_drawstr(#idx_s);
+
+    is_ld ? (
+      // Truncate display name cleanly
+      strcpy(#dn, 120 + s);
+      strlen(#dn) > 19 ? (strcpy_substr(#dn, 120 + s, 0, 18); strcat(#dn, "…"););
+      u_colh(SL_ON[s] ? (is_sel ? TXT : 0xc8d0dc) : TXTM, 1);
+      gfx_x = MG + 43; gfx_y = ry + (row_h - 10) * 0.5;
+      gfx_drawstr(#dn);
+
+      // Solo & Remove micro-buttons on hover or when active
+      (hv_r || SL_SOLO[s]) ? (
+        // 'S' solo
+        sx_b = MG + rail_w - 38;
+        u_btn(sx_b, ry + 2, 14, row_h - 4, "S", SL_SOLO[s], 0xe6c24c) ? (
+          SL_SOLO[s] = !SL_SOLO[s]; shuf_cnt = 0;
+        );
+        // 'x' remove
+        hv_r ? (
+          u_btn(MG + rail_w - 22, ry + 2, 14, row_h - 4, "x", 0, 0xe85a5a) ? (
+            clear_slot(s);
+            slider30 += 1; slider_automate(slider30);
+          );
+        );
+      ) : (
+        // Duration readout
+        _dur = (SL_END[s] - SL_START[s]) * SL_LEN[s] / max(1, SL_SR[s]);
+        sprintf(#du_s, "%.2fs", _dur);
+        gfx_measurestr(#du_s, tw, th);
+        u_colh(TXTM, 1);
+        gfx_x = MG + rail_w - tw - 10; gfx_y = ry + (row_h - th) * 0.5;
+        gfx_drawstr(#du_s);
+      );
+    ) : (
+      u_colh(0x3a404f, 1);
+      gfx_x = MG + 43; gfx_y = ry + (row_h - 10) * 0.5;
+      gfx_drawstr("empty");
+    );
+
+    // Click row to select (or click LED to toggle enable)
+    hv_r && m_click ? (
+      mx < MG + 24 && is_ld ? (
+        SL_ON[s] = !SL_ON[s]; shuf_cnt = 0;
+      ) : (mx < MG + rail_w - 40 || !is_ld) ? (
+        slider31 = s; sel = s;
+      );
+    );
+  );
+  s += 1;
+);
+
+// ============================================================================
+// 3. WAVEFORM VIEWPORT CARD
+// ============================================================================
+SL_LOADED[sel] ? (
+  _dur = (SL_END[sel] - SL_START[sel]) * SL_LEN[sel] / max(1, SL_SR[sel]);
+  sprintf(#wf_hdr, "SLOT %02d  ·  %s  (%.2fs · %d Hz · %s)",
+    sel + 1, 120 + sel, _dur, floor(SL_SR[sel]), SL_CH[sel] == 1 ? "Mono" : "Stereo");
+) : (
+  sprintf(#wf_hdr, "SLOT %02d  ·  EMPTY", sel + 1);
+);
+u_card(stage_x, mid_y, stage_w, wf_h, #wf_hdr, CYAN, 0);
+
+// Per-slot quick controls in waveform header (right side)
+SL_LOADED[sel] ? (
+  hx = stage_x + stage_w - 6;
+  hx -= 44; u_btn(hx, mid_y + 3, 44, 18, "Norm", SL_NORM[sel] >= 0.5, TEAL) ? (SL_NORM[sel] = !SL_NORM[sel]; slider30 += 1; slider_automate(slider30););
+  hx -= 44; u_btn(hx, mid_y + 3, 40, 18, "Rev",  SL_REV[sel] >= 0.5, 0xf09046) ? (SL_REV[sel] = !SL_REV[sel]; slider30 += 1; slider_automate(slider30););
+  // Per-slot Gain / Tune / Pan compact pills (wheel or drag!)
+  hx -= 78;
+  sprintf(#sp_s, "Pan %+.0f", SL_PAN[sel] * 100);
+  u_btn(hx, mid_y + 3, 74, 18, #sp_s, abs(SL_PAN[sel]) > 0.01, CYAN);
+  u_in(hx, mid_y + 3, 74, 18) ? (
+    m_dclick ? SL_PAN[sel] = 0;
+    m_wheel != 0 ? SL_PAN[sel] = max(-1, min(1, SL_PAN[sel] + (m_wheel > 0 ? 0.05 : -0.05)));
+    m_click ? (ui_drag_id = 502; ui_drag_y0 = my; ui_drag_v0 = SL_PAN[sel];);
+  );
+  ui_drag_id == 502 ? (m_cap & 1 ? SL_PAN[sel] = max(-1, min(1, ui_drag_v0 + (ui_drag_y0 - my) / 90.0)) : ui_drag_id = -1;);
+
+  hx -= 78;
+  sprintf(#st_s, "Tune %+.1f", SL_TUNE[sel]);
+  u_btn(hx, mid_y + 3, 74, 18, #st_s, abs(SL_TUNE[sel]) > 0.01, CYAN);
+  u_in(hx, mid_y + 3, 74, 18) ? (
+    m_dclick ? SL_TUNE[sel] = 0;
+    m_wheel != 0 ? SL_TUNE[sel] = max(-24, min(24, SL_TUNE[sel] + (m_wheel > 0 ? 1 : -1)));
+    m_click ? (ui_drag_id = 501; ui_drag_y0 = my; ui_drag_v0 = SL_TUNE[sel];);
+  );
+  ui_drag_id == 501 ? (m_cap & 1 ? SL_TUNE[sel] = max(-24, min(24, ui_drag_v0 + (ui_drag_y0 - my) / 6.0)) : ui_drag_id = -1;);
+
+  hx -= 82;
+  sprintf(#sg_s, "Gain %+.1f", SL_GAIN[sel]);
+  u_btn(hx, mid_y + 3, 78, 18, #sg_s, abs(SL_GAIN[sel]) > 0.05, CYAN);
+  u_in(hx, mid_y + 3, 78, 18) ? (
+    m_dclick ? SL_GAIN[sel] = 0;
+    m_wheel != 0 ? SL_GAIN[sel] = max(-24, min(12, SL_GAIN[sel] + (m_wheel > 0 ? 0.5 : -0.5)));
+    m_click ? (ui_drag_id = 500; ui_drag_y0 = my; ui_drag_v0 = SL_GAIN[sel];);
+  );
+  ui_drag_id == 500 ? (m_cap & 1 ? SL_GAIN[sel] = max(-24, min(12, ui_drag_v0 + (ui_drag_y0 - my) / 5.0)) : ui_drag_id = -1;);
+);
+
+// Waveform recessed well
+wx = stage_x + 8; wy = mid_y + 30; ww = stage_w - 16; wh = wf_h - 38;
+u_rrect(wx, wy, ww, wh, 4, WWELL, 0x222732);
+
+// Center axis line & subtle quarter gridlines
+u_colh(0x1c202a, 1);
+gfx_line(wx + 2, wy + wh * 0.5, wx + ww - 2, wy + wh * 0.5);
+g_i = 1;
+loop(3,
+  gx = wx + ww * (g_i * 0.25);
+  gfx_line(gx, wy + 2, gx, wy + wh - 2);
+  g_i += 1;
+);
+
+SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
+  // Draw stereo peak waveform from precomputed 512-bin overview
+  wf_base = WF_PEAKS + sel * 1024;
+  wf_mid = wy + wh * 0.5;
+  wf_amp = wh * 0.44;
+  norm_vis = SL_NORM[sel] >= 0.5 ? min(4.0, 0.891 / max(0.01, SL_PK[sel])) : 1.0;
+
+  // Compute handle X coordinates
+  x_st = wx + SL_START[sel] * ww;
+  x_en = wx + SL_END[sel] * ww;
+  x_ls = wx + SL_LSTART[sel] * ww;
+  x_le = wx + SL_LEND[sel] * ww;
+  span_px = max(4, x_en - x_st);
+  x_fi = x_st + SL_FIN[sel] * span_px;
+  x_fo = x_en - SL_FOUT[sel] * span_px;
+
+  // Loop shaded band (when Loop / Ping-Pong active)
+  pm >= 2 ? (
+    u_colh(TEAL, 0.10);
+    gfx_rect(x_ls, wy + 1, max(1, x_le - x_ls), wh - 2);
+  );
+
+  // Waveform columns
+  px = 0; prev_yt = wf_mid; prev_yb = wf_mid;
+  loop(ww - 2,
+    b = min(WF_BINS - 1, floor(px * WF_BINS / max(1, ww - 2)));
+    vmn = max(-1, min(1, wf_base[b * 2] * norm_vis));
+    vmx = max(-1, min(1, wf_base[b * 2 + 1] * norm_vis));
+    y_top = wf_mid - vmx * wf_amp;
+    y_bot = wf_mid - vmn * wf_amp;
+    cx_p = wx + 1 + px;
+    in_rng = (cx_p >= x_st && cx_p <= x_en);
+    // Translucent body + crisp anti-aliased peak contour
+    u_colh(in_rng ? CYAN : 0x384252, in_rng ? 0.34 : 0.22);
+    gfx_line(cx_p, y_top, cx_p, y_bot);
+    px > 0 ? (
+      u_colh(in_rng ? 0x72ccf5 : 0x4b566a, in_rng ? 0.92 : 0.45);
+      gfx_line(cx_p - 1, prev_yt, cx_p, y_top, 1);
+      gfx_line(cx_p - 1, prev_yb, cx_p, y_bot, 1);
+    );
+    prev_yt = y_top; prev_yb = y_bot;
+    px += 1;
+  );
+
+  // Dimmed out-of-bounds trim masks
+  u_colh(WBG, 0.58);
+  x_st > wx + 1 ? gfx_rect(wx + 1, wy + 1, x_st - wx - 1, wh - 2);
+  x_en < wx + ww - 1 ? gfx_rect(x_en, wy + 1, wx + ww - 1 - x_en, wh - 2);
+
+  // Fade-in & Fade-out curves
+  SL_FIN[sel] > 0.002 ? (
+    u_colh(0xf09046, 0.75);
+    gfx_line(x_st, wy + wh - 2, x_fi, wy + 4, 1);
+  );
+  SL_FOUT[sel] > 0.002 ? (
+    u_colh(0xf09046, 0.75);
+    gfx_line(x_fo, wy + 4, x_en, wy + wh - 2, 1);
+  );
+
+  // Sample Start offset indicator (if slider5 > 0)
+  slider5 > 0.1 ? (
+    x_so = x_st + (slider5 * 0.01) * span_px;
+    u_colh(0xe6c24c, 0.75);
+    gfx_line(x_so, wy + 2, x_so, wy + wh - 2);
+  );
+
+  // Loop handles (when Loop / Ping-Pong)
+  pm >= 2 ? (
+    u_colh(TEAL, 0.9);
+    gfx_line(x_ls, wy + 2, x_ls, wy + wh - 2);
+    gfx_line(x_le, wy + 2, x_le, wy + wh - 2);
+    gfx_triangle(x_ls, wy + wh - 2, x_ls + 8, wy + wh - 2, x_ls, wy + wh - 11);
+    gfx_triangle(x_le, wy + wh - 2, x_le - 8, wy + wh - 2, x_le, wy + wh - 11);
+  );
+
+  // Start & End handles (Phase Plant crisp cyan markers + top handle tabs)
+  u_colh(CYAN, 0.95);
+  gfx_line(x_st, wy + 1, x_st, wy + wh - 2);
+  gfx_line(x_en, wy + 1, x_en, wy + wh - 2);
+  gfx_triangle(x_st, wy + 1, x_st + 9, wy + 1, x_st, wy + 11);
+  gfx_triangle(x_en, wy + 1, x_en - 9, wy + 1, x_en, wy + 11);
+
+  // Fade handles (small amber diamonds at top)
+  u_colh(0xf09046, 0.95);
+  gfx_circle(x_fi, wy + 6, 3.5, 1, 1);
+  gfx_circle(x_fo, wy + 6, 3.5, 1, 1);
+
+  // Live glowing voice playheads!
+  v = 0;
+  loop(MAX_VOICES,
+    vp = VOICES + v * V_STRIDE;
+    vp[0] && vp[1] == sel ? (
+      vx = wx + (vp[5] / max(1, SL_LEN[sel])) * ww;
+      vx >= wx && vx <= wx + ww ? (
+        u_colh(CYAN, 0.35);
+        gfx_rect(vx - 2, wy + 2, 5, wh - 4);
+        u_colh(TXT, 0.95);
+        gfx_line(vx, wy + 2, vx, wy + wh - 2);
+      );
+    );
+    v += 1;
+  );
+
+  // Waveform interactive handle dragging
+  u_in(wx, wy, ww, wh) && m_click ? (
+    abs(mx - x_fi) < 9 && my < wy + 18 ? ui_wf_drag = 3
+    : abs(mx - x_fo) < 9 && my < wy + 18 ? ui_wf_drag = 4
+    : pm >= 2 && abs(mx - x_ls) < 10 && my > wy + wh - 22 ? ui_wf_drag = 5
+    : pm >= 2 && abs(mx - x_le) < 10 && my > wy + wh - 22 ? ui_wf_drag = 6
+    : abs(mx - x_st) < 10 ? ui_wf_drag = 1
+    : abs(mx - x_en) < 10 ? ui_wf_drag = 2
+    : (audition_req = 1;); // Click body of waveform to audition!
+  );
+  ui_wf_drag > 0 ? (
+    m_cap & 1 ? (
+      wn = max(0, min(1, (mx - wx) / max(1, ww)));
+      ui_wf_drag == 1 ? (
+        SL_START[sel] = min(SL_END[sel] - 0.01, wn);
+        SL_LSTART[sel] = max(SL_START[sel], SL_LSTART[sel]);
+      ) : ui_wf_drag == 2 ? (
+        SL_END[sel] = max(SL_START[sel] + 0.01, wn);
+        SL_LEND[sel] = min(SL_END[sel], SL_LEND[sel]);
+      ) : ui_wf_drag == 3 ? (
+        SL_FIN[sel] = max(0, min(0.5, (wn - SL_START[sel]) / max(0.01, SL_END[sel] - SL_START[sel])));
+      ) : ui_wf_drag == 4 ? (
+        SL_FOUT[sel] = max(0, min(0.5, (SL_END[sel] - wn) / max(0.01, SL_END[sel] - SL_START[sel])));
+      ) : ui_wf_drag == 5 ? (
+        SL_LSTART[sel] = max(SL_START[sel], min(SL_LEND[sel] - 0.01, wn));
+      ) : ui_wf_drag == 6 ? (
+        SL_LEND[sel] = min(SL_END[sel], max(SL_LSTART[sel] + 0.01, wn));
+      );
+    ) : (
+      ui_wf_drag = 0;
+      slider30 += 1; slider_automate(slider30);
+    );
+  );
+) : (
+  // Clean empty-state callout
+  gfx_setfont(1);
+  strcpy(#em1, "Drop audio files here (WAV, FLAC, OGG, AIFF)");
+  gfx_measurestr(#em1, tw, th);
+  u_colh(TXTD, 0.9);
+  gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wh * 0.5 - 16;
+  gfx_drawstr(#em1);
+
+  gfx_setfont(3);
+  strcpy(#em2, "or select items on Timeline / Media Explorer and run  'Phase Sampler - Create from selection'");
+  gfx_measurestr(#em2, tw, th);
+  u_colh(TXTM, 1);
+  gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wh * 0.5 + 8;
+  gfx_drawstr(#em2);
+);
+
+// ============================================================================
+// 4. SAMPLE CONTROLS + FILTER & DRIVE MODULES
+// ============================================================================
+samp_w = floor(stage_w * 0.50);
+filt_x = stage_x + samp_w + GP;
+filt_w = stage_w - samp_w - GP;
+
+u_card(stage_x, ctrl_y, samp_w, ctrl_h, "SAMPLE GENERATOR", CYAN, 0);
+u_card(filt_x,  ctrl_y, filt_w, ctrl_h, "FILTER & DRIVE",   TEAL, 0);
+
+// Sample Generator knobs (5 knobs: Pitch, Fine, Start, Gain, Pan)
+ky = ctrl_y + 74; kr = 19;
+kw = samp_w / 5;
+
+// Pitch (target 0)
+sprintf(#v_s, "%+.1f st", slider3);
+_n = u_knob(10, stage_x + kw * 0.5, ky, kr, "Pitch", #v_s, (slider3 + 24) / 48.0, 0.5, CYAN, 0);
+abs(_n - (slider3 + 24) / 48.0) > 0.000001 ? (slider3 = _n * 48 - 24; slider_automate(slider3););
+
+// Fine Tune
+sprintf(#v_s, "%+.0f ct", slider4);
+_n = u_knob(11, stage_x + kw * 1.5, ky, kr, "Fine", #v_s, (slider4 + 100) / 200.0, 0.5, CYAN, -1);
+abs(_n - (slider4 + 100) / 200.0) > 0.000001 ? (slider4 = _n * 200 - 100; slider_automate(slider4););
+
+// Sample Start (target 1)
+sprintf(#v_s, "%.0f%%", slider5);
+_n = u_knob(12, stage_x + kw * 2.5, ky, kr, "Start", #v_s, slider5 / 100.0, 0.0, CYAN, 1);
+abs(_n - slider5 / 100.0) > 0.000001 ? (slider5 = _n * 100; slider_automate(slider5););
+
+// Master Gain (target 2)
+sprintf(#v_s, "%+.1f dB", slider1);
+_n = u_knob(13, stage_x + kw * 3.5, ky, kr, "Gain", #v_s, (slider1 + 24) / 36.0, 24 / 36.0, CYAN, 2);
+abs(_n - (slider1 + 24) / 36.0) > 0.000001 ? (slider1 = _n * 36 - 24; slider_automate(slider1););
+
+// Master Pan (target 3)
+abs(slider2) < 1 ? strcpy(#v_s, "C") : sprintf(#v_s, slider2 < 0 ? "%.0fL" : "%.0fR", abs(slider2));
+_n = u_knob(14, stage_x + kw * 4.5, ky, kr, "Pan", #v_s, (slider2 + 100) / 200.0, 0.5, CYAN, 3);
+abs(_n - (slider2 + 100) / 200.0) > 0.000001 ? (slider2 = _n * 200 - 100; slider_automate(slider2););
+
+// Filter mode buttons inside Filter header (right side)
+fm = floor(slider6 + 0.5);
+fx_b = filt_x + filt_w - 196;
+u_btn(fx_b,       ctrl_y + 3, 34, 18, "Off",   fm == 0, TXTD) ? (slider6 = 0; slider_automate(slider6););
+u_btn(fx_b + 36,  ctrl_y + 3, 32, 18, "LP",    fm == 1, TEAL) ? (slider6 = 1; slider_automate(slider6););
+u_btn(fx_b + 70,  ctrl_y + 3, 32, 18, "HP",    fm == 2, TEAL) ? (slider6 = 2; slider_automate(slider6););
+u_btn(fx_b + 104, ctrl_y + 3, 32, 18, "BP",    fm == 3, TEAL) ? (slider6 = 3; slider_automate(slider6););
+u_btn(fx_b + 138, ctrl_y + 3, 52, 18, "Notch", fm == 4, TEAL) ? (slider6 = 4; slider_automate(slider6););
+
+// Filter & Drive knobs (4 knobs: Cutoff, Reso, Drive, Vel->Amp)
+fkw = filt_w / 4;
+// Cutoff (log scale, target 4)
+cut_n = log(max(20, slider7) / 20.0) / log(1000.0);
+slider7 >= 1000 ? sprintf(#v_s, "%.1fk", slider7 / 1000.0) : sprintf(#v_s, "%.0f Hz", slider7);
+_n = u_knob(20, filt_x + fkw * 0.5, ky, kr, "Cutoff", #v_s, cut_n, 1.0, TEAL, 4);
+abs(_n - cut_n) > 0.000001 ? (slider7 = 20.0 * (1000.0 ^ _n); slider_automate(slider7););
+
+// Resonance (target 5)
+sprintf(#v_s, "%.0f%%", slider8);
+_n = u_knob(21, filt_x + fkw * 1.5, ky, kr, "Reso", #v_s, slider8 / 95.0, 10 / 95.0, TEAL, 5);
+abs(_n - slider8 / 95.0) > 0.000001 ? (slider8 = _n * 95.0; slider_automate(slider8););
+
+// Drive (target 6)
+sprintf(#v_s, "%.0f%%", slider9);
+_n = u_knob(22, filt_x + fkw * 2.5, ky, kr, "Drive", #v_s, slider9 / 100.0, 0.0, 0xf09046, 6);
+abs(_n - slider9 / 100.0) > 0.000001 ? (slider9 = _n * 100.0; slider_automate(slider9););
+
+// Vel -> Amp
+sprintf(#v_s, "%.0f%%", slider29);
+_n = u_knob(23, filt_x + fkw * 3.5, ky, kr, "Vel>Amp", #v_s, slider29 / 100.0, 0.5, SRC_COL[3], -1);
+abs(_n - slider29 / 100.0) > 0.000001 ? (slider29 = _n * 100.0; slider_automate(slider29););
+
+// ============================================================================
+// 5. BOTTOM MODULATOR TRAY (6 Phase Plant Cards — Ready Out Of The Box!)
+// ============================================================================
+n_cards = 6;
+cw = (W - 2 * MG - GP * (n_cards - 1)) / n_cards;
+mk_r = 14;
+mk_y = tray_y + tray_h - 40;
+
+// --- Card 0: AMP ENV ---
+cx0 = MG;
+u_card(cx0, tray_y, cw, tray_h, "AMP ENV", CYAN, 0);
+// Mini ADSR curve well
+ew_x = cx0 + 8; ew_y = tray_y + 30; ew_w = cw - 16; ew_h = 68;
+u_rrect(ew_x, ew_y, ew_w, ew_h, 3, WWELL, 0x222732);
+ea_n = log(max(0.5, slider14) / 0.5) / log(8000.0);
+ed_n = log(max(1, slider15) / 1.0) / log(5000.0);
+es_n = slider16 / 100.0;
+er_n = log(max(1, slider17) / 1.0) / log(5000.0);
+px0 = ew_x + 4; py0 = ew_y + ew_h - 4;
+px1 = px0 + ea_n * (ew_w * 0.28); py1 = ew_y + 6;
+px2 = px1 + ed_n * (ew_w * 0.30); py2 = ew_y + 6 + (1 - es_n) * (ew_h - 10);
+px3 = ew_x + ew_w - 4 - er_n * (ew_w * 0.28);
+px3 < px2 + 8 ? px3 = min(ew_x + ew_w - 8, px2 + 8);
+u_colh(CYAN, 0.9);
+gfx_line(px0, py0, px1, py1, 1);
+gfx_line(px1, py1, px2, py2, 1);
+gfx_line(px2, py2, px3, py2, 1);
+gfx_line(px3, py2, ew_x + ew_w - 4, py0, 1);
+// 4 ADSR knobs
+akw = cw / 4;
+sprintf(#v_s, "%.0fms", slider14);
+_n = u_knob(30, cx0 + akw * 0.5, mk_y, mk_r, "Atk", #v_s, ea_n, log(1/0.5)/log(8000.0), CYAN, 8);
+abs(_n - ea_n) > 0.000001 ? (slider14 = 0.5 * (8000.0 ^ _n); slider_automate(slider14););
+sprintf(#v_s, "%.0fms", slider15);
+_n = u_knob(31, cx0 + akw * 1.5, mk_y, mk_r, "Dec", #v_s, ed_n, log(250.0)/log(5000.0), CYAN, 9);
+abs(_n - ed_n) > 0.000001 ? (slider15 = 1.0 * (5000.0 ^ _n); slider_automate(slider15););
+sprintf(#v_s, "%.0f%%", slider16);
+_n = u_knob(32, cx0 + akw * 2.5, mk_y, mk_r, "Sus", #v_s, es_n, 1.0, CYAN, -1);
+abs(_n - es_n) > 0.000001 ? (slider16 = _n * 100; slider_automate(slider16););
+sprintf(#v_s, "%.0fms", slider17);
+_n = u_knob(33, cx0 + akw * 3.5, mk_y, mk_r, "Rel", #v_s, er_n, log(120.0)/log(5000.0), CYAN, 10);
+abs(_n - er_n) > 0.000001 ? (slider17 = 1.0 * (5000.0 ^ _n); slider_automate(slider17););
+
+// --- Card 1: MOD ENV (Source 0) ---
+cx1 = MG + (cw + GP);
+u_card(cx1, tray_y, cw, tray_h, "MOD ENV", SRC_COL[0], route_src == 0);
+u_route_btn(cx1 + cw - 24, tray_y + 3, 0);
+ew_x = cx1 + 8;
+u_rrect(ew_x, ew_y, ew_w, ew_h, 3, WWELL, 0x222732);
+ma_n = log(max(0.5, slider18) / 0.5) / log(8000.0);
+md_n = log(max(1, slider19) / 1.0) / log(5000.0);
+ms_n = slider20 / 100.0;
+mr_n = log(max(1, slider21) / 1.0) / log(5000.0);
+px0 = ew_x + 4; py0 = ew_y + ew_h - 4;
+px1 = px0 + ma_n * (ew_w * 0.28); py1 = ew_y + 6;
+px2 = px1 + md_n * (ew_w * 0.30); py2 = ew_y + 6 + (1 - ms_n) * (ew_h - 10);
+px3 = ew_x + ew_w - 4 - mr_n * (ew_w * 0.28);
+px3 < px2 + 8 ? px3 = min(ew_x + ew_w - 8, px2 + 8);
+u_colh(SRC_COL[0], 0.9);
+gfx_line(px0, py0, px1, py1, 1);
+gfx_line(px1, py1, px2, py2, 1);
+gfx_line(px2, py2, px3, py2, 1);
+gfx_line(px3, py2, ew_x + ew_w - 4, py0, 1);
+// Live Mod Env output bar on right edge of well
+SRC_VIS[0] > 0.01 ? (
+  u_colh(SRC_COL[0], 0.85);
+  _mh = floor(SRC_VIS[0] * (ew_h - 6));
+  gfx_rect(ew_x + ew_w - 6, ew_y + ew_h - 3 - _mh, 3, _mh);
+);
+sprintf(#v_s, "%.0fms", slider18);
+_n = u_knob(40, cx1 + akw * 0.5, mk_y, mk_r, "Atk", #v_s, ma_n, log(5/0.5)/log(8000.0), SRC_COL[0], -1);
+abs(_n - ma_n) > 0.000001 ? (slider18 = 0.5 * (8000.0 ^ _n); slider_automate(slider18););
+sprintf(#v_s, "%.0fms", slider19);
+_n = u_knob(41, cx1 + akw * 1.5, mk_y, mk_r, "Dec", #v_s, md_n, log(300.0)/log(5000.0), SRC_COL[0], 11);
+abs(_n - md_n) > 0.000001 ? (slider19 = 1.0 * (5000.0 ^ _n); slider_automate(slider19););
+sprintf(#v_s, "%.0f%%", slider20);
+_n = u_knob(42, cx1 + akw * 2.5, mk_y, mk_r, "Sus", #v_s, ms_n, 0.0, SRC_COL[0], -1);
+abs(_n - ms_n) > 0.000001 ? (slider20 = _n * 100; slider_automate(slider20););
+sprintf(#v_s, "%.0fms", slider21);
+_n = u_knob(43, cx1 + akw * 3.5, mk_y, mk_r, "Rel", #v_s, mr_n, log(200.0)/log(5000.0), SRC_COL[0], -1);
+abs(_n - mr_n) > 0.000001 ? (slider21 = 1.0 * (5000.0 ^ _n); slider_automate(slider21););
+
+// --- Card 2: LFO 1 (Source 1) ---
+cx2 = MG + (cw + GP) * 2;
+u_card(cx2, tray_y, cw, tray_h, "LFO 1", SRC_COL[1], route_src == 1);
+u_route_btn(cx2 + cw - 24, tray_y + 3, 1);
+// Live LFO waveform preview well
+ew_x = cx2 + 8; ew_h_lfo = 40;
+u_rrect(ew_x, ew_y, ew_w, ew_h_lfo, 3, WWELL, 0x222732);
+u_colh(0x1e2430, 1);
+gfx_line(ew_x + 2, ew_y + ew_h_lfo * 0.5, ew_x + ew_w - 2, ew_y + ew_h_lfo * 0.5);
+lsh = floor(slider22 + 0.5);
+u_colh(SRC_COL[1], 0.9);
+px = 0; prev_ly = ew_y + ew_h_lfo * 0.5;
+loop(ew_w - 6,
+  lph = px / max(1, ew_w - 6);
+  lv = eval_lfo_shape(lsh, lph, sin(floor(lph * 8) * 12.9898) * 0.8);
+  ly = ew_y + ew_h_lfo * 0.5 - lv * (ew_h_lfo * 0.40);
+  px > 0 ? gfx_line(ew_x + 3 + px - 1, prev_ly, ew_x + 3 + px, ly, 1);
+  prev_ly = ly; px += 1;
+);
+// Live LFO phase dot
+lpx = ew_x + 3 + glfo_ph * (ew_w - 6);
+lpy = ew_y + ew_h_lfo * 0.5 - eval_lfo_shape(lsh, glfo_ph, glfo_sh) * (ew_h_lfo * 0.40);
+u_colh(TXT, 1);
+gfx_circle(lpx, lpy, 3.0, 1, 1);
+
+// Shape + Sync + Retrig micro-buttons
+lby = ew_y + ew_h_lfo + 4;
+lbw = (ew_w - 8) / 5;
+u_btn(ew_x,               lby, lbw, 18, "Sin", lsh == 0, SRC_COL[1]) ? (slider22 = 0; slider_automate(slider22););
+u_btn(ew_x + (lbw+2)*1,   lby, lbw, 18, "Tri", lsh == 1, SRC_COL[1]) ? (slider22 = 1; slider_automate(slider22););
+u_btn(ew_x + (lbw+2)*2,   lby, lbw, 18, "Saw", lsh == 2, SRC_COL[1]) ? (slider22 = 2; slider_automate(slider22););
+u_btn(ew_x + (lbw+2)*3,   lby, lbw, 18, "Sqr", lsh == 3, SRC_COL[1]) ? (slider22 = 3; slider_automate(slider22););
+u_btn(ew_x + (lbw+2)*4,   lby, lbw, 18, "S&H", lsh == 4, SRC_COL[1]) ? (slider22 = 4; slider_automate(slider22););
+
+// LFO Rate (target 12), Amount (target 13), Sync & Retrig
+u_btn(ew_x, lby + 21, ew_w * 0.48, 18, slider24 >= 0.5 ? "Sync ON" : "Free Hz", slider24 >= 0.5, SRC_COL[1]) ? (
+  slider24 = slider24 >= 0.5 ? 0 : 1; slider_automate(slider24);
+);
+u_btn(ew_x + ew_w * 0.52, lby + 21, ew_w * 0.48, 18, slider25 >= 0.5 ? "Retrig" : "Global", slider25 >= 0.5, SRC_COL[1]) ? (
+  slider25 = slider25 >= 0.5 ? 0 : 1; slider_automate(slider25);
+);
+lfo_rn = log(max(0.05, slider23) / 0.05) / log(400.0);
+slider24 >= 0.5 ? (
+  _di = max(0, min(LFO_NDIV - 1, floor(slider23 / 20.0 * (LFO_NDIV - 1) + 0.5)));
+  _di == 0 ? strcpy(#v_s, "1/32") : _di == 1 ? strcpy(#v_s, "1/16") : _di == 2 ? strcpy(#v_s, "1/8T")
+  : _di == 3 ? strcpy(#v_s, "1/8") : _di == 4 ? strcpy(#v_s, "1/8.") : _di == 5 ? strcpy(#v_s, "1/4")
+  : _di == 6 ? strcpy(#v_s, "1/4.") : _di == 7 ? strcpy(#v_s, "1/2") : _di == 8 ? strcpy(#v_s, "1 bar")
+  : _di == 9 ? strcpy(#v_s, "2 bar") : strcpy(#v_s, "4 bar");
+  _n = u_knob(50, cx2 + cw * 0.30, mk_y + 4, mk_r, "Rate", #v_s, slider23 / 20.0, 0.5, SRC_COL[1], 12);
+  abs(_n - slider23 / 20.0) > 0.000001 ? (slider23 = max(0.05, _n * 20.0); slider_automate(slider23););
+) : (
+  sprintf(#v_s, "%.2fHz", slider23);
+  _n = u_knob(50, cx2 + cw * 0.30, mk_y + 4, mk_r, "Rate", #v_s, lfo_rn, log(2.0/0.05)/log(400.0), SRC_COL[1], 12);
+  abs(_n - lfo_rn) > 0.000001 ? (slider23 = 0.05 * (400.0 ^ _n); slider_automate(slider23););
+);
+sprintf(#v_s, "%.0f%%", slider26);
+_n = u_knob(51, cx2 + cw * 0.72, mk_y + 4, mk_r, "Depth", #v_s, slider26 / 100.0, 1.0, SRC_COL[1], 13);
+abs(_n - slider26 / 100.0) > 0.000001 ? (slider26 = _n * 100; slider_automate(slider26););
+
+// --- Card 3: PER-VOICE RANDOM (Source 2) ---
+cx3 = MG + (cw + GP) * 3;
+u_card(cx3, tray_y, cw, tray_h, "RANDOM", SRC_COL[2], route_src == 2);
+u_route_btn(cx3 + cw - 24, tray_y + 3, 2);
+ew_x = cx3 + 8;
+u_rrect(ew_x, ew_y, ew_w, 72, 3, WWELL, 0x222732);
+// Draw last 10 per-voice random bars
+u_colh(0x1e2430, 1);
+rmid = slider32 >= 0.5 ? (ew_y + 68) : (ew_y + 36);
+gfx_line(ew_x + 2, rmid, ew_x + ew_w - 2, rmid);
+bw_r = (ew_w - 14) / 10;
+i = 0;
+loop(10,
+  rv = RND_HIST[9 - i];
+  rx_b = ew_x + 7 + i * bw_r;
+  u_colh(SRC_COL[2], i == 9 ? 0.95 : 0.45 + i * 0.04);
+  slider32 >= 0.5 ? (
+    rh_b = max(2, floor(abs(rv) * 60));
+    gfx_rect(rx_b, ew_y + 68 - rh_b, max(3, bw_r - 3), rh_b);
+  ) : (
+    rh_b = floor(rv * 30);
+    rh_b >= 0 ? gfx_rect(rx_b, rmid - rh_b, max(3, bw_r - 3), max(2, rh_b))
+              : gfx_rect(rx_b, rmid, max(3, bw_r - 3), max(2, -rh_b));
+  );
+  i += 1;
+);
+u_btn(ew_x, ew_y + 80, ew_w * 0.48, 22, "Bipolar",  slider32 < 0.5,  SRC_COL[2]) ? (slider32 = 0; slider_automate(slider32););
+u_btn(ew_x + ew_w * 0.52, ew_y + 80, ew_w * 0.48, 22, "Unipolar", slider32 >= 0.5, SRC_COL[2]) ? (slider32 = 1; slider_automate(slider32););
+u_btn(ew_x, ew_y + 110, ew_w, 26, humanize_on ? "* Humanize Active" : "* Quick Humanize", humanize_on, SRC_COL[2]) ? (
+  toggle_humanize();
+);
+gfx_setfont(4); u_colh(TXTM, 1);
+gfx_x = ew_x + 2; gfx_y = ew_y + 144;
+gfx_drawstr("Fresh roll per voice trigger");
+
+// --- Card 4: VELOCITY & NOTE / KEY (Sources 3 & 4) ---
+cx4 = MG + (cw + GP) * 4;
+half_h = floor((tray_h - GP) * 0.5);
+// Top sub-card: VELOCITY (Source 3)
+u_card(cx4, tray_y, cw, half_h, "VELOCITY", SRC_COL[3], route_src == 3);
+u_route_btn(cx4 + cw - 24, tray_y + 3, 3);
+vx_w = cx4 + 10; vy_w = tray_y + 34; vw_w = cw - 20;
+u_rrect(vx_w, vy_w, vw_w, 22, 3, WWELL, 0x222732);
+u_colh(SRC_COL[3], 0.85);
+gfx_rect(vx_w + 2, vy_w + 2, max(2, floor(last_vel * (vw_w - 4))), 18);
+gfx_setfont(4); u_colh(TXTD, 1);
+sprintf(#vs_t, "Last vel: %d / 127", floor(last_vel * 127 + 0.5));
+gfx_x = vx_w; gfx_y = vy_w + 28;
+gfx_drawstr(#vs_t);
+
+// Bottom sub-card: NOTE / KEYTRACK (Source 4)
+ny0 = tray_y + half_h + GP;
+ny_h = tray_h - half_h - GP;
+u_card(cx4, ny0, cw, ny_h, "NOTE / KEY", SRC_COL[4], route_src == 4);
+u_route_btn(cx4 + cw - 24, ny0 + 3, 4);
+vy_w = ny0 + 34;
+u_rrect(vx_w, vy_w, vw_w, 22, 3, WWELL, 0x222732);
+kn_x = vx_w + 2 + ((SRC_VIS[4] + 1) * 0.5) * (vw_w - 6);
+u_colh(0x28303d, 1); gfx_line(vx_w + vw_w * 0.5, vy_w + 2, vx_w + vw_w * 0.5, vy_w + 20);
+u_colh(SRC_COL[4], 0.95); gfx_rect(kn_x - 3, vy_w + 2, 6, 18);
+gfx_setfont(4); u_colh(TXTD, 1);
+sprintf(#kn_t, "Last note: %d (C3 = 60)", last_note);
+gfx_x = vx_w; gfx_y = vy_w + 28;
+gfx_drawstr(#kn_t);
+
+// --- Card 5: MACROS 1 & 2 (Sources 5 & 6) ---
+cx5 = MG + (cw + GP) * 5;
+u_card(cx5, tray_y, cw, tray_h, "MACROS", SRC_COL[5], route_src == 5 || route_src == 6);
+// Macro 1 (top half)
+u_route_btn(cx5 + cw - 24, tray_y + 32, 5);
+sprintf(#v_s, "%.0f%%", slider27);
+_n = u_knob(60, cx5 + cw * 0.42, tray_y + 70, 19, "Macro 1", #v_s, slider27 / 100.0, 0.0, SRC_COL[5], -1);
+abs(_n - slider27 / 100.0) > 0.000001 ? (slider27 = _n * 100; slider_automate(slider27););
+
+u_colh(BRD, 1);
+gfx_line(cx5 + 10, tray_y + 114, cx5 + cw - 10, tray_y + 114);
+
+// Macro 2 (bottom half)
+u_route_btn(cx5 + cw - 24, tray_y + 124, 6);
+sprintf(#v_s, "%.0f%%", slider28);
+_n = u_knob(61, cx5 + cw * 0.42, tray_y + 160, 19, "Macro 2", #v_s, slider28 / 100.0, 0.0, SRC_COL[6], -1);
+abs(_n - slider28 / 100.0) > 0.000001 ? (slider28 = _n * 100; slider_automate(slider28););
+
+// ============================================================================
+// 6. BOTTOM STATUS BAR (shows active Route Mode banner or contextual hint)
+// ============================================================================
+hy = H - hint_h - 2;
+ram_mb = (pool_top - AUDIO_POOL) * 8 / 1048576.0;
+sprintf(#stat_r, "Voices: %d/%d  ·  RAM: %.1f MB", b_active_v, floor(slider13 + 0.5), ram_mb);
+gfx_setfont(4);
+gfx_measurestr(#stat_r, sw_r, sh_r);
+
+route_src >= 0 ? (
+  route_src == 0 ? strcpy(#rn, "MOD ENV")
+  : route_src == 1 ? strcpy(#rn, "LFO 1")
+  : route_src == 2 ? strcpy(#rn, "RANDOM")
+  : route_src == 3 ? strcpy(#rn, "VELOCITY")
+  : route_src == 4 ? strcpy(#rn, "NOTE / KEY")
+  : route_src == 5 ? strcpy(#rn, "MACRO 1")
+  : strcpy(#rn, "MACRO 2");
+  sprintf(#rb_msg, "ROUTING: %s  —  Drag any glowing knob to set bipolar depth  ·  Double-click knob to clear  ·  Esc or '+' to exit", #rn);
+  u_rrect(MG, hy - 1, W - 2 * MG - sw_r - 14, hint_h, 4, u_mixc(WBG, SRC_COL[route_src], 0.30), SRC_COL[route_src]);
+  gfx_setfont(2);
+  u_colh(TXT, 1);
+  gfx_x = MG + 10; gfx_y = hy + 3;
+  gfx_drawstr(#rb_msg);
+) : (
+  gfx_setfont(4);
+  u_colh(TXTD, 0.9);
+  gfx_x = MG + 2; gfx_y = hy + 3;
+  gfx_drawstr(#hint_str);
+);
+
+gfx_setfont(4);
+u_colh(TXTM, 1);
+gfx_x = W - MG - sw_r - 2; gfx_y = hy + 3;
+gfx_drawstr(#stat_r);

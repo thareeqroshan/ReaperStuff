@@ -32,6 +32,7 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | Paste FX parameters to the last focused FX | Applies previously copied parameters to the last focused FX |
 | Pan item 10 units to the left / right | Pans the selected items and shows the take pan envelope |
 | LFO Maker | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
+| Phase Sampler | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
 
 ## Requirements
 
@@ -41,7 +42,7 @@ REAPER 7. Most scripts need nothing else — these are the exceptions:
 | --- | --- |
 | [ReaImGui](https://github.com/cfillion/reaimgui) | Video Scene Detect, Randomise Take Files by Group, Item Properties Randomizer, Rename Selected Regions / Tracks, Create Regions From Selected Items |
 | [PySceneDetect](https://www.scenedetect.com/) ([CLI reference](https://www.scenedetect.com/cli/)) | Video Scene Detect |
-| js_ReaScriptAPI *(optional)* | Track Navigation, only for scroll-into-view |
+| js_ReaScriptAPI *(optional)* | Track Navigation (scroll-into-view), Phase Sampler (loading directly from Media Explorer selection) |
 | LFO Maker - Link service *(installed with LFO Maker)* | LFO Maker, only to link parameters from its window and to save envelope presets |
 
 ReaImGui and js_ReaScriptAPI both install through ReaPack. For PySceneDetect, use the
