@@ -1,0 +1,118 @@
+# Maker Kit
+
+The shared look, input handling and widgets of the tRoshan Maker plugins. Every Maker that uses it gets the same flat, clean design, the same mouse and keyboard habits (double-click resets, Alt-click types a value, Shift is fine control, Ctrl+Z undoes), a hint line that explains the control under the mouse, and undo/redo with A/B compare. Each plugin keeps its own accent colour.
+
+Used by **Variation Maker** (`Effects/Phase Sampler`) and **Resonance Maker** (`Effects/Modal Forge`). Doppler, Distance and LFO Maker will move to it next.
+
+This folder is not a ReaPack package and installs nothing by itself.
+
+## Files
+
+| File | What it holds |
+| --- | --- |
+| `maker_kit.jsfx-inc` | Palette, fonts, HiDPI drawing (`g_*`), mouse/keyboard input (`u_input_frame`), knobs, value fields, sliders, segmented controls, toggles, buttons, menus, typed values (`te_*`), panels, header, meter, hint line, note names, layout cursor (`L_*`) |
+| `maker_undo.jsfx-inc` | Undo/redo and A/B snapshots for any plugin whose sound is a set of sliders plus memory ranges |
+
+## How plugins get it (the sync rule)
+
+ReaPack installs every JSFX package into its own folder, and a JSFX can only `import` files that ship with it. So each plugin folder holds a **byte-identical copy** of the kit files it imports:
+
+1. Edit only the files in `Effects/Maker Kit/`.
+2. Run `bash .agents/sync-maker-kit.sh`. It copies each kit file into every `Effects/*/` folder whose `.jsfx` has a line `import <file>`.
+3. `reaper-check` runs `sync-maker-kit.sh --check` and fails when a copy is out of date.
+4. List the copies in the plugin's `//provides:` so ReaPack installs them:
+   ```
+   //provides:
+   //  maker_kit.jsfx-inc
+   //  maker_undo.jsfx-inc
+   ```
+
+Changing the kit changes every plugin that uses it, so re-run each plugin's UI test or screenshots after a kit edit and bump each plugin's version.
+
+## Using it in a plugin
+
+```
+import maker_kit.jsfx-inc
+import maker_undo.jsfx-inc      // only if you want undo / A/B
+
+@init
+K_ACC = 0xe0522b;               // this plugin's accent colour
+mk_un_init(60000, 32);          // free memory for undo: about (128 + (2*32 + 4) * size) floats
+k = 1; loop(25, k != 20 ? mk_un_slider(k); k += 1; );   // every slider that is part of the sound
+mk_un_mem(SC_A, 28);            // and every memory range that is part of the sound
+mk_un_ready();
+
+@gfx 980 620
+UIS = max(1, gfx_ext_retina);   // HiDPI scale; all kit drawing multiplies by it
+u_fonts();
+UIA = 1; strcpy(#hint_str, "");
+u_input_frame();                // sets mx, my, m_cap, m_wheel, m_click, m_rclick, m_dclick, m_release, k_ch
+mk_te_key(k_ch) ? k_ch = 0;     // typed value field eats keys first
+te_done ? apply_typed(te_done_id, te_val);
+mk_te_click_outside();
+mk_un_frame_begin(m_click || m_rclick || m_wheel != 0 || k_ch > 0);
+k_ch == 26 ? ((m_cap & 8) ? mk_redo() : mk_undo(); k_ch = 0;);   // Ctrl+Z / Ctrl+Shift+Z
+
+u_colh(K_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
+x = u_header(12, 10, 956, 40, "MY MAKER", K_ACC);
+u_panel(12, 58, 356, 302, "SECTION", K_ACC);
+n = u_pp_knob(100, cx, cy, 20, "Decay", val_str, norm, def_norm, K_ACC, -1);   // -1 = no modulation target
+...
+mk_te_draw();
+u_hintbar(12, 596, 956, 20, #status);
+u_cursor_apply();
+mk_un_frame_end((m_cap & 3) || te_id >= 0);
+```
+
+Every widget that has a hover state writes a sentence into `#hint_str`; the host may overwrite it afterwards with something more specific.
+
+### Rules the kit relies on
+
+- **UI thread only.** Every `u_*`, `g_*`, `L_*`, `te_*` and `mk_*` function is for `@gfx`. EEL2 function locals are shared, so calling them from `@block` or `@sample` corrupts state.
+- **Logical pixels.** Widgets take coordinates in the `@gfx` design size (for example 980×620). Draw your own shapes with the `g_*` calls (`g_rect`, `g_line`, `g_circ`, `g_arc`, `g_tri`, `g_rrect`) and divide `gfx_measurestr` results by `UIS`.
+- **Respond on mouse-down.** Buttons, segmented cells and toggles act on press, not release. Don't add easing to UI values: it makes the plugin feel slow.
+- **One open menu or field at a time.** `dd_open` names the open in-window menu (draw it last, after every panel, and hide the mouse from the panels while it is open). `te_id` names the open typed field.
+- **EEL2 names are case-insensitive.** `MKU_PEND` and `mku_pend` are the same variable. Never give a flag or local the same letters as a kit global.
+- **Test hook.** `gmem[90..93]` (enable, x, y, mouse_cap) overrides the mouse in logical px for automated tests (screenshot y − 29 in the sandbox).
+
+## Widgets
+
+| Function | Returns | Use |
+| --- | --- | --- |
+| `u_header(x, y, w, h, name, acc)` | x after the name | Top bar with accent dot and plugin name |
+| `u_panel(x, y, w, h, title, acc)` / `u_well(x, y, w, h)` | | Flat section with a small caption / recessed display area |
+| `u_pp_knob(id, cx, cy, rad, label, val_str, norm, def_norm, acc, tgt)` | new norm | Knob: vertical drag, Shift fine, wheel, double-click default, Alt-click type. `tgt >= 0` adds modulation routing |
+| `u_pp_val(id, x, y, w, h, label, val_str, norm, def_norm, acc, tgt)` | new norm | Compact drag field with the same gestures |
+| `u_hslider(id, x, y, w, h, norm, def_norm, acc, val_str)` | new norm | Horizontal slider: click jumps, drag, Shift fine, wheel, double-click, Alt-click |
+| `u_drag_pill(id, x, y, w, h, label, val, lo, hi, def, ppu, step, acc, tint)` | new value | Number pill dragged in real units |
+| `u_seg_bg(x, y, w, h)` + `u_seg_cell(x, y, w, h, label, active, acc)` | 1 on press | Segmented control (mallets, modes) |
+| `u_toggle(x, y, w, h, label, on, acc)` | 1 on press | Chip with an LED |
+| `u_flat_btn(x, y, w, h, label, active, acc)` | 1 on press | Flat button |
+| `u_confirm_btn(id, x, y, w, h, label, confirm_label, acc)` | 1 on confirm | Two-click button for destructive actions |
+| `u_dropdown(id, x, y, w, h, label, acc)` + `u_menu_begin(n)`, `u_menu_item(i, label, active)`, `u_menu_end()` | 1 on pick | In-window menus that never block audio or animation |
+| `u_meter(x, y, w, h, l, r)` | | Stereo level meter |
+| `u_hintbar(x, y, w, h, status)` | | Bottom line: `#hint_str` on the left, a status string on the right |
+| `te_open(id, x, y, w, init_str)`, `mk_te_key`, `mk_te_click_outside`, `mk_te_draw`, `te_parse` | `te_done`, `te_done_id`, `te_val` | Typed values. `te_parse` accepts `+3.5`, `-12 dB`, `1.5k`, `250ms`, `30L`/`30R` |
+| `u_text`, `u_text_c`, `u_text_r`, `u_text_w`, `u_fit_name`, `u_caption` | | Text in the kit fonts (1 bold 13, 2 bold 11, 3 regular 11, 4 regular 10) |
+| `L_row`, `L_left`, `L_right`, `L_free` | | Simple left/right layout cursor |
+| `u_cursor(id)` + `u_cursor_apply()` | | Mouse cursor shape for the frame |
+
+**Palette:** `K_BG`, `K_SURF`, `K_WELL`, `K_LINE`, `K_TXT`, `K_SUB`, `K_DIM`, and colours `K_CYAN`, `K_AMBER`, `K_TEAL`, `K_VIO`, `K_GRN`, `K_GOLD`, `K_ROSE`. `K_ACC` is the plugin accent (menus, typed field, meters); set it in `@init`.
+
+## Undo and A/B (`maker_undo.jsfx-inc`)
+
+The kit snapshots the registered sliders and memory ranges instead of asking each widget to record itself:
+
+- `mk_un_frame_begin(started)` saves a pending snapshot on the frame a gesture starts (a click, wheel or key).
+- `mk_un_frame_end(busy)` pushes that snapshot once the gesture is over (`busy` false) **and** the state actually changed. Keep `busy` true while a button is held, a typed field is open, or shortly after a wheel notch, so one gesture is one step.
+- `mk_undo()` / `mk_redo()` restore with `slider_automate`, so REAPER sees the change. They set `#mk_un_msg`, `mk_un_msg_t`, and `mk_un_restored = 1` for the rest of that frame, so the host can re-sync anything it derives from the restored state.
+- `mk_ab_select(0 or 1)` switches A/B (the slot you leave is saved); `mk_ab_copy()` copies the current sound to the other slot.
+- `mku_n` and `mku_rd` count undo and redo steps for buttons and tests. History is not saved with the project.
+
+Leave out anything that is not part of the sound: instance ids, edit counters, playback state. Auditions (a strike, a preview) should not start a gesture, so they never fill the undo list.
+
+## Testing
+
+- `Effects/Modal Forge/dev/ui_test.lua` is the pattern for kit UI regressions: drive the mouse hook, read telemetry the plugin writes to `gmem`, check what each gesture changed, measure frame time, and take shots.
+- `Effects/Phase Sampler/dev/ui_shots.lua` takes scripted screenshots of many UI states.
+- After any kit change, run both plugins' UI tests and compare screenshots before and after.

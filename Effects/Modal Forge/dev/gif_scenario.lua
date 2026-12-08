@@ -3,7 +3,7 @@
 --   reaper-sandbox --script "Effects/Modal Forge/dev/gif_scenario.lua" \
 --     --env RM_GIF_MANIFEST=/tmp/rmgif/manifest.txt --shots-dir /tmp/rmgif/frames --timeout 900
 --   python3 "Effects/Modal Forge/dev/make_gifs.py" /tmp/rmgif/manifest.txt /tmp/rmgif/frames "Effects/Modal Forge/docs/media"
--- Mouse input goes through the @gfx test hook gmem[90..93] in 960x600 design coordinates.
+-- Mouse input goes through the @gfx test hook gmem[90..93] in 980x620 logical pixels.
 local OUT = os.getenv("REAPER_SANDBOX_OUT")
 local MANIFEST = os.getenv("RM_GIF_MANIFEST") or "/tmp/rmgif/manifest.txt"
 local checks, logs = {}, {}
@@ -117,11 +117,11 @@ local co = coroutine.create(function()
   P(11, 1); P(12, 0); P(17, 2); P(20, 0); P(21, 0)
   mouse(-50, -50, 0); frame("shimmer-tension", 3)
   strike(1, 0.4); for _ = 1, 5 do frame("shimmer-tension") end
-  glide("shimmer-tension", 480, 450, 827, 178, 0, 4)
-  knob("shimmer-tension", 827, 178, 60, 6)
+  glide("shimmer-tension", 480, 450, 690, 308, 0, 4)
+  knob("shimmer-tension", 690, 308, 60, 6)
   strike(1, 0.4); for _ = 1, 6 do frame("shimmer-tension") end
-  glide("shimmer-tension", 827, 118, 897, 178, 0, 3)
-  knob("shimmer-tension", 897, 178, 70, 6)
+  glide("shimmer-tension", 690, 248, 769, 308, 0, 3)
+  knob("shimmer-tension", 769, 308, 70, 6)
   strike(1, 0.4); for _ = 1, 8 do frame("shimmer-tension") end
   reset_ui()
 
@@ -137,9 +137,9 @@ local co = coroutine.create(function()
     strike(0.8, 0.35)
   end
   mouse(px, py, 0); frame("morph-inspire")
-  glide("morph-inspire", px, py, 822, 30, 0, 5)
-  tap("morph-inspire", 822, 30, 2); strike(0.9, 0.35); for _ = 1, 5 do frame("morph-inspire") end
-  tap("morph-inspire", 822, 30, 2); strike(0.9, 0.35); for _ = 1, 5 do frame("morph-inspire") end
+  glide("morph-inspire", px, py, 850, 30, 0, 5)
+  tap("morph-inspire", 850, 30, 2); strike(0.9, 0.35); for _ = 1, 5 do frame("morph-inspire") end
+  tap("morph-inspire", 850, 30, 2); strike(0.9, 0.35); for _ = 1, 5 do frame("morph-inspire") end
   reset_ui()
 
   -- 6. MIDI key track: a melody plays from a MIDI item; switch Key Track on
@@ -155,9 +155,25 @@ local co = coroutine.create(function()
   reaper.SetEditCurPos(0, false, false); reaper.OnPlayButton()
   mouse(-50, -50, 0)
   for _ = 1, 8 do frame("midi") end
-  glide("midi", 480, 450, 862, 317, 0, 4)
-  tap("midi", 862, 317, 16)
+  glide("midi", 480, 450, 495, 30, 0, 4)
+  tap("midi", 495, 30, 16)
   reaper.OnStopButton()
+  reset_ui()
+
+  -- 7. shape and size: the same strike through Bar, Plate, Shell, Drum, Tube, then small -> huge
+  P(11, 0); P(12, 0); P(13, 1); P(17, 0); P(20, 35); P(21, 0); P(22, 0); P(23, 0); P(24, 0)
+  mouse(-50, -50, 0); frame("shape-size", 3)
+  local cells = { 732, 782, 833, 884, 935 }
+  local lx, ly = 480, 450
+  for _, cx in ipairs(cells) do
+    glide("shape-size", lx, ly, cx, 119, 0, 3); lx, ly = cx, 119
+    tap("shape-size", cx, 119, 1); strike(0.9, 0.35); for _ = 1, 5 do frame("shape-size") end
+  end
+  glide("shape-size", lx, ly, 808, 167, 0, 3)
+  mouse(808, 167, 1); frame("shape-size")
+  glide("shape-size", 808, 167, 680, 167, 1, 4); strike(0.9, 0.35); for _ = 1, 4 do frame("shape-size") end
+  glide("shape-size", 680, 167, 940, 167, 1, 6); strike(0.9, 0.35); for _ = 1, 7 do frame("shape-size") end
+  mouse(940, 167, 0); frame("shape-size", 2)
   reset_ui()
 
   mf:close()

@@ -202,6 +202,45 @@ function a_gen_materials() local(k, j, kk, p, r, a, d, m, n, cnt, i, t, kmin, g2
 );
 
 // Inspire: invent a fresh surreal / physical spectrum into the Inspired slot
+// Shape tables (Shape control): partial ratios of 5 idealised geometries, 32 floats each @ SHP.
+//   1 Bar   free-free beam bending modes
+//   2 Plate rectangular plate (aspect 1.13), modes sorted
+//   3 Shell thin bell/glass shell bending modes, as beating doublets
+//   4 Drum  circular membrane (Bessel zeros / j01)
+//   5 Tube  harmonic series (open pipe, string)
+function a_gen_shapes() local(k, j, m, n, cnt, i, t, kmin, g2, gn, p, b) (
+  b = SHP;
+  k = 0; loop(NM, b[k] = k == 0 ? 1 : sqr((2 * k + 3) / 3.0112); k += 1; );
+  b = SHP + 32;
+  cnt = 0; m = 1;
+  loop(8, n = 1; loop(8, TMP[cnt] = m * m + sqr(1.13 * n); cnt += 1; n += 1; ); m += 1; );
+  i = 0;
+  loop(NM,
+    kmin = i; j = i + 1;
+    loop(cnt - 1 - i, TMP[j] < TMP[kmin] ? (kmin = j); j += 1; );
+    t = TMP[i]; TMP[i] = TMP[kmin]; TMP[kmin] = t;
+    i += 1;
+  );
+  k = 0; loop(NM, b[k] = TMP[k] / TMP[0]; k += 1; );
+  b = SHP + 64;
+  g2 = 2 * 3 / sqrt(5);
+  k = 0;
+  loop(NM,
+    p = floor(k / 2); n = 2 + p;
+    gn = n * (n * n - 1) / sqrt(n * n + 1);
+    b[k] = gn / g2 * ((k & 1) ? 1.0025 + 0.0008 * p : 1);
+    k += 1;
+  );
+  b = SHP + 96;
+  b[0] = 2.4048; b[1] = 3.8317; b[2] = 5.1356; b[3] = 5.5201; b[4] = 6.3802; b[5] = 7.0156; b[6] = 7.5883;
+  b[7] = 8.4172; b[8] = 8.6537; b[9] = 8.7715; b[10] = 9.7610; b[11] = 9.9361; b[12] = 10.1735; b[13] = 11.0647;
+  b[14] = 11.0864; b[15] = 11.6198; b[16] = 11.7915; b[17] = 12.2251; b[18] = 12.3386; b[19] = 13.0152; b[20] = 13.3237;
+  b[21] = 13.3543; b[22] = 13.5893; b[23] = 14.3725; b[24] = 14.4755; b[25] = 14.7960; b[26] = 14.8213; b[27] = 14.9309;
+  k = NM - 1; loop(NM, b[k] /= 2.4048; k -= 1; );
+  b = SHP + 128;
+  k = 0; loop(NM, b[k] = k + 1; k += 1; );
+);
+
 function a_inspire(seed) local(k, sp, ex, jit, slope, form, dbase, dslope, dbl, r, a, d, h) (
   sp = 0.15 + 1.3 * a_hash(seed + 1);
   ex = 0.75 + 0.9 * a_hash(seed + 2);
@@ -290,7 +329,7 @@ function a_fire_strike(pos01, vel, ypos) local(mal, v, ms) (
 // ---------------------------------------------------------------------------------------------
 function a_compute_targets() local(wA, wB, wC, wD, pA, pB, pC, pD, f0, inh, dec, tilt, pos, spread,
                                    k, kk, lr, rm, am, ld, dm, r, hh, f, nyq, aud, amp, t60, rr, nrm,
-                                   low, high, comb, wgt, pan, esq, rref, inh_b, mx, my) (
+                                   low, high, comb, wgt, pan, esq, rref, inh_b, mx, my, shp_v, shp_a, shp_b, shp_t, size_v) (
   mx = max(0, min(1, slider12)); my = max(0, min(1, slider13));
   mxs = mx; mys = my;
   wA = (1 - mx) * (1 - my); wB = mx * (1 - my);
@@ -301,8 +340,16 @@ function a_compute_targets() local(wA, wB, wC, wD, pA, pB, pC, pD, f0, inh, dec,
   pD = MAT + max(0, min(NMAT - 1, floor(slider17 + 0.5))) * MSZ;
   f0 = 220 * pow(2, (slider1 + (slider23 >= 0.5 ? key_st : 0)) / 12);
   inh = max(0, min(1, slider2 / 100));
-  dec = max(0.05, min(15, slider3));
-  tilt = max(-1, min(1, slider4 / 100));
+  // Size: bigger objects sound lower (-2 oct at +100%), ring longer and lose their highs sooner
+  size_v = max(-1, min(1, slider25 / 100));
+  f0 *= pow(2, -2 * size_v);
+  dec = max(0.05, min(15, slider3)) * pow(2, 1.3 * size_v);
+  tilt = max(-1, min(1, slider4 / 100 + 0.3 * size_v));
+  // Shape: 0 = each material's own partials, 1..5 = Bar, Plate, Shell, Drum, Tube (blends between)
+  shp_v = max(0, min(5, slider24));
+  shp_b = min(4, max(0, ceil(shp_v) - 1)); shp_a = max(0, shp_b - 1);
+  shp_t = shp_v <= 1 ? shp_v : shp_v - floor(shp_v);
+  shp_v > 1 && shp_t < 0.000001 ? ( shp_a = shp_b = min(4, floor(shp_v) - 1); );
   pos = max(0, min(1, slider11 / 100));
   spread = max(0, min(1, slider10 / 100));
   nyq = 0.46 * srate;
@@ -316,6 +363,10 @@ function a_compute_targets() local(wA, wB, wC, wD, pA, pB, pC, pD, f0, inh, dec,
     am = wA * pA[32 + k] + wB * pB[32 + k] + wC * pC[32 + k] + wD * pD[32 + k];
     ld = wA * log(max(0.005, pA[64 + k])) + wB * log(max(0.005, pB[64 + k])) + wC * log(max(0.005, pC[64 + k])) + wD * log(max(0.005, pD[64 + k]));
     dm = exp(ld);
+    shp_v > 0.001 ? (
+      shp_v <= 1 ? rm = exp(log(rm) * (1 - shp_t) + log(SHP[k]) * shp_t)
+               : rm = exp(log(SHP[shp_a * 32 + k]) * (1 - shp_t) + log(SHP[shp_b * 32 + k]) * shp_t);
+    );
     inh < 0.5 ? (
       hh = rm < 0.75 ? 0.5 : floor(rm + 0.5);
       r = exp(log(hh) * (1 - inh * 2) + log(rm) * inh * 2);

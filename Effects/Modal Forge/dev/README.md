@@ -1,13 +1,13 @@
 # Resonance Maker – developer notes
 
-How Resonance Maker works inside, how to change it and how to test it: the Exciter/Body architecture, the 28-mode unconditionally stable resonator bank, the 4-corner bilinear morph and 14 material recipes, the FFT capture analyzer, the code and memory layout, the `gmem` protocol, the sandbox test suite, and the JSFX/REAPER pitfalls learned along the way. Read this before editing `modal_forge.jsfx`, `modal_forge_engine.jsfx-inc` or the companion ReaScripts.
+How Resonance Maker works inside, how to change it and how to test it: the Exciter/Body architecture, the 28-mode unconditionally stable resonator bank, the 4-corner bilinear morph, 14 material recipes and 5 body shapes, the shared Maker Kit UI with undo and A/B, the FFT capture analyzer, the code and memory layout, the `gmem` protocol, the sandbox test suite, and the JSFX/REAPER pitfalls learned along the way. Read this before editing `modal_forge.jsfx`, `modal_forge_engine.jsfx-inc`, the Maker Kit copies or the companion ReaScripts.
 
 ## What it is
 - **JS: Resonance Maker** (`Effects/Modal Forge/modal_forge.jsfx`): a 28-mode physical-modeling modal resonator and playable acoustic surface for game audio and foley sound design.
 - **Exciter / Resonant Body split:** incoming stereo audio passes through Input Drive, a dual-envelope Transient Punch shaper, and a Brightness HPF. The dry exciter path mixes with a 28-mode resonant body; each mode is a pair of twin damped complex resonators (`z[n] = r·e^(jω)·z[n-1] + feed·g_in`) that can beat against each other (Shimmer). Parameters are smoothed at a fixed 32-sample control rate (engine v2, `modal_forge_engine.jsfx-inc`).
 - **MIDI:** note-ons strike sample-accurately with velocity; Key Track (`slider23`) makes notes set the pitch (C4 = Pitch knob).
 - **Built-in physical exciters:** click the **Strike / Rub Surface** to trigger a Hard, Soft, Metal, or Wood mallet impulse (X = strike position, Y = velocity) or drag across it for continuous stick-slip friction excitation — playable even on an empty track or stopped transport.
-- **4-Corner Material Morph + Sculptable Modal Harp:** bilinearly morphs any 4 of 14 material slots (12 physical recipes + `Captured Custom` + procedural `Inspired` via the `INSPIRE` dice button). Left-dragging the 28-bar Modal Harp sculpts partial levels (`SC_A`); right-dragging or Shift-dragging sculpts per-mode decays (`SC_D`).
+- **4-Corner Material Morph, Shape & Size, sculptable Partials:** bilinearly morphs any 4 of 14 material slots (12 physical recipes + `Captured Custom` + procedural `Inspired` via the `Inspire` button). **Shape** (`slider24`) swaps the partial ratios for one of 5 body tables, **Size** (`slider25`) scales pitch, decay and tilt together. Left-dragging the 28 Partials bars sculpts partial levels (`SC_A`); right-dragging or Shift-dragging sculpts per-mode decays (`SC_D`).
 - **Two companion ReaScripts** bundled via `//provides:`:
   - **Capture material from selected item**: reads the selected timeline audio item via `CreateTakeAudioAccessor`, runs a pure-Lua 8192-point Radix-2 FFT + parabolic peak picker + two-window T60 decay estimator, and transfers up to 28 partials into slot 12 (`Captured Custom`) over `gmem`.
   - **Create surface variations**: duplicates selected dry impact/footstep item(s) onto 4 color-coded tracks (`Surface - Wood`, `Surface - Metal`, `Surface - Stone`, `Surface - Glass`), each pre-dialed with a dedicated Resonance Maker preset.
@@ -18,11 +18,12 @@ This repository is the only source: edit the files here, test them in the headle
 | File | Role |
 |---|---|
 | `Effects/Modal Forge/modal_forge.jsfx` | Main JSFX and the ReaPack package: header (`//version:`, `//changelog:`, `//provides:`), sliders, section glue (`@init`, `@serialize`, `@block`, `@sample`) and the `@gfx` UI. `ext_noinit = 1` keeps material tables, sculpt arrays, and captured materials alive across transport start/stop. |
-| `Effects/Modal Forge/modal_forge_engine.jsfx-inc` | The audio engine (`a_*` only): material recipes, Inspire, mode targets, control-rate smoothing, twin resonators, exciters, MIDI, leveler/warmth/soft clip, gmem capture import. Listed in `//provides:`. Needs its own `@init` line or REAPER refuses the import. |
+| `Effects/Modal Forge/modal_forge_engine.jsfx-inc` | The audio engine (`a_*` only): material recipes, shape tables (`a_gen_shapes`), Inspire, mode targets, control-rate smoothing, twin resonators, exciters, MIDI, leveler/warmth/soft clip, gmem capture import. Listed in `//provides:`. Needs its own `@init` line or REAPER refuses the import. |
+| `Effects/Modal Forge/maker_kit.jsfx-inc`, `maker_undo.jsfx-inc` | Byte-identical copies of the shared [Maker Kit](../../Maker%20Kit/README.md) (theme, widgets, typed values, menus, hint line; generic undo/redo + A/B). **Never edit these copies**: edit `Effects/Maker Kit/`, then run `bash .agents/sync-maker-kit.sh`. `reaper-check` fails if a copy drifts. Both are in `//provides:`. |
 | `Effects/Modal Forge/tRoshan_Resonance Maker - Capture material from selected item.lua` | `[script main]`, `-- @noindex` (68 lines). Analyzes the first selected audio item and loads its extracted modes into the focused/selected/new Resonance Maker instance. |
 | `Effects/Modal Forge/tRoshan_Resonance Maker - Create surface variations.lua` | `[script main]`, `-- @noindex` (111 lines). Clones selected audio item(s) onto 4 surface-variant tracks (`Wood`, `Metal`, `Stone`, `Glass`) with pre-configured Resonance Maker instances. |
 | `Effects/Modal Forge/Functions/Modal Forge analyzer.lua` | `[script nomain]`, `-- @noindex` (611 lines). Pure-Lua Radix-2 FFT, Hann windowing, parabolic log-magnitude peak picker, two-window T60 estimator, `CreateTakeAudioAccessor` reader, `gmem` sender, FX lookup/insertion, and the 4 surface presets. |
-| `Effects/Modal Forge/dev/` | Ignored by `.reapack-index.conf` (never installed by ReaPack). Contains these notes, `.gitignore` (ignores `shots/` and `*.wav`), `test_modal.lua` (integration suite), `gif_scenario.lua` + `make_gifs.py` (docs GIFs), and `audio/` (offline render + analysis harness: `make_inputs.py`, `render_harness.lua`, `scenarios.lua`, `analyze.py`). |
+| `Effects/Modal Forge/dev/` | Ignored by `.reapack-index.conf` (never installed by ReaPack). Contains these notes, `.gitignore` (ignores `shots/` and `*.wav`), `test_modal.lua` (integration suite), `ui_test.lua` (UI regression), `gif_scenario.lua` + `make_gifs.py` (docs GIFs), and `audio/` (offline render + analysis harness: `make_inputs.py`, `render_harness.lua`, `scenarios.lua`, `analyze.py`). |
 
 ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` and the scripts under `Scripts/tRoshan Scripts/Effects/Modal Forge/` (`tRoshan_Resonance Maker - Capture material from selected item.lua`, `tRoshan_Resonance Maker - Create surface variations.lua`, and `Functions/Modal Forge analyzer.lua`), all inside REAPER's resource folder. The headless sandbox installs them at the same paths.
 
@@ -42,11 +43,15 @@ ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Modal Forge/modal_
      --shots-dir "Effects/Modal Forge/dev/shots"
    ```
    This spins up a throw-away portable REAPER in Xvfb + openbox with Dummy Audio, installs the JSFX and companion scripts at their ReaPack paths, runs all 12 checks (including live FFT bell capture and surface variation creation), and saves `modal_default.png`, `modal_active_strike.png`, and `modal_captured_material.png` (git-ignored).
+   Then run the UI regression, which clicks through the real `@gfx` with the mouse hook and checks what each gesture changed (19 checks + 8 shots, review only `sheet.png`):
+   ```bash
+   reaper-sandbox --script "Effects/Modal Forge/dev/ui_test.lua" --shots-dir /tmp/rmui --sheet sheet
+   ```
 4. To try a change in a desktop REAPER install, copy `modal_forge.jsfx` over `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` in your resource folder, then recompile: open the FX window, click **Edit…**, and press `Ctrl+S` in the JSFX IDE (compile errors show there), or toggle the FX offline and back online. Quick sanity checks in REAPER:
-   - **23 parameters** exposed (20 hidden sliders + REAPER's Bypass, Wet, Delta).
-   - Click the **Strike / Rub Surface**: ripples expand, the Chladni sand pattern illuminates, the Modal Harp energy bars rise and decay, and the header LED meter moves.
-   - If clicking produces no sound and the LCD stays dark, either the JSFX failed to compile or REAPER's audio device is closed while inactive (`audiocloseinactive`).
-5. Release: bump `//version:` and update `//changelog:` in `modal_forge.jsfx`, run `reaper-check`, commit, push, and open a PR to `master`. Never hand-edit `index.xml` — the `deploy` GitHub Action regenerates it on merge.
+   - **25 parameters** exposed (+ REAPER's Bypass, Wet, Delta).
+   - Click the **Strike** surface: ripples expand, the Chladni sand pattern illuminates, the Partials energy bars rise and decay, and the header meter moves.
+   - If clicking produces no sound and the meter stays dark, either the JSFX failed to compile or REAPER's audio device is closed while inactive (`audiocloseinactive`).
+5. Release: bump `//version:` and update `//changelog:` in `modal_forge.jsfx`, run `reaper-check` (it also checks the Maker Kit copies), commit, push, and open a PR to `master`. Never hand-edit `index.xml` — the `deploy` GitHub Action regenerates it on merge.
 
 ## Parameter layout
 All 23 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` use 0-based index `sliderN - 1` with raw values. REAPER reports **26 total params** (23 sliders + Bypass, Wet, Delta). Sliders 21–23 were appended in v2 so v1 projects and automation keep their indices.
@@ -86,9 +91,12 @@ body feed -> 28 modes x 2 twin resonators -> leveler -> warmth -> body mix -----
 ```
 
 ### Three rates
-1. **Block rate (`a_compute_targets`, `a_block_scalars`, `a_midi_in`):** reads sliders, does the 4-corner bilinear morph (log ratios, linear amps, log decays), pitch and inharmonicity warp, decay/tilt, Harp sculpt, strike-position input weights and pans, and writes per-mode *targets* `T_LF` (log Hz), `T_LT` (log T60), `T_A` (output gain incl. `body_norm`), `T_G` (input gain), `T_P` (pan). Also publishes `FIN_*`/`BASE_*` for the UI and queues MIDI note-ons with their sample offsets.
+1. **Block rate (`a_compute_targets`, `a_block_scalars`, `a_midi_in`):** reads sliders, does the 4-corner bilinear morph (log ratios, linear amps, log decays), shape and size, pitch and inharmonicity warp, decay/tilt, partial sculpt, strike-position input weights and pans, and writes per-mode *targets* `T_LF` (log Hz), `T_LT` (log T60), `T_A` (output gain incl. `body_norm`), `T_G` (input gain), `T_P` (pan). Also publishes `FIN_*`/`BASE_*` for the UI and queues MIDI note-ons with their sample offsets.
 2. **Control rate (`a_control`, every `CR = 32` samples, ~0.7 ms):** one-pole smooths every target (`cs_f`: 22 ms for frequency/decay, `cs_a`: 12 ms for gains/pans), applies Tension, splits each mode into its twin pair, and writes resonator coefficients. Output gains get a per-sample linear ramp across the next 32 samples only while they move (`g_ramp`), otherwise they snap and the ramp loop is skipped. It also measures per-mode energy (`ENV`), detects silence (`bank_idle`), sets the active-mode count `n_act`, and computes the leveler gain. Because smoothing happens here and not per host block, the sound is identical at 64 or 4096 sample buffers.
 3. **Sample rate (`a_process`):** fires queued MIDI strikes at their exact offset, smooths the scalar controls (`drive`, `out`, `mix`, `bright`, `punch`, `warmth`, HPF coefficient; 8 ms one-poles), runs exciters, the resonator bank, leveler, warmth, mix and soft clip.
+
+### Shapes & Size (`a_gen_shapes`, `a_compute_targets`)
+`SHP` holds 5 tables of 32 ratios, built once in `@init`: **Bar** (free-free beam, `((2k+3)/3.0112)²`, k = 0 is 1), **Plate** (`m² + (1.13n)²`, sorted), **Shell** (glass-like doublets), **Drum** (circular membrane Bessel zeros / 2.4048) and **Tube** (`k + 1`). In `a_compute_targets`, `slider24 = 0` keeps the morphed material ratios; `0..1` blends them toward Bar in log-ratio space, and `n..n+1` blends shape `n` to `n+1`, so dragging the strip never jumps. Amplitudes and decays always come from the material. `slider25` (Size, `-100..100%`) sets `f0 *= 2^(-2·s)`, `decay *= 2^(1.3·s)` and `tilt += 0.3·s` with `s = size/100`. Everything lands in the per-mode targets, so the control-rate smoother glides it.
 
 ### Resonators
 - Each mode record (`M_STR = 18` floats at `RB = 54000`) holds two complex one-pole resonators `z = r·e^(jω)·z + u` (twin A at `f·(1-det)`, twin B at `f·(1+det)`), one shared input gain and four output gains (L/R per twin) with their ramps. The rotation is energy-preserving and `r < 1`, so the bank is stable for any frequency or modulation; the output tap is `Im(z)`.
@@ -130,17 +138,17 @@ Slots `0..11` and `13` are sorted ascending by ratio (`a_sort_mat`) and normaliz
 | 10 | **Plastic Hollow** | `1 + 0.75k^1.05` with steep rolloff (`1/(1+0.55k)`) and heavily damped decays |
 | 11 | **Sci-Fi Armor** | 14 ring-modulated carrier/sideband pairs `(p+1)` and `(p+1) + 0.41*sqrt(p+1)` |
 | 12 | **Captured Custom** | Defaults to a copy of Bronze Bell until FFT capture loads via `gmem`; sorted but **not** re-normalized so ratios stay anchored to `cap_f0` |
-| 13 | **Inspired** | Procedural `a_inspire(seed)`: randomizes spacing, exponent, jitter, cosine formant, decay slope, and 45% doublet chance. Clicking **INSPIRE** assigns slot 13 to the corner nearest the morph puck and glides the puck 70% toward that corner. |
+| 13 | **Inspired** | Procedural `a_inspire(seed)`: randomizes spacing, exponent, jitter, cosine formant, decay slope, and 45% doublet chance. Clicking **Inspire** assigns slot 13 to the corner nearest the morph puck and glides the puck 70% toward that corner. |
 
 ## Code structure & memory map
 
-### Local memory map (highest address `56191`, default 8M limit)
+### Local memory map (highest address about `65650`, default 8M limit)
 | Symbol | Base | Size / Layout | Range | Owner / Purpose |
 |---|---:|---|---:|---|
 | `MAT` | `10000` | `14 × 96` (`+0..27` ratios, `+32..59` amps, `+64..91` decays) | `10000..11343` | Audio / `@serialize` — 14 material tables |
 | `FIN_F` / `FIN_A` / `FIN_T` | `12000` / `12032` / `12064` | `1 × 28` each | `12000..12091` | Audio → `@gfx` — final mode Hz (pre-clamp), amp, T60 |
 | `BASE_A` / `BASE_T` / `FIN_P` | `12096` / `12128` / `12160` | `1 × 28` each | `12096..12187` | Audio → `@gfx` — pre-sculpt amp/T60 & stereo pan |
-| `SC_A` / `SC_D` | `12200` / `12232` | `1 × 28` each | `12200..12259` | `@gfx` → Audio / `@serialize` — Harp level (`0..4`) & decay (`0.05..8`) sculpt |
+| `SC_A` / `SC_D` | `12200` / `12232` | `1 × 28` each | `12200..12259` | `@gfx` → Audio / `@serialize` — Partials level (`0..4`) & decay (`0.05..8`) sculpt |
 | `ENV` / `HJ` / `TMP` | `12900` / `12940` / `13000` | `28` / `28` / `64` | `12900..13063` | Audio — live mode envelopes, inharmonicity hashes, plate sort scratch |
 | `GK` | `14000` | `0..47` knobs, `100..183` Chladni `(m,n,sg)`, `600..627` weights, `2000..2951` `34×28` field | `14000..16951` | `@gfx`-only tables & Chladni frame buffer |
 | `PHI` | `20000` | `28 × 28 × 34` | `20000..46655` | `@gfx`-only precomputed square-plate Chladni basis functions |
@@ -148,27 +156,34 @@ Slots `0..11` and `13` are sorted ascending by ratio (`a_sort_mat`) and normaliz
 | `RB` | `54000` | `28 × 18` mode records | `54000..54503` | Audio — twin states `zr1 zi1 zr2 zi2`, rotations `c1 s1 c2 s2`, input gain, output gains `l1 r1 l2 r2` and their per-sample ramps |
 | `T_*` / `S_*` | `55000..55159` / `55200..55359` | `5 × 32` each | | Audio — per-mode targets and smoothed values: log Hz, log T60, gain, input gain, pan |
 | `DT` / `MQ` | `55400` / `56000` | `28` / `64 × 3` | `55400..55427` / `56000..56191` | Audio — twin beat hashes; MIDI note queue (offset, note, velocity) |
+| `SHP` / `UN_SEED` | `57000` / `57300` | `5 × 32` / `1` | `57000..57159` / `57300` | Audio — shape ratio tables · `@gfx` — Inspire seed mirrored so undo can restore it |
+| `MKU_*` | `60000` | config `128` + `(2·32 + 4) × 81` floats (24 sliders + `SC_A` + `SC_D` + seed) | `60000..~65650` | `@gfx`-only — Maker Kit undo ring, redo ring, pending, current, A/B snapshots |
 
-Offscreen `@gfx` image buffers: `2` = Strike/Rub well, `3` = Morph pad well, `4` = Modal Harp well.
+Offscreen `@gfx` image buffer `2` = Strike well (window-sized, blitted into the well so ripples stay clipped). The Morph pad and Partials draw straight to the window.
 
 ### Section walkthrough
 - **`modal_forge_engine.jsfx-inc`:** material recipes (`a_gen_materials`, `a_inspire`, sort/normalize helpers), `a_engine_consts`, `a_reset_states`, `a_snap_all`, `a_fire_strike`, `a_compute_targets`, `a_control`, `a_block_scalars`, `a_midi_in`, `a_fire_note`, `a_process`, `a_poll_gmem`.
-- **`@init`:** `ext_noinit = 1`, memory bases, `a_engine_consts()`, first-run material generation, `HJ`/`DT` hashes, state reset, `slider20` instance ID, `a_last_seq`, `first_block = 1`.
+- **`@init`:** `ext_noinit = 1`, memory bases, `a_engine_consts()`, `a_gen_shapes()`, `K_ACC` accent, Maker Kit undo registration (`mk_un_init(60000, 32)`, sliders 1–25 except the instance id 20, `SC_A`, `SC_D`, `UN_SEED`), first-run material generation, `HJ`/`DT` hashes, state reset, `slider20` instance ID, `a_last_seq`, `first_block = 1`.
 - **`@serialize`:** persists `ser_ver = 1`, `SC_A[0..27]`, `SC_D[0..27]`, `MAT[MAT_CAP*96 .. +191]` (both `Captured Custom` and `Inspired`), `cap_valid`, `cap_f0`, `cap_count`, and `inspire_seed`, with read-side validation/fallbacks. Unchanged in v2, so v1 projects load.
-- **`@block`:** heartbeat, `a_poll_gmem()`, `a_midi_in()`, `gmem[20..25]` hooks, UI strike/inspire requests, `a_compute_targets()`, `a_block_scalars()`, first-block snap, telemetry export.
+- **`@block`:** heartbeat, `a_poll_gmem()`, `a_midi_in()`, `gmem[20..25]` hooks, UI strike/inspire requests, undo seed restores (`ui_seed_req` → `a_inspire(ui_seed_val)`), `a_compute_targets()`, `a_block_scalars()`, first-block snap, telemetry export.
 - **`@sample`:** `a_process()`.
-- **`@gfx 960 600` (L658–1362):** uniform scale `g_sc = max(0.3, min(gfx_w/960, gfx_h/600))`, one-time `g_init_tables()` computing the `34×28` Chladni basis `PHI`, 5 panels:
-  1. **Header (`0,0,960,56`):** LCD (`F0`, `T60`, dominant corner %, signal LED), 4-way Mallet selector, `INSPIRE` dice button, 10-segment stereo LED meter (`-40 dB` + `4.2 dB`/seg).
-  2. **01 Strike / Rub Surface (`20,64,340,292`, buf 2):** live Chladni sand nodal field + antinodes, up to 24 expanding ripples (`1.6 s` life; strike = 3 vermilion rings, rub = 1 ochre ring every `50 ms`), Strike Position indicator bar.
-  3. **02 Material Morph (`372,64,260,292`, buf 3):** 4 corner material chips (pop-up `gfx_showmenu` with `>Custom` submenu for slots 12–13), 30-strip bilinear gradient well, draggable puck with energy halo.
-  4. **03 Body & 04 Exciter (`644,64,296,292`):** 14 rotary knobs on a 4-column grid (70 px pitch): Body (`PITCH`, `INHARM`, log `DECAY`, `TILT`, `STRIKE POS`, `SPREAD`, `SHIMMER`, `TENSION` = knob ids 0–5, 12, 13) and Exciter (`BRIGHT`, `DRIVE`, `PUNCH`, `WARMTH`, `BODY MIX`, `OUTPUT` = ids 6–11), plus the MIDI `KEY TRACK` switch (`slider23`, dot flashes on `midi_count` changes) in the last two Exciter cells.
-  5. **05 Modal Harp (`20,368,920,220`, buf 4):** 28 bars showing static level (`sqrt(FIN_A)`), live mode energy (`sqrt(GENV/g_emax)`), log decay ticks + polyline (`0.02..20 s`), frequency labels (dimmed above `0.46*srate`), hover readout, and `FLAT` reset pill.
+- **`@gfx 980 620`:** drawn with the shared Maker Kit at logical 980×620 (`UIS = gfx_ext_retina` scales everything for HiDPI). One-time `rm_init_tables()` builds the `34×28` Chladni basis `PHI`. Per frame: `u_input_frame()`, typed-value keys, undo gesture start, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, Space strike, envelope smoothing, then the panels (all helpers are `rm_*`):
+  1. **`rm_header` (`12,10,956,40`):** name, **Mallet** segmented control (`slider18`), **Key Track** toggle (`slider23`; dot flashes on `midi_count`), then from the right **Undo** / **Redo**, **A** / **B** (right-click copies), **Inspire**, stereo meter.
+  2. **`rm_pad` (Strike, `12,58,356,302`, well `20,88,340,264`):** Chladni sand nodal field from `ENV`, up to 24 ripples (`1.6 s`; strike rings spawn from `strike_count`, so MIDI, Space and automation draw them too), Strike Position guide.
+  3. **`rm_morph` (Material, `376,58,264,302`):** 4 corner chips that open in-window menus (`dd_open = 10..13`, drawn last, the sand keeps animating), bilinear gradient well, puck with energy halo, dominant-material line.
+  4. **`rm_body` (Body, `648,58,320,302`):** Shape strip (`rm_shape_strip`, `656,106,304×26`, 6 cells ~50.7 px; click, drag-blend, double-click = Material), Size `u_hslider` id `114` (`656,156,304×22`), 8 knobs on rows `cy = 234 / 308` at `cx = 690 + 79i`: Pitch, Decay, Inharm, Tilt, Shimmer, Tension, Strike Pos, Spread.
+  5. **`rm_harp` (Partials, `12,368,628,222`):** 28 bars of static level, live energy, decay ticks + polyline, frequency labels (dimmed above `0.46·srate`), hover readout, **Flat** (active only when sculpted).
+  6. **`rm_exciter` (Exciter, `648,368,320,222`, amber accent):** Bright, Punch, Warmth, Drive, Body Mix, Output.
+  7. **Hint line (`u_hintbar`, y `596`):** `#hint_str` from the hovered control (every widget sets one), undo/redo messages, and on the right the body pitch and ring time.
 
-### UI drag capture IDs (`g_drag`) & gestures
-- `0` idle; `2` Strike/Rub pad; `3` Morph puck; `5` Modal Harp paint (`g_harp_mode = 0` level, `1` decay; linearly interpolates across fast drags); `9` consumed one-shot click; `100..113` Knobs `0..13`.
-- **Knobs:** vertical drag (`180 px` full sweep; **Shift+Drag** `900 px` fine), mouse wheel (`±0.02`/notch), **Double-click** resets to default.
-- **Morph pad:** left-drag puck, **Double-click** centers `(0.5, 0.5)`.
-- **Modal Harp:** **Left-drag** paints partial level `SC_A[k]` (`0..4`, skips modes with `BASE_A <= 0.0005`); **Right-drag** or **Shift+Drag** paints per-mode decay `SC_D[k]` (`0.05..8`); **Double-click** or **FLAT** resets all `SC_A = SC_D = 1`.
+### UI drag IDs (`rm_drag`) & gestures
+- `0` idle; `2` Strike pad; `3` Morph puck; `5` Partials paint (`rm_harp_mode = 0` level, `1` decay; interpolates across fast drags); `6` Shape strip drag; `9` consumed one-shot click. Kit widgets (`u_pp_knob`, `u_hslider`) track their own drag in `ui_drag_id` (knobs `100 + slider-ish id`, Size `114`).
+- **Knobs / Size:** vertical (knobs) or horizontal (Size) drag, **Shift** fine, wheel, **double-click** default, **Alt-click** typed value (`te_*`; `rm_te_apply` converts `ms`).
+- **Morph pad:** left-drag puck, **double-click** centres `(0.5, 0.5)`.
+- **Partials:** **Left-drag** paints `SC_A[k]` (`0..4`, skips modes with `BASE_A <= 0.0005`); **Right-drag** or **Shift+drag** paints `SC_D[k]` (`0.05..8`); **double-click** or **Flat** resets.
+
+### Undo & A/B (Maker Kit `maker_undo.jsfx-inc`)
+The kit snapshots every registered slider and memory range. `mk_un_frame_begin(start)` saves a pending snapshot when a gesture starts (click or right-click outside the strike surface, wheel, or key); `mk_un_frame_end(busy)` pushes it once the gesture ends **and** the state differs, so new widgets are covered with no per-widget code. `busy` stays true while a button is held, a typed field is open, 0.45 s after the last wheel notch, and while an Inspire roll is in flight. Strikes and rubs never start a gesture. Restores write sliders with `slider_automate`, set `mk_un_restored`, and the host then re-rolls Inspire from `UN_SEED` if the seed changed. A/B uses the same snapshots. History is not serialized.
 
 ## `gmem` protocol (`options:gmem=tRoshanModalForge`)
 
@@ -181,8 +196,9 @@ Offscreen `@gfx` image buffers: `2` = Strike/Rub well, `3` = Morph pad well, `4`
 | `0` / `5` | Lua ↔ JSFX | Capture sequence counter (**incremented last** to commit) / JSFX ack (`gmem[5] = seq`) |
 | `9` / `23` | Test → JSFX | Instance ID filter for telemetry publishing / test triggers (`< 0.5` = any) |
 | `20` / `21` | Test → JSFX | Strike velocity (`> 0` fires strike, auto-clears) / strike position (`0..1`, updates `slider11`) |
-| `24` / `25` | Test → JSFX | `> 0` triggers `INSPIRE` (auto-clears) / continuous scrape intensity (`0..1`) |
-| `90..93` | Test → `@gfx` | UI mouse override (`90 >= 0.5` overrides `g_mx, g_my, g_cap` in `960×600` coords; not instance-filtered) |
+| `24` / `25` | Test → JSFX | `> 0` triggers Inspire (auto-clears) / continuous scrape intensity (`0..1`) |
+| `90..93` | Test → `@gfx` | UI mouse override (`90 >= 0.5` overrides `mx, my, m_cap` in logical `980×620` px, screenshot y − 29; not instance-filtered) |
+| `40..45` | `@gfx` → Test | UI telemetry (when the instance filter matches): undo steps `mku_n`, redo steps `mku_rd`, A/B slot `mk_ab`, open menu `dd_open`, last and worst frame time (s) |
 | `8`, `10..18` | JSFX → Test | Telemetry: `slider20`, heartbeat `hb`, latched peak, body energy `esum` (sum of per-mode output amplitudes), `strike_count`, `nan_count + bad_out`, block peak, weighted spectral centroid (Hz), `bank_idle`, leveler gain |
 | `30..38` | JSFX → Test | Telemetry: `cap_valid`, `cap_f0`, `cap_count`, `inspire_count`, `cap_seq_count`, Corner A..D material indices |
 | `400..427`, `440..467`, `480..507`, `520..547` | JSFX → Test | Telemetry: `ENV[0..27]`, `FIN_F[0..27]`, `FIN_A[0..27]`, `FIN_T[0..27]` |
@@ -203,8 +219,9 @@ Offscreen `@gfx` image buffers: `2` = Strike/Rub well, `3` = Morph pad well, `4`
 
 ## Undo & serialization
 - `@serialize` saves `ser_ver = 1`, `SC_A[0..27]`, `SC_D[0..27]`, both `MAT_CAP` and `MAT_INS` (`192` floats), `cap_valid`, `cap_f0`, `cap_count`, and `inspire_seed`.
-- Knobs, corner menus, Morph pad, Mallet selector, Strike pad `slider11`, and `INSPIRE` corner/morph moves call `slider_automate`.
-- Modal Harp painting (`SC_A`, `SC_D`) and `FLAT` write directly to JSFX memory without touching a slider — they persist across project save/load via `@serialize`, but do not currently create standalone REAPER undo entries.
+- Every slider write from the UI calls `slider_automate`, so REAPER's own undo and automation see knob, menu, pad, Shape, Size and Inspire moves.
+- Partials painting (`SC_A`, `SC_D`) and **Flat** write memory directly: they persist via `@serialize` and are covered by the plugin's own Undo/Redo and A/B (above), not by REAPER's project undo.
+- `@serialize` is unchanged from v1/v2 (`ser_ver = 1`), so older projects load; new sliders 24/25 default to `0`, which is the 2.0 sound.
 
 ## Sandbox test suite (`dev/test_modal.lua`)
 Runs under `reaper-sandbox` (portable Linux REAPER 7 in Xvfb + Dummy Audio). Synthesizes `Dry_Impact.wav` (`2.0 s`, 12 ms transient burst) and `Metal_Bell.wav` (`1.8 s`, 6 decaying partials: `330, 660, 910, 1485, 2240, 3190 Hz`), and runs **12 checks + 3 screenshots**:
@@ -236,7 +253,7 @@ reaper-sandbox --script "Effects/Modal Forge/dev/gif_scenario.lua" \
   --env RM_GIF_MANIFEST=/tmp/rmgif/manifest.txt --shots-dir /tmp/rmgif/frames --timeout 900
 python3 "Effects/Modal Forge/dev/make_gifs.py" /tmp/rmgif/manifest.txt /tmp/rmgif/frames /tmp/rmgif/out --width 680
 ```
-Writes `demo-hero`, `demo-strike`, `demo-rub`, `demo-shimmer-tension`, `demo-morph-inspire`, `demo-midi` (copy `demo-hero.gif` to `hero-overview.gif`). Mouse goes through the `gmem[90..93]` hook; leave ~150 ms between mouse-up and the next press or the UI misses the click.
+Writes `demo-hero`, `demo-strike`, `demo-rub`, `demo-shimmer-tension`, `demo-morph-inspire`, `demo-midi`, `demo-shape-size` (copy `demo-hero.gif` to `hero-overview.gif`). Mouse goes through the `gmem[90..93]` hook; leave ~150 ms between mouse-up and the next press or the UI misses the click.
 
 ## EEL2 / JSFX & REAPER pitfalls learned
 - **Case-insensitive names bite engines too:** v2's first draft named the resonator stride `RS`, which was silently overwritten by the slow-envelope release `rS`, and a global `NR` collided with a local `nr` in `a_process`, so the bank produced silence. Grep for case-only collisions when adding globals (the stride is now `M_STR`).
@@ -247,24 +264,25 @@ Writes `demo-hero`, `demo-strike`, `demo-rub`, `demo-shimmer-tension`, `demo-mor
 - **`MAT_CAP` must skip `a_norm_mat`:** normalizing ratios by the strongest partial would shift a captured bell's fundamental up to its loudest overtone; `a_poll_gmem` calls `a_sort_mat` only, while `analyzer.lua` pre-quantizes `pitch_st` to `0.01 st` before computing ratios.
 - **Denormals & EEL2 NaN checks:** damped complex poles decay into subnormals; v2 zeroes the states when the bank goes idle. EEL2 has no `isnan()`, so NaN detection uses `(x != x)`.
 - **Sequence-last `gmem[0]` commit:** always write `gmem[100..327]` and `gmem[1, 2, 3, 6]` before incrementing `gmem[0]`, so `@block` never ingests a half-written capture.
+- **Case-insensitive names, again (2.1):** a local `shp` in `a_compute_targets` shadowed the global table base `SHP`, giving near-zero frequencies; the kit's undo flag `mku_pend` was the same name as the address `MKU_PEND`, so undo restored garbage. Locals are now `shp_v` etc. and the flag is `mku_open`.
+- **Clicks close an open typed field first:** a test that clicks a button while a typed value is open only commits the field; click empty space first.
 - **Item chunk cloning GUIDs:** duplicating items via `GetItemStateChunk`/`SetItemStateChunk` must strip `\nGUID %b{}`, `\nIGUID %b{}`, and `\nPOOLEDEVTS %b{}` so REAPER mints fresh GUIDs.
 - **Unconditional `slider20` assignment in `@init`:** line 314 sits outside `mf_inited != 1`, so any `@init` re-run (such as a sample-rate change) regenerates the Instance ID even with `ext_noinit = 1`.
 - **`gmem[90..93]` UI test override is global:** unlike `gmem[9]` and `gmem[23]`, it is not filtered by Instance ID.
-- **Minor dead code note:** `g_buf_begin` (lines 855–856) has two overwritten `g_ox`/`g_oy` assignments immediately before the active ones (harmless).
 
 ## Design principles (keep them)
 - **Unconditionally stable by construction:** energy-preserving rotations with `r < 1`, idle zeroing and a soft clip mean aggressive morphs, high inharmonicity, and captured materials never explode.
 - **Dynamics first:** no gain riding on normal material; calibrate levels with the render harness instead of adding limiting.
 - **Everything glides:** any new parameter that changes mode frequencies, decays or gains goes through the control-rate targets, never straight into coefficients.
 - **Renders are user-initiated:** nothing renders or writes files on its own; workflows invite live auditioning and re-rolling.
-- **Tactile immediacy:** clicking or dragging the Strike/Rub surface lets sound designers play and audition materials directly without routing MIDI or external audio first.
-- **Visual-acoustic honesty:** the Chladni nodal field and Modal Harp bars are driven by the real per-mode audio envelopes (`ENV[0..27]`), and modes above Nyquist are visibly dimmed.
+- **Snappy and safe to explore:** respond on mouse-down, no UI easing, frames under a few ms; every edit is undoable and auditions never fill the undo list.
+- **Tactile immediacy:** clicking or dragging the Strike surface lets sound designers play and audition materials directly without routing MIDI or external audio first.
+- **Visual-acoustic honesty:** the Chladni nodal field and Partials bars are driven by the real per-mode audio envelopes (`ENV[0..27]`), and modes above Nyquist are visibly dimmed.
 - **True pitch preservation on FFT capture:** captured materials stay tuned to the analyzed source rather than re-normalizing to an arbitrary overtone.
 
 ## Open items / ideas
-- Add a hidden `Edit count` slider bumped with `slider_automate` when painting the Modal Harp or clicking `FLAT` (as in LFO Maker's `commit()`), so `@serialize` sculpt edits participate in REAPER's Ctrl+Z undo stack.
+- HiDPI (`gfx_ext_retina = 2`) is untested: the sandbox can't fake a retina display. Check on a real Mac/Windows HiDPI screen.
 - Move `slider20` auto-assignment inside `slider20 <= 0` so a sample-rate change doesn't rotate an instance's ID mid-session.
-- Replace `gfx_showmenu` on the 4 corner material chips with an in-window dropdown so the Chladni sand field and Harp meters keep animating while browsing materials.
 - Polyphony for Key Track (a second bank or voice stealing), and pitch bend / mod wheel to Tension.
 - CPU: the twin bank costs ~2x v1 while ringing. Ideas: cull modes whose gain is tiny in the middle of the list, or run twins only for the loudest N modes.
-- Port the UI to the shared Maker Kit (the engine boundary is ready).
+- Next sound work (approved): bow/stick-slip feedback exciter, waveguide body type, rattle/buzz; then FDN cavity, grain/scatter breaking, coupled bodies.

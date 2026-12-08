@@ -1,8 +1,11 @@
 desc:Resonance Maker
 //author: tRoshan
 //tags: modal resonator foley physical-modeling material sound-design
-//version: 2.0
+//version: 2.1
 //changelog:
+//  New Shape and Size controls: turn any material into a bar, plate, shell, drum or tube (or blend between them), and grow it from tiny to huge (lower, longer, darker). Both glide while it rings
+//  New Maker look shared with Variation Maker: flat and clean, snappier, 980x620 window, hint line that explains whatever is under the mouse, in-window material menus that keep the sand field moving, Key Track moved to the header
+//  Undo/Redo for every edit (Ctrl+Z, Ctrl+Shift+Z), A/B compare (right-click to copy), Alt-click to type any value, Space strikes again. Strikes are auditions, so they never fill the undo list
 //  New audio engine: smooth and dynamic instead of loud and squashed. Fixed gain staging so hits keep their dynamics (the old engine ran 20+ dB too hot into a hard limiter, which pumped and distorted), every change glides at a fixed 0.7 ms control rate (morphs, pitch, material swaps, sculpting and Inspire no longer step or click, at any buffer size), and knobs are zipper-free
 //  Richer body: each of the 28 modes is now a pair of twin resonators that can beat slowly against each other like the doublets of a real bell or plate (new Shimmer knob), with stereo width from the pairs
 //  New Tension knob: hard hits raise the pitch a little and it relaxes as the ring dies away, like a drum head, gong or metal sheet
@@ -13,6 +16,8 @@ desc:Resonance Maker
 //  Initial v1.0: 28-mode unconditionally stable modal resonator bank with Exciter/Body split, 4-corner Material Morph pad (12 physical recipes + Captured + Inspired), playable Strike & Rub surface with living Chladni sand field, paintable 28-bar Modal Harp, Inspire dice, and FFT material capture from timeline items
 //provides:
 //  modal_forge_engine.jsfx-inc
+//  maker_kit.jsfx-inc
+//  maker_undo.jsfx-inc
 //  [script main] tRoshan_Resonance Maker - Capture material from selected item.lua
 //  [script main] tRoshan_Resonance Maker - Create surface variations.lua
 //  [script nomain] Functions/Modal Forge analyzer.lua
@@ -47,6 +52,8 @@ slider20:0<0,10000000,1>-Instance ID
 slider21:35<0,100,0.1>-Shimmer (%)
 slider22:0<0,100,0.1>-Tension (%)
 slider23:0<0,1,1{Off,On}>-MIDI Key Track
+slider24:0<0,5,0.01>-Shape (0 Material, 1 Bar, 2 Plate, 3 Shell, 4 Drum, 5 Tube)
+slider25:0<-100,100,0.1>-Size (%)
 
 in_pin:left input
 in_pin:right input
@@ -54,6 +61,8 @@ out_pin:left output
 out_pin:right output
 
 import modal_forge_engine.jsfx-inc
+import maker_kit.jsfx-inc
+import maker_undo.jsfx-inc
 
 @init
 ext_noinit = 1;
@@ -83,6 +92,15 @@ PHI = 20000;      // gfx Chladni basis (34*28 points * 28 modes)
 RIP = 52000;      // gfx ripples (24 * 8)
 GENV = 53000;     // gfx smoothed envelopes
 a_engine_consts();  // engine memory: resonators @54000, mode smoothing @55000, MIDI queue @56000
+SHP = 57000;      // shape ratio tables (5 shapes x 32) [audio]
+UN_SEED = 57300;  // Inspire seed mirrored for undo [gfx]
+a_gen_shapes();
+K_ACC = 0xe0522b; // Resonance Maker accent (Maker Kit)
+// Undo/A-B (Maker Kit): every slider except the instance id, the sculpt tables and the Inspire seed
+mk_un_init(60000, 32);
+k = 1; loop(25, k != 20 ? mk_un_slider(k); k += 1; );
+mk_un_mem(SC_A, NM); mk_un_mem(SC_D, NM); mk_un_mem(UN_SEED, 1);
+mk_un_ready();
 
 mf_inited != 1 ? (
   a_gen_materials();
@@ -158,6 +176,13 @@ ui_inspire_req != a_inspire_seen ? (
   slider13 = slider13 + (((ins_c & 2) ? 1 : 0) - slider13) * 0.7; slider_automate(slider13);
 );
 
+// undo / A-B restored an older Inspire roll: regenerate that material
+ui_seed_req != a_seed_seen ? (
+  a_seed_seen = ui_seed_req;
+  inspire_seed = max(1, floor(ui_seed_val + 0.5));
+  a_inspire(inspire_seed);
+);
+
 a_compute_targets();
 a_block_scalars();
 first_block ? (
@@ -200,136 +225,97 @@ blk_pkl = blk_pkr = 0;
 @sample
 a_process();
 
-@gfx 960 600
+@gfx 980 620
 // =====================================================================================
-//  UI thread. All helpers are g_-prefixed and touch only g_* state, ui_* request vars,
-//  sculpt tables (SC_A/SC_D) and sliders. Audio publishes FIN_*/ENV/meter_* read-only.
+//  UI thread, drawn with the shared Maker Kit (maker_kit.jsfx-inc). Plugin helpers are rm_*.
+//  Talks to the audio thread only through sliders, ui_* request counters and SC_A/SC_D;
+//  reads FIN_*/ENV/meter_* (published by @block) for display.
 // =====================================================================================
-C_BG    = 0xECE6D9;  // alabaster chassis
-C_BG2   = 0xE4DDCF;  // module plate
-C_BGLO  = 0xCFC6B5;  // plate shadow edge
-C_BGHI  = 0xF8F4EC;  // plate highlight edge
-C_INK   = 0x23211E;  // charcoal ink
-C_INK2  = 0x6E675C;  // secondary ink
-C_INK3  = 0x9C9384;  // tertiary ink
-C_WELL  = 0x1C1B19;  // recessed display well
-C_WELL2 = 0x2A2825;
-C_VERM  = 0xF0532A;  // vermilion-orange
-C_TEAL  = 0x13808E;  // cobalt-teal
-C_OCHRE = 0xE8AA3A;  // sunlit ochre
-C_IVORY = 0xF4EFE4;
+W = 980; H = 620; MG = 12;
 
-function g_col(c, a) (
-  gfx_r = ((c >> 16) & 255) / 255; gfx_g = ((c >> 8) & 255) / 255; gfx_b = (c & 255) / 255; gfx_a = a;
-);
-function g_mixcol(c1, c2, t, a) local(r1, g1, b1, r2, g2, b2) (
-  r1 = (c1 >> 16) & 255; g1 = (c1 >> 8) & 255; b1 = c1 & 255;
-  r2 = (c2 >> 16) & 255; g2 = (c2 >> 8) & 255; b2 = c2 & 255;
-  gfx_r = (r1 + (r2 - r1) * t) / 255; gfx_g = (g1 + (g2 - g1) * t) / 255; gfx_b = (b1 + (b2 - b1) * t) / 255;
-  gfx_a = a;
-);
-function X(x) ( floor(g_ox + x * g_sc + 0.5); );
-function Y(y) ( floor(g_oy + y * g_sc + 0.5); );
-function g_rect(x, y, w, h) local(x1, y1) (
-  x1 = X(x); y1 = Y(y);
-  gfx_rect(x1, y1, max(1, X(x + w) - x1), max(1, Y(y + h) - y1));
-);
-function g_rrect(x, y, w, h, r) local(x1, y1, x2, y2, r1) (
-  x1 = X(x); y1 = Y(y); x2 = X(x + w); y2 = Y(y + h);
-  r1 = floor(min(r * g_sc, min(x2 - x1, y2 - y1) * 0.5));
-  r1 < 1 ? gfx_rect(x1, y1, x2 - x1, y2 - y1) : (
-    gfx_rect(x1 + r1, y1, x2 - x1 - 2 * r1, y2 - y1);
-    gfx_rect(x1, y1 + r1, r1, y2 - y1 - 2 * r1);
-    gfx_rect(x2 - r1, y1 + r1, r1, y2 - y1 - 2 * r1);
-    gfx_circle(x1 + r1, y1 + r1, r1, 1, 1);
-    gfx_circle(x2 - r1 - 1, y1 + r1, r1, 1, 1);
-    gfx_circle(x1 + r1, y2 - r1 - 1, r1, 1, 1);
-    gfx_circle(x2 - r1 - 1, y2 - r1 - 1, r1, 1, 1);
-  );
-);
-function g_circ(x, y, r, fill) ( gfx_circle(g_ox + x * g_sc, g_oy + y * g_sc, max(0.5, r * g_sc), fill, 1); );
-function g_line(x1, y1, x2, y2) ( gfx_line(g_ox + x1 * g_sc, g_oy + y1 * g_sc, g_ox + x2 * g_sc, g_oy + y2 * g_sc, 1); );
-function g_text(str, x, y, w, h, flags) (
-  gfx_x = X(x); gfx_y = Y(y);
-  gfx_drawstr(str, flags | 256, X(x + w), Y(y + h));
-);
-function g_textl(str, x, y) ( gfx_x = X(x); gfx_y = Y(y); gfx_drawstr(str); );
-function g_fonts() (
-  gfx_setfont(1, "Arial", max(8, floor(26 * g_sc)), 'b');
-  gfx_setfont(2, "Arial", max(7, floor(11 * g_sc)), 'b');
-  gfx_setfont(3, "Arial", max(7, floor(10.5 * g_sc)));
-  gfx_setfont(4, "Arial", max(6, floor(9 * g_sc)), 'b');
-  gfx_setfont(5, "Arial", max(7, floor(13 * g_sc)), 'b');
-  gfx_setfont(6, "Arial", max(6, floor(9 * g_sc)));
-);
-function g_hit(x, y, w, h) ( g_mx >= x && g_mx < x + w && g_my >= y && g_my < y + h; );
-
-function g_matname(m) (
-  m == 0 ? "HOLLOW WOOD" : m == 1 ? "STEEL PLATE" : m == 2 ? "CRYSTAL GLASS" : m == 3 ? "SCI-FI HULL" :
-  m == 4 ? "STONE CAVERN" : m == 5 ? "SHATTERED GLASS" : m == 6 ? "CERAMIC POT" : m == 7 ? "ANVIL" :
-  m == 8 ? "TENSION WIRE" : m == 9 ? "BRONZE BELL" : m == 10 ? "PLASTIC HOLLOW" : m == 11 ? "SCI-FI ARMOR" :
-  m == 12 ? "CAPTURED" : "INSPIRED";
-);
-function g_matmenu(m) (
+function rm_matname(m) (
   m == 0 ? "Hollow Wood" : m == 1 ? "Steel Plate" : m == 2 ? "Crystal Glass" : m == 3 ? "Sci-Fi Hull" :
   m == 4 ? "Stone Cavern" : m == 5 ? "Shattered Glass" : m == 6 ? "Ceramic Pot" : m == 7 ? "Anvil" :
   m == 8 ? "Tension Wire" : m == 9 ? "Bronze Bell" : m == 10 ? "Plastic Hollow" : m == 11 ? "Sci-Fi Armor" :
-  m == 12 ? "Captured Custom" : "Inspired";
+  m == 12 ? "Captured" : "Inspired";
 );
-function g_matcol(m) (
-  m == 0 ? 0xD9933A : m == 1 ? 0x6F8DAA : m == 2 ? 0x45C3CF : m == 3 ? 0xF0532A :
-  m == 4 ? 0x9A9284 : m == 5 ? 0xA9E3EA : m == 6 ? 0xCC6A4C : m == 7 ? 0x56606C :
-  m == 8 ? 0xC4AE72 : m == 9 ? 0xC07A30 : m == 10 ? 0xE891B2 : m == 11 ? 0x8466DA :
-  m == 12 ? 0xF4C632 : 0xE45AD4;
+function rm_matcol(m) (
+  m == 0 ? 0xd9933a : m == 1 ? 0x7f9dba : m == 2 ? 0x45c3cf : m == 3 ? 0xf0532a :
+  m == 4 ? 0x9a9284 : m == 5 ? 0xa9e3ea : m == 6 ? 0xcc6a4c : m == 7 ? 0x8a96a4 :
+  m == 8 ? 0xc4ae72 : m == 9 ? 0xc07a30 : m == 10 ? 0xe891b2 : m == 11 ? 0x9476e8 :
+  m == 12 ? 0xf4c632 : 0xe45ad4;
 );
-function g_corner_get(c) ( floor((c == 0 ? slider14 : c == 1 ? slider15 : c == 2 ? slider16 : slider17) + 0.5); );
-function g_corner_set(c, m) (
+function rm_corner_get(c) ( floor((c == 0 ? slider14 : c == 1 ? slider15 : c == 2 ? slider16 : slider17) + 0.5); );
+function rm_corner_set(c, m) (
   c == 0 ? (slider14 = m; slider_automate(slider14));
   c == 1 ? (slider15 = m; slider_automate(slider15));
   c == 2 ? (slider16 = m; slider_automate(slider16));
   c == 3 ? (slider17 = m; slider_automate(slider17));
 );
+function rm_corner_w(c) (
+  c == 0 ? (1 - slider12) * (1 - slider13) : c == 1 ? slider12 * (1 - slider13) :
+  c == 2 ? (1 - slider12) * slider13 : slider12 * slider13;
+);
+function rm_shape_name(i) (
+  i == 0 ? "Material" : i == 1 ? "Bar" : i == 2 ? "Plate" : i == 3 ? "Shell" : i == 4 ? "Drum" : "Tube";
+);
 
-// ---- knob table ----
-function g_kget(i) (
+// ---- knob table (index -> slider) ----
+function rm_kget(i) (
   i == 0 ? slider1 : i == 1 ? slider2 : i == 2 ? slider3 : i == 3 ? slider4 : i == 4 ? slider11 : i == 5 ? slider10 :
   i == 6 ? slider6 : i == 7 ? slider7 : i == 8 ? slider8 : i == 9 ? slider9 : i == 10 ? slider5 : i == 11 ? slider19 :
-  i == 12 ? slider21 : slider22;
+  i == 12 ? slider21 : i == 13 ? slider22 : slider25;
 );
-function g_kset(i, v) (
+function rm_kset(i, v) (
+  v = max(GK[i * 4], min(GK[i * 4 + 1], v));
   i == 0 ? (slider1 = v; slider_automate(slider1)) : i == 1 ? (slider2 = v; slider_automate(slider2)) :
   i == 2 ? (slider3 = v; slider_automate(slider3)) : i == 3 ? (slider4 = v; slider_automate(slider4)) :
   i == 4 ? (slider11 = v; slider_automate(slider11)) : i == 5 ? (slider10 = v; slider_automate(slider10)) :
   i == 6 ? (slider6 = v; slider_automate(slider6)) : i == 7 ? (slider7 = v; slider_automate(slider7)) :
   i == 8 ? (slider8 = v; slider_automate(slider8)) : i == 9 ? (slider9 = v; slider_automate(slider9)) :
   i == 10 ? (slider5 = v; slider_automate(slider5)) : i == 11 ? (slider19 = v; slider_automate(slider19)) :
-  i == 12 ? (slider21 = v; slider_automate(slider21)) : (slider22 = v; slider_automate(slider22));
+  i == 12 ? (slider21 = v; slider_automate(slider21)) : i == 13 ? (slider22 = v; slider_automate(slider22)) :
+  (slider25 = v; slider_automate(slider25));
 );
-function g_kname(i) (
-  i == 0 ? "PITCH" : i == 1 ? "INHARM" : i == 2 ? "DECAY" : i == 3 ? "TILT" : i == 4 ? "STRIKE POS" : i == 5 ? "SPREAD" :
-  i == 6 ? "BRIGHT" : i == 7 ? "DRIVE" : i == 8 ? "PUNCH" : i == 9 ? "WARMTH" : i == 10 ? "BODY MIX" : i == 11 ? "OUTPUT" :
-  i == 12 ? "SHIMMER" : "TENSION";
+function rm_kname(i) (
+  i == 0 ? "Pitch" : i == 1 ? "Inharm" : i == 2 ? "Decay" : i == 3 ? "Tilt" : i == 4 ? "Strike Pos" : i == 5 ? "Spread" :
+  i == 6 ? "Bright" : i == 7 ? "Drive" : i == 8 ? "Punch" : i == 9 ? "Warmth" : i == 10 ? "Body Mix" : i == 11 ? "Output" :
+  i == 12 ? "Shimmer" : i == 13 ? "Tension" : "Size";
 );
-function g_knorm(i) local(v, lo, hi) (
-  v = g_kget(i); lo = GK[i * 4]; hi = GK[i * 4 + 1];
+function rm_kdesc(i) (
+  i == 0 ? "Pitch of the body" : i == 1 ? "Partials from harmonic (left) to clangy and chaotic (right)" :
+  i == 2 ? "How long it rings" : i == 3 ? "Positive: highs die first, like wood. Negative: highs ring on, like metal" :
+  i == 4 ? "Where it is struck: centre is round, edge is bright" : i == 5 ? "Stereo width of the partials" :
+  i == 6 ? "Brightness of the input and mallet" : i == 7 ? "Level of the input audio into the body" :
+  i == 8 ? "Boost or soften the input's attack" : i == 9 ? "Gentle saturation on the output" :
+  i == 10 ? "Dry input versus ringing body" : i == 11 ? "Output level" :
+  i == 12 ? "Slow beating between twin partials, like a bell" : i == 13 ? "Hard hits bend the pitch down as they ring out" :
+  "Size of the object: smaller is higher and shorter, bigger is lower and rings longer";
+);
+function rm_knorm(i) local(v, lo, hi) (
+  v = rm_kget(i); lo = GK[i * 4]; hi = GK[i * 4 + 1];
   i == 2 ? log(max(0.05, v) / 0.05) / log(300) : (v - lo) / (hi - lo);
 );
-function g_kfromnorm(i, n) local(lo, hi) (
+function rm_kfromnorm(i, n) local(lo, hi) (
   n = max(0, min(1, n)); lo = GK[i * 4]; hi = GK[i * 4 + 1];
   i == 2 ? 0.05 * pow(300, n) : lo + (hi - lo) * n;
 );
-function g_kfmt(i) local(v) (
-  v = g_kget(i);
-  i == 0 ? sprintf(#g_kv, "%+.1f st", v) :
-  i == 2 ? (v < 1 ? sprintf(#g_kv, "%.0f ms", v * 1000) : sprintf(#g_kv, "%.2f s", v)) :
-  i == 3 || i == 8 ? sprintf(#g_kv, "%+.0f%%", v) :
-  i == 7 || i == 11 ? sprintf(#g_kv, "%+.1f dB", v) :
-  i == 1 ? (sprintf(#g_kv, "%.0f%% ", v); strcat(#g_kv, v < 18 ? "HARM" : v < 42 ? "BAR" : v < 60 ? "TRUE" : v < 82 ? "PLATE" : "CHAOS")) :
-  sprintf(#g_kv, "%.0f%%", v);
-  #g_kv;
+function rm_kdefnorm(i) local(lo, hi, d) (
+  lo = GK[i * 4]; hi = GK[i * 4 + 1]; d = GK[i * 4 + 2];
+  i == 2 ? log(d / 0.05) / log(300) : (d - lo) / (hi - lo);
+);
+function rm_kfmt(i) local(v) (
+  v = rm_kget(i);
+  i == 0 ? sprintf(#rm_kv, "%+.1f st", v) :
+  i == 2 ? (v < 1 ? sprintf(#rm_kv, "%.0f ms", v * 1000) : sprintf(#rm_kv, "%.2f s", v)) :
+  i == 3 || i == 8 ? sprintf(#rm_kv, "%+.0f%%", v) :
+  i == 7 || i == 11 ? sprintf(#rm_kv, "%+.1f dB", v) :
+  i == 14 ? sprintf(#rm_kv, "%s  x%.2f", v < -60 ? "Tiny" : v < -20 ? "Small" : v <= 20 ? "Medium" : v <= 60 ? "Large" : "Huge", pow(2, v / 100 * 1.3)) :
+  sprintf(#rm_kv, "%.0f%%", v);
+  #rm_kv;
 );
 
-function g_init_tables() local(i, n, m, k, cnt, gx, gy, x, y, sg, mi, ni) (
+function rm_init_tables() local(i, n, m, k, cnt, gx, gy, x, y, sg, mi, ni) (
   // knob ranges: lo, hi, default, bipolar
   GK[0] = -36;  GK[1] = 36;   GK[2] = 0;    GK[3] = 1;
   GK[4] = 0;    GK[5] = 100;  GK[6] = 50;   GK[7] = 0;
@@ -345,7 +331,8 @@ function g_init_tables() local(i, n, m, k, cnt, gx, gy, x, y, sg, mi, ni) (
   GK[44] = -24; GK[45] = 12;  GK[46] = 0;   GK[47] = 1;
   GK[48] = 0;   GK[49] = 100; GK[50] = 35;  GK[51] = 0;
   GK[52] = 0;   GK[53] = 100; GK[54] = 0;   GK[55] = 0;
-  // Chladni basis for square plate: cos(m pi x)cos(n pi y) +/- cos(n pi x)cos(m pi y)
+  GK[56] = -100; GK[57] = 100; GK[58] = 0;  GK[59] = 1;
+  // Chladni basis for a square plate: cos(m pi x)cos(n pi y) +/- cos(n pi x)cos(m pi y)
   cnt = 0; n = 1;
   while (cnt < NM && n < 10) (
     m = 1;
@@ -379,165 +366,91 @@ function g_init_tables() local(i, n, m, k, cnt, gx, gy, x, y, sg, mi, ni) (
   g_tables_ok = 1;
 );
 
-function g_screw(x, y) (
-  g_col(C_BGLO, 1); g_circ(x, y + 0.6, 3.6, 1);
-  g_col(0xD8D0C1, 1); g_circ(x, y, 3.2, 1);
-  g_col(0x8F8677, 1); g_line(x - 2, y - 1.2, x + 2, y + 1.2);
-);
-function g_module(x, y, w, h, num, title) (
-  g_col(C_BGLO, 1); g_rrect(x, y + 1.5, w, h, 9);
-  g_col(C_BGHI, 1); g_rrect(x, y - 0.5, w, h, 9);
-  g_col(C_BG2, 1); g_rrect(x + 0.5, y + 0.5, w - 1, h - 1, 8.5);
-  gfx_setfont(4); g_col(C_VERM, 1); g_textl(num, x + 14, y + 9);
-  gfx_setfont(2); g_col(C_INK, 1); g_textl(title, x + 32, y + 8);
-);
-function g_well(x, y, w, h, r) (
-  g_col(0xFBF8F2, 1); g_rrect(x - 1, y - 1, w + 2, h + 2.5, r + 1);
-  g_col(0x121110, 1); g_rrect(x, y, w, h, r);
-  g_col(C_WELL, 1); g_rrect(x + 1, y + 1.5, w - 2, h - 2.5, r - 1);
+// Knob with this plugin's hint text. Returns 1 while hovered.
+function rm_knob(i, cx, cy, acc) local(n, nn, hv) (
+  n = max(0, min(1, rm_knorm(i)));
+  nn = u_pp_knob(100 + i, cx, cy, 15, rm_kname(i), rm_kfmt(i), n, rm_kdefnorm(i), acc, -1);
+  abs(nn - n) > 0.0000001 ? rm_kset(i, rm_kfromnorm(i, nn));
+  hv = u_in_circle(cx, cy, 24);
+  hv && te_id < 0 ? sprintf(#hint_str, "%s: %s · %s · Drag (Shift fine) · Alt-click type · Double-click reset", rm_kname(i), rm_kfmt(i), rm_kdesc(i));
+  hv;
 );
 
-// begin drawing into an offscreen buffer that covers design rect (x,y,w,h)
-function g_buf_begin(id, x, y, w, h) local(pw, ph) (
-  pw = X(x + w) - X(x); ph = Y(y + h) - Y(y);
-  gfx_setimgdim(id, pw, ph);
-  gfx_dest = id;
-  g_ox = g_ox0 - X(x) + g_ox0 * 0; g_oy = g_oy0 - Y(y);
-  g_ox = g_ox0 - (X(x) - 0); g_ox = -(x * g_sc); g_oy = -(y * g_sc);
-  g_col(C_WELL, 1); gfx_rect(0, 0, pw, ph);
-);
-function g_buf_end(id, x, y, w, h) local(pw, ph) (
-  gfx_dest = -1;
-  g_ox = g_ox0; g_oy = g_oy0;
-  pw = X(x + w) - X(x); ph = Y(y + h) - Y(y);
-  gfx_a = 1; gfx_mode = 0;
-  gfx_blit(id, 1, 0, 0, 0, pw, ph, X(x), Y(y), pw, ph);
-);
-
-// --------------------------- knob ---------------------------
-function g_knob(i, cx, cy, r, accent) local(n, a0, a1, ang, j, bip, rr, hov, an) (
-  n = max(0, min(1, g_knorm(i)));
-  bip = GK[i * 4 + 3];
-  hov = (g_drag == 100 + i) || (g_drag == 0 && (g_mx - cx) * (g_mx - cx) + (g_my - cy) * (g_my - cy) < (r + 6) * (r + 6));
-  // label
-  gfx_setfont(4); g_col(C_INK2, 1);
-  g_text(g_kname(i), cx - 46, cy - r - 17, 92, 10, 1);
-  // engraved track ring
-  a0 = -2.356; a1 = 2.356;
-  g_col(0xCBC2B1, 1);
-  rr = r + 4.5; loop(3, gfx_arc(g_ox + cx * g_sc, g_oy + cy * g_sc, rr * g_sc, a0, a1, 1); rr += 0.7;);
-  // value arc
-  g_col(accent, 1);
-  ang = a0 + n * (a1 - a0);
-  rr = r + 4.2;
-  loop(4,
-    bip ? gfx_arc(g_ox + cx * g_sc, g_oy + cy * g_sc, rr * g_sc, min(0, ang), max(0, ang), 1)
-        : gfx_arc(g_ox + cx * g_sc, g_oy + cy * g_sc, rr * g_sc, a0, ang, 1);
-    rr += 0.6;
+// Typed value for a knob (ids 100 + knob index), in the knob's own units
+function rm_te_apply(id, v) local(i) (
+  i = id - 100;
+  i >= 0 && i <= 14 ? (
+    i == 2 ? ( match("*ms*", #te_buf) ? v /= 1000; );
+    rm_kset(i, v);
   );
-  // tick dots
-  j = 0;
-  loop(11,
-    an = a0 + j / 10 * (a1 - a0);
-    g_col(C_INK3, 0.9); g_circ(cx + sin(an) * (r + 9.5), cy - cos(an) * (r + 9.5), 0.7, 1);
-    j += 1;
-  );
-  // cap with soft shadow and highlight
-  g_col(0xB9AF9C, 1); g_circ(cx + 0.8, cy + 1.8, r, 1);
-  g_col(hov ? 0xFFFCF5 : C_IVORY, 1); g_circ(cx, cy, r, 1);
-  g_col(0xE6DFD1, 1); g_circ(cx + 0.6, cy + 0.9, r * 0.78, 1);
-  g_col(hov ? 0xFFFDF8 : 0xF7F3EA, 1); g_circ(cx - 0.3, cy - 0.4, r * 0.72, 1);
-  // pointer
-  g_col(C_INK, 1);
-  g_line(cx + sin(ang) * r * 0.25, cy - cos(ang) * r * 0.25, cx + sin(ang) * r * 0.88, cy - cos(ang) * r * 0.88);
-  g_line(cx + sin(ang) * r * 0.25 + 0.6, cy - cos(ang) * r * 0.25, cx + sin(ang) * r * 0.88 + 0.6, cy - cos(ang) * r * 0.88);
-  g_col(accent, 1); g_circ(cx + sin(ang) * r * 0.88, cy - cos(ang) * r * 0.88, 1.6, 1);
-  // value
-  gfx_setfont(6); g_col(hov ? C_INK : C_INK2, 1);
-  g_text(g_kfmt(i), cx - 48, cy + r + 8, 96, 10, 1);
-  // interaction
-  g_down && hov && g_drag == 0 ? (
-    g_dbl ? ( g_kset(i, GK[i * 4 + 2]); ) : ( g_drag = 100 + i; g_drag_y = g_my; g_drag_n = n; );
-  );
-  g_drag == 100 + i ? (
-    g_drag_n += (g_drag_y - g_my) / ((g_cap & 8) ? 900 : 180);
-    g_drag_y = g_my;
-    g_kset(i, g_kfromnorm(i, g_drag_n));
-  );
-  g_wheel != 0 && hov ? ( g_kset(i, g_kfromnorm(i, n + g_wheel * 0.02)); g_wheel = 0; );
 );
 
 // --------------------------- header ---------------------------
-function g_header() local(x, i, sel, w, f0) (
-  // logo mark: struck plate with ripples
-  g_col(C_INK, 1); g_circ(36, 30, 14, 1);
-  g_col(C_VERM, 1); g_circ(36, 30, 4.2, 1);
-  g_col(C_OCHRE, 0.95); gfx_arc(g_ox + 36 * g_sc, g_oy + 30 * g_sc, 8 * g_sc, -2.2, 0.9, 1);
-  g_col(C_IVORY, 0.8); gfx_arc(g_ox + 36 * g_sc, g_oy + 30 * g_sc, 11 * g_sc, 0.9, 3.9, 1);
-  gfx_setfont(1); g_col(C_INK, 1); g_textl("RESONANCE MAKER", 60, 13);
-  gfx_setfont(4); g_col(C_INK2, 1); g_textl("RING ANY SOUND LIKE WOOD, METAL OR GLASS", 61, 40);
-  // LCD readout
-  g_well(316, 14, 226, 32, 6);
-  f0 = 220 * pow(2, slider1 / 12);
-  gfx_setfont(4); g_col(C_OCHRE, 1);
-  sprintf(#g_lcd, "F0 %.1f HZ", f0); g_textl(#g_lcd, 328, 19);
-  sprintf(#g_lcd, "T60 %.2f S", slider3); g_textl(#g_lcd, 440, 19);
-  g_col(0x7FD3D9, 1);
-  sprintf(#g_lcd, "%s  %.0f%%", g_matname(g_dom_m), g_dom_w * 100); g_textl(#g_lcd, 328, 32);
-  g_col(meter_l > 0.001 ? C_VERM : 0x5A2A20, 1); g_circ(530, 37, 3, 1);
-  // mallet segmented selector
-  gfx_setfont(4); g_col(C_INK2, 1); g_textl("MALLET", 556, 7);
-  g_col(C_BGLO, 1); g_rrect(556, 19, 200, 26, 7);
-  g_col(0xD9D1C2, 1); g_rrect(557, 20, 198, 24, 6);
+function rm_header() local(x, y, h, i, sel, rx, hv) (
+  y = MG - 2; h = 40;
+  x = u_header(MG, y, W - 2 * MG, h, "RESONANCE MAKER", K_ACC);
+  // Mallet
+  u_text(x, y + 14, "Mallet", 4, K_SUB, 1);
+  x += 42;
+  u_seg_bg(x, y + 8, 4 * 52, 24);
   sel = floor(slider18 + 0.5);
   i = 0;
   loop(4,
-    x = 557 + i * 49.5;
-    i == sel ? ( g_col(C_INK, 1); g_rrect(x + 2, 22, 45.5, 20, 5); g_col(C_IVORY, 1); ) : ( g_col(C_INK2, 1); );
-    gfx_setfont(4);
-    g_text(i == 0 ? "HARD" : i == 1 ? "SOFT" : i == 2 ? "METAL" : "WOOD", x, 22, 49.5, 20, 5);
-    g_down && g_drag == 0 && g_hit(x, 20, 49.5, 24) ? ( slider18 = i; slider_automate(slider18); g_drag = 9; );
+    u_seg_cell(x + i * 52, y + 8, 52, 24, i == 0 ? "Hard" : i == 1 ? "Soft" : i == 2 ? "Metal" : "Wood", i == sel, K_ACC) ? (
+      slider18 = i; slider_automate(slider18);
+    );
+    u_in(x + i * 52, y + 8, 52, 24) ? strcpy(#hint_str, "Mallet for clicks and MIDI notes: Hard, Soft (darker), Metal (bright ping), Wood (knock)");
     i += 1;
   );
-  // INSPIRE dice button
-  w = (g_drag == 0 && g_hit(770, 14, 104, 32)) || g_flash_ins > g_now;
-  g_col(0xB8401F, 1); g_rrect(770, 16, 104, 32, 16);
-  g_col(w ? 0xFF6B43 : C_VERM, 1); g_rrect(770, 14, 104, 31, 15.5);
-  g_col(C_IVORY, 1); g_rrect(782, 21, 17, 17, 4);
-  g_col(C_VERM, 1);
-  g_circ(786.5, 25.5, 1.6, 1); g_circ(794.5, 25.5, 1.6, 1); g_circ(790.5, 29.5, 1.6, 1);
-  g_circ(786.5, 33.5, 1.6, 1); g_circ(794.5, 33.5, 1.6, 1);
-  gfx_setfont(2); g_col(C_IVORY, 1); g_textl("INSPIRE", 806, 23);
-  g_down && g_drag == 0 && g_hit(770, 14, 104, 32) ? ( ui_inspire_req += 1; g_flash_ins = g_now + 0.25; g_drag = 9; );
-  // output LED meter
-  gfx_setfont(4); g_col(C_INK2, 1); g_textl("OUT", 890, 7);
-  g_well(888, 19, 52, 26, 5);
-  i = 0;
-  loop(10,
-    x = 893 + i * 4.4;
-    sel = 20 * log10(max(0.00001, meter_l)) > -40 + i * 4.2;
-    g_col(i >= 8 ? C_VERM : i >= 6 ? C_OCHRE : 0x4FB3BC, sel ? 1 : 0.16); g_rect(x, 23, 3, 8);
-    sel = 20 * log10(max(0.00001, meter_r)) > -40 + i * 4.2;
-    g_col(i >= 8 ? C_VERM : i >= 6 ? C_OCHRE : 0x4FB3BC, sel ? 1 : 0.16); g_rect(x, 33, 3, 8);
-    i += 1;
-  );
+  x += 4 * 52 + 10;
+  // MIDI key track
+  u_toggle(x, y + 8, 98, 24, "Key Track", slider23 >= 0.5, K_ACC) ? ( slider23 = slider23 >= 0.5 ? 0 : 1; slider_automate(slider23); );
+  u_in(x, y + 8, 98, 24) ? strcpy(#hint_str, slider23 >= 0.5 ? "Key Track on: MIDI notes strike and set the pitch (C4 = Pitch knob)" : "Key Track off: MIDI notes strike at the knob's pitch. Click to let notes set the pitch");
+  rm_now - rm_midi_t < 0.12 ? ( u_colh(0xffffff, 0.9); g_circ(x + 10, y + 20, 2.5, 1); );
+  // right side, right to left: meter, Inspire, A/B, Redo, Undo
+  rx = W - MG - 10 - 56;
+  u_meter(rx, y + 13, 56, 14, meter_l, meter_r);
+  rx -= 10 + 84;
+  hv = u_flat_btn(rx, y + 8, 84, 24, "Inspire", rm_now - rm_ins_t < 0.25, K_ACC);
+  hv ? ( ui_inspire_req += 1; rm_ins_t = rm_now; );
+  u_in(rx, y + 8, 84, 24) ? strcpy(#hint_str, "Inspire: roll a new random material onto the corner nearest the puck · Undo brings the last one back");
+  rx -= 10 + 52;
+  u_seg_bg(rx, y + 8, 52, 24);
+  u_seg_cell(rx, y + 8, 26, 24, "A", mk_ab == 0, K_ACC) ? mk_ab_select(0);
+  u_seg_cell(rx + 26, y + 8, 26, 24, "B", mk_ab == 1, K_ACC) ? mk_ab_select(1);
+  u_in(rx, y + 8, 52, 24) ? strcpy(#hint_str, "A/B: two sounds to compare. Switching keeps both · Right-click copies this sound to the other slot");
+  u_in(rx, y + 8, 52, 24) && m_rclick ? ( mk_ab_copy(); rm_ab_copy_t = rm_now; );
+  rm_now - rm_ab_copy_t < 1.2 ? sprintf(#hint_str, "Copied %s to %s", mk_ab ? "B" : "A", mk_ab ? "A" : "B");
+  rx -= 10 + 46;
+  UIA = mku_rd > 0 ? 1 : 0.4;
+  u_flat_btn(rx, y + 8, 46, 24, "Redo", 0, K_ACC) ? mk_redo();
+  u_in(rx, y + 8, 46, 24) ? strcpy(#hint_str, "Redo (Ctrl+Shift+Z)");
+  rx -= 4 + 46;
+  UIA = mku_n > 0 ? 1 : 0.4;
+  u_flat_btn(rx, y + 8, 46, 24, "Undo", 0, K_ACC) ? mk_undo();
+  u_in(rx, y + 8, 46, 24) ? sprintf(#hint_str, "Undo (Ctrl+Z) · %d step%s", mku_n, mku_n == 1 ? "" : "s");
+  UIA = 1;
 );
 
 // --------------------------- strike & rub surface ---------------------------
-function g_spawn_ripple(x, y, v, kind) local(i, b, oldest, ot) (
+function rm_spawn_ripple(x, y, v, kind) local(i, b, oldest, ot) (
   oldest = 0; ot = 1000000000; i = 0;
   loop(24, b = RIP + i * 8; b[2] < ot ? (ot = b[2]; oldest = i); i += 1; );
   b = RIP + oldest * 8;
-  b[0] = x; b[1] = y; b[2] = g_now; b[3] = v; b[4] = kind;
+  b[0] = x; b[1] = y; b[2] = rm_now; b[3] = v; b[4] = kind;
 );
 
-function g_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, etot, x, y, a, sand, i, b, age, rad, j, col, nx, ny, sp, dd, idx, kb, dt) (
-  px = 20; py = 64; pw = 340; ph = 292;
-  g_module(px, py, pw, ph, "01", "STRIKE  /  RUB SURFACE");
-  gfx_setfont(6); g_col(C_INK3, 1); g_text("TAP = STRIKE   DRAG = RUB", px + pw - 160, py + 9, 146, 10, 2);
-  wx = px + 10; wy = py + 28; ww = pw - 20; wh = ph - 38;
-  g_well(wx, wy, ww, wh, 7);
-  g_buf_begin(2, wx + 3, wy + 3, ww - 6, wh - 6);
+function rm_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, etot, x, y, a, sand, i, b, age, rad, j, col, nx, ny, sp, dd, idx, kb, dt, hv, ex, cx, cy) (
+  px = MG; py = 58; pw = 356; ph = 302;
+  u_panel(px, py, pw, ph, "STRIKE", K_ACC);
+  u_text_r(px + pw - 10, py + 9, "Tap to strike · Drag to rub", 4, K_DIM, 1);
+  wx = px + 8; wy = py + 30; ww = pw - 16; wh = ph - 38;
+  SPAD_X = wx; SPAD_Y = wy; SPAD_W = ww; SPAD_H = wh;
+  hv = u_in(wx, wy, ww, wh);
+  // draw into a window-sized buffer, then blit only the well so ripples stay inside it
+  gfx_setimgdim(2, W * UIS, H * UIS);
+  gfx_dest = 2;
+  u_colh(K_WELL, 1); g_rect(wx, wy, ww, wh);
   // living Chladni sand field
   etot = 0; k = 0; loop(NM, etot += GENV[k]; k += 1; );
   e = min(1, etot / max(0.02, g_emax) * 0.8);
@@ -561,179 +474,229 @@ function g_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, et
     loop(G_GW,
       a = abs(GK[2000 + gy * G_GW + gx]) / vmax;
       sand = pow(max(0, 1 - a * 2.6), 2);
-      x = wx + 12 + (gx + 0.5) / G_GW * (ww - 24);
-      y = wy + 24 + (gy + 0.5) / G_GH * (wh - 64);
-      // idle dots
-      g_col(0x3A3733, 1); g_rect(x - 0.7, y - 0.7, 1.4, 1.4);
+      x = wx + 14 + (gx + 0.5) / G_GW * (ww - 28);
+      y = wy + 16 + (gy + 0.5) / G_GH * (wh - 44);
+      u_colh(K_LINE, 1); g_rect(x - 0.75, y - 0.75, 1.5, 1.5);
       e > 0.01 ? (
-        a > 0.55 ? ( g_col(C_VERM, (a - 0.55) * 0.9 * e); g_rect(x - 2.2, y - 2.2, 4.4, 4.4); );
-        sand > 0.02 ? ( g_mixcol(C_OCHRE, 0xFFF4DA, sand, min(1, sand * e * 1.4)); g_rect(x - 1.3 - sand, y - 1.3 - sand, 2.6 + 2 * sand, 2.6 + 2 * sand); );
+        a > 0.55 ? ( u_colh(K_ACC, (a - 0.55) * 0.9 * e); g_rect(x - 2, y - 2, 4, 4); );
+        sand > 0.02 ? ( u_colh(u_mixc(K_AMBER, 0xfff4da, sand), min(1, sand * e * 1.4)); g_rect(x - 1.2 - sand, y - 1.2 - sand, 2.4 + 2 * sand, 2.4 + 2 * sand); );
       );
       gx += 1;
     );
     gy += 1;
   );
-  // center / edge guide rings
-  g_col(0x4A4640, 0.7);
-  g_circ(wx + ww * 0.5, wy + wh * 0.5 - 3, 18, 0);
-  g_circ(wx + ww * 0.5, wy + wh * 0.5 - 3, 56, 0);
-  g_circ(wx + ww * 0.5, wy + wh * 0.5 - 3, 92, 0);
   // ripples
   i = 0;
   loop(24,
     b = RIP + i * 8;
-    age = g_now - b[2];
+    age = rm_now - b[2];
     age >= 0 && age < 1.6 ? (
-      col = b[4] == 1 ? C_OCHRE : b[4] == 2 ? 0x56C6D0 : C_VERM;
+      col = b[4] == 1 ? K_AMBER : K_ACC;
       j = 0;
       loop(b[4] == 1 ? 1 : 3,
         rad = (age - j * 0.09) * (90 + 160 * b[3]);
         rad > 0 ? (
-          g_col(col, max(0, (1 - age / 1.6)) * (1 - j * 0.28) * (0.45 + 0.55 * b[3]));
+          u_colh(col, max(0, (1 - age / 1.6)) * (1 - j * 0.28) * (0.45 + 0.55 * b[3]));
           g_circ(b[0], b[1], rad, 0);
-          g_circ(b[0], b[1], rad + 0.8, 0);
         );
         j += 1;
       );
-      age < 0.12 ? ( g_col(0xFFF4DA, 1 - age / 0.12); g_circ(b[0], b[1], 4 + 10 * b[3] * (1 - age / 0.12), 1); );
+      age < 0.1 ? ( u_colh(0xfff4da, 1 - age / 0.1); g_circ(b[0], b[1], 3 + 8 * b[3] * (1 - age / 0.1), 1); );
     );
     i += 1;
   );
-  // axis legends
-  gfx_setfont(4);
-  g_col(0x8C8478, 1);
-  g_text("HARD", wx + ww - 54, wy + 8, 44, 10, 2);
-  g_text("SOFT", wx + ww - 54, wy + wh - 34, 44, 10, 2);
-  g_text("CENTER", wx + 10, wy + wh - 19, 60, 10, 0);
-  g_text("EDGE", wx + ww - 62, wy + wh - 19, 52, 10, 2);
-  g_col(0x5A554D, 1); g_line(wx + 58, wy + wh - 14, wx + ww - 46, wy + wh - 14);
-  g_col(C_VERM, 1); g_circ(wx + 58 + (ww - 104) * slider11 / 100, wy + wh - 14, 3, 1);
-  // last strike readout
-  gfx_setfont(6); g_col(0xBDB4A5, 1);
-  sprintf(#g_pad_s, "VEL %.2f   POS %.0f%%", strike_last_v, slider11);
-  g_textl(#g_pad_s, wx + 10, wy + 8);
-  g_scr_vis > 0.02 ? ( g_col(C_OCHRE, min(1, g_scr_vis * 3)); g_textl("RUBBING", wx + 124, wy + 8); );
-  g_buf_end(2, wx + 3, wy + 3, ww - 6, wh - 6);
+  // strike position guide along the bottom: centre .. edge
+  y = wy + wh - 14;
+  u_colh(K_LINE, 1); g_rect(wx + 54, y, ww - 108, 1);
+  u_colh(K_ACC, 1); g_circ(wx + 54 + (ww - 108) * slider11 / 100, y, 3, 1);
+  u_text(wx + 10, y - 6, "Centre", 4, K_DIM, 1);
+  u_text_r(wx + ww - 10, y - 6, "Edge", 4, K_DIM, 1);
+  u_text_r(wx + ww - 10, wy + 8, "Hard", 4, K_DIM, 1);
+  u_text_r(wx + ww - 10, y - 24, "Soft", 4, K_DIM, 1);
+  rm_scr_vis > 0.02 ? u_text(wx + 10, wy + 8, "Rubbing", 4, K_AMBER, min(1, rm_scr_vis * 3))
+                    : rm_now - rm_strike_t < 1.5 ? ( sprintf(#rm_ps, "Velocity %.2f", strike_last_v); u_text(wx + 10, wy + 8, #rm_ps, 4, K_SUB, 1); );
+  // hover crosshair: shows where a click would land
+  hv && rm_drag != 2 ? (
+    u_colh(K_TXT, 0.12); g_rect(mx, wy, 1, wh); g_rect(wx, my, ww, 1);
+  );
+  gfx_dest = -1;
+  gfx_a = 1; gfx_mode = 0;
+  gfx_blit(2, 1, 0, wx * UIS, wy * UIS, ww * UIS, wh * UIS, wx * UIS, wy * UIS, ww * UIS, wh * UIS);
 
   // interaction: strike on press, rub while dragging
-  nx = max(0, min(1, (g_mx - wx) / ww)); ny = max(0, min(1, (g_my - wy) / wh));
-  g_down && g_drag == 0 && g_hit(wx, wy, ww, wh) ? (
-    g_drag = 2;
+  nx = max(0, min(1, (mx - wx) / ww)); ny = max(0, min(1, (my - wy) / wh));
+  hv ? (
+    u_cursor(32649);
+    sprintf(#hint_str, "Click to strike: left = centre, right = edge, top = hard, bottom = soft · Drag to rub · Space strikes again");
+  );
+  hv && m_click && rm_drag == 0 ? (
+    rm_drag = 2;
     slider11 = max(0, min(100, nx * 100)); slider_automate(slider11);
     ui_strike_x = nx; ui_strike_y = ny; ui_strike_v = max(0.05, 1 - ny);
     ui_strike_req += 1;
-    g_px = g_mx; g_py = g_my; g_moved = 0; g_scr_t = g_now; g_scr_spd = 0;
+    rm_px = mx; rm_py = my; rm_moved = 0; rm_scr_t = rm_now; rm_scr_spd = 0;
   );
-  g_drag == 2 ? (
-    // rub speed in design px/s, smoothed over time (not per frame) so the friction never stutters
-    dt = max(0.004, min(0.1, g_now - g_scr_t)); g_scr_t = g_now;
-    dd = sqrt(sqr(g_mx - g_px) + sqr(g_my - g_py));
-    g_moved += dd;
-    sp = g_moved > 5 ? min(1, dd / dt / 650) : 0;
-    g_scr_spd += (sp - g_scr_spd) * (1 - exp(-dt / 0.07));
-    g_scr_vis = g_scr_spd;
-    ui_scrape_amt = g_scr_spd;
+  rm_drag == 2 ? (
+    // rub speed in px/s, smoothed over time (not per frame) so the friction never stutters
+    dt = max(0.004, min(0.1, rm_now - rm_scr_t)); rm_scr_t = rm_now;
+    dd = sqrt(sqr(mx - rm_px) + sqr(my - rm_py));
+    rm_moved += dd;
+    sp = rm_moved > 5 ? min(1, dd / dt / 650) : 0;
+    rm_scr_spd += (sp - rm_scr_spd) * (1 - exp(-dt / 0.07));
+    rm_scr_vis = rm_scr_spd;
+    ui_scrape_amt = rm_scr_spd;
     ui_scrape_y = ny;
-    sp > 0.05 && g_now - g_last_trail > 0.05 ? ( g_spawn_ripple(g_mx, g_my, sp * 0.5, 1); g_last_trail = g_now; );
-    g_px = g_mx; g_py = g_my;
+    sp > 0.05 && rm_now - rm_last_trail > 0.05 ? ( rm_spawn_ripple(mx, my, sp * 0.5, 1); rm_last_trail = rm_now; );
+    rm_px = mx; rm_py = my;
   ) : (
-    g_scr_vis *= 0.8;
+    rm_scr_vis *= 0.8;
     ui_scrape_amt = 0;
   );
 );
 
-// --------------------------- morph pad ---------------------------
-function g_chip(c, x, y, w, h) local(m, wgt, hov, i, sel) (
-  m = g_corner_get(c);
-  wgt = c == 0 ? (1 - slider12) * (1 - slider13) : c == 1 ? slider12 * (1 - slider13) : c == 2 ? (1 - slider12) * slider13 : slider12 * slider13;
-  hov = g_drag == 0 && g_hit(x, y, w, h);
-  g_col(hov ? 0xF8F4EC : 0xEFE9DD, 1); g_rrect(x, y, w, h, 5);
-  g_col(g_matcol(m), 1); g_circ(x + 9, y + h * 0.5, 4, 1);
-  gfx_setfont(4); g_col(C_INK, 1); g_text(g_matname(m), x + 17, y, w - 20, h - 3, 4);
-  g_col(g_matcol(m), 0.9); g_rect(x + 4, y + h - 3, (w - 8) * wgt, 2);
-  g_down && hov ? (
-    #g_menu = "";
-    i = 0;
-    loop(NMAT,
-      i > 0 ? strcat(#g_menu, "|");
-      i == 12 ? strcat(#g_menu, ">Custom|");
-      i == m ? strcat(#g_menu, "!");
-      i == 13 ? strcat(#g_menu, "<");
-      strcat(#g_menu, g_matmenu(i));
-      i += 1;
-    );
-    gfx_x = mouse_x; gfx_y = mouse_y;
-    sel = gfx_showmenu(#g_menu);
-    sel > 0 ? g_corner_set(c, sel - 1);
-    g_drag = 9;
+// --------------------------- material morph ---------------------------
+function rm_chip(c, x, y, w, h) local(m, wgt, hv, i) (
+  m = rm_corner_get(c);
+  wgt = rm_corner_w(c);
+  hv = u_in(x, y, w, h);
+  u_fill_rr(x, y, w, h, 3, hv || dd_open == 10 + c ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.55));
+  u_colh(rm_matcol(m), 1); g_circ(x + 10, y + h * 0.5, 3.5, 1);
+  u_text(x + 19, y + (h - 12) * 0.5, rm_matname(m), 3, hv ? K_TXT : u_mixc(K_TXT, K_SUB, 0.2), 1);
+  u_colh(rm_matcol(m), 0.9); g_rect(x + 3, y + h - 2, (w - 6) * wgt, 2);
+  u_colh(K_SUB, 0.85); g_tri(x + w - 13, y + h * 0.5 - 1, x + w - 7, y + h * 0.5 - 1, x + w - 10, y + h * 0.5 + 3);
+  hv ? sprintf(#hint_str, "Corner %s: %s (%.0f%% of the sound) · Click to choose a material", c == 0 ? "A" : c == 1 ? "B" : c == 2 ? "C" : "D", rm_matname(m), wgt * 100);
+  hv && m_click ? (
+    dd_open = dd_open == 10 + c ? 0 : 10 + c;
+    dd_x = x; dd_y = y + h + 3; dd_w = max(w, 140);
+    m_click = 0;
   );
 );
 
-function g_morph() local(px, py, pw, ph, wx, wy, ww, wh, s, t, colA, colB, colC, colD, cl, cr, y0, y1, r1, g1, b1, r2, g2, b2, pxs, pys, i, j, wv, pw2) (
-  px = 372; py = 64; pw = 260; ph = 292;
-  g_module(px, py, pw, ph, "02", "MATERIAL MORPH");
-  wx = px + 10; wy = py + 54; ww = pw - 20; wh = 184;
-  g_chip(0, px + 10, py + 28, 118, 22);
-  g_chip(1, px + 132, py + 28, 118, 22);
-  g_well(wx, wy, ww, wh, 7);
-  g_buf_begin(3, wx + 2, wy + 2, ww - 4, wh - 4);
-  colA = g_matcol(g_corner_get(0)); colB = g_matcol(g_corner_get(1));
-  colC = g_matcol(g_corner_get(2)); colD = g_matcol(g_corner_get(3));
-  // bilinear tinted field built from horizontal gradient strips
+function rm_morph() local(px, py, pw, ph, wx, wy, ww, wh, s, t, colA, colB, colC, colD, y0, y1, r1, g1, b1, r2, g2, b2, pxs, pys, i, j, wv, pw2, hv) (
+  px = 376; py = 58; pw = 264; ph = 302;
+  u_panel(px, py, pw, ph, "MATERIAL", K_ACC);
+  u_text_r(px + pw - 10, py + 9, "Drag to blend", 4, K_DIM, 1);
+  rm_chip(0, px + 8, py + 30, 120, 24);
+  rm_chip(1, px + pw - 128, py + 30, 120, 24);
+  wx = px + 8; wy = py + 60; ww = pw - 16; wh = 182;
+  hv = u_in(wx, wy, ww, wh);
+  u_well(wx, wy, ww, wh);
+  colA = rm_matcol(rm_corner_get(0)); colB = rm_matcol(rm_corner_get(1));
+  colC = rm_matcol(rm_corner_get(2)); colD = rm_matcol(rm_corner_get(3));
+  // bilinear tint built from horizontal gradient strips
   s = 0;
-  loop(30,
-    t = (s + 0.5) / 30;
-    y0 = Y(wy + 2 + s / 30 * (wh - 4)); y1 = Y(wy + 2 + (s + 1) / 30 * (wh - 4));
+  loop(26,
+    t = (s + 0.5) / 26;
+    y0 = floor((wy + 2 + s / 26 * (wh - 4)) * UIS); y1 = floor((wy + 2 + (s + 1) / 26 * (wh - 4)) * UIS);
     r1 = (((colA >> 16) & 255) * (1 - t) + ((colC >> 16) & 255) * t) / 255;
     g1 = (((colA >> 8) & 255) * (1 - t) + ((colC >> 8) & 255) * t) / 255;
     b1 = ((colA & 255) * (1 - t) + (colC & 255) * t) / 255;
     r2 = (((colB >> 16) & 255) * (1 - t) + ((colD >> 16) & 255) * t) / 255;
     g2 = (((colB >> 8) & 255) * (1 - t) + ((colD >> 8) & 255) * t) / 255;
     b2 = ((colB & 255) * (1 - t) + (colD & 255) * t) / 255;
-    pw2 = X(wx + ww - 2) - X(wx + 2);
-    gfx_gradrect(X(wx + 2), y0, pw2, max(1, y1 - y0), r1, g1, b1, 0.34, (r2 - r1) / pw2, (g2 - g1) / pw2, (b2 - b1) / pw2, 0, 0, 0, 0, 0);
+    pw2 = floor((ww - 4) * UIS);
+    gfx_gradrect(floor((wx + 2) * UIS), y0, pw2, max(1, y1 - y0), r1, g1, b1, 0.22, (r2 - r1) / pw2, (g2 - g1) / pw2, (b2 - b1) / pw2, 0, 0, 0, 0, 0);
     s += 1;
   );
-  // dotted grid
   i = 1;
   loop(7,
     j = 1;
-    loop(7, g_col(0xF4EFE4, 0.18); g_rect(wx + i * ww / 8 - 0.6, wy + j * wh / 8 - 0.6, 1.2, 1.2); j += 1; );
+    loop(7, u_colh(K_TXT, 0.10); g_rect(wx + i * ww / 8 - 0.5, wy + j * wh / 8 - 0.5, 1, 1); j += 1; );
     i += 1;
   );
-  pxs = wx + 14 + slider12 * (ww - 28); pys = wy + 14 + slider13 * (wh - 28);
-  // crosshair
-  g_col(C_IVORY, 0.25); g_line(wx, pys, wx + ww, pys); g_line(pxs, wy, pxs, wy + wh);
-  // energy halo around puck
+  pxs = wx + 12 + slider12 * (ww - 24); pys = wy + 12 + slider13 * (wh - 24);
+  u_colh(K_TXT, 0.16); g_rect(wx, pys, ww, 1); g_rect(pxs, wy, 1, wh);
   wv = min(1, meter_l * 2);
-  g_col(C_VERM, 0.12 + 0.25 * wv); g_circ(pxs, pys, 15 + 10 * wv, 1);
-  g_col(0x000000, 0.35); g_circ(pxs + 1, pys + 2, 9, 1);
-  g_col(C_IVORY, 1); g_circ(pxs, pys, 9, 1);
-  g_col(C_VERM, 1); g_circ(pxs, pys, 6, 1);
-  g_col(C_IVORY, 0.9); g_circ(pxs - 1.6, pys - 1.6, 1.6, 1);
-  // corner letters
-  gfx_setfont(4); g_col(C_IVORY, 0.55);
-  g_textl("A", wx + 8, wy + 6); g_text("B", wx + ww - 18, wy + 6, 10, 10, 2);
-  g_textl("C", wx + 8, wy + wh - 16); g_text("D", wx + ww - 18, wy + wh - 16, 10, 10, 2);
-  g_buf_end(3, wx + 2, wy + 2, ww - 4, wh - 4);
-  g_chip(2, px + 10, wy + wh + 6, 118, 22);
-  g_chip(3, px + 132, wy + wh + 6, 118, 22);
-  gfx_setfont(6); g_col(C_INK2, 1);
-  sprintf(#g_mx_s, "X %.2f   Y %.2f", slider12, slider13);
-  g_textl(#g_mx_s, px + 14, py + ph - 14);
-  g_text("DBL-CLICK = CENTER", px + pw - 130, py + ph - 14, 116, 10, 2);
-  // interaction
-  g_down && g_drag == 0 && g_hit(wx, wy, ww, wh) ? (
-    g_dbl ? ( slider12 = 0.5; slider13 = 0.5; slider_automate(slider12); slider_automate(slider13); g_drag = 9; ) : g_drag = 3;
+  u_colh(K_ACC, 0.10 + 0.25 * wv); g_circ(pxs, pys, 13 + 8 * wv, 1);
+  u_colh(K_TXT, 1); g_circ(pxs, pys, 7, 1);
+  u_colh(K_ACC, 1); g_circ(pxs, pys, 4.5, 1);
+  u_text(wx + 6, wy + 5, "A", 4, K_TXT, 0.45); u_text_r(wx + ww - 6, wy + 5, "B", 4, K_TXT, 0.45);
+  u_text(wx + 6, wy + wh - 17, "C", 4, K_TXT, 0.45); u_text_r(wx + ww - 6, wy + wh - 17, "D", 4, K_TXT, 0.45);
+  rm_chip(2, px + 8, wy + wh + 6, 120, 24);
+  rm_chip(3, px + pw - 128, wy + wh + 6, 120, 24);
+  sprintf(#rm_ms, "%s %.0f%%", rm_matname(rm_dom_m), rm_dom_w * 100);
+  u_text(px + 10, py + ph - 20, #rm_ms, 4, K_SUB, 1);
+  hv ? (
+    u_cursor(32649);
+    strcpy(#hint_str, "Drag the puck to blend the four corner materials · Double-click centres it");
   );
-  g_drag == 3 ? (
-    slider12 = max(0, min(1, (g_mx - wx - 14) / (ww - 28))); slider_automate(slider12);
-    slider13 = max(0, min(1, (g_my - wy - 14) / (wh - 28))); slider_automate(slider13);
+  hv && m_click && rm_drag == 0 ? (
+    m_dclick ? ( slider12 = 0.5; slider13 = 0.5; slider_automate(slider12); slider_automate(slider13); rm_drag = 9; ) : rm_drag = 3;
+  );
+  rm_drag == 3 ? (
+    slider12 = max(0, min(1, (mx - wx - 12) / (ww - 24))); slider_automate(slider12);
+    slider13 = max(0, min(1, (my - wy - 12) / (wh - 24))); slider_automate(slider13);
+  );
+);
+
+// --------------------------- shape, size and body ---------------------------
+function rm_shape_strip(x, y, w, h) local(i, cw, hv, s, sx, act, nearest) (
+  cw = w / 6;
+  s = max(0, min(5, slider24));
+  nearest = floor(s + 0.5);
+  hv = u_in(x, y, w, h);
+  u_seg_bg(x, y, w, h);
+  i = 0;
+  loop(6,
+    act = (i == nearest);
+    act ? u_fill_rr(x + i * cw + 1, y + 1, cw - 2, h - 2, 3, u_mixc(K_SURF2, K_ACC, 0.18 + 0.22 * (1 - abs(s - i) * 2)));
+    u_text_c(x + i * cw, y, cw, h - 4, rm_shape_name(i), act ? 2 : 3, act ? K_TXT : (hv ? u_mixc(K_TXT, K_SUB, 0.3) : K_SUB), 1);
+    i += 1;
+  );
+  // exact position marker (shapes blend continuously between cells)
+  sx = x + (s + 0.5) * cw;
+  u_colh(K_ACC, 1); g_rect(sx - 6, y + h - 3, 12, 2);
+  hv ? (
+    u_cursor(32644);
+    sprintf(#hint_str, "Shape: %s · Click a shape, or drag across to blend between neighbours · Material uses each material's own partials", rm_shape_name(nearest));
+  );
+  hv && m_dclick ? (
+    slider24 = 0; slider_automate(slider24); rm_drag = 9;
+  ) : hv && m_click && rm_drag == 0 ? (
+    rm_drag = 6; rm_shape_x0 = mx; rm_shape_moved = 0;
+    slider24 = max(0, min(5, floor((mx - x) / cw))); slider_automate(slider24);
+  );
+  rm_drag == 6 ? (
+    abs(mx - rm_shape_x0) > 3 ? rm_shape_moved = 1;
+    rm_shape_moved ? ( slider24 = max(0, min(5, (mx - x) / cw - 0.5)); slider_automate(slider24); );
+  );
+);
+
+function rm_body() local(px, py, pw, ph, nn, n, sx, i, cx) (
+  px = 648; py = 58; pw = 320; ph = 302;
+  u_panel(px, py, pw, ph, "BODY", K_ACC);
+  u_text(px + 10, py + 34, "Shape", 4, K_SUB, 1);
+  rm_shape_strip(px + 8, py + 48, pw - 16, 26);
+  u_text(px + 10, py + 84, "Size", 4, K_SUB, 1);
+  u_text_r(px + pw - 10, py + 84, rm_kfmt(14), 4, K_TXT, 0.9);
+  n = rm_knorm(14);
+  nn = u_hslider(114, px + 8, py + 98, pw - 16, 22, n, 0.5, K_ACC, rm_kfmt(14));
+  abs(nn - n) > 0.0000001 ? rm_kset(14, rm_kfromnorm(14, nn));
+  u_in(px + 8, py + 98, pw - 16, 22) && te_id < 0 ? sprintf(#hint_str, "Size: %s · %s · Double-click resets", rm_kfmt(14), rm_kdesc(14));
+  // body knobs, 4 x 2
+  i = 0;
+  loop(8,
+    cx = px + 42 + (i % 4) * 79;
+    rm_knob(i == 0 ? 0 : i == 1 ? 2 : i == 2 ? 1 : i == 3 ? 3 : i == 4 ? 12 : i == 5 ? 13 : i == 6 ? 4 : 5,
+            cx, py + (i < 4 ? 176 : 250), K_ACC);
+    i += 1;
+  );
+);
+
+function rm_exciter() local(px, py, pw, ph, i) (
+  px = 648; py = 368; pw = 320; ph = 222;
+  u_panel(px, py, pw, ph, "EXCITER", K_AMBER);
+  u_text_r(px + pw - 10, py + 9, "Input audio and mallet", 4, K_DIM, 1);
+  i = 0;
+  loop(6,
+    rm_knob(i == 0 ? 6 : i == 1 ? 8 : i == 2 ? 9 : i == 3 ? 7 : i == 4 ? 10 : 11,
+            px + 60 + (i % 3) * 100, py + (i < 3 ? 78 : 164), K_AMBER);
+    i += 1;
   );
 );
 
 // --------------------------- modal harp ---------------------------
-function g_paint_bar(k, h, mode) local(base) (
+function rm_paint_bar(k, h, mode) local(base) (
   k >= 0 && k < NM ? (
     mode == 0 ? (
       base = BASE_A[k];
@@ -745,149 +708,103 @@ function g_paint_bar(k, h, mode) local(base) (
   );
 );
 
-function g_harp() local(px, py, pw, ph, wx, wy, ww, wh, bx0, cw, bw, top, bot, hh, k, x, amp, ha, e, he, td, ht, f, hov, kk, h, mode, k0, k1, kmin, kmax, lx, ly, flat_h, emaxd, glow) (
-  px = 20; py = 368; pw = 920; ph = 220;
-  g_module(px, py, pw, ph, "05", "MODAL HARP");
-  gfx_setfont(6); g_col(C_INK3, 1);
-  g_textl("L-DRAG  SCULPT LEVEL     R-DRAG / SHIFT  SCULPT DECAY     DBL-CLICK  FLAT", px + 128, py + 10);
-  // FLAT button
-  flat_h = g_drag == 0 && g_hit(px + pw - 70, py + 6, 58, 18);
-  g_col(flat_h ? C_INK : 0xD6CEBF, 1); g_rrect(px + pw - 70, py + 6, 58, 18, 9);
-  gfx_setfont(4); g_col(flat_h ? C_IVORY : C_INK, 1); g_text("FLAT", px + pw - 70, py + 6, 58, 18, 5);
-  g_down && flat_h ? ( k = 0; loop(NM, SC_A[k] = 1; SC_D[k] = 1; k += 1;); g_drag = 9; );
+function rm_harp() local(px, py, pw, ph, wx, wy, ww, wh, bx0, cw, bw, top, bot, hh, k, x, amp, ha, e, he, td, ht, f, hov, kk, h, kmin, kmax, lx, ly, flat_h, step, sculpted) (
+  px = MG; py = 368; pw = 628; ph = 222;
+  u_panel(px, py, pw, ph, "PARTIALS", K_ACC);
+  sculpted = 0; k = 0; loop(NM, (abs(SC_A[k] - 1) > 0.001 || abs(SC_D[k] - 1) > 0.001) ? sculpted = 1; k += 1; );
   // legend
-  g_col(C_TEAL, 1); g_rect(px + pw - 300, py + 11, 8, 8);
-  gfx_setfont(6); g_col(C_INK2, 1); g_textl("LEVEL", px + pw - 288, py + 10);
-  g_col(C_VERM, 1); g_rect(px + pw - 240, py + 11, 8, 8);
-  g_col(C_INK2, 1); g_textl("LIVE ENERGY", px + pw - 228, py + 10);
-  g_col(C_OCHRE, 1); g_rect(px + pw - 152, py + 14, 10, 2.5);
-  g_col(C_INK2, 1); g_textl("DECAY", px + pw - 138, py + 10);
-
-  wx = px + 10; wy = py + 30; ww = pw - 20; wh = ph - 40;
-  g_well(wx, wy, ww, wh, 7);
-  g_buf_begin(4, wx + 2, wy + 2, ww - 4, wh - 4);
-  bx0 = wx + 14; cw = (ww - 28) / NM; bw = cw * 0.56;
-  top = wy + 22; bot = wy + wh - 26; hh = bot - top;
-  // horizontal guides
-  k = 1; loop(4, g_col(0x34312D, 1); g_rect(wx + 6, top + hh * k / 4, ww - 12, 1); k += 1; );
+  u_colh(K_TEAL, 1); g_rect(px + 100, py + 12, 8, 8); u_text(px + 112, py + 9, "Level", 4, K_SUB, 1);
+  u_colh(K_ACC, 1); g_rect(px + 160, py + 12, 8, 8); u_text(px + 172, py + 9, "Ringing now", 4, K_SUB, 1);
+  u_colh(K_AMBER, 1); g_rect(px + 252, py + 15, 10, 2); u_text(px + 266, py + 9, "Decay", 4, K_SUB, 1);
+  UIA = sculpted ? 1 : 0.4;
+  flat_h = u_flat_btn(px + pw - 66, py + 5, 58, 20, "Flat", 0, K_ACC);
+  u_in(px + pw - 66, py + 5, 58, 20) ? strcpy(#hint_str, sculpted ? "Flat: undo all sculpting of levels and decays" : "Nothing sculpted yet");
+  UIA = 1;
+  flat_h && sculpted ? ( k = 0; loop(NM, SC_A[k] = 1; SC_D[k] = 1; k += 1;); );
+  wx = px + 8; wy = py + 30; ww = pw - 16; wh = ph - 38;
+  u_well(wx, wy, ww, wh);
+  bx0 = wx + 10; cw = (ww - 20) / NM; bw = floor(cw * 0.6);
+  top = wy + 22; bot = wy + wh - 20; hh = bot - top;
+  k = 1; loop(3, u_colh(K_LINE, 0.6); g_rect(wx + 6, top + hh * k / 4, ww - 12, 1); k += 1; );
   hov = -1;
-  g_hit(wx, wy, ww, wh) ? hov = floor((g_mx - bx0) / cw);
+  u_in(wx, wy, ww, wh) ? hov = max(0, min(NM - 1, floor((mx - bx0) / cw)));
+  rm_drag == 5 ? hov = -1;
   lx = ly = -1;
+  step = cw < 24 ? 2 : 1;
   k = 0;
   loop(NM,
-    x = bx0 + k * cw + (cw - bw) * 0.5;
+    x = floor(bx0 + k * cw + (cw - bw) * 0.5);
     f = FIN_F[k];
     amp = FIN_A[k];
     ha = sqrt(min(1, max(0, amp))) * hh;
     e = min(1, sqrt(GENV[k] / max(0.0001, g_emax)));
     he = e * hh;
-    // slot
-    g_col(k == hov ? 0x3A3631 : 0x282623, 1); g_rect(x - 2, top, bw + 4, hh);
-    // static level bar
-    g_mixcol(0x1C5E68, C_TEAL, 0.6, 1); g_rect(x, bot - ha, bw, ha);
-    g_col(0x7FD3D9, 1); g_rect(x, bot - ha, bw, 1.5);
-    // live energy glow
-    e > 0.01 ? (
-      glow = e;
-      g_col(C_VERM, 0.10 * glow); g_rect(x - 6, bot - he - 6, bw + 12, he + 6);
-      g_col(C_VERM, 0.18 * glow); g_rect(x - 3, bot - he - 3, bw + 6, he + 3);
-      g_mixcol(C_VERM, C_OCHRE, e, 0.92); g_rect(x + 1, bot - he, bw - 2, he);
-      g_mixcol(C_OCHRE, 0xFFF4DA, e, 1); g_rect(x + 1, bot - he, bw - 2, 2);
-    );
-    // decay tick
+    k == hov ? ( u_colh(K_SURF2, 1); g_rect(x - 3, top - 4, bw + 6, hh + 4); );
+    u_colh(u_mixc(K_WELL, K_TEAL, 0.55), 1); g_rect(x, bot - ha, bw, ha);
+    u_colh(K_TEAL, 1); g_rect(x, bot - ha, bw, 1.5);
+    e > 0.01 ? ( u_colh(u_mixc(K_ACC, K_AMBER, e * 0.6), 0.92); g_rect(x + 1, bot - he, bw - 2, he); );
     td = FIN_T[k];
     ht = max(0, min(1, log(max(0.02, td) / 0.02) / log(1000)));
-    ly >= 0 ? ( g_col(C_OCHRE, 0.35); g_line(lx, ly, x + bw * 0.5, bot - ht * hh); );
+    ly >= 0 ? ( u_colh(K_AMBER, 0.3); g_line(lx, ly, x + bw * 0.5, bot - ht * hh); );
     lx = x + bw * 0.5; ly = bot - ht * hh;
-    g_col(C_OCHRE, 1); g_rect(x - 3, bot - ht * hh - 1.2, bw + 6, 2.6);
-    // mode index + freq
-    gfx_setfont(6);
-    g_col(f >= srate * 0.46 ? 0x5A554D : k == hov ? C_IVORY : 0x9A9184, 1);
-    f >= 1000 ? sprintf(#g_fs, "%.1fk", f / 1000) : sprintf(#g_fs, "%.0f", f);
-    g_text(#g_fs, x - 8, bot + 6, bw + 16, 10, 1);
+    u_colh(K_AMBER, 1); g_rect(x - 2, bot - ht * hh - 1, bw + 4, 2);
+    (k % step) == 0 || k == hov ? (
+      f >= 1000 ? sprintf(#rm_fs, "%.1fk", f / 1000) : sprintf(#rm_fs, "%.0f", f);
+      u_text_c(x - 14, bot + 4, bw + 28, 12, #rm_fs, 4, f >= srate * 0.46 ? K_LINE : k == hov ? K_TXT : K_DIM, 1);
+    );
     k += 1;
   );
-  // hover readout
-  hov >= 0 && hov < NM ? (
-    gfx_setfont(4); g_col(C_IVORY, 1);
-    sprintf(#g_hv, "MODE %d   %.1f HZ   LEVEL %.2f   T60 %.2f S", hov + 1, FIN_F[hov], FIN_A[hov], FIN_T[hov]);
-    g_textl(#g_hv, wx + 14, wy + 6);
+  hov >= 0 ? (
+    sprintf(#rm_hv, "Partial %d · %.1f Hz · level %.2f · rings %.2f s", hov + 1, FIN_F[hov], FIN_A[hov], FIN_T[hov]);
+    u_text(wx + 10, wy + 5, #rm_hv, 4, K_TXT, 1);
+    strcpy(#hint_str, "Drag up/down to sculpt levels · Right-drag or Shift-drag sculpts decay · Double-click resets all");
   ) : (
-    gfx_setfont(4); g_col(0x8C8478, 1);
-    sprintf(#g_hv, "28 MODES   BODY ENERGY %.1f DB", 20 * log10(max(0.00001, g_etot)));
-    g_textl(#g_hv, wx + 14, wy + 6);
+    sprintf(#rm_hv, "28 partials%s", sculpted ? " · sculpted" : "");
+    u_text(wx + 10, wy + 5, #rm_hv, 4, K_DIM, 1);
   );
-  g_buf_end(4, wx + 2, wy + 2, ww - 4, wh - 4);
-  // interaction
-  g_down && g_drag == 0 && g_hit(wx, wy, ww, wh) ? (
-    g_dbl ? ( k = 0; loop(NM, SC_A[k] = 1; SC_D[k] = 1; k += 1;); g_drag = 9; ) : (
-      g_drag = 5; g_harp_mode = ((g_cap & 2) || (g_cap & 8)) ? 1 : 0; g_last_bar = -1;
+  u_in(wx, wy, ww, wh) ? u_cursor(32645);
+  u_in(wx, wy, ww, wh) && (m_click || m_rclick) && rm_drag == 0 ? (
+    m_dclick ? ( k = 0; loop(NM, SC_A[k] = 1; SC_D[k] = 1; k += 1;); rm_drag = 9; ) : (
+      rm_drag = 5; rm_harp_mode = (m_rclick || (m_cap & 8)) ? 1 : 0; rm_last_bar = -1;
     );
   );
-  g_drag == 5 ? (
-    kk = floor((g_mx - bx0) / cw);
-    h = max(0, min(1, (bot - g_my) / hh));
-    g_last_bar >= 0 && kk != g_last_bar ? (
-      kmin = min(kk, g_last_bar); kmax = max(kk, g_last_bar);
+  rm_drag == 5 ? (
+    kk = floor((mx - bx0) / cw);
+    h = max(0, min(1, (bot - my) / hh));
+    rm_last_bar >= 0 && kk != rm_last_bar ? (
+      kmin = min(kk, rm_last_bar); kmax = max(kk, rm_last_bar);
       k = max(0, kmin);
-      while (k <= min(NM - 1, kmax)) ( g_paint_bar(k, g_last_h + (h - g_last_h) * (k - g_last_bar) / (kk - g_last_bar), g_harp_mode); k += 1; );
-    ) : g_paint_bar(kk, h, g_harp_mode);
-    g_last_bar = kk; g_last_h = h;
+      while (k <= min(NM - 1, kmax)) ( rm_paint_bar(k, rm_last_h + (h - rm_last_h) * (k - rm_last_bar) / (kk - rm_last_bar), rm_harp_mode); k += 1; );
+    ) : rm_paint_bar(kk, h, rm_harp_mode);
+    rm_last_bar = kk; rm_last_h = h;
   );
-);
-
-// --------------------------- knob panel ---------------------------
-function g_knobs() local(px, py, pw, ph, i, cx, cy, col, kid, slot, x, y, on, hov) (
-  px = 644; py = 64; pw = 296; ph = 292;
-  g_module(px, py, pw, ph, "03", "BODY");
-  gfx_setfont(4); g_col(C_VERM, 1); g_textl("04", px + 14, py + 151);
-  gfx_setfont(2); g_col(C_INK, 1); g_textl("EXCITER", px + 32, py + 150);
-  g_col(C_BGLO, 1); g_rect(px + 12, py + 143, pw - 24, 1);
-  g_col(C_BGHI, 1); g_rect(px + 12, py + 144, pw - 24, 1);
-  // 4-column grid: BODY = 8 knobs, EXCITER = 6 knobs + MIDI key-track switch
-  i = 0;
-  loop(14,
-    kid = i < 4 ? i : i < 6 ? i : i < 8 ? i + 6 : i - 2;   // body 0-5,12,13 then exciter 6-11
-    slot = i < 8 ? i : i - 8;
-    cx = px + 43 + (slot % 4) * 70;
-    cy = py + (i < 8 ? 52 + floor(slot / 4) * 62 : 194 + floor(slot / 4) * 62);
-    col = i < 8 ? C_TEAL : (kid < 10 ? C_OCHRE : C_VERM);
-    g_knob(kid, cx, cy, 14, col);
-    i += 1;
-  );
-  // MIDI: note-ons always strike; KEY TRACK makes them set the pitch (C4 = Pitch knob)
-  x = px + 43 + 2 * 70 - 26; y = py + 194 + 62 - 22;
-  gfx_setfont(4); g_col(C_INK2, 1); g_text("MIDI", x, y - 7, 122, 10, 1);
-  on = slider23 >= 0.5;
-  hov = g_drag == 0 && g_hit(x, y + 8, 122, 22);
-  g_col(C_BGLO, 1); g_rrect(x, y + 8, 122, 22, 7);
-  g_col(on ? C_INK : (hov ? 0xE4DCCD : 0xD9D1C2), 1); g_rrect(x + 1, y + 9, 120, 20, 6);
-  g_col(g_now - g_midi_t < 0.12 ? C_VERM : (on ? 0x7FD3D9 : C_INK3), 1); g_circ(x + 12, y + 19, 2.6, 1);
-  gfx_setfont(4); g_col(on ? C_IVORY : C_INK, 1); g_text(on ? "KEY TRACK ON" : "KEY TRACK OFF", x + 18, y + 9, 102, 20, 5);
-  gfx_setfont(6); g_col(C_INK3, 1); g_text(on ? "NOTES SET PITCH" : "NOTES STRIKE ONLY", x, y + 33, 122, 10, 1);
-  g_down && hov ? ( slider23 = on ? 0 : 1; slider_automate(slider23); g_drag = 9; );
 );
 
 // =========================== frame ===========================
-g_tables_ok != 1 ? g_init_tables();
-g_sc = max(0.3, min(gfx_w / 960, gfx_h / 600));
-g_ox0 = floor((gfx_w - 960 * g_sc) * 0.5); g_oy0 = floor((gfx_h - 600 * g_sc) * 0.5);
-g_ox = g_ox0; g_oy = g_oy0;
-g_sc != g_last_sc ? ( g_fonts(); g_last_sc = g_sc; );
-g_now = time_precise();
+g_tables_ok != 1 ? rm_init_tables();
+UIS = max(1, gfx_ext_retina);
+u_fonts();
+rm_now = time_precise();
+UIA = 1;
+strcpy(#hint_str, "");
 
-// mouse (gmem[90..93] = automated test hook in 960x600 design coordinates)
-gmem[90] >= 0.5 ? ( g_mx = gmem[91]; g_my = gmem[92]; g_cap = gmem[93]; ) : (
-  g_mx = (mouse_x - g_ox0) / g_sc; g_my = (mouse_y - g_oy0) / g_sc; g_cap = mouse_cap;
-);
-g_wheel = mouse_wheel / 120; mouse_wheel = 0;
-g_down = (g_cap & 3) && !(g_pcap & 3);
-g_dbl = 0;
-g_down ? (
-  g_dbl = (g_now - g_last_click < 0.32) && abs(g_mx - g_lcx) < 6 && abs(g_my - g_lcy) < 6;
-  g_last_click = g_dbl ? 0 : g_now; g_lcx = g_mx; g_lcy = g_my;
-);
-!(g_cap & 3) ? g_drag = 0;
+u_input_frame();
+mk_te_key(k_ch) ? k_ch = 0;
+te_done ? rm_te_apply(te_done_id, te_val);
+mk_te_click_outside();
+te_done ? rm_te_apply(te_done_id, te_val);
+!(m_cap & 3) ? rm_drag = 0;
+m_wheel != 0 ? rm_wheel_t = rm_now;
+
+// undo: a gesture starts on a click, wheel or key. Taps on the strike surface are auditions, not edits.
+rm_on_pad = mx >= SPAD_X && mx < SPAD_X + SPAD_W && my >= SPAD_Y && my < SPAD_Y + SPAD_H && !dd_open;
+ui_seed_req == a_seed_seen ? UN_SEED[0] = inspire_seed;
+mk_un_frame_begin(((m_click || m_rclick) && !rm_on_pad) || m_wheel != 0 || (k_ch > 0 && k_ch != 26 && k_ch != 25 && k_ch != 32));
+k_ch == 26 ? ((m_cap & 8) ? mk_redo() : mk_undo(); k_ch = 0;);
+k_ch == 25 ? (mk_redo(); k_ch = 0;);
+// Space strikes again at the current strike position (audition without the mouse)
+k_ch == 32 ? ( ui_strike_x = slider11 / 100; ui_strike_y = 0.35; ui_strike_v = 0.7; ui_strike_req += 1; k_ch = 0; );
+k_ch == 27 ? dd_open = 0;
 
 // live envelope smoothing + dominant corner
 g_etot = 0; g_emax_now = 0;
@@ -900,31 +817,48 @@ loop(NM,
 );
 g_emax = max(0.03, max(g_emax_now, g_emax * 0.995));
 g_k = 0; loop(NM, GK[600 + g_k] = GENV[g_k] / g_emax; g_k += 1; );
-g_dom_w = 0; g_dom_m = 0;
+rm_dom_w = 0; rm_dom_m = 0;
 g_k = 0;
-loop(4,
-  g_e = g_k == 0 ? (1 - slider12) * (1 - slider13) : g_k == 1 ? slider12 * (1 - slider13) : g_k == 2 ? (1 - slider12) * slider13 : slider12 * slider13;
-  g_e > g_dom_w ? ( g_dom_w = g_e; g_dom_m = g_corner_get(g_k); );
-  g_k += 1;
-);
-// strikes fired by the audio thread (UI clicks, automation, test hooks) spawn ripples
-midi_count != g_seen_midi ? ( g_seen_midi = midi_count; g_midi_t = g_now; );
-strike_count != g_seen_strike ? (
-  g_seen_strike = strike_count;
-  g_spawn_ripple(42 + strike_last_x * 296, 116 + max(0, min(1, strike_last_y)) * 190, strike_last_v, 0);
+loop(4, g_e = rm_corner_w(g_k); g_e > rm_dom_w ? ( rm_dom_w = g_e; rm_dom_m = rm_corner_get(g_k); ); g_k += 1; );
+// strikes fired by the audio thread (UI clicks, MIDI, Space, automation, test hooks) spawn ripples
+midi_count != rm_seen_midi ? ( rm_seen_midi = midi_count; rm_midi_t = rm_now; );
+strike_count != rm_seen_strike ? (
+  rm_seen_strike = strike_count; rm_strike_t = rm_now;
+  rm_spawn_ripple(SPAD_X + 14 + strike_last_x * (SPAD_W - 28), SPAD_Y + 16 + max(0, min(1, strike_last_y)) * (SPAD_H - 44), strike_last_v, 0);
 );
 
-// chassis
-g_col(C_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
-g_col(0xE6DFD2, 1); g_rect(0, 0, 960, 56);
-g_col(C_BGLO, 1); g_rect(0, 56, 960, 1);
-g_col(C_BGHI, 1); g_rect(0, 57, 960, 1);
-g_screw(8, 8); g_screw(952, 8); g_screw(8, 592); g_screw(952, 592);
+// a dropdown menu blocks the widgets underneath
+rm_mx = mx; rm_my = my;
+dd_open ? ( mx = -10000; my = -10000; );
 
-g_header();
-g_pad();
-g_morph();
-g_knobs();
-g_harp();
+u_colh(K_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
+rm_header();
+rm_pad();
+rm_morph();
+rm_body();
+rm_harp();
+rm_exciter();
 
-g_pcap = g_cap;
+mx = rm_mx; my = rm_my;
+// corner material menus (in-window, never blocks audio)
+dd_open >= 10 && dd_open <= 13 ? (
+  rm_mc = dd_open - 10; rm_cur = rm_corner_get(rm_mc);
+  u_menu_begin(NMAT);
+  g_k = 0;
+  loop(NMAT,
+    u_menu_item(g_k, rm_matname(g_k), g_k == rm_cur) ? rm_corner_set(rm_mc, g_k);
+    g_k += 1;
+  );
+  u_menu_end();
+);
+
+mk_te_draw();
+mk_un_restored ? ( UN_SEED[0] != inspire_seed ? ( ui_seed_val = UN_SEED[0]; ui_seed_req += 1; ); );
+rm_now - mk_un_msg_t < 1.2 ? sprintf(#hint_str, "%s · %d undo / %d redo step%s left", #mk_un_msg, mku_n, mku_rd, mku_rd == 1 ? "" : "s");
+strlen(#hint_str) == 0 ? strcpy(#hint_str, "Play audio through it, click the surface, or send MIDI notes · Alt-click any value to type it");
+sprintf(#rm_status, "%.1f Hz  ·  rings %.2f s", 220 * pow(2, (slider1 - 24 * slider25 / 100) / 12), min(40, slider3 * pow(2, 1.3 * slider25 / 100)));
+u_hintbar(MG, H - 24, W - 2 * MG, 20, #rm_status);
+u_cursor_apply();
+// test telemetry (read by dev/ui_test.lua)
+tele ? ( gmem[40] = mku_n; gmem[41] = mku_rd; gmem[42] = mk_ab; gmem[43] = dd_open; gmem[44] = time_precise() - rm_now; gmem[45] = max(gmem[45], gmem[44]); );
+mk_un_frame_end((m_cap & 3) || te_id >= 0 || rm_now - rm_wheel_t < 0.45 || rm_now - rm_ins_t < 0.3 || ui_seed_req != a_seed_seen);
