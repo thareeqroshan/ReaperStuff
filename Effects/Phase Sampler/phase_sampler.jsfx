@@ -6,6 +6,7 @@ desc:Phase Sampler
 //  Redesigned UI to match Kilohearts Phase Plant aesthetic: flat matte charcoal surfaces, full-width waveform, compact horizontal multi-sample strip (only loaded slots), top-bar Macros, clean dropdown menus, filled modulator graphs with draggable value fields, and corner '+' modulation routing
 //  Initial v1.0: 16-slot multi-sampler with Shuffle/Round-Robin/No-Repeat/Velocity/Key/Stack modes, 7 modulators, SVF filter, drag-and-drop, and Timeline/Media Explorer loader actions
 //provides:
+//  phase_sampler_ui.jsfx-inc
 //  [script main] tRoshan_Phase Sampler - Create from selection.lua
 //  [script main] tRoshan_Phase Sampler - Load selection into sampler.lua
 //  [script nomain] Functions/Phase Sampler loader.lua
@@ -13,6 +14,8 @@ desc:Phase Sampler
 // Phase Plant-inspired multi-sample / round-robin sampler for game audio and sound design.
 // Drop audio files onto the window, or select items on the Timeline / Media Explorer and run
 // "tRoshan_Phase Sampler - Create from selection.lua" or "Load selection into sampler.lua".
+
+import phase_sampler_ui.jsfx-inc
 
 options:gmem=tRoshanPhaseSampler
 options:maxmem=16777216
@@ -1157,23 +1160,6 @@ load_lock ? (
 // ============================================================================
 @gfx 980 620
 
-// ---------- Kilohearts Phase Plant matte charcoal palette ----------
-K_BG    = 0x1b1d21; // main matte canvas
-K_SURF  = 0x24272d; // elevated module surface (tonal depth, no harsh boxes)
-K_SURF2 = 0x2c3038; // subtle hover / active chip fill
-K_WELL  = 0x15171b; // recessed waveform & modulator graph well
-K_LINE  = 0x31353f; // whisper-subtle hairline divider
-K_TXT   = 0xe5e8ee; // primary text
-K_SUB   = 0x8a92a1; // muted secondary label
-K_DIM   = 0x5c6371; // subtle metadata
-K_CYAN  = 0x4db5e8; // sampler audio / waveform
-K_AMBER = 0xf2a13b; // Phase Plant signature modulation amber
-K_TEAL  = 0x3ec6b8; // filter / LFO
-K_VIO   = 0xa87ee8; // random
-K_GRN   = 0x56c68a; // velocity
-K_GOLD  = 0xe8c14d; // macro 1
-K_ROSE  = 0xe06d8c; // macro 2
-
 // Sync modulator colors to refined Phase Plant hues
 SRC_COL[0] = K_AMBER; // Mod Env
 SRC_COL[1] = K_TEAL;  // LFO
@@ -1183,404 +1169,8 @@ SRC_COL[4] = K_CYAN;  // Note / Key
 SRC_COL[5] = K_GOLD;  // Macro 1
 SRC_COL[6] = K_ROSE;  // Macro 2
 
-// ---------- UI drawing helpers (UI-thread only!) ----------
-function u_colh(h, a) (
-  gfx_set(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255, a);
-);
-
-function u_mixc(c1, c2, t) local(r1, g1, b1, r2, g2, b2) (
-  r1 = (c1 >> 16) & 255; g1 = (c1 >> 8) & 255; b1 = c1 & 255;
-  r2 = (c2 >> 16) & 255; g2 = (c2 >> 8) & 255; b2 = c2 & 255;
-  (floor(r1 + (r2 - r1) * t + 0.5) << 16) | (floor(g1 + (g2 - g1) * t + 0.5) << 8) | floor(b1 + (b2 - b1) * t + 0.5);
-);
-
-function u_fill_rr(x, y, w, h, r, fill) (
-  fill >= 0 ? (
-    u_colh(fill, 1);
-    r <= 0 ? (
-      gfx_rect(x, y, w, h);
-    ) : (
-      gfx_rect(x + r, y, w - 2 * r, h);
-      gfx_rect(x, y + r, w, h - 2 * r);
-      gfx_circle(x + r, y + r, r, 1, 1);
-      gfx_circle(x + w - r - 1, y + r, r, 1, 1);
-      gfx_circle(x + r, y + h - r - 1, r, 1, 1);
-      gfx_circle(x + w - r - 1, y + h - r - 1, r, 1, 1);
-    );
-  );
-);
-
-function u_rrect(x, y, w, h, r, fill, border) (
-  u_fill_rr(x, y, w, h, r, fill);
-  border >= 0 ? (
-    u_colh(border, 1);
-    gfx_roundrect(x, y, w - 1, h - 1, r, 1);
-  );
-);
-
-function u_in(x, y, w, h) (
-  !dd_open && mx >= x && mx < x + w && my >= y && my < y + h;
-);
-
-// Flat minimal Phase Plant chip/toggle button (no heavy wireframes!)
-function u_flat_btn(x, y, w, h, label, active, acc) local(hv, bg, tw, th) (
-  hv = u_in(x, y, w, h);
-  bg = active ? u_mixc(K_SURF, acc, 0.24) : (hv ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.55));
-  u_fill_rr(x, y, w, h, 3, bg);
-  active ? (
-    u_colh(acc, 0.85);
-    gfx_rect(x + 2, y + h - 2, w - 4, 2);
-  );
-  gfx_setfont(3);
-  gfx_measurestr(label, tw, th);
-  u_colh(active ? K_TXT : (hv ? K_TXT : K_SUB), 1);
-  gfx_x = x + (w - tw) * 0.5;
-  gfx_y = y + (h - th) * 0.5;
-  gfx_drawstr(label);
-  hv && m_click;
-);
-
-// Flat Phase Plant dropdown trigger ("Shuffle ▾")
-function u_dropdown(id, x, y, w, h, label, acc) local(hv, is_op, bg, tw, th, ax, ay) (
-  hv = u_in(x, y, w, h);
-  is_op = (dd_open == id);
-  bg = is_op ? K_SURF2 : (hv ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.5));
-  u_fill_rr(x, y, w, h, 3, bg);
-  gfx_setfont(3);
-  gfx_measurestr(label, tw, th);
-  u_colh(is_op || hv ? K_TXT : u_mixc(K_TXT, K_SUB, 0.15), 1);
-  gfx_x = x + 9;
-  gfx_y = y + (h - th) * 0.5;
-  gfx_drawstr(label);
-  // Subtle down chevron
-  ax = x + w - 12; ay = y + h * 0.5 - 1;
-  u_colh(acc >= 0 ? acc : K_SUB, 0.85);
-  gfx_triangle(ax, ay, ax + 6, ay, ax + 3, ay + 4);
-  hv && m_click ? (
-    dd_open = is_op ? 0 : id;
-    dd_x = x; dd_y = y + h + 3; dd_w = max(w, 108);
-    m_click = 0; // consume so outside-click handler doesn't close immediately
-  );
-);
-
-// Phase Plant signature circular '+' modulation output button (corner badge!)
-function u_mod_plus(cx, cy, rad, src_idx) local(hv, act, col, n_rt, t) (
-  hv = !dd_open && ((mx - cx) * (mx - cx) + (my - cy) * (my - cy)) <= (rad + 3) * (rad + 3);
-  act = (route_src == src_idx);
-  col = SRC_COL[src_idx];
-  n_rt = 0; t = 0;
-  loop(NUM_TGTS, abs(MOD_MAT[src_idx * 16 + t]) > 0.005 ? n_rt += 1; t += 1;);
-
-  // Subtle glow ring when active or has routes
-  act ? (
-    u_colh(col, 0.28);
-    gfx_circle(cx, cy, rad + 3, 1, 1);
-  );
-  u_colh(act ? col : (n_rt > 0 ? u_mixc(K_SURF, col, 0.30) : (hv ? K_SURF2 : 0x1d2026)), 1);
-  gfx_circle(cx, cy, rad, 1, 1);
-  u_colh(act ? col : (n_rt > 0 || hv ? col : 0x454c5a), 1);
-  gfx_circle(cx, cy, rad, 0, 1);
-
-  // Crisp '+' symbol
-  u_colh(act ? K_BG : (n_rt > 0 || hv ? K_TXT : K_SUB), 1);
-  gfx_line(cx - 3.5, cy, cx + 3.5, cy);
-  gfx_line(cx, cy - 3.5, cx, cy + 3.5);
-
-  hv ? (
-    sprintf(#hint_str, "Modulator route (%d active target%s) — click '+' then drag any knob or parameter to modulate", n_rt, n_rt == 1 ? "" : "s");
-  );
-  hv && m_click ? (
-    route_src = act ? -1 : src_idx;
-  );
-);
-
-// Flat Kilohearts Phase Plant Knob (clean dark circle, thin crisp arc, glowing mod arcs, no double borders!)
-function u_pp_knob(id, cx, cy, rad, label, val_str, norm, def_norm, acc, tgt)
-local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_col, sens) (
-  a0 = -2.356194;
-  a1 =  2.356194;
-  r_mod_arc = rad + 5;
-  hv = !dd_open && ((mx - cx) * (mx - cx) + (my - cy) * (my - cy)) <= (r_mod_arc + 4) * (r_mod_arc + 4);
-  new_n = norm;
-
-  // Route Mode vs Normal Mode interaction
-  (route_src >= 0 && tgt >= 0) ? (
-    cur_d = MOD_MAT[route_src * 16 + tgt];
-    hv && m_dclick ? (
-      MOD_MAT[route_src * 16 + tgt] = 0;
-      slider30 += 1; slider_automate(slider30);
-    ) : hv && m_click ? (
-      ui_drag_id = 1000 + tgt; ui_drag_y0 = my; ui_drag_v0 = cur_d;
-    );
-    ui_drag_id == (1000 + tgt) ? (
-      m_cap & 1 ? (
-        sens = (m_cap & 8) ? 600.0 : 140.0;
-        cur_d = max(-1, min(1, ui_drag_v0 + (ui_drag_y0 - my) / sens));
-        abs(cur_d) < 0.015 ? cur_d = 0;
-        MOD_MAT[route_src * 16 + tgt] = cur_d;
-      ) : (
-        ui_drag_id = -1;
-        slider30 += 1; slider_automate(slider30);
-      );
-    );
-    hv ? sprintf(#hint_str, "Route -> %s (%+.0f%%) · Drag vertically for depth · Double-click to clear", label, cur_d * 100);
-  ) : (
-    hv && m_dclick ? (
-      new_n = def_norm;
-    ) : hv && m_rclick && tgt >= 0 ? (
-      s = 0; loop(NUM_SRCS, MOD_MAT[s * 16 + tgt] = 0; s += 1;);
-      slider30 += 1; slider_automate(slider30);
-    ) : hv && m_click ? (
-      ui_drag_id = id; ui_drag_y0 = my; ui_drag_v0 = norm;
-    );
-    ui_drag_id == id ? (
-      m_cap & 1 ? (
-        sens = (m_cap & 8) ? 700.0 : 175.0;
-        new_n = max(0, min(1, ui_drag_v0 + (ui_drag_y0 - my) / sens));
-      ) : (
-        ui_drag_id = -1;
-      );
-    );
-    hv && m_wheel != 0 ? (
-      new_n = max(0, min(1, norm + (m_wheel > 0 ? 1 : -1) * ((m_cap & 8) ? 0.005 : 0.03)));
-    );
-    hv ? (
-      tgt >= 0 ? sprintf(#hint_str, "%s: %s · Drag (Shift fine) · Double-click reset · Right-click clear mod", label, val_str)
-               : sprintf(#hint_str, "%s: %s · Drag (Shift fine) · Double-click reset", label, val_str);
-    );
-  );
-
-  // Outer modulation arcs or Route Mode target ring
-  a_cur = a0 + new_n * (a1 - a0);
-  tgt >= 0 ? (
-    route_src >= 0 ? (
-      r_col = SRC_COL[route_src];
-      u_colh(r_col, hv ? 0.55 : 0.24);
-      gfx_circle(cx, cy, r_mod_arc, 0, 1);
-      cur_d = MOD_MAT[route_src * 16 + tgt];
-      abs(cur_d) > 0.005 ? (
-        da1 = max(a0, min(a1, a_cur + cur_d * (a1 - a0)));
-        u_colh(r_col, 0.95);
-        gfx_arc(cx, cy, r_mod_arc, min(a_cur, da1), max(a_cur, da1), 1);
-        gfx_arc(cx, cy, r_mod_arc - 1, min(a_cur, da1), max(a_cur, da1), 1);
-      );
-    ) : (
-      s = 0;
-      loop(NUM_SRCS,
-        d = MOD_MAT[s * 16 + tgt];
-        abs(d) > 0.005 ? (
-          da1 = max(a0, min(a1, a_cur + d * (a1 - a0)));
-          u_colh(SRC_COL[s], 0.78);
-          gfx_arc(cx, cy, r_mod_arc, min(a_cur, da1), max(a_cur, da1), 1);
-          gfx_arc(cx, cy, r_mod_arc - 1, min(a_cur, da1), max(a_cur, da1), 1);
-        );
-        s += 1;
-      );
-      mv = MOD_VIS[tgt];
-      abs(mv) > 0.003 ? (
-        ma = max(a0, min(a1, a_cur + mv * (a1 - a0)));
-        u_colh(K_TXT, 0.92);
-        gfx_circle(cx + sin(ma) * r_mod_arc, cy - cos(ma) * r_mod_arc, 2.1, 1, 1);
-      );
-    );
-  );
-
-  // Flat dark matte dial disc (Phase Plant minimal style)
-  u_colh(hv ? 0x20232a : 0x191b20, 1);
-  gfx_circle(cx, cy, rad - 2, 1, 1);
-
-  // Subtle background track arc
-  u_colh(0x323642, 1);
-  gfx_arc(cx, cy, rad, a0, a1, 1);
-  gfx_arc(cx, cy, rad - 1, a0, a1, 1);
-
-  // Crisp active value arc
-  u_colh(acc, 0.95);
-  gfx_arc(cx, cy, rad, a0, a_cur, 1);
-  gfx_arc(cx, cy, rad - 1, a0, a_cur, 1);
-
-  // Clean minimalist indicator tick
-  u_colh(K_TXT, 0.92);
-  gfx_line(cx + sin(a_cur) * (rad * 0.35), cy - cos(a_cur) * (rad * 0.35),
-           cx + sin(a_cur) * (rad - 4), cy - cos(a_cur) * (rad - 4), 1);
-
-  // Route Mode depth badge pill centered on knob when routed
-  (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
-    sprintf(#rb, "%+.0f%%", MOD_MAT[route_src * 16 + tgt] * 100);
-    gfx_setfont(4);
-    gfx_measurestr(#rb, tw, th);
-    u_fill_rr(cx - tw * 0.5 - 4, cy - th * 0.5 - 1, tw + 8, th + 2, 3, SRC_COL[route_src]);
-    u_colh(K_BG, 1);
-    gfx_x = cx - tw * 0.5; gfx_y = cy - th * 0.5;
-    gfx_drawstr(#rb);
-  );
-
-  // Clean label above, subtle value below
-  strlen(label) > 0 ? (
-    gfx_setfont(4);
-    gfx_measurestr(label, tw, th);
-    u_colh(K_SUB, 1);
-    gfx_x = cx - tw * 0.5; gfx_y = cy - rad - 18;
-    gfx_drawstr(label);
-  );
-  strlen(val_str) > 0 ? (
-    gfx_setfont(4);
-    gfx_measurestr(val_str, tw, th);
-    u_colh(K_TXT, 0.88);
-    gfx_x = cx - tw * 0.5; gfx_y = cy + rad + 6;
-    gfx_drawstr(val_str);
-  );
-
-  new_n;
-);
-
-// Phase Plant draggable flat value cell (used inside bottom modulator tiles — zero tiny cramped knobs!)
-function u_pp_val(id, x, y, w, h, label, val_str, norm, def_norm, acc, tgt)
-local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off) (
-  hv = u_in(x, y, w, h);
-  new_n = norm;
-
-  (route_src >= 0 && tgt >= 0) ? (
-    cur_d = MOD_MAT[route_src * 16 + tgt];
-    hv && m_dclick ? (
-      MOD_MAT[route_src * 16 + tgt] = 0; slider30 += 1; slider_automate(slider30);
-    ) : hv && m_click ? (
-      ui_drag_id = 1000 + tgt; ui_drag_y0 = my; ui_drag_v0 = cur_d;
-    );
-    ui_drag_id == (1000 + tgt) ? (
-      m_cap & 1 ? (
-        sens = (m_cap & 8) ? 600.0 : 140.0;
-        cur_d = max(-1, min(1, ui_drag_v0 + (ui_drag_y0 - my) / sens));
-        abs(cur_d) < 0.015 ? cur_d = 0;
-        MOD_MAT[route_src * 16 + tgt] = cur_d;
-      ) : (
-        ui_drag_id = -1; slider30 += 1; slider_automate(slider30);
-      );
-    );
-    hv ? sprintf(#hint_str, "Route -> %s (%+.0f%%) · Drag vertically for depth · Double-click to clear", label, cur_d * 100);
-  ) : (
-    hv && m_dclick ? (
-      new_n = def_norm;
-    ) : hv && m_rclick && tgt >= 0 ? (
-      s = 0; loop(NUM_SRCS, MOD_MAT[s * 16 + tgt] = 0; s += 1;);
-      slider30 += 1; slider_automate(slider30);
-    ) : hv && m_click ? (
-      ui_drag_id = id; ui_drag_y0 = my; ui_drag_v0 = norm;
-    );
-    ui_drag_id == id ? (
-      m_cap & 1 ? (
-        sens = (m_cap & 8) ? 700.0 : 160.0;
-        new_n = max(0, min(1, ui_drag_v0 + (ui_drag_y0 - my) / sens));
-      ) : (
-        ui_drag_id = -1;
-      );
-    );
-    hv && m_wheel != 0 ? (
-      new_n = max(0, min(1, norm + (m_wheel > 0 ? 1 : -1) * ((m_cap & 8) ? 0.005 : 0.03)));
-    );
-    hv ? sprintf(#hint_str, "%s: %s · Drag vertically (Shift fine) · Double-click reset", label, val_str);
-  );
-
-  // Subtle flat cell surface
-  u_fill_rr(x, y, w, h, 3, hv ? K_SURF2 : 0x1c1f24);
-  // Route mode highlight outline
-  (route_src >= 0 && tgt >= 0) ? (
-    r_col = SRC_COL[route_src];
-    cur_d = MOD_MAT[route_src * 16 + tgt];
-    u_colh(r_col, abs(cur_d) > 0.005 ? 0.90 : (hv ? 0.65 : 0.28));
-    gfx_roundrect(x, y, w - 1, h - 1, 3, 1);
-  );
-
-  // Thin bottom progress bar (Kilohearts slider feel)
-  u_colh(0x2d313b, 1);
-  gfx_rect(x + 3, y + h - 3, w - 6, 2);
-  u_colh(acc, 0.85);
-  bar_w = floor(new_n * (w - 6));
-  bar_w > 0 ? gfx_rect(x + 3, y + h - 3, bar_w, 2);
-
-  // Modulated overlay indicator on bar
-  tgt >= 0 && route_src < 0 ? (
-    s = 0;
-    loop(NUM_SRCS,
-      d = MOD_MAT[s * 16 + tgt];
-      abs(d) > 0.005 ? (
-        u_colh(SRC_COL[s], 0.85);
-        m_off = floor(max(0, min(1, new_n + d)) * (w - 6));
-        gfx_rect(x + 3 + min(bar_w, m_off), y + h - 4, max(2, abs(m_off - bar_w)), 2);
-      );
-      s += 1;
-    );
-  );
-
-  // Tiny label on top, crisp value below
-  gfx_setfont(4);
-  gfx_measurestr(label, tw, th);
-  u_colh(K_DIM, 1);
-  gfx_x = x + (w - tw) * 0.5; gfx_y = y + 3;
-  gfx_drawstr(label);
-
-  (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
-    sprintf(#vb, "%+.0f%%", MOD_MAT[route_src * 16 + tgt] * 100);
-    gfx_measurestr(#vb, tw, th);
-    u_colh(SRC_COL[route_src], 1);
-    gfx_x = x + (w - tw) * 0.5; gfx_y = y + 15;
-    gfx_drawstr(#vb);
-  ) : (
-    gfx_measurestr(val_str, tw, th);
-    u_colh(K_TXT, 0.90);
-    gfx_x = x + (w - tw) * 0.5; gfx_y = y + 15;
-    gfx_drawstr(val_str);
-  );
-
-  new_n;
-);
-
-// Lush filled translucent ADSR curve helper (Kilohearts envelope look!)
-function u_draw_adsr(x, y, w, h, an, dn, sn, rn, acc, live_v) local(px0, py0, px1, py1, px2, py2, px3, px4, cx_i, cy_i, t_seg) (
-  u_fill_rr(x, y, w, h, 3, K_WELL);
-  px0 = x + 4; py0 = y + h - 4;
-  px1 = px0 + max(4, an * (w * 0.27)); py1 = y + 7;
-  px2 = px1 + max(6, dn * (w * 0.30)); py2 = y + 7 + (1 - sn) * (h - 11);
-  px4 = x + w - 4;
-  px3 = px4 - max(6, rn * (w * 0.27));
-  px3 < px2 + 10 ? px3 = min(px4 - 6, px2 + 10);
-
-  // Translucent vertical fill under curve
-  cx_i = floor(px0);
-  while (cx_i <= floor(px4)) (
-    cy_i = cx_i <= px1 ? (py0 + (py1 - py0) * ((cx_i - px0) / max(1, px1 - px0)))
-         : cx_i <= px2 ? (py1 + (py2 - py1) * ((cx_i - px1) / max(1, px2 - px1)))
-         : cx_i <= px3 ? py2
-         : (py2 + (py0 - py2) * ((cx_i - px3) / max(1, px4 - px3)));
-    u_colh(acc, 0.16);
-    gfx_line(cx_i, cy_i, cx_i, py0);
-    cx_i += 1;
-  );
-
-  // Crisp bright curve outline + small vertex dots
-  u_colh(acc, 0.95);
-  gfx_line(px0, py0, px1, py1, 1);
-  gfx_line(px1, py1, px2, py2, 1);
-  gfx_line(px2, py2, px3, py2, 1);
-  gfx_line(px3, py2, px4, py0, 1);
-  u_colh(K_TXT, 0.85);
-  gfx_circle(px1, py1, 2.0, 1, 1);
-  gfx_circle(px2, py2, 2.0, 1, 1);
-  gfx_circle(px3, py2, 2.0, 1, 1);
-
-  // Live output bar on right edge when active
-  live_v > 0.01 ? (
-    u_colh(acc, 0.9);
-    _lh = floor(live_v * (h - 8));
-    gfx_rect(x + w - 5, y + h - 4 - _lh, 2, _lh);
-  );
-);
-
-// ---------- fonts, drag-and-drop, and input ----------
-gfx_setfont(1, "DejaVu Sans", 13, 'b');
-gfx_setfont(2, "DejaVu Sans", 11, 'b');
-gfx_setfont(3, "DejaVu Sans", 11);
-gfx_setfont(4, "DejaVu Sans", 10);
+// Palette, widgets and input live in phase_sampler_ui.jsfx-inc
+u_fonts();
 
 // Native drag-and-drop audio files directly onto the window
 df_i = 0; df_loaded = 0;
@@ -1599,28 +1189,9 @@ df_i > 0 ? (
   df_loaded > 0 ? (slider30 += 1; slider_automate(slider30););
 );
 
+u_input_frame();
 // Esc exits Route Mode or open dropdown
-k_ch = gfx_getchar();
 k_ch == 27 ? (route_src = -1; dd_open = 0;);
-
-// Mouse state (supports automated test hook gmem[90..93])
-gmem[90] >= 0.5 ? (
-  mx = gmem[91]; my = gmem[92]; m_cap = gmem[93]; m_wheel = 0;
-) : (
-  mx = mouse_x; my = mouse_y; m_cap = mouse_cap; m_wheel = mouse_wheel; mouse_wheel = 0;
-);
-m_click = (m_cap & 1) && !(prev_cap & 1);
-m_rclick = (m_cap & 2) && !(prev_cap & 2);
-m_dclick = 0;
-m_click ? (
-  now_t = time_precise();
-  (now_t - last_click_t < 0.32 && abs(mx - last_click_x) < 6 && abs(my - last_click_y) < 6) ? (
-    m_dclick = 1; last_click_t = 0;
-  ) : (
-    last_click_t = now_t; last_click_x = mx; last_click_y = my;
-  );
-);
-prev_cap = m_cap;
 
 // Clear matte canvas
 W = gfx_w; H = gfx_h;
@@ -2310,48 +1881,37 @@ gfx_drawstr(#stat_r);
 // 5. NON-MODAL IN-WINDOW DROPDOWN MENUS (drawn last, never freezes audio!)
 // ============================================================================
 dd_open > 0 ? (
-  dd_cnt = dd_open == 1 ? 7 : dd_open == 2 ? 4 : dd_open == 3 ? 5 : 5;
-  dd_ih = 22;
-  dd_h = dd_cnt * dd_ih + 6;
-  // Flip upward if dropdown would clip past bottom of window
-  dd_dy = (dd_y + dd_h > H - 8) ? (dd_y - dd_h - 24) : dd_y;
-  u_rrect(dd_x, dd_dy, dd_w, dd_h, 4, K_SURF2, 0x454c5a);
-  dd_i = 0;
-  loop(dd_cnt,
-    iy = dd_dy + 3 + dd_i * dd_ih;
-    dd_open == 1 ? (
-      dd_i == 0 ? strcpy(#di_l, "Shuffle") : dd_i == 1 ? strcpy(#di_l, "Round Robin") : dd_i == 2 ? strcpy(#di_l, "No-Repeat")
-      : dd_i == 3 ? strcpy(#di_l, "Random") : dd_i == 4 ? strcpy(#di_l, "Velocity") : dd_i == 5 ? strcpy(#di_l, "Key Map") : strcpy(#di_l, "Stack");
-      di_act = (mm == dd_i);
-    ) : dd_open == 2 ? (
-      dd_i == 0 ? strcpy(#di_l, "One-Shot") : dd_i == 1 ? strcpy(#di_l, "Gate") : dd_i == 2 ? strcpy(#di_l, "Loop") : strcpy(#di_l, "Ping-Pong");
-      di_act = (pm == dd_i);
-    ) : dd_open == 3 ? (
-      dd_i == 0 ? strcpy(#di_l, "Filter Off") : dd_i == 1 ? strcpy(#di_l, "Lowpass") : dd_i == 2 ? strcpy(#di_l, "Highpass")
-      : dd_i == 3 ? strcpy(#di_l, "Bandpass") : strcpy(#di_l, "Notch");
-      di_act = (fm == dd_i);
-    ) : (
-      dd_i == 0 ? strcpy(#di_l, "Sine") : dd_i == 1 ? strcpy(#di_l, "Triangle") : dd_i == 2 ? strcpy(#di_l, "Saw")
-      : dd_i == 3 ? strcpy(#di_l, "Square") : strcpy(#di_l, "S&H");
-      di_act = (lsh == dd_i);
-    );
-    hv_d = (mx >= dd_x && mx < dd_x + dd_w && my >= iy && my < iy + dd_ih);
-    (hv_d || di_act) ? u_fill_rr(dd_x + 3, iy, dd_w - 6, dd_ih, 3, hv_d ? u_mixc(K_SURF2, K_CYAN, 0.25) : u_mixc(K_SURF2, K_CYAN, 0.14));
-    gfx_setfont(3);
-    u_colh(hv_d || di_act ? K_TXT : K_SUB, 1);
-    gfx_x = dd_x + 10; gfx_y = iy + 5;
-    gfx_drawstr(#di_l);
-    hv_d && m_click ? (
-      dd_open == 1 ? (slider11 = dd_i; slider_automate(slider11);)
-      : dd_open == 2 ? (slider10 = dd_i; slider_automate(slider10);)
-      : dd_open == 3 ? (slider6 = dd_i; slider_automate(slider6);)
-      : (slider22 = dd_i; slider_automate(slider22););
-      dd_open = 0; m_click = 0;
-    );
-    dd_i += 1;
+  dd_open == 1 ? (
+    u_menu_begin(7);
+    u_menu_item(0, "Shuffle", mm == 0) ? (slider11 = 0; slider_automate(slider11););
+    u_menu_item(1, "Round Robin", mm == 1) ? (slider11 = 1; slider_automate(slider11););
+    u_menu_item(2, "No-Repeat", mm == 2) ? (slider11 = 2; slider_automate(slider11););
+    u_menu_item(3, "Random", mm == 3) ? (slider11 = 3; slider_automate(slider11););
+    u_menu_item(4, "Velocity", mm == 4) ? (slider11 = 4; slider_automate(slider11););
+    u_menu_item(5, "Key Map", mm == 5) ? (slider11 = 5; slider_automate(slider11););
+    u_menu_item(6, "Stack", mm == 6) ? (slider11 = 6; slider_automate(slider11););
+  ) : dd_open == 2 ? (
+    u_menu_begin(4);
+    u_menu_item(0, "One-Shot", pm == 0) ? (slider10 = 0; slider_automate(slider10););
+    u_menu_item(1, "Gate", pm == 1) ? (slider10 = 1; slider_automate(slider10););
+    u_menu_item(2, "Loop", pm == 2) ? (slider10 = 2; slider_automate(slider10););
+    u_menu_item(3, "Ping-Pong", pm == 3) ? (slider10 = 3; slider_automate(slider10););
+  ) : dd_open == 3 ? (
+    u_menu_begin(5);
+    u_menu_item(0, "Filter Off", fm == 0) ? (slider6 = 0; slider_automate(slider6););
+    u_menu_item(1, "Lowpass", fm == 1) ? (slider6 = 1; slider_automate(slider6););
+    u_menu_item(2, "Highpass", fm == 2) ? (slider6 = 2; slider_automate(slider6););
+    u_menu_item(3, "Bandpass", fm == 3) ? (slider6 = 3; slider_automate(slider6););
+    u_menu_item(4, "Notch", fm == 4) ? (slider6 = 4; slider_automate(slider6););
+  ) : (
+    u_menu_begin(5);
+    u_menu_item(0, "Sine", lsh == 0) ? (slider22 = 0; slider_automate(slider22););
+    u_menu_item(1, "Triangle", lsh == 1) ? (slider22 = 1; slider_automate(slider22););
+    u_menu_item(2, "Saw", lsh == 2) ? (slider22 = 2; slider_automate(slider22););
+    u_menu_item(3, "Square", lsh == 3) ? (slider22 = 3; slider_automate(slider22););
+    u_menu_item(4, "S&H", lsh == 4) ? (slider22 = 4; slider_automate(slider22););
   );
-  // Click outside closes dropdown cleanly
-  m_click && !(mx >= dd_x && mx < dd_x + dd_w && my >= dd_dy && my < dd_dy + dd_h) ? (
-    dd_open = 0;
-  );
+  u_menu_end();
 );
+
+u_cursor_apply();
