@@ -1,6 +1,6 @@
 -- @noindex
 -- Shared TrackFX, parameter mapping, trajectory variation generator, and gmem telemetry helpers
--- for Doppler Forge companion ReaScripts.
+-- for Doppler Maker companion ReaScripts.
 
 local M = {}
 
@@ -60,14 +60,14 @@ function M.notify_error(msg)
   if M.is_headless() then
     reaper.SetExtState("tRoshan_DopplerForge", "last_error", tostring(msg), false)
   else
-    reaper.ShowMessageBox(tostring(msg), "Doppler Forge", 0)
+    reaper.ShowMessageBox(tostring(msg), "Doppler Maker", 0)
   end
 end
 
 function M.is_doppler_forge_fx(track, fx)
   if not track or not fx or fx < 0 then return false end
   local _, name = reaper.TrackFX_GetFXName(track, fx)
-  if name and name:lower():find("doppler forge", 1, true) then
+  if name and (name:lower():find("doppler maker", 1, true) or name:lower():find("doppler forge", 1, true)) then
     return true
   end
   local _, ident = reaper.TrackFX_GetNamedConfigParm(track, fx, "fx_ident")
@@ -94,7 +94,7 @@ function M.add_track_fx(track)
     "JS:tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx",
     "JS:Doppler Forge/doppler_forge.jsfx",
     "JS:SandboxTarget/doppler_forge.jsfx",
-    "JS:Doppler Forge",
+    "JS:Doppler Maker",
   }
   for _, cand in ipairs(candidates) do
     local fx = reaper.TrackFX_AddByName(track, cand, false, -1)

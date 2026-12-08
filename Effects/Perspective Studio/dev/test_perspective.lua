@@ -1,5 +1,5 @@
 -- @noindex
--- End-to-end integration test & visual verification harness for Perspective Studio
+-- End-to-end integration test & visual verification harness for Distance Maker
 -- Run with:
 --   reaper-sandbox --script "Effects/Perspective Studio/dev/test_perspective.lua" --shots-dir "Effects/Perspective Studio/dev/shots"
 
@@ -136,7 +136,7 @@ local co = coroutine.create(function()
   wait(function() return reaper.Audio_IsRunning() == 1 end, 5)
   log("reaper", reaper.GetAppVersion(), "audio", reaper.Audio_IsRunning())
 
-  -- 1. Create track, broadband audio item, and load Perspective Studio JSFX
+  -- 1. Create track, broadband audio item, and load Distance Maker JSFX
   local wav_dir = OUT .. "/wavs"
   reaper.RecursiveCreateDirectory(wav_dir, 0)
   local wav_path = wav_dir .. "/Dialogue_Broadband.wav"
@@ -156,12 +156,12 @@ local co = coroutine.create(function()
 
   local jsfx_name = "JS:tRoshan Scripts/Effects/Perspective Studio/perspective_studio.jsfx"
   local fx = reaper.TrackFX_AddByName(tr, jsfx_name, false, -1)
-  check("Perspective Studio JSFX loaded", fx >= 0, jsfx_name)
+  check("Distance Maker JSFX loaded", fx >= 0, jsfx_name)
   if fx < 0 then return end
 
   local np = reaper.TrackFX_GetNumParams(tr, fx)
   local _, fx_disp = reaper.TrackFX_GetFXName(tr, fx)
-  check("Perspective Studio compiled with all 31 parameters", np >= 31, string.format("%s (params=%d)", tostring(fx_disp), np))
+  check("Distance Maker compiled with all 31 parameters", np >= 31, string.format("%s (params=%d)", tostring(fx_disp), np))
 
   reaper.gmem_attach("tRoshanPerspectiveStudio")
   local hb0 = reaper.gmem_read(0)
@@ -197,7 +197,7 @@ local co = coroutine.create(function()
   -- Switch to Scene 2 (Mid Room: 4.5m clear Emerald ray with visible wood door partition) for clear LOS screenshot
   reaper.TrackFX_SetParam(tr, fx, 0, 2)
   sleep(0.35)
-  local ack1 = shot("perspective_clear", "Perspective Studio")
+  local ack1 = shot("perspective_clear", "Distance Maker")
   check("Captured Clear Line-of-Sight screenshot (perspective_clear)", ack1:find("^ok ") ~= nil, ack1)
 
   -- 3. Test FAR / CONCRETE-OCCLUDED audio output & verify Near/Clear is louder AND brighter
@@ -232,7 +232,7 @@ local co = coroutine.create(function()
     brt_near > brt_occ * 3.0,
     string.format("hf_ratio_near=%.4f vs hf_ratio_occ=%.5f (ratio=%.1fx)", brt_near, brt_occ, brt_near / math.max(brt_occ, 1e-9)))
 
-  local ack2 = shot("perspective_occluded_wall", "Perspective Studio")
+  local ack2 = shot("perspective_occluded_wall", "Distance Maker")
   check("Captured Occluded Wall screenshot (perspective_occluded_wall)", ack2:find("^ok ") ~= nil, ack2)
 
   reaper.OnStopButton()
@@ -257,14 +257,14 @@ local co = coroutine.create(function()
   -- Re-fire burst right before screenshot so "BURST LIVE" & live meter show in Helmet / Comms UI
   reaper.gmem_write(21, 1)
   sleep(0.14)
-  local ack3 = shot("perspective_helmet_comms", "Perspective Studio")
+  local ack3 = shot("perspective_helmet_comms", "Distance Maker")
   check("Captured Helmet / Comms Worldizer screenshot (perspective_helmet_comms)", ack3:find("^ok ") ~= nil, ack3)
   sleep(0.9) -- Let burst tail finish cleanly
 
   -- 5. Test Companion Script 1: Snap perspective to scene cuts.lua
   local scripts_dir = reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Perspective Studio"
-  local snap_script = scripts_dir .. "/tRoshan_Perspective Studio - Snap perspective to scene cuts.lua"
-  local export_script = scripts_dir .. "/tRoshan_Perspective Studio - Export attenuation table.lua"
+  local snap_script = scripts_dir .. "/tRoshan_Distance Maker - Snap perspective to scene cuts.lua"
+  local export_script = scripts_dir .. "/tRoshan_Distance Maker - Export attenuation table.lua"
   local helper = dofile(scripts_dir .. "/Functions/Perspective Studio helper.lua")
 
   reaper.AddProjectMarker2(0, false, 0.0, 0.0, "SC01 - Intimate Close", 1, 0)

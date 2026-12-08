@@ -1,4 +1,4 @@
-# Perspective Studio — Tutorial & Sound Design Guide
+# Distance Maker — Tutorial & Sound Design Guide
 
 [← Overview](../README.md) · [Shortcuts & Reference →](REFERENCE.md)
 
@@ -78,16 +78,16 @@ Click any of the **8 Perspective Scene** cards to recall a complete stage, wall,
 
 ## 4. Companion Actions & Wwise/FMOD Export
 
-Both companion actions install automatically with Perspective Studio in REAPER's Action List:
+Both companion actions install automatically with Distance Maker in REAPER's Action List:
 
 ### Snap Perspective to Scene Cuts
-Run **`Script: tRoshan_Perspective Studio - Snap perspective to scene cuts.lua`**:
+Run **`Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua`**:
 1. Place REAPER **markers** or **regions** at your picture cuts (works great right after running **Video Scene Detect**).
 2. Name cuts descriptively (`Intimate`, `Next Room`, `Hallway`, `Exterior`, `Car`, `Helmet`, `Underwater`, or explicit numbers like `3 - Door`).
 3. Run the action on your track: it opens a compact ReaImGui review table where you can adjust any cut's assigned scene (or applies directly if ReaImGui isn't installed) and writes clean **square-step** automation points on `Perspective Scene` in a single undo step.
 
 ### Export Attenuation Table (Wwise / FMOD)
-Run **`Script: tRoshan_Perspective Studio - Export attenuation table.lua`**:
+Run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`**:
 - Reads your active **Rolloff Curve**, **Min/Max Distance**, **Max Attenuation**, **Custom Exponent**, **Air Absorption**, **Space Type**, and **Space Amount**.
 - Computes exact breakpoints (`0 m`, `Min Distance`, 10 log-spaced steps to `Max Distance`) with **`Distance_m`**, **`Gain_dB`**, **`Air_LPF_Hz`**, **`Wwise_LPF_Pct`** (`0% = 20 kHz`, `100% = 200 Hz`), **`Reverb_Wet_Pct`**, and **`FMOD_Linear_Gain`**.
 - Auto-copies a **TSV** table to the clipboard for pasting into spreadsheets/Wwise notes, with one-click **Copy CSV**, **Copy Markdown**, and **Save CSV** (`Perspective_Studio_Attenuation.csv` in the project folder).
@@ -109,9 +109,9 @@ The bottom audition bar helps verify whether a distant, occluded, or worldized a
 <details>
 <summary><strong>Recipe 1:</strong> Dialogue Cut from Inside a Room to Behind a Closed Door</summary>
 
-1. Add **JS: Perspective Studio** to your dialogue track.
+1. Add **JS: Distance Maker** to your dialogue track.
 2. Drop a marker named **`Intimate`** at the close-up cut and **`Next Room Door`** where the camera moves outside the door.
-3. Run **`Script: tRoshan_Perspective Studio - Snap perspective to scene cuts.lua`** and click **Write Square-Step Automation**.
+3. Run **`Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua`** and click **Write Square-Step Automation**.
 4. Fine-tune **`Wood`** vs **`Drywall`** if you want the muffled door bleed tighter or darker.
 
 </details>
@@ -119,10 +119,10 @@ The bottom audition bar helps verify whether a distant, occluded, or worldized a
 <details>
 <summary><strong>Recipe 2:</strong> Designing & Exporting a Wwise Gunshot Attenuation Curve</summary>
 
-1. Put a dry gunshot transient on a track with **JS: Perspective Studio** and click **`Exterior`** (`5`).
+1. Put a dry gunshot transient on a track with **JS: Distance Maker** and click **`Exterior`** (`5`).
 2. Switch **Rolloff Curve** to **`S-Crv`** or **`Log`**, set **`Min = 2.0 m`**, **`Max = 80 m`**, **`Att = 48 dB`**, **`Air = 120%`**, **`Space = Exterior (100%)`**.
 3. Turn on **`Battle`** Background Bed at `-28 dB` and scrub the Distance Curve graph from `2 m` to `80 m` to verify the shot still cuts through at `40 m`.
-4. Switch Bed back to **`No Bed`** and run **`Script: tRoshan_Perspective Studio - Export attenuation table.lua`** to save the exact Wwise LPF % and gain breakpoints.
+4. Switch Bed back to **`No Bed`** and run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`** to save the exact Wwise LPF % and gain breakpoints.
 
 </details>
 

@@ -63,7 +63,7 @@ local ok, err = pcall(function()
 
     local fx = helper.add_track_fx(var_tr)
     if fx < 0 then
-      error("Could not find 'JS: Doppler Forge'. Ensure doppler_forge.jsfx is installed in Effects/Doppler Forge/.")
+      error("Could not find 'JS: Doppler Maker'. Ensure doppler_forge.jsfx is installed in Effects/Doppler Forge/.")
     end
 
     helper.apply_variation(var_tr, fx, spec, apex_time, src_rec.len)
@@ -73,8 +73,8 @@ local ok, err = pcall(function()
   reaper.SetExtState("tRoshan_DopplerForge", "last_variations", tostring(var_total), false)
 end)
 reaper.PreventUIRefresh(-1)
-reaper.Undo_EndBlock("Doppler Forge: Create flyby variations", -1)
+reaper.Undo_EndBlock("Doppler Maker: Create flyby variations", -1)
 
 if not ok then
-  helper.notify_error("Doppler Forge could not create variations:\n" .. tostring(err))
+  helper.notify_error("Doppler Maker could not create variations:\n" .. tostring(err))
 end

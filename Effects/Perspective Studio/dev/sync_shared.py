@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates the @gfx UI-thread copy (u_) of shared Perspective Studio math from the audio copy (a_).
+"""Regenerates the @gfx UI-thread copy (u_) of shared Distance Maker math from the audio copy (a_).
 
 EEL2 function locals are static per function definition, so @block and @gfx must never call
 the same helper functions or mutate the same globals. Everything between //@@SHARED_BEGIN and
@@ -25,7 +25,7 @@ def transform_shared_to_ui(block: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Sync Perspective Studio u_ shared math from a_")
+    parser = argparse.ArgumentParser(description="Sync Distance Maker u_ shared math from a_")
     parser.add_argument("--check", action="store_true", help="Exit 1 if u_ block is out of sync")
     parser.add_argument("path", nargs="?", default="", help="Optional path to perspective_studio.jsfx")
     args = parser.parse_args()

@@ -1,9 +1,9 @@
-# Perspective Studio – developer notes
+# Distance Maker – developer notes
 
-How Perspective Studio works inside, how to change it and how to test it: the 2D blueprint geometry and ray-wall acoustics, the rolloff curves and air absorption, the distance-driven ER/FDN space and worldizer chain, the shared-math sync workflow (`sync_shared.py`), the code and memory layout, the `gmem` protocol, the companion scripts, the sandbox test suite, and the JSFX/Lua/REAPER pitfalls learned along the way. Read this before editing `perspective_studio.jsfx` or its companion ReaScripts.
+How Distance Maker works inside, how to change it and how to test it: the 2D blueprint geometry and ray-wall acoustics, the rolloff curves and air absorption, the distance-driven ER/FDN space and worldizer chain, the shared-math sync workflow (`sync_shared.py`), the code and memory layout, the `gmem` protocol, the companion scripts, the sandbox test suite, and the JSFX/Lua/REAPER pitfalls learned along the way. Read this before editing `perspective_studio.jsfx` or its companion ReaScripts.
 
 ## What it is
-- **JS: Perspective Studio** (`Effects/Perspective Studio/perspective_studio.jsfx`): an interactive spatial-context, distance/occlusion simulator and post-production worldizer for game audio and film/TV post.
+- **JS: Distance Maker** (`Effects/Perspective Studio/perspective_studio.jsfx`): an interactive spatial-context, distance/occlusion simulator and post-production worldizer for game audio and film/TV post.
 - **DSP chain:** optional built-in audition signals (`Dialogue Burst`, `Transient Click`, `Pink Ambience`, `Voice Spam`) summed with track input → high-shelf air damping (5 kHz) + Cytomic SVF air absorption LPF (with rear-head darkening) → Cytomic SVF wall occlusion/diffraction LPF + material body-resonance peaking EQ → mono distance-driven reverb send (post-occlusion, pre-distance) feeding 8-tap early reflections + 2-stage allpass diffuser + 4-line Hadamard FDN tail → direct distance & occlusion gain → far-field stereo narrowing + equal-power azimuth panning + off-ear head-shadow LPF & micro-ITD (up to 0.62 ms) → parallel Effect Mix → 8-profile Worldizer chain (HP/LP/Peak/Padé saturation/underwater wobble) → Output Gain → optional non-spatialized game-mix Background Bed (`Room Tone`, `Battle Rumble`, `Crowd Walla`) → NaN/runaway reset guard.
 - **2D architectural blueprint UI (`@gfx 960 600`):** draggable Sound Source, draggable Listener + rotatable facing ring, draggable/resizable/rotatable Wall/Door obstacle across 7 materials, live acoustic rays (**Emerald** Clear LOS, **Amber** Edge Diffraction/Grazing, **Coral** Occluded), interactive 64-step Distance & Air-LPF graph, 8 one-click Perspective Scene cards + persisted `Custom` snapshot (`STORE CUSTOM`), `EXPLORE / DICE` randomizer, and bottom audition bar.
 - **Two companion ReaScripts** bundled via `//provides:`:
@@ -16,13 +16,13 @@ This repository is the only source: edit the files here, regenerate the `u_*` sh
 | File | Role |
 |---|---|
 | `Effects/Perspective Studio/perspective_studio.jsfx` | Main JSFX (~2,184 lines) and the ReaPack package: header carries `//version:`, `//changelog:`, and `//provides:`. `ext_noinit = 1`, `gfx_ext_retina = 1`. |
-| `Effects/Perspective Studio/tRoshan_Perspective Studio - Snap perspective to scene cuts.lua` | `[script main]`, `-- @noindex` (228 lines). Compact ReaImGui scene-cut mapper (`640×440`), direct fallback when ReaImGui is absent, plus non-blocking automation hook. |
-| `Effects/Perspective Studio/tRoshan_Perspective Studio - Export attenuation table.lua` | `[script main]`, `-- @noindex` (189 lines). ReaImGui breakpoint table viewer & exporter (`680×450`), clipboard/console fallback without ReaImGui, plus non-blocking automation hook. |
+| `Effects/Perspective Studio/tRoshan_Distance Maker - Snap perspective to scene cuts.lua` | `[script main]`, `-- @noindex` (228 lines). Compact ReaImGui scene-cut mapper (`640×440`), direct fallback when ReaImGui is absent, plus non-blocking automation hook. |
+| `Effects/Perspective Studio/tRoshan_Distance Maker - Export attenuation table.lua` | `[script main]`, `-- @noindex` (189 lines). ReaImGui breakpoint table viewer & exporter (`680×450`), clipboard/console fallback without ReaImGui, plus non-blocking automation hook. |
 | `Effects/Perspective Studio/Functions/Perspective Studio helper.lua` | `[script nomain]`, `-- @noindex` (568 lines). Shared FX lookup/insertion, keyword-to-scene matcher, square-step envelope writer (`PARMENV` range-aware), exact Lua mirror of JSFX curve/air/wet math, and Wwise/FMOD formatters. |
 | `Effects/Perspective Studio/dev/sync_shared.py` | Regenerates `//@@UI_COPY_BEGIN..END` (`u_*`) from `//@@SHARED_BEGIN..END` (`a_*`). Supports `--check` for verification. |
 | `Effects/Perspective Studio/dev/` | Ignored by `.reapack-index.conf` (never installed by ReaPack). Contains these notes, `.gitignore` (`shots/`, `*.wav`), `sync_shared.py`, and `test_perspective.lua` (368 lines). |
 
-ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Perspective Studio/perspective_studio.jsfx` and the scripts under `Scripts/tRoshan Scripts/Effects/Perspective Studio/` (`tRoshan_Perspective Studio - Snap perspective to scene cuts.lua`, `tRoshan_Perspective Studio - Export attenuation table.lua`, and `Functions/Perspective Studio helper.lua`), all inside REAPER's resource folder. The headless sandbox installs them at the same paths.
+ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Perspective Studio/perspective_studio.jsfx` and the scripts under `Scripts/tRoshan Scripts/Effects/Perspective Studio/` (`tRoshan_Distance Maker - Snap perspective to scene cuts.lua`, `tRoshan_Distance Maker - Export attenuation table.lua`, and `Functions/Perspective Studio helper.lua`), all inside REAPER's resource folder. The headless sandbox installs them at the same paths.
 
 ## Development workflow
 1. Edit the files in `Effects/Perspective Studio/` on a branch.
@@ -36,8 +36,8 @@ ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Perspective Studio
    ```bash
    luac5.4 -p \
      "Effects/Perspective Studio/Functions/Perspective Studio helper.lua" \
-     "Effects/Perspective Studio/tRoshan_Perspective Studio - Snap perspective to scene cuts.lua" \
-     "Effects/Perspective Studio/tRoshan_Perspective Studio - Export attenuation table.lua" \
+     "Effects/Perspective Studio/tRoshan_Distance Maker - Snap perspective to scene cuts.lua" \
+     "Effects/Perspective Studio/tRoshan_Distance Maker - Export attenuation table.lua" \
      "Effects/Perspective Studio/dev/test_perspective.lua"
    ```
 3. Run the headless REAPER 7 integration suite and inspect the 3 generated screenshots:

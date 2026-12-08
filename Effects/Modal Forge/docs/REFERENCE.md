@@ -1,8 +1,8 @@
-# Modal Forge — Shortcuts, Reference & FAQ
+# Resonance Maker — Shortcuts, Reference & FAQ
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Modal Forge v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
+Quick-lookup reference for **Resonance Maker v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
 
 ---
 
@@ -88,9 +88,9 @@ Quick-lookup reference for **Modal Forge v1.0**. Shortcuts are shown up front; e
 
 | Path | Purpose |
 | --- | --- |
-| `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` | Main `JS: Modal Forge` plugin |
-| `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Modal Forge - Capture material from selected item.lua` | FFT + T60 material capture action |
-| `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Modal Forge - Create surface variations.lua` | 4-track surface variation generator |
+| `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` | Main `JS: Resonance Maker` plugin |
+| `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Resonance Maker - Capture material from selected item.lua` | FFT + T60 material capture action |
+| `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Resonance Maker - Create surface variations.lua` | 4-track surface variation generator |
 | `Scripts/tRoshan Scripts/Effects/Modal Forge/Functions/Modal Forge analyzer.lua` | Shared FFT analyzer & preset library (`@noindex`) |
 
 </details>
@@ -116,7 +116,7 @@ Clean single hits or rings with at least ~100–300 ms of audible decay (bells, 
 <details>
 <summary><strong>Why are some frequency labels on the right side of the Modal Harp dimmed?</strong></summary>
 
-Those modes sit above `46%` of your project sample rate (near Nyquist). Modal Forge smoothly fades them out so they never alias — lower **`Pitch`** or **`Inharm`** to pull them back into the audible band.
+Those modes sit above `46%` of your project sample rate (near Nyquist). Resonance Maker smoothly fades them out so they never alias — lower **`Pitch`** or **`Inharm`** to pull them back into the audible band.
 
 </details>
 

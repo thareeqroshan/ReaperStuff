@@ -1,12 +1,13 @@
-desc:Doppler Forge
+desc:Doppler Maker
 //author: tRoshan
 //tags: doppler motion whoosh spatialization sound-design
-//version: 1.0
+//version: 1.1
 //changelog:
+//  Renamed from Doppler Forge to Doppler Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Doppler Maker - ..." (reassign any shortcuts you had on the old ones)
 //  Initial v1.0: Apex-locked physical Doppler & 2D kinetic motion processor with Hermite fractional delay, inverse-square distance attenuation, air absorption LPF, ITD stereo panning, ground reflection, audition exciters, interactive vector flight-deck radar UI, and timeline apex/variation companion scripts
 //provides:
-//  [script main] tRoshan_Doppler Forge - Pin apex to cursor.lua
-//  [script main] tRoshan_Doppler Forge - Create flyby variations.lua
+//  [script main] tRoshan_Doppler Maker - Pin apex to cursor.lua
+//  [script main] tRoshan_Doppler Maker - Create flyby variations.lua
 //  [script nomain] Functions/Doppler Forge helper.lua
 
 // Apex-locked physical Doppler & 2D kinetic motion sound-design engine for game audio and post-production.

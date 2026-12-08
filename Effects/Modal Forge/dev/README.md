@@ -1,15 +1,15 @@
-# Modal Forge – developer notes
+# Resonance Maker – developer notes
 
-How Modal Forge works inside, how to change it and how to test it: the Exciter/Body architecture, the 28-mode unconditionally stable resonator bank, the 4-corner bilinear morph and 14 material recipes, the FFT capture analyzer, the code and memory layout, the `gmem` protocol, the sandbox test suite, and the JSFX/REAPER pitfalls learned along the way. Read this before editing `modal_forge.jsfx` or its companion ReaScripts.
+How Resonance Maker works inside, how to change it and how to test it: the Exciter/Body architecture, the 28-mode unconditionally stable resonator bank, the 4-corner bilinear morph and 14 material recipes, the FFT capture analyzer, the code and memory layout, the `gmem` protocol, the sandbox test suite, and the JSFX/REAPER pitfalls learned along the way. Read this before editing `modal_forge.jsfx` or its companion ReaScripts.
 
 ## What it is
-- **JS: Modal Forge** (`Effects/Modal Forge/modal_forge.jsfx`): a 28-mode physical-modeling modal resonator and playable acoustic surface for game audio and foley sound design.
+- **JS: Resonance Maker** (`Effects/Modal Forge/modal_forge.jsfx`): a 28-mode physical-modeling modal resonator and playable acoustic surface for game audio and foley sound design.
 - **Exciter / Resonant Body split:** incoming stereo audio passes through Input Drive, a dual-envelope Transient Punch shaper, and a Brightness HPF. The dry exciter path mixes with a 28-mode resonant body made of damped complex oscillators (`z[n] = r·e^(jω)·z[n-1] + feed·g_in`) whose Cartesian pole coefficients ramp convexly inside the unit circle so the bank stays unconditionally stable for every frequency below Nyquist.
 - **Built-in physical exciters:** click the **Strike / Rub Surface** to trigger a Hard, Soft, Metal, or Wood mallet impulse (X = strike position, Y = velocity) or drag across it for continuous stick-slip friction excitation — playable even on an empty track or stopped transport.
 - **4-Corner Material Morph + Sculptable Modal Harp:** bilinearly morphs any 4 of 14 material slots (12 physical recipes + `Captured Custom` + procedural `Inspired` via the `INSPIRE` dice button). Left-dragging the 28-bar Modal Harp sculpts partial levels (`SC_A`); right-dragging or Shift-dragging sculpts per-mode decays (`SC_D`).
 - **Two companion ReaScripts** bundled via `//provides:`:
   - **Capture material from selected item**: reads the selected timeline audio item via `CreateTakeAudioAccessor`, runs a pure-Lua 8192-point Radix-2 FFT + parabolic peak picker + two-window T60 decay estimator, and transfers up to 28 partials into slot 12 (`Captured Custom`) over `gmem`.
-  - **Create surface variations**: duplicates selected dry impact/footstep item(s) onto 4 color-coded tracks (`Surface - Wood`, `Surface - Metal`, `Surface - Stone`, `Surface - Glass`), each pre-dialed with a dedicated Modal Forge preset.
+  - **Create surface variations**: duplicates selected dry impact/footstep item(s) onto 4 color-coded tracks (`Surface - Wood`, `Surface - Metal`, `Surface - Stone`, `Surface - Glass`), each pre-dialed with a dedicated Resonance Maker preset.
 
 ## Files
 This repository is the only source: edit the files here, test them in the headless REAPER sandbox, and release through ReaPack.
@@ -17,12 +17,12 @@ This repository is the only source: edit the files here, test them in the headle
 | File | Role |
 |---|---|
 | `Effects/Modal Forge/modal_forge.jsfx` | Main JSFX (~1,362 lines) and the ReaPack package: header carries `//version:`, `//changelog:`, and `//provides:`. `ext_noinit = 1` keeps material tables, sculpt arrays, and captured materials alive across transport start/stop. |
-| `Effects/Modal Forge/tRoshan_Modal Forge - Capture material from selected item.lua` | `[script main]`, `-- @noindex` (68 lines). Analyzes the first selected audio item and loads its extracted modes into the focused/selected/new Modal Forge instance. |
-| `Effects/Modal Forge/tRoshan_Modal Forge - Create surface variations.lua` | `[script main]`, `-- @noindex` (111 lines). Clones selected audio item(s) onto 4 surface-variant tracks (`Wood`, `Metal`, `Stone`, `Glass`) with pre-configured Modal Forge instances. |
+| `Effects/Modal Forge/tRoshan_Resonance Maker - Capture material from selected item.lua` | `[script main]`, `-- @noindex` (68 lines). Analyzes the first selected audio item and loads its extracted modes into the focused/selected/new Resonance Maker instance. |
+| `Effects/Modal Forge/tRoshan_Resonance Maker - Create surface variations.lua` | `[script main]`, `-- @noindex` (111 lines). Clones selected audio item(s) onto 4 surface-variant tracks (`Wood`, `Metal`, `Stone`, `Glass`) with pre-configured Resonance Maker instances. |
 | `Effects/Modal Forge/Functions/Modal Forge analyzer.lua` | `[script nomain]`, `-- @noindex` (611 lines). Pure-Lua Radix-2 FFT, Hann windowing, parabolic log-magnitude peak picker, two-window T60 estimator, `CreateTakeAudioAccessor` reader, `gmem` sender, FX lookup/insertion, and the 4 surface presets. |
 | `Effects/Modal Forge/dev/` | Ignored by `.reapack-index.conf` (never installed by ReaPack). Contains these notes, `.gitignore` (ignores `shots/` and `*.wav`), and `test_modal.lua` (386 lines). |
 
-ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` and the scripts under `Scripts/tRoshan Scripts/Effects/Modal Forge/` (`tRoshan_Modal Forge - Capture material from selected item.lua`, `tRoshan_Modal Forge - Create surface variations.lua`, and `Functions/Modal Forge analyzer.lua`), all inside REAPER's resource folder. The headless sandbox installs them at the same paths.
+ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` and the scripts under `Scripts/tRoshan Scripts/Effects/Modal Forge/` (`tRoshan_Resonance Maker - Capture material from selected item.lua`, `tRoshan_Resonance Maker - Create surface variations.lua`, and `Functions/Modal Forge analyzer.lua`), all inside REAPER's resource folder. The headless sandbox installs them at the same paths.
 
 ## Development workflow
 1. Edit the files in `Effects/Modal Forge/` on a branch.
@@ -30,8 +30,8 @@ ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Modal Forge/modal_
    ```bash
    luac5.4 -p \
      "Effects/Modal Forge/Functions/Modal Forge analyzer.lua" \
-     "Effects/Modal Forge/tRoshan_Modal Forge - Capture material from selected item.lua" \
-     "Effects/Modal Forge/tRoshan_Modal Forge - Create surface variations.lua" \
+     "Effects/Modal Forge/tRoshan_Resonance Maker - Capture material from selected item.lua" \
+     "Effects/Modal Forge/tRoshan_Resonance Maker - Create surface variations.lua" \
      "Effects/Modal Forge/dev/test_modal.lua"
    ```
 3. Run the headless REAPER 7 integration suite and inspect the 3 generated screenshots:
@@ -202,11 +202,11 @@ Offscreen `@gfx` image buffers: `2` = Strike/Rub well, `3` = Morph pad well, `4`
 - **Framing & pure-Lua 8192-point Radix-2 FFT:** requires `>= 64` samples and `peak >= 1e-6`, peak-normalizes, finds onset at `|v| >= 0.12`, skips `3 ms` of initial click if `> 60 ms` remain, and chooses an early window (`win_len <= 8192`, Hann-windowed) plus a late window offset by `dt_samples` (up to `0.35 s`) when `rem >= 1024`.
 - **Parabolic log-magnitude peak picker:** searches `35 Hz..min(18000, 0.45*sr)` above `-42 dB` (`0.008 * max_mag`), refining local maxima with a 3-bin log-parabola (`delta ∈ [-0.5, 0.5]`).
 - **Two-window T60 decay estimation:** compares early (`amp1`) vs late (`amp2`) peak magnitude over `dt_sec`: `T60 = clamp(6.907755 * dt_sec / ln(amp1 / amp2), 0.05, 15.0)` (fast-decay fallback `dt_sec * 1.1` when `amp2 <= 1e-7`; sustained fallback `5.0 s` when `amp2 >= 0.985 * amp1`).
-- **Mode selection & exact pitch quantization:** greedily picks up to 28 loudest peaks separated by at least `max(14 Hz, 0.022 * min(f1, f2))`, anchors `f0` to the lowest mode with `amp >= 0.20 * top_amp` (`30..1700 Hz`), quantizes `pitch_st` to `slider1`'s `0.01 st` step **before** recomputing `f0 = 220 * 2^(pitch_st/12)` and `ratio = freq / f0`, so Modal Forge reproduces exact Hz without quantization drift.
+- **Mode selection & exact pitch quantization:** greedily picks up to 28 loudest peaks separated by at least `max(14 Hz, 0.022 * min(f1, f2))`, anchors `f0` to the lowest mode with `amp >= 0.20 * top_amp` (`30..1700 Hz`), quantizes `pitch_st` to `slider1`'s `0.01 st` step **before** recomputing `f0 = 220 * 2^(pitch_st/12)` and `ratio = freq / f0`, so Resonance Maker reproduces exact Hz without quantization drift.
 - **Transfer (`apply_captured_to_fx`):** sets `Pitch = pitch_st`, `Inharmonicity = 50%`, `Decay = ref_t60` (amp-weighted mean T60), `Damping Tilt = 0%`, `Corner A = 12`, `Morph = (0, 0)`, writes `gmem[100..327]` and metadata slots, then increments `gmem[0]` last.
 
 ### Action scripts & scripting hooks
-- **`Capture material from selected item.lua`:** captures the first selected audio item, targets the focused Modal Forge FX (or selected track / item track / new `"Modal Forge: <name>"` track), floats its window, wraps in one undo block, and respects `_G.MODAL_FORGE_SILENT = true` (returning/storing `_G.MODAL_FORGE_LAST_CAPTURE = { ok, err, profile }`).
+- **`Capture material from selected item.lua`:** captures the first selected audio item, targets the focused Resonance Maker FX (or selected track / item track / new `"Resonance Maker: <name>"` track), floats its window, wraps in one undo block, and respects `_G.MODAL_FORGE_SILENT = true` (returning/storing `_G.MODAL_FORGE_LAST_CAPTURE = { ok, err, profile }`).
 - **`Create surface variations.lua`:** collects selected audio items sorted by position, inserts 4 colored tracks below the lowest source track (`Surface - Wood`, `Surface - Metal`, `Surface - Stone`, `Surface - Glass`), clones items via `GetItemStateChunk`/`SetItemStateChunk` (stripping `\nGUID %b{}`, `\nIGUID %b{}`, `\nPOOLEDEVTS %b{}` so REAPER assigns unique GUIDs), appends `" [Wood]"` etc. to take names, and loads each surface preset. Respects `_G.MODAL_FORGE_SILENT` and `_G.MODAL_FORGE_SURFACES`.
 
 ## Undo & serialization
@@ -222,7 +222,7 @@ Runs under `reaper-sandbox` (portable Linux REAPER 7 in Xvfb + Dummy Audio). Syn
 4. `Crystal Glass` produces a distinct brighter modal spectrum (`centroid_glass > centroid_wood * 1.25`).
 5. Built-in Strike Pad trigger (`gmem[20/21]`, `Metal` mallet) synthesizes finite audio on stopped transport (`strike_count` incremented, `pk > 0.05`, `energy > 0.02`, `nan == 0`) and captures **Screenshot 2 (`modal_active_strike.png`)**.
 6. `Capture material from selected item.lua` analyzes `Metal_Bell.wav` (scheduled via `reaper.defer` so `GetAudioAccessorSamples` runs on the main Lua state), acknowledges via `gmem[34]`, sets `cap_valid == 1` and `Corner A == 12`, matches `>= 4/6` synthesized bell partials within `< 3%` Hz error (6/6 in practice), and captures **Screenshot 3 (`modal_captured_material.png`)**.
-7. `Create surface variations.lua` creates 4 `"Surface - ..."` tracks (`Wood`, `Metal`, `Stone`, `Glass`), each containing Modal Forge and a cloned item.
+7. `Create surface variations.lua` creates 4 `"Surface - ..."` tracks (`Wood`, `Metal`, `Stone`, `Glass`), each containing Resonance Maker and a cloned item.
 
 ## EEL2 / JSFX & REAPER pitfalls learned
 - **Global namespace & case-insensitivity across threads:** bare top-level loop counters like `k` or `e` in `@gfx` collide with `@block`/`@sample` loop variables. All audio helpers use `a_*`, all UI helpers use `g_*`, and top-level `@gfx` loops use `g_k`/`g_e`.
@@ -245,4 +245,4 @@ Runs under `reaper-sandbox` (portable Linux REAPER 7 in Xvfb + Dummy Audio). Syn
 - Add a hidden `Edit count` slider bumped with `slider_automate` when painting the Modal Harp or clicking `FLAT` (as in LFO Maker's `commit()`), so `@serialize` sculpt edits participate in REAPER's Ctrl+Z undo stack.
 - Move `slider20` auto-assignment inside `slider20 <= 0` so a sample-rate change doesn't rotate an instance's ID mid-session.
 - Replace `gfx_showmenu` on the 4 corner material chips with an in-window dropdown so the Chladni sand field and Harp meters keep animating while browsing materials.
-- Optional MIDI note-to-pitch tracking & velocity-to-mallet trigger for playing Modal Forge directly from a keyboard.
+- Optional MIDI note-to-pitch tracking & velocity-to-mallet trigger for playing Resonance Maker directly from a keyboard.

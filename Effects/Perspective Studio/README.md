@@ -1,4 +1,4 @@
-# Perspective Studio
+# Distance Maker
 
 **An interactive 2D spatial-context, distance/occlusion simulator and post-production worldizer for REAPER — drag sources behind walls, audition in mix context, and export curves to Wwise & FMOD.**
 
@@ -7,16 +7,16 @@
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/hero-overview.gif" alt="Dragging a sound source from Clear LOS to Edge Diffraction and Solid Concrete Wall Occlusion in Perspective Studio" width="100%">
+  <img src="docs/media/hero-overview.gif" alt="Dragging a sound source from Clear LOS to Edge Diffraction and Solid Concrete Wall Occlusion in Distance Maker" width="100%">
 </p>
 
-**JS: Perspective Studio** puts an architectural acoustic stage directly in REAPER. Drag the **Sound Source**, rotate the **Listener**, and position a **Wall / Door** obstacle while distance rolloff, air absorption, edge diffraction, material occlusion, distance-driven FDN space, head shadow/ITD, and 8 worldizer color profiles respond smoothly in real time.
+**JS: Distance Maker** puts an architectural acoustic stage directly in REAPER. Drag the **Sound Source**, rotate the **Listener**, and position a **Wall / Door** obstacle while distance rolloff, air absorption, edge diffraction, material occlusion, distance-driven FDN space, head shadow/ITD, and 8 worldizer color profiles respond smoothly in real time.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
 ---
 
-## Why Perspective Studio?
+## Why Distance Maker?
 
 - **Real-Time Ray-Wall Occlusion & Diffraction** — Acoustic rays transition continuously across **Emerald** (Clear LOS), **Amber** (Edge Diffraction / Grazing), and **Coral** (Occluded Through Wall) across 7 wall materials with body resonance.
 - **4 Distance Rolloff Curves + Distance-Driven Space** — Switch between `Logarithmic`, `Linear`, `S-Curve`, and `Custom Exponential` curves while early reflections + 4-line Hadamard FDN wet/dry balance grows naturally with distance.
@@ -32,21 +32,21 @@ In REAPER, go to **Extensions › ReaPack › Import repositories…** and paste
 ```text
 https://github.com/thareeqroshan/ReaperStuff/raw/master/index.xml
 ```
-Then open **Browse packages**, install **`Perspective Studio`**, and click **Apply**.
+Then open **Browse packages**, install **`Distance Maker`**, and click **Apply**.
 
 <details>
 <summary>What gets installed & optional ReaImGui note</summary>
 
-- **JS: Perspective Studio** — the spatial/occlusion simulator & worldizer in REAPER's FX Browser.
-- **Script: tRoshan_Perspective Studio - Snap perspective to scene cuts.lua** — reads timeline markers/regions and writes square-step `Perspective Scene` automation on the selected track.
-- **Script: tRoshan_Perspective Studio - Export attenuation table.lua** — exports the active distance/LPF/reverb curve as a Wwise/FMOD breakpoint table (clipboard TSV/CSV/Markdown + CSV file).
+- **JS: Distance Maker** — the spatial/occlusion simulator & worldizer in REAPER's FX Browser.
+- **Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua** — reads timeline markers/regions and writes square-step `Perspective Scene` automation on the selected track.
+- **Script: tRoshan_Distance Maker - Export attenuation table.lua** — exports the active distance/LPF/reverb curve as a Wwise/FMOD breakpoint table (clipboard TSV/CSV/Markdown + CSV file).
 - **Functions/Perspective Studio helper.lua** — shared helper library (`@noindex`).
 - **ReaImGui (optional):** Both companion actions open clean ReaImGui dialogs when ReaImGui is installed, and fall back to direct execution / clipboard + console output without it.
 
 </details>
 
 ### 2. Explore Scenes & Drag the Stage
-1. Add **JS: Perspective Studio** to a dialogue, SFX, or foley track — or click **`TEST BURST`** (bottom-left) to audition built-in speech/click signals immediately.
+1. Add **JS: Distance Maker** to a dialogue, SFX, or foley track — or click **`TEST BURST`** (bottom-left) to audition built-in speech/click signals immediately.
 2. Click any of the **8 Perspective Scene** cards to recall a complete room/wall/space/worldizer setup, or click **`EXPLORE / DICE`** (top-right) to audition randomized setups:
 
 <p align="center">
@@ -54,15 +54,15 @@ Then open **Browse packages**, install **`Perspective Studio`**, and click **App
 </p>
 
 ### 3. Automate Picture Cuts or Export to Wwise / FMOD
-- **Snap to scene cuts:** Add project markers or regions (e.g., from **Video Scene Detect**), select your track, and run **`Script: tRoshan_Perspective Studio - Snap perspective to scene cuts.lua`**.
-- **Export attenuation curve:** Run **`Script: tRoshan_Perspective Studio - Export attenuation table.lua`** to copy a Wwise/FMOD-ready TSV table straight to your clipboard or save `Perspective_Studio_Attenuation.csv`.
+- **Snap to scene cuts:** Add project markers or regions (e.g., from **Video Scene Detect**), select your track, and run **`Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua`**.
+- **Export attenuation curve:** Run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`** to copy a Wwise/FMOD-ready TSV table straight to your clipboard or save `Perspective_Studio_Attenuation.csv`.
 
 ---
 
 ## Interface at a Glance
 
 <p align="center">
-  <img src="docs/media/ui-anatomy-labeled.png" alt="Perspective Studio interface layout with numbered sections 1 to 8" width="100%">
+  <img src="docs/media/ui-anatomy-labeled.png" alt="Distance Maker interface layout with numbered sections 1 to 8" width="100%">
 </p>
 
 | # | Section | Role |

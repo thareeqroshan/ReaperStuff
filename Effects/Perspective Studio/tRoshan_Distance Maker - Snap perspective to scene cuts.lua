@@ -1,7 +1,7 @@
 -- @noindex
--- Perspective Studio companion script:
+-- Distance Maker companion script:
 -- Reads project markers and regions and writes clean square-step Perspective Scene automation
--- envelopes on the selected track's Perspective Studio FX.
+-- envelopes on the selected track's Distance Maker FX.
 -- Provides a compact ReaImGui scene-cut mapper when interactive, plus a non-blocking API / fallback mode.
 
 local r = reaper
@@ -19,7 +19,7 @@ end
 
 local function apply_cuts_with_undo(track, cuts, opts)
   if not track then
-    return false, "Select a track (or focus a Perspective Studio FX) first."
+    return false, "Select a track (or focus a Distance Maker FX) first."
   end
   if not cuts or #cuts == 0 then
     return false, "No project markers or regions found on the timeline."
@@ -31,7 +31,7 @@ local function apply_cuts_with_undo(track, cuts, opts)
   local ok_call, call_err = pcall(function()
     local fx = helper.ensure_fx(track)
     if fx < 0 then
-      error("Could not find or insert 'JS: Perspective Studio'.")
+      error("Could not find or insert 'JS: Distance Maker'.")
     end
     ok_apply, res_or_err = helper.write_scene_cut_envelope(track, fx, cuts, opts)
     if ok_apply and type(res_or_err) == "table" then
@@ -41,7 +41,7 @@ local function apply_cuts_with_undo(track, cuts, opts)
     end
   end)
   r.PreventUIRefresh(-1)
-  r.Undo_EndBlock("Perspective Studio: Snap perspective to scene cuts", -1)
+  r.Undo_EndBlock("Distance Maker: Snap perspective to scene cuts", -1)
 
   if not ok_call then
     return false, tostring(call_err)
@@ -68,23 +68,23 @@ end
 if not r.ImGui_CreateContext then
   local track = resolve_target_track()
   if not track then
-    r.ShowMessageBox("Select a track first, then run 'Snap perspective to scene cuts'.", "Perspective Studio", 0)
+    r.ShowMessageBox("Select a track first, then run 'Snap perspective to scene cuts'.", "Distance Maker", 0)
     return
   end
   local cuts = helper.collect_scene_cuts(0, { include_markers = true, include_regions = true })
   if #cuts == 0 then
-    r.ShowMessageBox("Add project markers or regions to mark scene cuts, then run this action again.", "Perspective Studio", 0)
+    r.ShowMessageBox("Add project markers or regions to mark scene cuts, then run this action again.", "Distance Maker", 0)
     return
   end
   local ok, err = apply_cuts_with_undo(track, cuts, { clear_existing = true })
   if not ok then
-    r.ShowMessageBox("Could not write scene-cut automation:\n" .. tostring(err), "Perspective Studio", 0)
+    r.ShowMessageBox("Could not write scene-cut automation:\n" .. tostring(err), "Distance Maker", 0)
   end
   return
 end
 
 -- Interactive compact ReaImGui Scene-Cut Picker
-local TITLE = "Perspective Studio — Snap Perspective to Scene Cuts"
+local TITLE = "Distance Maker — Snap Perspective to Scene Cuts"
 local ctx = r.ImGui_CreateContext(TITLE)
 local state = {
   include_markers = true,
