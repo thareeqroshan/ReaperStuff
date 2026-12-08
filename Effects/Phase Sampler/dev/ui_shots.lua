@@ -150,7 +150,14 @@ local co = coroutine.create(function()
   end
   reaper.gmem_attach("tRoshanPhaseSampler")
   local E = {}
-  E.log, E.check, E.sleep, E.wait, E.shot = log, check, sleep, wait, shot
+  E.log, E.check, E.sleep, E.wait = log, check, sleep, wait
+  -- Every shot doubles as a compile check: a JSFX compile error leaves a small error window
+  E.shot = function(name, title)
+    local a = shot(name, title)
+    local w = tonumber(a:match("^ok (%d+)x")) or 0
+    if w < 978 then check("shot " .. name .. " shows the full 980 px UI", false, a .. " (compile error? open the shot)") end
+    return a
+  end
   E.loaded = function() return math.floor(reaper.gmem_read(13) + 0.5) end
   E.select = function(a, b)
     reaper.SelectAllMediaItems(0, false)
