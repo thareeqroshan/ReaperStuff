@@ -178,33 +178,103 @@ stored in `Data\LFO Maker\envelope presets.txt` in REAPER's resource folder.
 
 ## Doppler Forge
 
-Install **Doppler Forge** through ReaPack to get **JS: Doppler Forge** plus two companion actions:
+Installing **Doppler Forge** through ReaPack adds the effect **JS: Doppler Forge** and two actions:
+**Script: tRoshan_Doppler Forge - Pin apex to cursor.lua** and
+**Script: tRoshan_Doppler Forge - Create flyby variations.lua**.
 
-- **Timeline Apex (default)** locks the flyby's Closest Point of Approach (CPA) to **Apex Time** on the project timeline, so playback from any position and offline renders hit the exact same frame.
-- Switch to **Loop / Free**, **One-Shot** (click **LAUNCH FLYBY** or send a MIDI note), or **Live Fly** (drag the orb directly across the radar to perform real-time velocity-derived Doppler).
-- Drag **Start `[S]`**, **Curve `[C]`**, **End `[E]`**, or the **Listener** on the vector radar, pick from 8 Flight Presets, or click **MUTATE** to generate new trajectories. Switch the **Audition Exciter** (`Jet Noise`, `Eng Saw`, `Sci-Fi`) to preview flybys on an empty track.
-- **tRoshan_Doppler Forge - Pin apex to cursor.lua**: inserts or reuses Doppler Forge on the selected item's track (or selected track), matches **Pass Duration** to the time selection or item length, and pins **Apex Time** to the item's Snap Offset (if set) or the Edit Cursor.
-- **tRoshan_Doppler Forge - Create flyby variations.lua**: takes selected source item(s) and creates staggered variation tracks with randomized alternating L↔R trajectories, presets, speeds, and elevation heights.
+1. Add **JS: Doppler Forge** to the track with your source audio (or to an empty track if you want
+   to design a pass first using the built-in **Audition Exciter**: `Jet Noise`, `Eng Saw`, or
+   `Sci-Fi`).
+2. Choose a **Motion Mode** in the top bar. **Timeline Apex** (the default) locks the path's Closest
+   Point of Approach (CPA) to **Apex Time** on the project timeline, so playback from any position
+   and offline renders hit the exact same frame. **Loop / Free** cycles continuously, **One-Shot**
+   fires on **LAUNCH FLYBY** or a MIDI note (velocity scales exciter level, note pitch sets exciter
+   pitch), and **Live Fly** lets you drag the orb directly around the listener for real-time
+   velocity-derived Doppler.
+3. Shape the trajectory on the radar by dragging **Start `[S]`**, **Curve `[C]`** (or **Shift+Click**
+   anywhere on the radar to grab `[C]`), **End `[E]`**, or the **Listener**. Pick one of the 8
+   **Flight Presets** (*Classic Flyby*, *Swoop-In*, *Orbit*, *Whip-Pan*, *Dive-Bomb*, *Ricochet*,
+   *Spiral*, *Hover-Dart*) or click **MUTATE** to generate a randomized path. Hold **Shift** while
+   dragging knobs for fine adjustment, and **right-click** any knob or bar to reset it to its
+   default.
+4. To frame-lock a pass to picture or an item, select the audio item (or track), place the item's
+   **Snap Offset** or the **Edit Cursor** at the exact apex frame, and run
+   **tRoshan_Doppler Forge - Pin apex to cursor.lua**. It inserts or reuses Doppler Forge, matches
+   **Pass Duration** to the time selection or selected item span, switches to **Timeline Apex**, and
+   pins **Apex Time** to that frame.
+5. To build a batch of flyby variations, select one or more source items and run
+   **tRoshan_Doppler Forge - Create flyby variations.lua**. With one item selected it creates four
+   staggered variation tracks below the source (alternating L→R and R→L with varied presets, radii,
+   heights, and speeds, each apex-locked to its item); with multiple items selected it creates one
+   variation track per item at each item's original position. The spawned items are left selected
+   for batch rendering.
 
 ## Modal Forge
 
-Install **Modal Forge** through ReaPack to get **JS: Modal Forge** plus two companion actions:
+Installing **Modal Forge** through ReaPack adds the effect **JS: Modal Forge** and two actions:
+**Script: tRoshan_Modal Forge - Capture material from selected item.lua** and
+**Script: tRoshan_Modal Forge - Create surface variations.lua**.
 
-- Splits incoming audio into a conditioned **Exciter** (Drive, Transient Punch, Brightness) and a 28-mode **Resonant Body** with Pitch, Inharmonicity, Decay, Damping Tilt, Stereo Spread, Warmth, and Strike Position.
-- Click the **Strike / Rub Surface** to play the material directly with Hard, Soft, Metal, or Wood mallets (X = strike position, Y = velocity), or drag across it for continuous scrape/friction excitation.
-- Morph continuously between 4 assignable corner materials across 12 physical recipes plus **Captured** and **Inspired** (generated with **INSPIRE**). Left-drag across the **Modal Harp** bars to sculpt partial levels; right-drag or Shift-drag to sculpt per-mode decays; double-click or click **FLAT** to reset.
-- **tRoshan_Modal Forge - Capture material from selected item.lua**: analyzes the selected timeline audio item via FFT and two-window decay estimation, loading up to 28 extracted resonant partials into Modal Forge's **Captured** slot.
-- **tRoshan_Modal Forge - Create surface variations.lua**: duplicates selected dry impact or footstep item(s) onto 4 surface-variant tracks (**Wood**, **Metal**, **Stone**, **Glass**), each pre-dialed with Modal Forge.
+1. Add **JS: Modal Forge** to a track with dry impacts, footsteps, hits, or tonal material — or onto
+   an empty track to play it directly as a physical-modeling surface.
+2. Click the **Strike / Rub Surface** to trigger a built-in mallet hit (**Hard**, **Soft**,
+   **Metal**, or **Wood** in the header; horizontal position sets **Strike Position** from center to
+   edge, vertical position sets velocity from soft at the bottom to hard at the top). Drag across
+   the surface for continuous stick-slip rub and scrape excitation.
+3. Morph between four materials in the **Material Morph** pad by dragging the puck (**double-click**
+   to re-center). Click any of the four corner chips to assign any of the 12 built-in physical
+   recipes (*Hollow Wood*, *Steel Plate*, *Crystal Glass*, *Sci-Fi Hull*, *Stone Cavern*,
+   *Shattered Glass*, *Ceramic Pot*, *Anvil*, *Tension Wire*, *Bronze Bell*, *Plastic Hollow*,
+   *Sci-Fi Armor*) plus **Captured Custom** and **Inspired**. Click **INSPIRE** in the header to
+   generate a new procedural material into the nearest corner and glide the puck toward it.
+4. Sculpt individual partials on the 28-bar **Modal Harp**: **left-drag** across the bars to shape
+   partial levels, **right-drag** or **Shift-drag** to shape per-mode decay times, and
+   **double-click** or click **FLAT** to reset. Knobs support **Shift+drag** for fine control,
+   mouse wheel nudging, and **double-click** to reset. All custom harp sculpting, captured
+   materials, and inspired recipes save with the REAPER project.
+5. To capture a real recording as a playable material, select an audio item on the timeline and run
+   **tRoshan_Modal Forge - Capture material from selected item.lua**. It analyzes the item with an
+   8192-point FFT and two-window decay estimator, loads up to 28 extracted modes into the
+   **Captured Custom** slot at its exact pitch, and assigns it to Corner A.
+6. To generate quick material layers from dry impacts or footsteps, select one or more items and run
+   **tRoshan_Modal Forge - Create surface variations.lua**. It duplicates the selected item(s) onto
+   four color-coded tracks (**Wood**, **Metal**, **Stone**, **Glass**), each pre-dialed with Modal
+   Forge.
 
 ## Perspective Studio
 
-Install **Perspective Studio** through ReaPack to get **JS: Perspective Studio** plus two companion actions:
+Installing **Perspective Studio** through ReaPack adds the effect **JS: Perspective Studio** and two
+actions: **Script: tRoshan_Perspective Studio - Snap perspective to scene cuts.lua** and
+**Script: tRoshan_Perspective Studio - Export attenuation table.lua**.
 
-- Drag the **Sound Source**, the **Listener** (or its outer ring to rotate head facing), and the **Wall / Door** obstacle (center to move, end handles to resize and rotate) on the 2D blueprint stage. Live acoustic rays switch between **Emerald** (clear line-of-sight), **Amber** (edge diffraction), and **Coral** (occluded through the wall) across 7 wall materials.
-- Pick from 8 one-click **Perspective Scenes** (*Intimate*, *Mid Room*, *Next Room*, *Hallway*, *Exterior*, *Car Cabin*, *Helmet*, *Underwater*), save a custom snapshot with **STORE CUSTOM**, or explore with **EXPLORE / DICE**.
-- Use the bottom audition bar (**Test Burst**, **Voice Spam**, and non-spatialized **Background Bed** mixes) to stress-test whether an asset cuts through at distance or behind cover.
-- **tRoshan_Perspective Studio - Snap perspective to scene cuts.lua**: reads project markers and/or regions (such as cuts from **Video Scene Detect**) and writes square-step **Perspective Scene** automation on the selected track's Perspective Studio FX (uses a compact ReaImGui picker when ReaImGui is installed, with a direct fallback otherwise).
-- **tRoshan_Perspective Studio - Export attenuation table.lua**: reads the active distance curve, air-absorption LPF, and reverb send parameters and copies/exports a Wwise- and FMOD-ready breakpoint table (TSV, CSV, and Markdown).
+1. Add **JS: Perspective Studio** to a dialogue, SFX, or foley track. On the 2D blueprint stage,
+   drag the **Sound Source**, drag the **Listener** (hold **Shift** to move Source and Listener
+   together; drag the outer ring around the Listener to rotate head facing), and drag the
+   **Wall / Door** obstacle (drag the middle to move it, or either end handle to resize and rotate
+   it). Scroll the mouse wheel over the stage or click **[-]** / **[+]** to zoom **Stage View**.
+2. Watch the live acoustic rays switch between **Emerald** (clear line of sight), **Amber** (edge
+   diffraction / grazing), and **Coral** (occluded through the wall) across seven wall materials
+   (*Open*, *Glass*, *Wood Door*, *Drywall*, *Concrete*, *Heavy Steel*, *Underwater*). Shape
+   distance falloff with the four **Rolloff Curve** modes (*Logarithmic*, *Linear*, *S-Curve*,
+   *Custom Exponential*) and scrub the graph horizontally to audition distance directly.
+3. Click any of the 8 **Perspective Scenes** (*Intimate / Close*, *Mid Room*, *Next Room*,
+   *Down Hallway*, *Distant Exterior*, *Car Cabin*, *Helmet / Comms*, *Underwater*) for instant
+   context recalls, click **STORE CUSTOM** to save your current layout to slot `0: CUSTOM`
+   (persisted with the project), or click **EXPLORE / DICE** to audition randomized spatial setups.
+   Use the bottom audition bar (**TEST BURST**, **VOICE SPAM**, and non-spatialized **Background
+   Bed** mixes — *Room Tone*, *Battle Rumble*, *Crowd Walla*) to check whether an asset reads
+   through a mix at distance or behind cover.
+4. To automate perspective changes across picture cuts, add project markers or regions (for example
+   using **Video Scene Detect**), select the track, and run
+   **tRoshan_Perspective Studio - Snap perspective to scene cuts.lua**. It matches marker/region
+   names to scenes (`0..8`) and writes clean square-step automation on the **Perspective Scene**
+   parameter (opens a compact ReaImGui picker when ReaImGui is installed, or applies directly
+   otherwise).
+5. To move your attenuation curve into game middleware, focus or select the track and run
+   **tRoshan_Perspective Studio - Export attenuation table.lua**. It evaluates the active rolloff
+   curve, air-absorption LPF, and reverb wet send across distance breakpoints, copies a
+   Wwise/FMOD-ready TSV table to the clipboard, and lets you copy CSV/Markdown or save
+   `Perspective_Studio_Attenuation.csv` to the project folder.
 
 ## Development
 
