@@ -34,7 +34,7 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | [LFO Maker](Effects/LFO%20Maker/README.md) | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
 | [Variation Maker](Effects/Phase%20Sampler/README.md) | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
 | [Doppler Maker](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition exciters, interactive vector flight-deck radar, and timeline apex/variation companion scripts |
-| [Resonance Maker](Effects/Modal%20Forge/README.md) | A 28-mode physical-modeling modal resonator JSFX with Exciter/Body split, 4-corner Material Morph pad, playable Strike & Rub Chladni surface, paintable 28-bar Modal Harp, FFT Material Capture from timeline items, and surface-variation companion scripts |
+| [Resonance Maker](Effects/Modal%20Forge/README.md) | Makes any sound ring like wood, metal, glass or stone: 28 modes of twin resonators with smooth glides and real hit dynamics, Shimmer and Tension, a playable Strike & Rub surface, MIDI strikes with Key Track, 4-corner Material Morph, paintable Modal Harp, material capture from timeline items, and surface-variation scripts |
 | [Distance Maker](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a 2D architectural blueprint stage, real-time wall occlusion/diffraction rays, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
 
 ## Requirements
@@ -186,7 +186,7 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## Resonance Maker
 
-**28-mode tactile physical-modeling modal resonator** with a playable **Strike / Rub** Chladni surface, 4-corner **Material Morph** pad (12 physical recipes + `Captured Custom` + `Inspired`), paintable 28-bar **Modal Harp**, and FFT material capture.
+**Makes any sound ring like wood, metal, glass or stone.** 28 modes of twin resonators with smooth glides and real hit dynamics (engine 2.0), **Shimmer** and **Tension**, MIDI strikes with **Key Track**, a playable **Strike / Rub** Chladni surface, 4-corner **Material Morph** pad (12 physical recipes + `Captured Custom` + `Inspired`), paintable 28-bar **Modal Harp**, and FFT material capture.
 
 > **[Product README & Quick Start](Effects/Modal%20Forge/README.md)** · **[Tutorial & Sound Design Recipes](Effects/Modal%20Forge/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/Modal%20Forge/docs/REFERENCE.md)**
 
@@ -196,7 +196,7 @@ creation in either mode. Names are used as-is, including file extensions and bla
   </a>
 </p>
 
-1. Add **JS: Resonance Maker** to dry footsteps/impacts (or an empty track) and click or drag the **Strike / Rub Surface** to trigger **Hard**, **Soft**, **Metal**, or **Wood** mallets and stick-slip friction.
+1. Add **JS: Resonance Maker** to dry footsteps/impacts (or an empty track) and click or drag the **Strike / Rub Surface** to trigger **Hard**, **Soft**, **Metal**, or **Wood** mallets and friction, or play it from a MIDI item (note-ons strike with velocity).
 2. Drag the **Material Morph** puck across four assignable corners (or hit **INSPIRE** for procedural recipes), and paint per-mode levels (**left-drag**) or decays (**right-drag** / **Shift-drag**) on the 28-bar **Modal Harp**.
 3. Run **Actions › `Resonance Maker - Capture material from selected item.lua`** to extract resonant partials from any timeline audio item via FFT, or **`Create surface variations.lua`** to build four pre-dialed surface tracks (**Wood**, **Metal**, **Stone**, **Glass**).
 

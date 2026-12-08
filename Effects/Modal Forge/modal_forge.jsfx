@@ -1,24 +1,25 @@
 desc:Resonance Maker
 //author: tRoshan
 //tags: modal resonator foley physical-modeling material sound-design
-//version: 1.1
+//version: 2.0
 //changelog:
+//  New audio engine: smooth and dynamic instead of loud and squashed. Fixed gain staging so hits keep their dynamics (the old engine ran 20+ dB too hot into a hard limiter, which pumped and distorted), every change glides at a fixed 0.7 ms control rate (morphs, pitch, material swaps, sculpting and Inspire no longer step or click, at any buffer size), and knobs are zipper-free
+//  Richer body: each of the 28 modes is now a pair of twin resonators that can beat slowly against each other like the doublets of a real bell or plate (new Shimmer knob), with stereo width from the pairs
+//  New Tension knob: hard hits raise the pitch a little and it relaxes as the ring dies away, like a drum head, gong or metal sheet
+//  Play it from MIDI: note-ons strike the surface with velocity, sample-accurate. Key Track (header toggle) makes notes set the pitch, with C4 at the Pitch knob
+//  Rubbing on the surface is now a smooth friction model whose grain follows drag speed and pressure, instead of crackling with the screen frame rate
+//  Mallets: softer hits are now darker as well as quieter, and contact noise is filtered per mallet. A transparent soft clip replaces the hard limiter; a gentle leveler only rides the body when sustained input makes it run hot. The engine sleeps when silent to save CPU
 //  Renamed from Modal Forge to Resonance Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Resonance Maker - ..." (reassign any shortcuts you had on the old ones)
 //  Initial v1.0: 28-mode unconditionally stable modal resonator bank with Exciter/Body split, 4-corner Material Morph pad (12 physical recipes + Captured + Inspired), playable Strike & Rub surface with living Chladni sand field, paintable 28-bar Modal Harp, Inspire dice, and FFT material capture from timeline items
 //provides:
+//  modal_forge_engine.jsfx-inc
 //  [script main] tRoshan_Resonance Maker - Capture material from selected item.lua
 //  [script main] tRoshan_Resonance Maker - Create surface variations.lua
 //  [script nomain] Functions/Modal Forge analyzer.lua
 
-// Resonance Maker - tactile physical-modeling modal surface & material resonator.
-// Incoming audio is split into a crisp Exciter (dry transient punch) and a Resonant Body made of
-// 28 damped complex oscillators (one-pole complex resonators: z = r*e^(jw)*z + x). The rotation
-// is energy-preserving so the bank stays unconditionally stable for any frequency below Nyquist,
-// and coefficient ramps are convex blends that can never leave the unit circle.
-// Click the STRIKE surface to hit it with a mallet, drag across it to rub/scrape, paint the Modal
-// Harp to sculpt partial levels (left-drag) or decays (right-drag / shift-drag).
-// Run "tRoshan_Resonance Maker - Capture material from selected item.lua" to analyse a real recording
-// via FFT and load its resonant modes as the "Captured Custom" material.
+// Resonance Maker - makes any sound ring like wood, metal, glass or stone, and plays like a surface.
+// The DSP lives in modal_forge_engine.jsfx-inc (audio thread only); this file holds the parameters,
+// the section glue and the @gfx UI.
 
 options:gmem=tRoshanModalForge
 options:no_meter
@@ -43,11 +44,16 @@ slider17:3<0,13,1{Hollow Wood,Steel Plate,Crystal Glass,Sci-Fi Hull,Stone Cavern
 slider18:0<0,3,1{Hard,Soft,Metal,Wood}>-Mallet
 slider19:0<-24,12,0.1>-Output (dB)
 slider20:0<0,10000000,1>-Instance ID
+slider21:35<0,100,0.1>-Shimmer (%)
+slider22:0<0,100,0.1>-Tension (%)
+slider23:0<0,1,1{Off,On}>-MIDI Key Track
 
 in_pin:left input
 in_pin:right input
 out_pin:left output
 out_pin:right output
+
+import modal_forge_engine.jsfx-inc
 
 @init
 ext_noinit = 1;
@@ -69,12 +75,6 @@ BASE_T = 12128;   // pre-sculpt T60
 FIN_P  = 12160;   // stereo pan (-1..1)
 SC_A   = 12200;   // sculpt amplitude multipliers [gfx -> audio, serialized]
 SC_D   = 12232;   // sculpt decay multipliers
-B_ZR = 12300; B_ZI = 12340;           // resonator states
-B_CC = 12380; B_SS = 12420;           // current rotation coefficients
-B_GIN = 12460;                        // input gains (strike weighting * normalisation)
-B_GL = 12500; B_GR = 12540;           // current output gains
-B_TC = 12580; B_TS = 12620; B_TL = 12660; B_TR = 12700;  // ramp targets
-B_DC = 12740; B_DS = 12780; B_DL = 12820; B_DR = 12860;  // per-sample ramp deltas
 ENV = 12900;      // live per-mode output envelope [audio -> gfx]
 HJ  = 12940;      // per-mode chaos hash (audio)
 TMP = 13000;      // scratch (plate candidates)
@@ -82,387 +82,25 @@ GK  = 14000;      // gfx knob tables
 PHI = 20000;      // gfx Chladni basis (34*28 points * 28 modes)
 RIP = 52000;      // gfx ripples (24 * 8)
 GENV = 53000;     // gfx smoothed envelopes
-
-function a_hash(n) local(x) ( x = sin(n * 12.9898 + 78.233) * 43758.5453; x - floor(x); );
-
-function a_put(m, k, r, a, d) local(b) (
-  b = MAT + m * MSZ;
-  b[k] = r; b[32 + k] = a; b[64 + k] = d;
-);
-
-function a_sort_mat(m) local(b, i, j, kmin, t) (
-  b = MAT + m * MSZ;
-  i = 0;
-  loop(NM - 1,
-    kmin = i; j = i + 1;
-    loop(NM - 1 - i, b[j] < b[kmin] ? (kmin = j); j += 1; );
-    kmin != i ? (
-      t = b[i]; b[i] = b[kmin]; b[kmin] = t;
-      t = b[32 + i]; b[32 + i] = b[32 + kmin]; b[32 + kmin] = t;
-      t = b[64 + i]; b[64 + i] = b[64 + kmin]; b[64 + kmin] = t;
-    );
-    i += 1;
-  );
-);
-
-// Normalise ratios to the strongest mode (= perceived pitch) and amplitudes to max 1
-function a_norm_mat(m) local(b, k, amax, kmax, rr) (
-  b = MAT + m * MSZ;
-  amax = 0; kmax = 0; k = 0;
-  loop(NM, b[32 + k] > amax ? (amax = b[32 + k]; kmax = k); k += 1; );
-  rr = max(0.0001, b[kmax]);
-  amax = max(0.0001, amax);
-  k = 0;
-  loop(NM,
-    b[k] = max(0.05, min(80, b[k] / rr));
-    b[32 + k] = max(0, b[32 + k] / amax);
-    b[64 + k] = max(0.01, min(8, b[64 + k]));
-    k += 1;
-  );
-);
-
-function a_copy_mat(src, dst) local(k) (
-  k = 0; loop(MSZ, MAT[dst * MSZ + k] = MAT[src * MSZ + k]; k += 1; );
-);
-
-function a_gen_materials() local(k, j, kk, p, r, a, d, m, n, cnt, i, t, kmin, g2, gn) (
-  // 0 Hollow Wood: free-free bar family + hollow cavity/shell family
-  j = 0;
-  loop(8,
-    r = j == 0 ? 1 : sqr((2 * j + 3) / 3.0112);
-    a_put(0, j, r, 1 / (1 + 1.1 * j), 0.28 / (1 + 0.9 * j));
-    j += 1;
-  );
-  j = 0;
-  loop(20,
-    r = 0.62 * pow(1.17, j) * (1 + 0.04 * (a_hash(j + 11) - 0.5));
-    a = 0.42 / (1 + 0.22 * j) * (0.55 + 0.45 * a_hash(j + 3));
-    d = 0.12 / (1 + 0.12 * j) + (j == 0 ? 0.1 : 0);
-    a_put(0, 8 + j, r, a, d);
-    j += 1;
-  );
-
-  // 1 Steel Plate: rectangular simply-supported plate (m^2 + (1.13 n)^2)
-  cnt = 0; m = 1;
-  loop(8, n = 1; loop(8, TMP[cnt] = m * m + sqr(1.13 * n); cnt += 1; n += 1; ); m += 1; );
-  i = 0;
-  loop(NM,
-    kmin = i; j = i + 1;
-    loop(cnt - 1 - i, TMP[j] < TMP[kmin] ? (kmin = j); j += 1; );
-    t = TMP[i]; TMP[i] = TMP[kmin]; TMP[kmin] = t;
-    i += 1;
-  );
-  k = 0;
-  loop(NM,
-    a = k == 0 ? 1 : (0.55 + 0.45 * a_hash(k + 31)) / (1 + 0.045 * k);
-    d = (1 - 0.45 * k / 27) * (0.8 + 0.4 * a_hash(k + 71));
-    a_put(1, k, TMP[k] / TMP[0], a, d);
-    k += 1;
-  );
-
-  // 2 Crystal Glass: thin-shell bending modes n(n^2-1)/sqrt(n^2+1), beating doublets
-  g2 = 2 * 3 / sqrt(5);
-  k = 0;
-  loop(NM,
-    p = floor(k / 2); n = 2 + p;
-    gn = n * (n * n - 1) / sqrt(n * n + 1);
-    r = gn / g2 * ((k & 1) ? 1.0025 + 0.0008 * p : 1);
-    a = 1 / (1 + 0.3 * p) * ((k & 1) ? 0.7 : 1);
-    d = 1.4 * (1 - 0.03 * p);
-    a_put(2, k, r, a, d);
-    k += 1;
-  );
-
-  // 3 Sci-Fi Hull: geometric partial pairs with slow phasing beats
-  k = 0;
-  loop(NM,
-    p = floor(k / 2);
-    r = pow(1.22, p) * (1 + 0.06 * sin(p * 1.7)) * ((k & 1) ? 1.0045 + 0.002 * p : 1);
-    a = 0.95 / (1 + 0.06 * p) * ((k & 1) ? 0.8 : 1) * (0.7 + 0.3 * a_hash(k + 51));
-    d = 1.6 * (1 - 0.5 * p / 13) * (k == 0 ? 1.3 : 1);
-    a_put(3, k, r, a, d);
-    k += 1;
-  );
-
-  // 4 Stone Cavern: dense dull cluster, booming lows
-  k = 0;
-  loop(NM,
-    r = 1 + 0.55 * k + 0.25 * sin(k * 1.9) + 0.1 * a_hash(k + 61);
-    a = (0.5 + 0.5 * a_hash(k + 5)) / (1 + 0.15 * k);
-    d = 0.18 / (1 + 0.1 * k) * (k < 3 ? 2.5 : 1);
-    a_put(4, k, r, a, d);
-    k += 1;
-  );
-
-  // 5 Shattered Glass: sparse bright random shards
-  k = 0;
-  loop(NM,
-    r = 1 + k * 1.25 + 0.9 * a_hash(k + 101);
-    a = (0.25 + 0.75 * sqr(a_hash(k + 7))) / (1 + 0.02 * k);
-    d = 0.35 + 0.9 * a_hash(k + 13);
-    a_put(5, k, r, a, d);
-    k += 1;
-  );
-
-  // 6 Ceramic Pot
-  k = 0;
-  loop(NM,
-    r = 1 + 0.68 * pow(k, 1.12) * (1 + 0.02 * a_hash(k + 19));
-    a_put(6, k, r, 1 / (1 + 0.28 * k), 0.45 / (1 + 0.14 * k));
-    k += 1;
-  );
-
-  // 7 Anvil: dominant fundamental + dense metallic cluster
-  a_put(7, 0, 1, 1, 2.2);
-  k = 1;
-  loop(NM - 1,
-    r = 2.1 + (k - 1) * 0.95 + 0.6 * a_hash(k + 17);
-    a = (0.35 + 0.4 * a_hash(k + 23)) / (1 + 0.03 * k);
-    d = 1.4 * (0.7 + 0.3 * a_hash(k + 29));
-    a_put(7, k, r, a, d);
-    k += 1;
-  );
-
-  // 8 Tension Wire: stiff string k*sqrt(1+Bk^2)
-  k = 0;
-  loop(NM,
-    kk = k + 1;
-    a_put(8, k, kk * sqrt(1 + 0.0012 * kk * kk), 1 / pow(kk, 0.75), 1.6 / (1 + 0.05 * k));
-    k += 1;
-  );
-
-  // 9 Bronze Bell: hum, prime, minor tierce, quint, nominal, ...
-  a_put(9, 0, 1.00, 0.70, 1.60);  a_put(9, 1, 2.00, 0.85, 1.10);
-  a_put(9, 2, 2.38, 0.75, 1.00);  a_put(9, 3, 3.00, 0.40, 0.70);
-  a_put(9, 4, 4.00, 1.00, 0.90);  a_put(9, 5, 5.04, 0.50, 0.75);
-  a_put(9, 6, 5.33, 0.60, 0.70);  a_put(9, 7, 6.00, 0.35, 0.62);
-  a_put(9, 8, 6.71, 0.45, 0.58);  a_put(9, 9, 8.00, 0.40, 0.52);
-  a_put(9, 10, 8.43, 0.30, 0.48); a_put(9, 11, 9.60, 0.32, 0.45);
-  a_put(9, 12, 10.72, 0.25, 0.42); a_put(9, 13, 12.00, 0.22, 0.40);
-  k = 14;
-  loop(NM - 14,
-    a_put(9, k, 12.0 * pow(1.095, k - 13), 0.2 / (1 + 0.12 * (k - 13)), 0.38 / (1 + 0.06 * (k - 13)));
-    k += 1;
-  );
-
-  // 10 Plastic Hollow
-  k = 0;
-  loop(NM,
-    r = 1 + 0.75 * pow(k, 1.05) * (1 + 0.03 * a_hash(k + 83));
-    a_put(10, k, r, 1 / (1 + 0.55 * k), 0.16 / (1 + 0.18 * k));
-    k += 1;
-  );
-
-  // 11 Sci-Fi Armor: ring-modulated carrier/sideband pairs
-  k = 0;
-  loop(NM,
-    p = floor(k / 2);
-    r = (p + 1) + ((k & 1) ? 0.41 * sqrt(p + 1) : 0);
-    a = 0.9 / (1 + 0.08 * k) * ((k & 1) ? 0.75 : 1);
-    d = 0.9 * (0.6 + 0.4 * a_hash(k + 41));
-    a_put(11, k, r, a, d);
-    k += 1;
-  );
-
-  m = 0;
-  loop(12, a_sort_mat(m); a_norm_mat(m); m += 1; );
-  a_copy_mat(9, MAT_CAP);   // placeholder until a capture arrives
-);
-
-// Inspire: invent a fresh surreal / physical spectrum into the Inspired slot
-function a_inspire(seed) local(k, sp, ex, jit, slope, form, dbase, dslope, dbl, r, a, d, h) (
-  sp = 0.15 + 1.3 * a_hash(seed + 1);
-  ex = 0.75 + 0.9 * a_hash(seed + 2);
-  jit = 0.4 * sqr(a_hash(seed + 3));
-  slope = 0.02 + 0.4 * a_hash(seed + 4);
-  form = 0.2 + 1.6 * a_hash(seed + 5);
-  dbase = 0.25 + 1.6 * a_hash(seed + 6);
-  dslope = -0.02 + 0.2 * a_hash(seed + 7);
-  dbl = a_hash(seed + 8) > 0.55;
-  k = 0;
-  loop(NM,
-    h = a_hash(seed * 1.37 + k * 7.1);
-    r = pow(1 + floor(dbl ? k / 2 : k) * sp, ex) * (1 + jit * (h - 0.5));
-    dbl && (k & 1) ? (r *= 1.003 + 0.004 * a_hash(seed + k));
-    a = (0.2 + 0.8 * sqr(a_hash(seed + k * 3.3))) / (1 + k * slope) * (0.45 + 0.55 * abs(cos(k * form)));
-    d = dbase * (0.4 + 0.6 * a_hash(seed + k * 5.9)) / max(0.3, 1 + k * dslope);
-    a_put(MAT_INS, k, min(60, max(0.1, r)), a, d);
-    k += 1;
-  );
-  a_sort_mat(MAT_INS);
-  a_norm_mat(MAT_INS);
-);
-
-function a_reset_states() local(k) (
-  k = 0; loop(NM, B_ZR[k] = 0; B_ZI[k] = 0; k += 1; );
-);
+a_engine_consts();  // engine memory: resonators @54000, mode smoothing @55000, MIDI queue @56000
 
 mf_inited != 1 ? (
   a_gen_materials();
   inspire_seed = 7;
   a_inspire(inspire_seed);
-  k = 0; loop(NM, SC_A[k] = 1; SC_D[k] = 1; HJ[k] = a_hash(k * 3.7 + 0.5); k += 1; );
+  k = 0; loop(NM, SC_A[k] = 1; SC_D[k] = 1; k += 1; );
   cap_valid = 0; cap_f0 = 220; cap_count = 0;
-  mxs = slider12; mys = slider13;
   mf_inited = 1;
 );
-k = 0; loop(NM, HJ[k] = a_hash(k * 3.7 + 0.5); k += 1; );
+k = 0; loop(NM, HJ[k] = a_hash(k * 3.7 + 0.5); DT[k] = a_hash(k * 5.3 + 1.7); k += 1; );
 a_reset_states();
-envF = envS = 0; hpl = hpr = pxl = pxr = 0; lim_g = 1;
-strike_i = strike_N = 1; strike_amp = 0; click_n = 0;
-scr_amt = 0; scr_lp = 0; scr_hp = 0; scr_pv = 0;
-ramp_n = 0;
+envF = envS = 0; hpl = hpr = pxl = pxr = 0;
+strike_i = strike_N = 1; strike_area = 0; click_env = 0;
+scr_amt = 0; scr_lp = 0; scr_hp = 0; scr_dc = 0; scr_gr = 0; scr_ph = 0;
+lv_env = 0; lv_g = 1; lv_d = 0; cr_n = 0; mq_n = mq_i = 0; key_st = 0;
 slider20 = floor(rand(8999999) + 1000000);
 a_last_seq = gmem[0];
 first_block = 1;
-
-// ---------- audio-thread mode computation ----------
-function a_fire_strike(pos01, vel, ypos) local(mal, v) (
-  v = max(0.05, min(1, vel));
-  mal = floor(slider18 + 0.5);
-  strike_N = mal == 0 ? srate * (0.0006 - 0.0004 * v) :
-             mal == 1 ? srate * (0.006 - 0.003 * v) :
-             mal == 2 ? srate * (0.00025 - 0.0001 * v) :
-                        srate * (0.0012 - 0.0005 * v);
-  strike_N = max(2, floor(strike_N));
-  strike_area = v * 1.6;
-  strike_i = 0;
-  click_n = mal == 2 ? floor(srate * 0.0015) : mal == 3 ? floor(srate * 0.0006) : mal == 0 ? floor(srate * 0.0002) : 0;
-  click_len = max(1, click_n);
-  click_amp = mal == 2 ? 0.35 * v : mal == 3 ? 0.18 * v : 0.08 * v;
-  strike_last_x = pos01;
-  strike_last_y = ypos;
-  strike_last_v = v;
-  strike_count += 1;
-);
-
-function a_update_modes() local(sm, wA, wB, wC, wD, pA, pB, pC, pD, f0, inh, dec, tilt, pos, spread,
-                                k, kk, lr, rm, am, ld, dm, r, hh, f, nyq, aud, amp, t60, rr, w, nrm,
-                                low, high, comb, wgt, pan, esq, bn, rref, maxd, gain_l, gain_r, inh_b) (
-  sm = 1 - exp(-samplesblock / (0.06 * srate));
-  first_block ? (sm = 1; first_block = 0;);
-  mxs += (slider12 - mxs) * sm;
-  mys += (slider13 - mys) * sm;
-  wA = (1 - mxs) * (1 - mys); wB = mxs * (1 - mys);
-  wC = (1 - mxs) * mys;       wD = mxs * mys;
-  pA = MAT + max(0, min(NMAT - 1, floor(slider14 + 0.5))) * MSZ;
-  pB = MAT + max(0, min(NMAT - 1, floor(slider15 + 0.5))) * MSZ;
-  pC = MAT + max(0, min(NMAT - 1, floor(slider16 + 0.5))) * MSZ;
-  pD = MAT + max(0, min(NMAT - 1, floor(slider17 + 0.5))) * MSZ;
-  f0 = 220 * pow(2, slider1 / 12);
-  inh = max(0, min(1, slider2 / 100));
-  dec = max(0.05, min(15, slider3));
-  tilt = max(-1, min(1, slider4 / 100));
-  pos = max(0, min(1, slider11 / 100));
-  spread = max(0, min(1, slider10 / 100));
-  nyq = 0.46 * srate;
-  rref = exp(-6.907755 / (0.08 * srate));
-  esq = 0;
-  k = 0;
-  loop(NM,
-    kk = k + 1;
-    lr = wA * log(max(0.01, pA[k])) + wB * log(max(0.01, pB[k])) + wC * log(max(0.01, pC[k])) + wD * log(max(0.01, pD[k]));
-    rm = exp(lr);
-    am = wA * pA[32 + k] + wB * pB[32 + k] + wC * pC[32 + k] + wD * pD[32 + k];
-    ld = wA * log(max(0.005, pA[64 + k])) + wB * log(max(0.005, pB[64 + k])) + wC * log(max(0.005, pC[64 + k])) + wD * log(max(0.005, pD[64 + k]));
-    dm = exp(ld);
-    inh < 0.5 ? (
-      hh = rm < 0.75 ? 0.5 : floor(rm + 0.5);
-      r = exp(log(hh) * (1 - inh * 2) + log(rm) * inh * 2);
-    ) : (
-      inh_b = (inh - 0.5) * 2;
-      r = rm * (1 + inh_b * inh_b * 0.004 * k * k) * (1 + inh_b * 0.24 * (HJ[k] - 0.5));
-    );
-    r = max(0.02, r);
-    f = f0 * r;
-    aud = min(1, max(0, (nyq - f) / (0.06 * srate))) * min(1, max(0, (f - 18) / 20));
-    amp = max(0, am) * aud;
-    t60 = dec * dm * pow(max(0.05, r), -tilt * 0.85);
-    t60 = max(0.008, min(40, t60));
-    BASE_A[k] = amp;
-    BASE_T[k] = t60;
-    amp *= max(0, min(4, SC_A[k]));
-    t60 = max(0.006, min(60, t60 * max(0.05, min(8, SC_D[k]))));
-    FIN_F[k] = f; FIN_A[k] = amp; FIN_T[k] = t60;
-    esq += amp * amp;
-    f = min(f, nyq);
-    rr = exp(-6.907755 / (t60 * srate));
-    w = TWO_PI * f / srate;
-    B_TC[k] = rr * cos(w);
-    B_TS[k] = rr * sin(w);
-    nrm = min(1, pow((1 - rr) / (1 - rref), 0.3));
-    low = exp(-k * 0.16);
-    high = 0.2 + 0.8 * sqrt(k / 27);
-    comb = 0.5 + 0.5 * abs(sin(kk * PI * (0.5 - 0.44 * pos)));
-    wgt = (low * (1 - pos) + high * pos) * comb;
-    B_GIN[k] = wgt * nrm;
-    pan = ((k & 1) ? 1 : -1) * spread * (0.35 + 0.65 * (k * 0.618 + 0.3 - floor(k * 0.618 + 0.3)));
-    FIN_P[k] = pan;
-    k += 1;
-  );
-  bn = 1.1 / sqrt(esq + 0.02);
-  body_norm = bn;
-  maxd = 0;
-  k = 0;
-  loop(NM,
-    pan = FIN_P[k];
-    gain_l = FIN_A[k] * bn * cos((pan + 1) * PI * 0.25) * 1.41421;
-    gain_r = FIN_A[k] * bn * sin((pan + 1) * PI * 0.25) * 1.41421;
-    B_TL[k] = gain_l; B_TR[k] = gain_r;
-    maxd = max(maxd, max(abs(B_TC[k] - B_CC[k]), abs(B_TS[k] - B_SS[k])));
-    maxd = max(maxd, max(abs(gain_l - B_GL[k]), abs(gain_r - B_GR[k])));
-    k += 1;
-  );
-  maxd > 0.0000001 && samplesblock > 0 ? (
-    k = 0;
-    loop(NM,
-      B_DC[k] = (B_TC[k] - B_CC[k]) / samplesblock;
-      B_DS[k] = (B_TS[k] - B_SS[k]) / samplesblock;
-      B_DL[k] = (B_TL[k] - B_GL[k]) / samplesblock;
-      B_DR[k] = (B_TR[k] - B_GR[k]) / samplesblock;
-      k += 1;
-    );
-    ramp_n = samplesblock;
-  ) : (
-    k = 0;
-    loop(NM, B_CC[k] = B_TC[k]; B_SS[k] = B_TS[k]; B_GL[k] = B_TL[k]; B_GR[k] = B_TR[k]; k += 1; );
-    ramp_n = 0;
-  );
-);
-
-// Import a captured modal profile sent by the analyzer ReaScript via gmem
-function a_poll_gmem() local(seq, tid, cnt, b, k) (
-  seq = gmem[0];
-  seq > a_last_seq ? (
-    tid = gmem[1];
-    (tid < 0.5 || abs(tid - slider20) < 0.5) ? (
-      floor(gmem[2] + 0.5) == 1 ? (
-        cnt = max(1, min(NM, floor(gmem[3] + 0.5)));
-        b = MAT + MAT_CAP * MSZ;
-        k = 0;
-        loop(NM,
-          k < cnt ? (
-            b[k] = max(0.02, min(80, gmem[100 + k]));
-            b[32 + k] = max(0, min(1, gmem[200 + k]));
-            b[64 + k] = max(0.02, min(8, gmem[300 + k]));
-          ) : (
-            b[k] = b[cnt - 1] * (1 + 0.07 * (k - cnt + 1));
-            b[32 + k] = 0;
-            b[64 + k] = 0.3;
-          );
-          k += 1;
-        );
-        a_sort_mat(MAT_CAP);
-        cap_f0 = gmem[6];
-        cap_count = cnt;
-        cap_valid = 1;
-        cap_seq_count += 1;
-      );
-      gmem[5] = seq;
-    );
-    a_last_seq = seq;
-  );
-);
 
 @serialize
 ser_ver = 1;
@@ -488,6 +126,7 @@ file_avail(0) >= 0 ? (
 hb += 1;
 tele = gmem[9] < 0.5 || abs(gmem[9] - slider20) < 0.5;
 a_poll_gmem();
+a_midi_in();
 
 // test / automation hooks (instance targeted via gmem[23], 0 = any)
 tgt_ok = gmem[23] < 0.5 || abs(gmem[23] - slider20) < 0.5;
@@ -519,36 +158,19 @@ ui_inspire_req != a_inspire_seen ? (
   slider13 = slider13 + (((ins_c & 2) ? 1 : 0) - slider13) * 0.7; slider_automate(slider13);
 );
 
-a_update_modes();
+a_compute_targets();
+a_block_scalars();
+first_block ? (
+  a_snap_all();
+  drive_s = drive_t; out_s = out_t; mix_s = mix_t; bright_s = bright_t; punch_s = punch_t;
+  warm_s = warm_t; hpa_s = hpa_t;
+  first_block = 0;
+);
 
-drive_g = pow(10, slider7 / 20);
-out_g = pow(10, slider19 / 20);
-mix_v = max(0, min(1, slider5 / 100));
-bright = max(0, min(1, slider6 / 100));
-punch_v = max(-1, min(1, slider8 / 100));
-warm = max(0, min(1, slider9 / 100));
-warm_d = 1 + warm * 3;
-hp_fc = 20 * pow(200, bright);
-hpa = exp(-TWO_PI * hp_fc / srate);
-aF = 1 - exp(-1 / (0.0008 * srate)); rF = 1 - exp(-1 / (0.03 * srate));
-aS = 1 - exp(-1 / (0.02 * srate));   rS = 1 - exp(-1 / (0.2 * srate));
-lim_rel = 1 - exp(-1 / (0.12 * srate));
-scr_target = max(gmem_scrape, ui_scrape_amt);
-scr_lpc = 0.04 + 0.5 * (1 - max(0, min(1, ui_scrape_y)));
-
-// publish previous block telemetry & guard against blowups
+// publish telemetry (ENV is refreshed at control rate by the engine)
 esum = 0; ecen = 0;
 k = 0;
-loop(NM,
-  e = sqrt(B_ZR[k] * B_ZR[k] + B_ZI[k] * B_ZI[k]);
-  e < 0.0000000001 ? (B_ZR[k] = 0; B_ZI[k] = 0; e = 0;);
-  e = e * FIN_A[k] * body_norm;
-  ENV[k] = e;
-  esum += e;
-  ecen += e * FIN_F[k];
-  k += 1;
-);
-(esum != esum) || esum > 10000 ? ( a_reset_states(); nan_count += 1; esum = 0; );
+loop(NM, esum += ENV[k]; ecen += ENV[k] * FIN_F[k]; k += 1; );
 meter_l = max(blk_pkl, meter_l * 0.8);
 meter_r = max(blk_pkr, meter_r * 0.8);
 tele ? (
@@ -560,6 +182,8 @@ tele ? (
   gmem[14] = nan_count + bad_out;
   gmem[15] = max(blk_pkl, blk_pkr);
   gmem[16] = esum > 0.000001 ? ecen / esum : 0;
+  gmem[17] = bank_idle;
+  gmem[18] = lv_g;
   gmem[30] = cap_valid; gmem[31] = cap_f0; gmem[32] = cap_count; gmem[33] = inspire_count;
   gmem[34] = cap_seq_count;
   gmem[35] = floor(slider14 + 0.5); gmem[36] = floor(slider15 + 0.5);
@@ -574,87 +198,7 @@ tele ? (
 blk_pkl = blk_pkr = 0;
 
 @sample
-// ---- exciter conditioning ----
-xl = spl0 * drive_g; xr = spl1 * drive_g;
-xm = (abs(xl) + abs(xr)) * 0.5;
-envF += (xm - envF) * (xm > envF ? aF : rF);
-envS += (xm - envS) * (xm > envS ? aS : rS);
-tg = 1 + punch_v * 2.5 * (envF - envS) / (envS + 0.0005);
-tg = max(0.2, min(4, tg));
-xl *= tg; xr *= tg;
-hpl = hpa * (hpl + xl - pxl); pxl = xl;
-hpr = hpa * (hpr + xr - pxr); pxr = xr;
-exl = xl + (hpl - xl) * bright;
-exr = xr + (hpr - xr) * bright;
-
-// ---- built-in mallet strike ----
-mal = 0; clk = 0;
-strike_i < strike_N ? (
-  mal = strike_area / strike_N * (1 - cos(TWO_PI * strike_i / strike_N));
-  strike_i += 1;
-);
-click_n > 0 ? (
-  clk = (rand(2) - 1) * click_amp * click_n / click_len;
-  click_n -= 1;
-);
-
-// ---- rub / scrape friction ----
-scr = 0;
-scr_amt += (scr_target - scr_amt) * 0.0015;
-scr_amt > 0.0005 ? (
-  scr_n = rand(2) - 1;
-  scr_lp += (scr_n - scr_lp) * scr_lpc;
-  scr_hp = scr_lp - scr_pv; scr_pv += scr_hp * 0.02;
-  rand(1) < scr_amt * 0.03 ? (scr_hp += (rand(2) - 1) * 2.5);
-  scr = scr_hp * scr_amt * 0.12;
-);
-
-feed = 0.5 * (xl + xr) + (0.5 * (hpl + hpr) - 0.5 * (xl + xr)) * bright * 0.6 + mal + clk * 0.5 + scr;
-
-// ---- modal body: 28 damped complex oscillators ----
-accL = accR = 0;
-k = 0;
-loop(NM,
-  z_re = B_ZR[k]; z_im = B_ZI[k];
-  rot_c = B_CC[k]; rot_s = B_SS[k];
-  nr = rot_c * z_re - rot_s * z_im + feed * B_GIN[k];
-  ni = rot_s * z_re + rot_c * z_im;
-  B_ZR[k] = nr; B_ZI[k] = ni;
-  accL += ni * B_GL[k];
-  accR += ni * B_GR[k];
-  k += 1;
-);
-ramp_n > 0 ? (
-  k = 0;
-  loop(NM,
-    B_CC[k] += B_DC[k]; B_SS[k] += B_DS[k]; B_GL[k] += B_DL[k]; B_GR[k] += B_DR[k];
-    k += 1;
-  );
-  ramp_n -= 1;
-  ramp_n <= 0 ? (
-    k = 0; loop(NM, B_CC[k] = B_TC[k]; B_SS[k] = B_TS[k]; B_GL[k] = B_TL[k]; B_GR[k] = B_TR[k]; k += 1; );
-  );
-);
-
-// ---- body warmth (soft rational saturation) ----
-bl = max(-3, min(3, accL * warm_d));
-br = max(-3, min(3, accR * warm_d));
-bl = bl * (27 + bl * bl) / (27 + 9 * bl * bl) / warm_d * (1 + warm * 0.6);
-br = br * (27 + br * br) / (27 + 9 * br * br) / warm_d * (1 + warm * 0.6);
-
-// ---- mix, output, safety limiter ----
-dry_l = exl + (mal * 0.6 + clk);
-dry_r = exr + (mal * 0.6 + clk);
-ol = (dry_l * (1 - mix_v) + bl * mix_v) * out_g;
-or = (dry_r * (1 - mix_v) + br * mix_v) * out_g;
-pk = max(abs(ol), abs(or));
-pk * lim_g > 0.97 ? (lim_g = 0.97 / pk) : (lim_g += (1 - lim_g) * lim_rel);
-ol *= lim_g; or *= lim_g;
-ol = max(-1, min(1, ol)); or = max(-1, min(1, or));
-(ol != ol) || (or != or) ? ( ol = or = 0; a_reset_states(); bad_out += 1; );
-spl0 = ol; spl1 = or;
-blk_pkl = max(blk_pkl, abs(ol));
-blk_pkr = max(blk_pkr, abs(or));
+a_process();
 
 @gfx 960 600
 // =====================================================================================
@@ -749,7 +293,8 @@ function g_corner_set(c, m) (
 // ---- knob table ----
 function g_kget(i) (
   i == 0 ? slider1 : i == 1 ? slider2 : i == 2 ? slider3 : i == 3 ? slider4 : i == 4 ? slider11 : i == 5 ? slider10 :
-  i == 6 ? slider6 : i == 7 ? slider7 : i == 8 ? slider8 : i == 9 ? slider9 : i == 10 ? slider5 : slider19;
+  i == 6 ? slider6 : i == 7 ? slider7 : i == 8 ? slider8 : i == 9 ? slider9 : i == 10 ? slider5 : i == 11 ? slider19 :
+  i == 12 ? slider21 : slider22;
 );
 function g_kset(i, v) (
   i == 0 ? (slider1 = v; slider_automate(slider1)) : i == 1 ? (slider2 = v; slider_automate(slider2)) :
@@ -757,11 +302,13 @@ function g_kset(i, v) (
   i == 4 ? (slider11 = v; slider_automate(slider11)) : i == 5 ? (slider10 = v; slider_automate(slider10)) :
   i == 6 ? (slider6 = v; slider_automate(slider6)) : i == 7 ? (slider7 = v; slider_automate(slider7)) :
   i == 8 ? (slider8 = v; slider_automate(slider8)) : i == 9 ? (slider9 = v; slider_automate(slider9)) :
-  i == 10 ? (slider5 = v; slider_automate(slider5)) : (slider19 = v; slider_automate(slider19));
+  i == 10 ? (slider5 = v; slider_automate(slider5)) : i == 11 ? (slider19 = v; slider_automate(slider19)) :
+  i == 12 ? (slider21 = v; slider_automate(slider21)) : (slider22 = v; slider_automate(slider22));
 );
 function g_kname(i) (
   i == 0 ? "PITCH" : i == 1 ? "INHARM" : i == 2 ? "DECAY" : i == 3 ? "TILT" : i == 4 ? "STRIKE POS" : i == 5 ? "SPREAD" :
-  i == 6 ? "BRIGHT" : i == 7 ? "DRIVE" : i == 8 ? "PUNCH" : i == 9 ? "WARMTH" : i == 10 ? "BODY MIX" : "OUTPUT";
+  i == 6 ? "BRIGHT" : i == 7 ? "DRIVE" : i == 8 ? "PUNCH" : i == 9 ? "WARMTH" : i == 10 ? "BODY MIX" : i == 11 ? "OUTPUT" :
+  i == 12 ? "SHIMMER" : "TENSION";
 );
 function g_knorm(i) local(v, lo, hi) (
   v = g_kget(i); lo = GK[i * 4]; hi = GK[i * 4 + 1];
@@ -796,6 +343,8 @@ function g_init_tables() local(i, n, m, k, cnt, gx, gy, x, y, sg, mi, ni) (
   GK[36] = 0;   GK[37] = 100; GK[38] = 20;  GK[39] = 0;
   GK[40] = 0;   GK[41] = 100; GK[42] = 85;  GK[43] = 0;
   GK[44] = -24; GK[45] = 12;  GK[46] = 0;   GK[47] = 1;
+  GK[48] = 0;   GK[49] = 100; GK[50] = 35;  GK[51] = 0;
+  GK[52] = 0;   GK[53] = 100; GK[54] = 0;   GK[55] = 0;
   // Chladni basis for square plate: cos(m pi x)cos(n pi y) +/- cos(n pi x)cos(m pi y)
   cnt = 0; n = 1;
   while (cnt < NM && n < 10) (
@@ -925,8 +474,8 @@ function g_header() local(x, i, sel, w, f0) (
   g_col(C_VERM, 1); g_circ(36, 30, 4.2, 1);
   g_col(C_OCHRE, 0.95); gfx_arc(g_ox + 36 * g_sc, g_oy + 30 * g_sc, 8 * g_sc, -2.2, 0.9, 1);
   g_col(C_IVORY, 0.8); gfx_arc(g_ox + 36 * g_sc, g_oy + 30 * g_sc, 11 * g_sc, 0.9, 3.9, 1);
-  gfx_setfont(1); g_col(C_INK, 1); g_textl("MODAL FORGE", 60, 13);
-  gfx_setfont(4); g_col(C_INK2, 1); g_textl("TACTILE MODAL SURFACE  /  MATERIAL RESONATOR", 61, 40);
+  gfx_setfont(1); g_col(C_INK, 1); g_textl("RESONANCE MAKER", 60, 13);
+  gfx_setfont(4); g_col(C_INK2, 1); g_textl("RING ANY SOUND LIKE WOOD, METAL OR GLASS", 61, 40);
   // LCD readout
   g_well(316, 14, 226, 32, 6);
   f0 = 220 * pow(2, slider1 / 12);
@@ -982,7 +531,7 @@ function g_spawn_ripple(x, y, v, kind) local(i, b, oldest, ot) (
   b[0] = x; b[1] = y; b[2] = g_now; b[3] = v; b[4] = kind;
 );
 
-function g_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, etot, x, y, a, sand, i, b, age, rad, j, col, nx, ny, sp, dd, idx, kb) (
+function g_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, etot, x, y, a, sand, i, b, age, rad, j, col, nx, ny, sp, dd, idx, kb, dt) (
   px = 20; py = 64; pw = 340; ph = 292;
   g_module(px, py, pw, ph, "01", "STRIKE  /  RUB SURFACE");
   gfx_setfont(6); g_col(C_INK3, 1); g_text("TAP = STRIKE   DRAG = RUB", px + pw - 160, py + 9, 146, 10, 2);
@@ -1073,14 +622,17 @@ function g_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, et
     slider11 = max(0, min(100, nx * 100)); slider_automate(slider11);
     ui_strike_x = nx; ui_strike_y = ny; ui_strike_v = max(0.05, 1 - ny);
     ui_strike_req += 1;
-    g_px = g_mx; g_py = g_my; g_moved = 0;
+    g_px = g_mx; g_py = g_my; g_moved = 0; g_scr_t = g_now; g_scr_spd = 0;
   );
   g_drag == 2 ? (
+    // rub speed in design px/s, smoothed over time (not per frame) so the friction never stutters
+    dt = max(0.004, min(0.1, g_now - g_scr_t)); g_scr_t = g_now;
     dd = sqrt(sqr(g_mx - g_px) + sqr(g_my - g_py));
     g_moved += dd;
-    sp = g_moved > 6 ? min(1, dd / 14) : 0;
-    g_scr_vis = max(sp, g_scr_vis * 0.85);
-    ui_scrape_amt = g_scr_vis;
+    sp = g_moved > 5 ? min(1, dd / dt / 650) : 0;
+    g_scr_spd += (sp - g_scr_spd) * (1 - exp(-dt / 0.07));
+    g_scr_vis = g_scr_spd;
+    ui_scrape_amt = g_scr_spd;
     ui_scrape_y = ny;
     sp > 0.05 && g_now - g_last_trail > 0.05 ? ( g_spawn_ripple(g_mx, g_my, sp * 0.5, 1); g_last_trail = g_now; );
     g_px = g_mx; g_py = g_my;
@@ -1285,21 +837,35 @@ function g_harp() local(px, py, pw, ph, wx, wy, ww, wh, bx0, cw, bw, top, bot, h
 );
 
 // --------------------------- knob panel ---------------------------
-function g_knobs() local(px, py, pw, ph, i, cx, cy, col) (
+function g_knobs() local(px, py, pw, ph, i, cx, cy, col, kid, slot, x, y, on, hov) (
   px = 644; py = 64; pw = 296; ph = 292;
   g_module(px, py, pw, ph, "03", "BODY");
   gfx_setfont(4); g_col(C_VERM, 1); g_textl("04", px + 14, py + 151);
   gfx_setfont(2); g_col(C_INK, 1); g_textl("EXCITER", px + 32, py + 150);
   g_col(C_BGLO, 1); g_rect(px + 12, py + 143, pw - 24, 1);
   g_col(C_BGHI, 1); g_rect(px + 12, py + 144, pw - 24, 1);
+  // 4-column grid: BODY = 8 knobs, EXCITER = 6 knobs + MIDI key-track switch
   i = 0;
-  loop(12,
-    cx = px + 52 + (i % 3) * 96;
-    cy = py + (i < 6 ? 52 + floor(i / 3) * 62 : 194 + floor((i - 6) / 3) * 62);
-    col = i < 6 ? C_TEAL : (i < 10 ? C_OCHRE : C_VERM);
-    g_knob(i, cx, cy, 14, col);
+  loop(14,
+    kid = i < 4 ? i : i < 6 ? i : i < 8 ? i + 6 : i - 2;   // body 0-5,12,13 then exciter 6-11
+    slot = i < 8 ? i : i - 8;
+    cx = px + 43 + (slot % 4) * 70;
+    cy = py + (i < 8 ? 52 + floor(slot / 4) * 62 : 194 + floor(slot / 4) * 62);
+    col = i < 8 ? C_TEAL : (kid < 10 ? C_OCHRE : C_VERM);
+    g_knob(kid, cx, cy, 14, col);
     i += 1;
   );
+  // MIDI: note-ons always strike; KEY TRACK makes them set the pitch (C4 = Pitch knob)
+  x = px + 43 + 2 * 70 - 26; y = py + 194 + 62 - 22;
+  gfx_setfont(4); g_col(C_INK2, 1); g_text("MIDI", x, y - 7, 122, 10, 1);
+  on = slider23 >= 0.5;
+  hov = g_drag == 0 && g_hit(x, y + 8, 122, 22);
+  g_col(C_BGLO, 1); g_rrect(x, y + 8, 122, 22, 7);
+  g_col(on ? C_INK : (hov ? 0xE4DCCD : 0xD9D1C2), 1); g_rrect(x + 1, y + 9, 120, 20, 6);
+  g_col(g_now - g_midi_t < 0.12 ? C_VERM : (on ? 0x7FD3D9 : C_INK3), 1); g_circ(x + 12, y + 19, 2.6, 1);
+  gfx_setfont(4); g_col(on ? C_IVORY : C_INK, 1); g_text(on ? "KEY TRACK ON" : "KEY TRACK OFF", x + 18, y + 9, 102, 20, 5);
+  gfx_setfont(6); g_col(C_INK3, 1); g_text(on ? "NOTES SET PITCH" : "NOTES STRIKE ONLY", x, y + 33, 122, 10, 1);
+  g_down && hov ? ( slider23 = on ? 0 : 1; slider_automate(slider23); g_drag = 9; );
 );
 
 // =========================== frame ===========================
@@ -1342,6 +908,7 @@ loop(4,
   g_k += 1;
 );
 // strikes fired by the audio thread (UI clicks, automation, test hooks) spawn ripples
+midi_count != g_seen_midi ? ( g_seen_midi = midi_count; g_midi_t = g_now; );
 strike_count != g_seen_strike ? (
   g_seen_strike = strike_count;
   g_spawn_ripple(42 + strike_last_x * 296, 116 + max(0, min(1, strike_last_y)) * 190, strike_last_v, 0);

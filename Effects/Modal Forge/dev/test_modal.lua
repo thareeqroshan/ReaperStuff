@@ -237,7 +237,7 @@ local co = coroutine.create(function()
   sleep(0.25)
 
   check("Dry impulse excites finite resonant tail on Hollow Wood",
-    pk_wood > 0.02 and e_wood > 0.01 and nan_wood == 0,
+    pk_wood > 0.02 and e_wood > 0.0002 and nan_wood == 0, -- energy is in output-amplitude units since v2
     string.format("peak=%.3f energy=%.3f centroid=%.0fHz nan=%.0f", pk_wood, e_wood, cen_wood, nan_wood))
 
   -- Second: Corner C = Crystal Glass (X=0, Y=1) -> higher spectral centroid
