@@ -1,0 +1,132 @@
+# Modal Forge — Shortcuts, Reference & FAQ
+
+[← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
+
+Quick-lookup reference for **Modal Forge v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
+
+---
+
+## Mouse & Keyboard Shortcuts
+
+| Where | Gesture | Action |
+| --- | --- | --- |
+| **Strike / Rub Surface** | Click | Trigger mallet strike (`X` = Strike Position, `Y` = Velocity) |
+| | Left-drag across surface | Continuous stick-slip rub / scrape (`Y` = brightness, speed = intensity) |
+| **Material Morph Pad** | Left-drag puck · Double-click | Morph smoothly across 4 corners · Re-center `(0.50, 0.50)` |
+| | Click corner chip (`A` / `B` / `C` / `D`) | Pick from 12 recipes + `Custom ▸ Captured / Inspired` |
+| **Knobs** *(Body & Exciter)* | Drag up/down · `Shift` + drag | Adjust value · 5× fine adjustment |
+| | Mouse wheel · Double-click | Nudge value (`±2%`) · Reset to default |
+| **Modal Harp** *(28 bars)* | Left-drag across bars | Paint per-mode level multipliers (`0×` – `4×`) |
+| | Right-drag or `Shift` + drag | Paint per-mode decay multipliers (`0.05×` – `8×`) |
+| | Double-click or click **`FLAT`** | Reset all 28 level and decay sculpt multipliers to `1.0×` |
+| **Header Bar** | Click **Mallet** pill · **`INSPIRE`** | Switch mallet impulse · Generate procedural material into nearest corner |
+
+---
+
+## Detailed Reference
+
+<details>
+<summary><strong>Parameter Ranges & Defaults</strong> (all 20 automatable parameters)</summary>
+
+| Param | Name | Range | Default | Note |
+| :-: | --- | --- | :-: | --- |
+| 0 | **Pitch (st)** | `-36.0` – `+36.0 st` | `0.0 st` | Base `220 Hz` (`27.5 Hz – 1760 Hz`) |
+| 1 | **Inharmonicity (%)** | `0%` – `100%` | `50%` | `50%` = exact material ratios (`TRUE`); `<50%` harmonic; `>50%` dispersive/chaotic |
+| 2 | **Decay (s)** | `0.05` – `15.00 s` | `1.80 s` | Log-scaled knob; global T60 reference |
+| 3 | **Damping Tilt (%)** | `-100%` – `+100%` | `0%` | `+` damps highs faster · `-` damps lows faster |
+| 4 | **Body Mix (%)** | `0%` – `100%` | `85%` | Dry conditioned exciter vs. 28-mode resonant body |
+| 5 | **Exciter Brightness (%)** | `0%` – `100%` | `35%` | 1st-order HPF sweeping `20 Hz – 4000 Hz` |
+| 6 | **Input Drive (dB)** | `-12.0` – `+24.0 dB` | `0.0 dB` | Pre-exciter input gain |
+| 7 | **Transient Punch (%)** | `-100%` – `+100%` | `+25%` | Dual-envelope transient enhancer / softener |
+| 8 | **Warmth (%)** | `0%` – `100%` | `20%` | Padé rational tanh body saturation |
+| 9 | **Stereo Spread (%)** | `0%` – `100%` | `60%` | Per-mode alternating golden-ratio stereo panning |
+| 10 | **Strike Position (%)** | `0%` – `100%` | `30%` | `0%` Center (warm) → `100%` Edge (bright/nodal comb) |
+| 11–12 | **Morph X / Y** | `0.000` – `1.000` | `0.50, 0.50` | 2D bilinear weights across Corners A, B, C, D |
+| 13–16 | **Corner A / B / C / D** | `0` – `13` | `0, 1, 2, 3` | Assigned material slot per corner |
+| 17 | **Mallet** | `Hard`, `Soft`, `Metal`, `Wood` | `Hard` | Built-in Strike pad impulse & contact click |
+| 18 | **Output (dB)** | `-24.0` – `+12.0 dB` | `0.0 dB` | Master gain before 0.97 safety peak limiter |
+| 19 | **Instance ID** | `0` – `10000000` | *(auto)* | Used to target FFT material capture via `gmem` |
+
+</details>
+
+<details>
+<summary><strong>All 14 Material Slots</strong></summary>
+
+| # | Material | Acoustic Character |
+| :-: | --- | --- |
+| 0 | **Hollow Wood** | Free-free bar modes + short damped hollow cavity body |
+| 1 | **Steel Plate** | Rectangular 2D plate eigenvalues with sustained metallic ring |
+| 2 | **Crystal Glass** | Thin-shell bending modes in shimmering beating doublets |
+| 3 | **Sci-Fi Hull** | Geometric partial pairs with slow phasing resonances |
+| 4 | **Stone Cavern** | Dense dull low-boom cluster with short upper decay |
+| 5 | **Shattered Glass** | Sparse bright high-frequency random shards |
+| 6 | **Ceramic Pot** | Smooth slightly stiff partials with warm mid-body rolloff |
+| 7 | **Anvil** | Strong fundamental anchored under a dense metallic upper cluster |
+| 8 | **Tension Wire** | Stiff string dispersion (`k·√(1 + 0.0012k²)`) |
+| 9 | **Bronze Bell** | Classic bell hum/prime/tierce/quint/nominal partials + upper shimmer |
+| 10 | **Plastic Hollow** | Steep rolloff and heavily damped short hollow knock |
+| 11 | **Sci-Fi Armor** | Ring-modulated carrier/sideband metallic armor resonance |
+| 12 | **Captured Custom** | Populated by `Capture material from selected item.lua` (defaults to Bronze Bell until captured) |
+| 13 | **Inspired** | Procedurally generated on demand via **`INSPIRE`** |
+
+</details>
+
+<details>
+<summary><strong>Surface Variation Presets</strong> (<code>Create surface variations.lua</code>)</summary>
+
+| Track | Pitch | Inharm | Decay | Tilt | Mix | Corners (`A / B / C / D`) |
+| --- | :-: | :-: | :-: | :-: | :-: | --- |
+| **Surface - Wood** | `-2 st` | `46%` | `0.38 s` | `+38%` | `68%` | Hollow Wood / Plastic / Ceramic / Hollow Wood |
+| **Surface - Metal** | `+3 st` | `62%` | `1.95 s` | `-10%` | `80%` | Steel Plate / Anvil / Bronze Bell / Sci-Fi Hull |
+| **Surface - Stone** | `-7 st` | `55%` | `0.55 s` | `+52%` | `62%` | Stone Cavern / Ceramic / Anvil / Stone Cavern |
+| **Surface - Glass** | `+14 st` | `52%` | `1.45 s` | `-22%` | `78%` | Crystal Glass / Shattered Glass / Tension Wire / Crystal Glass |
+
+</details>
+
+<details>
+<summary><strong>Installed Files</strong> (relative to REAPER Resource Path)</summary>
+
+| Path | Purpose |
+| --- | --- |
+| `Effects/tRoshan Scripts/Effects/Modal Forge/modal_forge.jsfx` | Main `JS: Modal Forge` plugin |
+| `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Modal Forge - Capture material from selected item.lua` | FFT + T60 material capture action |
+| `Scripts/tRoshan Scripts/Effects/Modal Forge/tRoshan_Modal Forge - Create surface variations.lua` | 4-track surface variation generator |
+| `Scripts/tRoshan Scripts/Effects/Modal Forge/Functions/Modal Forge analyzer.lua` | Shared FFT analyzer & preset library (`@noindex`) |
+
+</details>
+
+---
+
+## FAQ & Troubleshooting
+
+<details>
+<summary><strong>Do captured materials and Modal Harp edits save with my REAPER project?</strong></summary>
+
+**Yes.** Both the **Captured Custom** slot (slot 12), the **Inspired** slot (slot 13), and all 28 **Modal Harp** level & decay sculpt curves are stored directly inside the plugin's project state (`@serialize`).
+
+</details>
+
+<details>
+<summary><strong>What kinds of recordings work best with <code>Capture material from selected item.lua</code>?</strong></summary>
+
+Clean single hits or rings with at least ~100–300 ms of audible decay (bells, metal strikes, glass clinks, pots, wood blocks, synth pings). The analyzer automatically skips the first 3 ms of click transient and extracts up to 28 spectral peaks with per-partial T60 decay estimates.
+
+</details>
+
+<details>
+<summary><strong>Why are some frequency labels on the right side of the Modal Harp dimmed?</strong></summary>
+
+Those modes sit above `46%` of your project sample rate (near Nyquist). Modal Forge smoothly fades them out so they never alias — lower **`Pitch`** or **`Inharm`** to pull them back into the audible band.
+
+</details>
+
+<details>
+<summary><strong>Can aggressive morphing or extreme settings make the resonator self-oscillate or clip?</strong></summary>
+
+No. Every complex oscillator pole stays strictly inside the unit circle during coefficient sweeps, denormals are flushed automatically, and a 0.97 (-0.26 dBFS) safety peak limiter protects the output stage.
+
+</details>
+
+---
+
+[← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
