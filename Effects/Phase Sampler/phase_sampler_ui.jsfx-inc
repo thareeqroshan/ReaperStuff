@@ -549,6 +549,36 @@ function u_text_w(str, font) local(tw, th) (
   gfx_setfont(font); gfx_measurestr(str, tw, th); tw /= UIS; th /= UIS; tw;
 );
 
+// Fit a sample name into maxw pixels (current font): drops a short file extension, then
+// keeps the start plus any trailing take number ("Footstep_Gravel_01" -> "Foots.._01") so
+// numbered variations stay distinguishable. Writes into dst and returns it.
+function u_fit_name(dst, src, maxw) local(len, i, dot, tw, th, head, tail) (
+  strcpy(dst, src);
+  len = strlen(dst); dot = -1; i = len - 1;
+  while (i >= max(1, len - 5) && dot < 0) ( str_getchar(dst, i) == '.' ? dot = i; i -= 1; );
+  dot > 0 ? (strcpy_substr(#u_fn_base, src, 0, dot); strcpy(dst, #u_fn_base);) : strcpy(#u_fn_base, dst);
+  gfx_measurestr(dst, tw, th); tw /= UIS; th /= UIS;
+  tw > maxw ? (
+    len = strlen(#u_fn_base);
+    // Keep a trailing take number ("_01", " 3") visible; otherwise just cut the end
+    tail = 0;
+    while (tail < len - 1 && str_getchar(#u_fn_base, len - 1 - tail) >= '0' && str_getchar(#u_fn_base, len - 1 - tail) <= '9') (tail += 1;);
+    tail > 0 && tail < len - 1 ? tail += 1;
+    tail = min(4, tail);
+    tail > 0 ? strcpy_substr(#u_fn_tail, #u_fn_base, len - tail, tail) : strcpy(#u_fn_tail, "");
+    head = len - tail - 1;
+    tw = maxw + 1;
+    while (head >= 1 && tw > maxw) (
+      strcpy_substr(dst, #u_fn_base, 0, head);
+      strcat(dst, "..");
+      strcat(dst, #u_fn_tail);
+      gfx_measurestr(dst, tw, th); tw /= UIS; th /= UIS;
+      head -= 1;
+    );
+  );
+  dst;
+);
+
 // Small uppercase section caption with an accent dot, e.g. "ALL SLOTS" or "SLOT 3".
 // Returns the x just past the caption.
 function u_caption(x, y, str, col) local(tw, th) (
