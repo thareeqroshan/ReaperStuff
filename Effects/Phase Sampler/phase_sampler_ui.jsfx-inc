@@ -15,6 +15,31 @@ ui_link_src = -1; // modulator being dragged from its '+' badge (-1 = none)
 ui_link_hot = -1; // target under the cursor while link-dragging
 ui_flash_tgt = -1;
 te_id = -1;       // control id with an open typed-value field (-1 = none)
+UIS = 1;          // HiDPI scale: physical pixels per layout pixel (host sets it from gfx_ext_retina)
+
+// ---------- HiDPI drawing primitives ----------
+// All layout math is in logical pixels; these scale to the backing store. Horizontal and
+// vertical lines become UIS-thick rects so hairlines and per-pixel fills stay gap-free.
+function g_rect(x, y, w, h) ( gfx_rect(floor(x * UIS + 0.5), floor(y * UIS + 0.5), floor(w * UIS + 0.5), floor(h * UIS + 0.5)); );
+function g_line(x1, y1, x2, y2) (
+  UIS > 1 && abs(x1 - x2) < 0.01 ? gfx_rect(floor(x1 * UIS), floor(min(y1, y2) * UIS), ceil(UIS), floor(abs(y2 - y1) * UIS) + 1)
+  : UIS > 1 && abs(y1 - y2) < 0.01 ? gfx_rect(floor(min(x1, x2) * UIS), floor(y1 * UIS), floor(abs(x2 - x1) * UIS) + 1, ceil(UIS))
+  : gfx_line(x1 * UIS, y1 * UIS, x2 * UIS, y2 * UIS, 1);
+);
+function g_circ(x, y, r, fill) ( gfx_circle(x * UIS, y * UIS, r * UIS, fill, 1); );
+// Arcs are thickened to UIS pixels so the 2-pass knob arcs (r, r-1) stay solid when scaled
+function g_arc(x, y, r, a0, a1) local(k) (
+  k = 0;
+  loop(max(1, floor(UIS + 0.5)), gfx_arc(x * UIS, y * UIS, r * UIS - k, a0, a1, 1); k += 1;);
+);
+function g_tri(x1, y1, x2, y2, x3, y3) ( gfx_triangle(x1 * UIS, y1 * UIS, x2 * UIS, y2 * UIS, x3 * UIS, y3 * UIS); );
+function g_rrect(x, y, w, h, r) ( gfx_roundrect(x * UIS, y * UIS, w * UIS, h * UIS, r * UIS, 1); );
+// gfx_x/gfx_y stay in logical pixels before and after drawing
+function g_str(str) (
+  gfx_x *= UIS; gfx_y *= UIS;
+  gfx_drawstr(str);
+  gfx_x /= UIS; gfx_y /= UIS;
+);
 
 // ---------- Kilohearts Phase Plant matte charcoal palette ----------
 K_BG    = 0x1b1d21; // main matte canvas
@@ -48,14 +73,14 @@ function u_fill_rr(x, y, w, h, r, fill) (
   fill >= 0 ? (
     u_colh(fill, 1);
     r <= 0 ? (
-      gfx_rect(x, y, w, h);
+      g_rect(x, y, w, h);
     ) : (
-      gfx_rect(x + r, y, w - 2 * r, h);
-      gfx_rect(x, y + r, w, h - 2 * r);
-      gfx_circle(x + r, y + r, r, 1, 1);
-      gfx_circle(x + w - r - 1, y + r, r, 1, 1);
-      gfx_circle(x + r, y + h - r - 1, r, 1, 1);
-      gfx_circle(x + w - r - 1, y + h - r - 1, r, 1, 1);
+      g_rect(x + r, y, w - 2 * r, h);
+      g_rect(x, y + r, w, h - 2 * r);
+      g_circ(x + r, y + r, r, 1);
+      g_circ(x + w - r - 1, y + r, r, 1);
+      g_circ(x + r, y + h - r - 1, r, 1);
+      g_circ(x + w - r - 1, y + h - r - 1, r, 1);
     );
   );
 );
@@ -64,7 +89,7 @@ function u_rrect(x, y, w, h, r, fill, border) (
   u_fill_rr(x, y, w, h, r, fill);
   border >= 0 ? (
     u_colh(border, 1);
-    gfx_roundrect(x, y, w - 1, h - 1, r, 1);
+    g_rrect(x, y, w - 1, h - 1, r);
   );
 );
 
@@ -79,14 +104,14 @@ function u_flat_btn(x, y, w, h, label, active, acc) local(hv, bg, tw, th) (
   u_fill_rr(x, y, w, h, 3, bg);
   active ? (
     u_colh(acc, 0.85);
-    gfx_rect(x + 2, y + h - 2, w - 4, 2);
+    g_rect(x + 2, y + h - 2, w - 4, 2);
   );
   gfx_setfont(3);
-  gfx_measurestr(label, tw, th);
+  gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
   u_colh(active ? K_TXT : (hv ? K_TXT : K_SUB), 1);
   gfx_x = x + (w - tw) * 0.5;
   gfx_y = y + (h - th) * 0.5;
-  gfx_drawstr(label);
+  g_str(label);
   hv && m_click;
 );
 
@@ -97,15 +122,15 @@ function u_dropdown(id, x, y, w, h, label, acc) local(hv, is_op, bg, tw, th, ax,
   bg = is_op ? K_SURF2 : (hv ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.5));
   u_fill_rr(x, y, w, h, 3, bg);
   gfx_setfont(3);
-  gfx_measurestr(label, tw, th);
+  gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
   u_colh(is_op || hv ? K_TXT : u_mixc(K_TXT, K_SUB, 0.15), 1);
   gfx_x = x + 9;
   gfx_y = y + (h - th) * 0.5;
-  gfx_drawstr(label);
+  g_str(label);
   // Subtle down chevron
   ax = x + w - 12; ay = y + h * 0.5 - 1;
   u_colh(acc >= 0 ? acc : K_SUB, 0.85);
-  gfx_triangle(ax, ay, ax + 6, ay, ax + 3, ay + 4);
+  g_tri(ax, ay, ax + 6, ay, ax + 3, ay + 4);
   hv && m_click ? (
     dd_open = is_op ? 0 : id;
     dd_x = x; dd_y = y + h + 3; dd_w = max(w, 108);
@@ -124,17 +149,17 @@ function u_mod_plus(cx, cy, rad, src_idx) local(hv, act, col, n_rt, t) (
   // Subtle glow ring when active or has routes
   act ? (
     u_colh(col, 0.28);
-    gfx_circle(cx, cy, rad + 3, 1, 1);
+    g_circ(cx, cy, rad + 3, 1);
   );
   u_colh(act ? col : (n_rt > 0 ? u_mixc(K_SURF, col, 0.30) : (hv ? K_SURF2 : 0x1d2026)), 1);
-  gfx_circle(cx, cy, rad, 1, 1);
+  g_circ(cx, cy, rad, 1);
   u_colh(act ? col : (n_rt > 0 || hv ? col : 0x454c5a), 1);
-  gfx_circle(cx, cy, rad, 0, 1);
+  g_circ(cx, cy, rad, 0);
 
   // Crisp '+' symbol
   u_colh(act ? K_BG : (n_rt > 0 || hv ? K_TXT : K_SUB), 1);
-  gfx_line(cx - 3.5, cy, cx + 3.5, cy);
-  gfx_line(cx, cy - 3.5, cx, cy + 3.5);
+  g_line(cx - 3.5, cy, cx + 3.5, cy);
+  g_line(cx, cy - 3.5, cx, cy + 3.5);
 
   hv ? (
     sprintf(#hint_str, "Drag '+' onto a knob to modulate it (%d target%s) · Click to route several at once", n_rt, n_rt == 1 ? "" : "s");
@@ -221,14 +246,14 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
     r_src >= 0 ? (
       r_col = SRC_COL[r_src];
       u_colh(r_col, hv ? 0.70 : 0.24);
-      gfx_circle(cx, cy, r_mod_arc, 0, 1);
-      hv && ui_link_src >= 0 ? gfx_circle(cx, cy, r_mod_arc + 1, 0, 1);
+      g_circ(cx, cy, r_mod_arc, 0);
+      hv && ui_link_src >= 0 ? g_circ(cx, cy, r_mod_arc + 1, 0);
       cur_d = MOD_MAT[r_src * 16 + tgt];
       abs(cur_d) > 0.005 ? (
         da1 = max(a0, min(a1, a_cur + cur_d * (a1 - a0)));
         u_colh(r_col, 0.95);
-        gfx_arc(cx, cy, r_mod_arc, min(a_cur, da1), max(a_cur, da1), 1);
-        gfx_arc(cx, cy, r_mod_arc - 1, min(a_cur, da1), max(a_cur, da1), 1);
+        g_arc(cx, cy, r_mod_arc, min(a_cur, da1), max(a_cur, da1));
+        g_arc(cx, cy, r_mod_arc - 1, min(a_cur, da1), max(a_cur, da1));
       );
     ) : (
       s = 0;
@@ -237,8 +262,8 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
         abs(d) > 0.005 ? (
           da1 = max(a0, min(a1, a_cur + d * (a1 - a0)));
           u_colh(SRC_COL[s], 0.78);
-          gfx_arc(cx, cy, r_mod_arc, min(a_cur, da1), max(a_cur, da1), 1);
-          gfx_arc(cx, cy, r_mod_arc - 1, min(a_cur, da1), max(a_cur, da1), 1);
+          g_arc(cx, cy, r_mod_arc, min(a_cur, da1), max(a_cur, da1));
+          g_arc(cx, cy, r_mod_arc - 1, min(a_cur, da1), max(a_cur, da1));
         );
         s += 1;
       );
@@ -246,7 +271,7 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
       abs(mv) > 0.003 ? (
         ma = max(a0, min(a1, a_cur + mv * (a1 - a0)));
         u_colh(K_TXT, 0.92);
-        gfx_circle(cx + sin(ma) * r_mod_arc, cy - cos(ma) * r_mod_arc, 2.1, 1, 1);
+        g_circ(cx + sin(ma) * r_mod_arc, cy - cos(ma) * r_mod_arc, 2.1, 1);
       );
     );
   );
@@ -256,54 +281,53 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
     ft = (time_precise() - ui_flash_t) / 0.6;
     ft < 1 ? (
       u_colh(SRC_COL[ui_flash_src], 0.8 * (1 - ft));
-      gfx_circle(cx, cy, r_mod_arc + 2 + ft * 10, 0, 1);
+      g_circ(cx, cy, r_mod_arc + 2 + ft * 10, 0);
     );
   );
 
   // Flat dark matte dial disc (Phase Plant minimal style)
   u_colh(hv ? 0x20232a : 0x191b20, 1);
-  gfx_circle(cx, cy, rad - 2, 1, 1);
+  g_circ(cx, cy, rad - 2, 1);
 
   // Subtle background track arc
   u_colh(0x323642, 1);
-  gfx_arc(cx, cy, rad, a0, a1, 1);
-  gfx_arc(cx, cy, rad - 1, a0, a1, 1);
+  g_arc(cx, cy, rad, a0, a1);
+  g_arc(cx, cy, rad - 1, a0, a1);
 
   // Crisp active value arc
   u_colh(acc, 0.95);
-  gfx_arc(cx, cy, rad, a0, a_cur, 1);
-  gfx_arc(cx, cy, rad - 1, a0, a_cur, 1);
+  g_arc(cx, cy, rad, a0, a_cur);
+  g_arc(cx, cy, rad - 1, a0, a_cur);
 
   // Clean minimalist indicator tick
   u_colh(K_TXT, 0.92);
-  gfx_line(cx + sin(a_cur) * (rad * 0.35), cy - cos(a_cur) * (rad * 0.35),
-           cx + sin(a_cur) * (rad - 4), cy - cos(a_cur) * (rad - 4), 1);
+  g_line(cx + sin(a_cur) * (rad * 0.35), cy - cos(a_cur) * (rad * 0.35), cx + sin(a_cur) * (rad - 4), cy - cos(a_cur) * (rad - 4));
 
   // Route Mode depth badge pill centered on knob when routed
   (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
     sprintf(#rb, "%+.0f%%", MOD_MAT[route_src * 16 + tgt] * 100);
     gfx_setfont(4);
-    gfx_measurestr(#rb, tw, th);
+    gfx_measurestr(#rb, tw, th); tw /= UIS; th /= UIS;
     u_fill_rr(cx - tw * 0.5 - 4, cy - th * 0.5 - 1, tw + 8, th + 2, 3, SRC_COL[route_src]);
     u_colh(K_BG, 1);
     gfx_x = cx - tw * 0.5; gfx_y = cy - th * 0.5;
-    gfx_drawstr(#rb);
+    g_str(#rb);
   );
 
   // Clean label above, subtle value below
   strlen(label) > 0 ? (
     gfx_setfont(4);
-    gfx_measurestr(label, tw, th);
+    gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
     u_colh(K_SUB, 1);
     gfx_x = cx - tw * 0.5; gfx_y = cy - rad - 18;
-    gfx_drawstr(label);
+    g_str(label);
   );
   strlen(val_str) > 0 ? (
     gfx_setfont(4);
-    gfx_measurestr(val_str, tw, th);
+    gfx_measurestr(val_str, tw, th); tw /= UIS; th /= UIS;
     u_colh(K_TXT, 0.88);
     gfx_x = cx - tw * 0.5; gfx_y = cy + rad + 6;
-    gfx_drawstr(val_str);
+    g_str(val_str);
   );
 
   new_n;
@@ -373,15 +397,15 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
     r_col = SRC_COL[r_src];
     cur_d = MOD_MAT[r_src * 16 + tgt];
     u_colh(r_col, abs(cur_d) > 0.005 ? 0.90 : (hv ? 0.75 : 0.28));
-    gfx_roundrect(x, y, w - 1, h - 1, 3, 1);
+    g_rrect(x, y, w - 1, h - 1, 3);
   );
 
   // Thin bottom progress bar (Kilohearts slider feel)
   u_colh(0x2d313b, 1);
-  gfx_rect(x + 3, y + h - 3, w - 6, 2);
+  g_rect(x + 3, y + h - 3, w - 6, 2);
   u_colh(acc, 0.85);
   bar_w = floor(new_n * (w - 6));
-  bar_w > 0 ? gfx_rect(x + 3, y + h - 3, bar_w, 2);
+  bar_w > 0 ? g_rect(x + 3, y + h - 3, bar_w, 2);
 
   // Modulated overlay indicator on bar
   tgt >= 0 && route_src < 0 ? (
@@ -391,7 +415,7 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
       abs(d) > 0.005 ? (
         u_colh(SRC_COL[s], 0.85);
         m_off = floor(max(0, min(1, new_n + d)) * (w - 6));
-        gfx_rect(x + 3 + min(bar_w, m_off), y + h - 4, max(2, abs(m_off - bar_w)), 2);
+        g_rect(x + 3 + min(bar_w, m_off), y + h - 4, max(2, abs(m_off - bar_w)), 2);
       );
       s += 1;
     );
@@ -399,22 +423,22 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
 
   // Tiny label on top, crisp value below
   gfx_setfont(4);
-  gfx_measurestr(label, tw, th);
+  gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
   u_colh(K_DIM, 1);
   gfx_x = x + (w - tw) * 0.5; gfx_y = y + 3;
-  gfx_drawstr(label);
+  g_str(label);
 
   (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
     sprintf(#vb, "%+.0f%%", MOD_MAT[route_src * 16 + tgt] * 100);
-    gfx_measurestr(#vb, tw, th);
+    gfx_measurestr(#vb, tw, th); tw /= UIS; th /= UIS;
     u_colh(SRC_COL[route_src], 1);
     gfx_x = x + (w - tw) * 0.5; gfx_y = y + 15;
-    gfx_drawstr(#vb);
+    g_str(#vb);
   ) : (
-    gfx_measurestr(val_str, tw, th);
+    gfx_measurestr(val_str, tw, th); tw /= UIS; th /= UIS;
     u_colh(K_TXT, 0.90);
     gfx_x = x + (w - tw) * 0.5; gfx_y = y + 15;
-    gfx_drawstr(val_str);
+    g_str(val_str);
   );
 
   new_n;
@@ -438,35 +462,35 @@ function u_draw_adsr(x, y, w, h, an, dn, sn, rn, acc, live_v) local(px0, py0, px
          : cx_i <= px3 ? py2
          : (py2 + (py0 - py2) * ((cx_i - px3) / max(1, px4 - px3)));
     u_colh(acc, 0.16);
-    gfx_line(cx_i, cy_i, cx_i, py0);
+    g_line(cx_i, cy_i, cx_i, py0);
     cx_i += 1;
   );
 
   // Crisp bright curve outline + small vertex dots
   u_colh(acc, 0.95);
-  gfx_line(px0, py0, px1, py1, 1);
-  gfx_line(px1, py1, px2, py2, 1);
-  gfx_line(px2, py2, px3, py2, 1);
-  gfx_line(px3, py2, px4, py0, 1);
+  g_line(px0, py0, px1, py1);
+  g_line(px1, py1, px2, py2);
+  g_line(px2, py2, px3, py2);
+  g_line(px3, py2, px4, py0);
   u_colh(K_TXT, 0.85);
-  gfx_circle(px1, py1, 2.0, 1, 1);
-  gfx_circle(px2, py2, 2.0, 1, 1);
-  gfx_circle(px3, py2, 2.0, 1, 1);
+  g_circ(px1, py1, 2.0, 1);
+  g_circ(px2, py2, 2.0, 1);
+  g_circ(px3, py2, 2.0, 1);
 
   // Live output bar on right edge when active
   live_v > 0.01 ? (
     u_colh(acc, 0.9);
     _lh = floor(live_v * (h - 8));
-    gfx_rect(x + w - 5, y + h - 4 - _lh, 2, _lh);
+    g_rect(x + w - 5, y + h - 4 - _lh, 2, _lh);
   );
 );
 
 // ---------- fonts ----------
 function u_fonts() (
-  gfx_setfont(1, "DejaVu Sans", 13, 'b');
-  gfx_setfont(2, "DejaVu Sans", 11, 'b');
-  gfx_setfont(3, "DejaVu Sans", 11);
-  gfx_setfont(4, "DejaVu Sans", 10);
+  gfx_setfont(1, "DejaVu Sans", 13 * UIS, 'b');
+  gfx_setfont(2, "DejaVu Sans", 11 * UIS, 'b');
+  gfx_setfont(3, "DejaVu Sans", 11 * UIS);
+  gfx_setfont(4, "DejaVu Sans", 10 * UIS);
 );
 
 // ---------- per-frame input ----------
@@ -477,7 +501,7 @@ function u_input_frame() local(now_t) (
   gmem[90] >= 0.5 ? (
     mx = gmem[91]; my = gmem[92]; m_cap = gmem[93]; m_wheel = 0;
   ) : (
-    mx = mouse_x; my = mouse_y; m_cap = mouse_cap; m_wheel = mouse_wheel; mouse_wheel = 0;
+    mx = (mouse_x / UIS); my = (mouse_y / UIS); m_cap = mouse_cap; m_wheel = mouse_wheel; mouse_wheel = 0;
   );
   m_click = (m_cap & 1) && !(u_prev_cap & 1);
   m_rclick = (m_cap & 2) && !(u_prev_cap & 2);
@@ -508,28 +532,28 @@ function u_cursor_apply() (
 // ---------- text helpers ----------
 function u_text(x, y, str, font, col, a) (
   gfx_setfont(font); u_colh(col, a);
-  gfx_x = x; gfx_y = y; gfx_drawstr(str);
+  gfx_x = x; gfx_y = y; g_str(str);
 );
 // Centered in the box (x, y, w, h)
 function u_text_c(x, y, w, h, str, font, col, a) local(tw, th) (
-  gfx_setfont(font); gfx_measurestr(str, tw, th); u_colh(col, a);
-  gfx_x = x + (w - tw) * 0.5; gfx_y = y + (h - th) * 0.5; gfx_drawstr(str);
+  gfx_setfont(font); gfx_measurestr(str, tw, th); tw /= UIS; th /= UIS; u_colh(col, a);
+  gfx_x = x + (w - tw) * 0.5; gfx_y = y + (h - th) * 0.5; g_str(str);
 );
 // Right-aligned so the text ends at x
 function u_text_r(x, y, str, font, col, a) local(tw, th) (
-  gfx_setfont(font); gfx_measurestr(str, tw, th); u_colh(col, a);
-  gfx_x = x - tw; gfx_y = y; gfx_drawstr(str);
+  gfx_setfont(font); gfx_measurestr(str, tw, th); tw /= UIS; th /= UIS; u_colh(col, a);
+  gfx_x = x - tw; gfx_y = y; g_str(str);
 );
 function u_text_w(str, font) local(tw, th) (
-  gfx_setfont(font); gfx_measurestr(str, tw, th); tw;
+  gfx_setfont(font); gfx_measurestr(str, tw, th); tw /= UIS; th /= UIS; tw;
 );
 
 // Small uppercase section caption with an accent dot, e.g. "ALL SLOTS" or "SLOT 3".
 // Returns the x just past the caption.
 function u_caption(x, y, str, col) local(tw, th) (
-  u_colh(col, 1); gfx_circle(x + 3, y + 6, 2.5, 1, 1);
-  gfx_setfont(2); gfx_measurestr(str, tw, th); u_colh(col, 1);
-  gfx_x = x + 10; gfx_y = y; gfx_drawstr(str);
+  u_colh(col, 1); g_circ(x + 3, y + 6, 2.5, 1);
+  gfx_setfont(2); gfx_measurestr(str, tw, th); tw /= UIS; th /= UIS; u_colh(col, 1);
+  gfx_x = x + 10; gfx_y = y; g_str(str);
   x + 10 + tw;
 );
 
@@ -579,7 +603,10 @@ local(hv, nv, bg, act) (
   hv = u_in(x, y, w, h);
   nv = val;
   act = abs(val - def) > 0.0001;
-  hv && m_dclick ? (
+  hv && m_click && (m_cap & 16) ? (
+    sprintf(#te_init, "%g", val);
+    te_open(id, x, y + h * 0.5 - 9, w, #te_init); m_click = 0;
+  ) : hv && m_dclick ? (
     nv = def;
   ) : hv && m_click ? (
     ui_drag_id = id; ui_drag_y0 = my; ui_drag_v0 = val;
@@ -597,7 +624,7 @@ local(hv, nv, bg, act) (
   hv || ui_drag_id == id ? u_cursor(32645); // vertical resize cursor
   bg = ui_drag_id == id ? u_mixc(K_SURF2, tint, 0.30) : (hv ? u_mixc(K_SURF2, tint, 0.14) : u_mixc(K_BG, tint, 0.10));
   u_fill_rr(x, y, w, h, 3, bg);
-  act ? ( u_colh(acc, 0.85); gfx_rect(x + 2, y + h - 2, w - 4, 2); );
+  act ? ( u_colh(acc, 0.85); g_rect(x + 2, y + h - 2, w - 4, 2); );
   u_text_c(x, y, w, h, label, 3, act || hv ? K_TXT : K_SUB, 1);
   nv;
 );
@@ -620,7 +647,7 @@ function u_menu_begin(cnt) (
   u_menu_ih = 22;
   u_menu_h = cnt * u_menu_ih + 6;
   // Flip upward if it would clip past the window bottom
-  u_menu_y = (dd_y + u_menu_h > gfx_h - 8) ? (dd_y - u_menu_h - 24) : dd_y;
+  u_menu_y = (dd_y + u_menu_h > (gfx_h / UIS) - 8) ? (dd_y - u_menu_h - 24) : dd_y;
   u_rrect(dd_x, u_menu_y, dd_w, u_menu_h, 4, K_SURF2, 0x454c5a);
 );
 function u_menu_item(i, label, active) local(iy, hv) (
