@@ -65,11 +65,13 @@ local co = coroutine.create(function()
   log("undo at start " .. gm(40) .. " size " .. G(24) .. " shape " .. G(23))
   shot("01_default")
 
-  -- Shape: click Drum, then drag between Plate and Shell
-  click(884, 119)
+  -- Shape strip (7 cells of 304/7 px from x=656): String, then Drum, then drag between Plate and Shell
+  click(938, 119)
+  check("String cell turns the string fully on", near(G(25), 100, 0.5) and near(G(23), 5), string.format("string=%.1f shape=%.3f", G(25), G(23)))
+  click(851, 119)
   log("undo after shape click " .. gm(40) .. " size " .. G(24))
-  check("Shape cell click sets Drum", near(G(23), 4), string.format("shape=%.3f", G(23)))
-  drag(782, 119, 808, 119, 1, 6)
+  check("Shape cell click sets Drum and turns the string off", near(G(23), 4) and near(G(25), 0, 0.5), string.format("shape=%.3f string=%.1f", G(23), G(25)))
+  drag(760, 119, 785, 119, 1, 6)
   log("undo after shape drag " .. gm(40) .. " size " .. G(24))
   local sh = G(23)
   check("Shape drag blends between shapes", sh > 2.05 and sh < 2.95, string.format("shape=%.3f", sh))
@@ -110,6 +112,12 @@ local co = coroutine.create(function()
   click(785, 30)
   check("B recalls its own Size", near(G(24), szB, 0.5), string.format("B=%.1f now=%.1f", szB, G(24)))
   click(759, 30)
+
+  -- Play mode: Strike | Bow segmented control in the Exciter header
+  click(930, 383)
+  check("Bow cell switches Play Mode to Bow", near(G(28), 1), string.format("mode=%.0f", G(28)))
+  click(870, 383)
+  check("Strike cell switches Play Mode back", near(G(28), 0), string.format("mode=%.0f", G(28)))
 
   -- Corner material menu
   click(444, 100)

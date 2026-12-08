@@ -2,11 +2,11 @@
 
 [← Overview](../README.md) · [Shortcuts & Reference →](REFERENCE.md)
 
-**Jump to:** [Strike & Rub Surface](#1-playing-the-strike--rub-surface) · [MIDI & Key Track](#2-playing-from-midi) · [Material Morph & Inspire](#3-4-corner-material-morph--14-material-slots) · [Shape & Size](#4-shape-and-size) · [Sculpting the Partials](#5-sculpting-the-partials) · [Body & Exciter Shaping](#6-body--exciter-shaping) · [Capture & Surface Variations](#7-material-capture--surface-variations) · [Recipes](#8-sound-design-recipes) · [Undo, A/B & Typing](#undo-ab-and-typed-values)
+**Jump to:** [Strike & Bow Surface](#1-playing-the-strike--bow-surface) · [MIDI & Key Track](#2-playing-from-midi) · [Material Morph & Inspire](#3-4-corner-material-morph--14-material-slots) · [Shape & Size](#4-shape-and-size) · [Sculpting the Partials](#5-sculpting-the-partials) · [Body & Exciter Shaping](#6-body--exciter-shaping) · [Capture & Surface Variations](#7-material-capture--surface-variations) · [Recipes](#8-sound-design-recipes) · [Undo, A/B & Typing](#undo-ab-and-typed-values)
 
 ---
 
-## 1. Playing the Strike & Rub Surface
+## 1. Playing the Strike & Bow Surface
 
 You don't need audio on the track to design or audition materials. The **Strike** panel is a live physical-modeling surface with a real-time Chladni nodal sand visualization driven by the actual energy of all 28 resonant modes.
 
@@ -26,11 +26,17 @@ You don't need audio on the track to design or audition materials. The **Strike*
   - **`Soft`:** 3–6.5 ms felt-style contact, no tick: round and warm.
   - **`Metal`:** 0.12–0.28 ms contact plus a bright metallic contact noise.
   - **`Wood`:** 0.7–1.3 ms woody knock with a light tick.
-- **Drag to rub / scrape:** dragging excites a friction model: filtered friction noise plus stick-slip grains whose rate follows your drag speed (from slow creaks to fast grinding) and whose weight follows how high you drag (pressure). Speed is measured over time, not per screen frame, so the rub is smooth even if REAPER's UI stutters. It eases out over about 70 ms when you stop or let go.
+- **Drag to bow:** dragging draws a bow across the object. This is a real stick-slip friction model, like a violin bow, a wet finger on a wine glass or a rosined stick on a cymbal: the bow grips the surface, the surface springs back, and the body settles into a **sustained, self-oscillating tone** at its own pitch for as long as you keep moving.
+  - **Speed** (how fast you drag) is the bow speed: slow strokes are quiet and can stutter into creaks, fast strokes sing louder.
+  - **Height** is the pressure: high on the pad presses harder (grittier, more growl, can jump to a lower "subharmonic" growl on metal), low on the pad is light and glassy. The **Bow** knob in the Exciter panel sets the pressure the pad starts from.
+  - A little rosin grain rides on top so slow strokes still feel textured. When you stop or let go, the bow lifts off within about 12 ms and the body rings on freely.
+  - Speed is measured over time, not per screen frame, so the bow is smooth even if REAPER's UI stutters.
 
 <p align="center">
-  <img src="media/demo-rub.gif" alt="Rubbing slowly along the bottom, then fast along the top" width="100%">
+  <img src="media/demo-bow.gif" alt="Bowing slowly low on the pad, then faster near the top, then switching Play Mode to Bow" width="100%">
 </p>
+
+- **Play Mode (`Strike` | `Bow`, Exciter header):** decides what **MIDI notes and input audio** do. In `Strike` (default) they hit the body. In `Bow` a held MIDI note bows the body for as long as it is held (velocity = bow speed, release lifts the bow), and input audio bows it at a speed that follows the input's level, so a voice, a synth pad or a noise swell can sing through a glass or a cymbal. The pad always bows when dragged and always strikes when tapped.
 
 ---
 
@@ -86,6 +92,14 @@ A material decides how an object **rings** (how long, how bright, how it decays)
 - Both glide, so you can sweep them while a sound rings, from MIDI, or with automation.
 - **Inharm** still bends whatever shape you choose, and the Partials sculpting stays on the same bar numbers, so a muted partial stays muted when you switch shape.
 
+- **`String`** (the last cell) is a different kind of body: a **waveguide string**, the classic physical model of a plucked or bowed string, instead of 28 separate partials. It gives the exact harmonic series of a real string, with a pluck that brightens and mellows naturally, and bows into a true sawtooth-like violin tone.
+  - **Pitch** (and Key Track) tune it, **Decay** is how long it sustains, **Tilt** is the tone (positive is dark like nylon or gut, negative is bright like steel), **Strike Pos** is where it is plucked or bowed (near the end is thin and nasal, near the middle is round and hollow), and **Spread** widens it.
+  - Drag past `Tube` to crossfade the modal body into the string, so half a tube and half a string is a valid sound. While String is on, the Partials panel still shows the modal body it fades from, and says so in its title.
+
+<p align="center">
+  <img src="media/demo-string.gif" alt="Clicking String, plucking at two points, then bowing it" width="100%">
+</p>
+
 **Try this:** set Corner A to `Steel Plate`, strike with `Metal`, and click through Bar → Plate → Shell → Drum → Tube. Then set Shape to `Drum`, Size to `+80%` and Mallet `Soft` for a big, dark floor tom.
 
 ---
@@ -115,7 +129,14 @@ The **Partials** panel gives direct hands-on control over all 28 resonant modes:
   <img src="media/demo-shimmer-tension.gif" alt="Metal hits with Shimmer then Tension turned up" width="100%">
 </p>
 
-- **Exciter (`Bright`, `Punch`, `Warmth`, `Drive`, `Body Mix`, `Output`):**
+- **Exciter (`Bright`, `Punch`, `Drive`, `Warmth`, `Bow`, `Rattle`, `Body Mix`, `Output`):**
+  - **`Bow` (`0–100%`, default `50%`):** bow pressure for the pad and for Bow mode. Low pressure is airy and glassy and may only half-catch; around the middle is a clean sung tone; high pressure grinds and, on metal, can lock into a raw lower growl. Dragging high or low on the pad scales it up or down from here.
+  - **`Rattle` (`0–100%`, default `0%`):** a loose part that buzzes against the body every time it swings past a small gap, like snare wires under a drum, a sitar or tanpura bridge, a loose screw on sheet metal or a cracked bell. More Rattle means a smaller gap, so quieter hits buzz too and loud hits sizzle longer. The buzz follows the body's own motion, so it pulses at the body's pitch and dies with the ring.
+
+<p align="center">
+  <img src="media/demo-rattle.gif" alt="Turning Rattle up between drum hits so they start to buzz like snare wires" width="100%">
+</p>
+
   - **`Bright`:** high-passes the input before it reaches the body and the dry path. The body always gets a gentle fixed low cut (140 Hz, first order) so bass thumps and kicks no longer overdrive the lowest modes.
   - **`Punch` (`-100%..+100%`):** dual-envelope transient shaper. It shapes the **dry attack** fully and the body feed only gently, so the ring level stays steady while you dial in snap.
   - **`Warmth` (`0–100%`):** soft saturation of the body that glues dense modal chords together.
@@ -157,12 +178,12 @@ Run **`Script: tRoshan_Resonance Maker - Create surface variations.lua`**:
 </details>
 
 <details>
-<summary><strong>Recipe 2:</strong> Sci-Fi Forcefield / Hull Scrape (Rub Surface)</summary>
+<summary><strong>Recipe 2:</strong> Sci-Fi Forcefield / Hull Drone (Bow)</summary>
 
 1. Put **JS: Resonance Maker** on an empty track and arm track output recording.
 2. Assign Corner A = **`Sci-Fi Hull`**, Corner B = **`Sci-Fi Armor`**, Corner C = **`Crystal Glass`**, Corner D = **`Anvil`**.
 3. Set **`Decay = 3.2 s`**, **`Inharm = 64% (PLATE)`**, **`Warmth = 45%`**, **`Spread = 85%`**, **`Body Mix = 100%`**.
-4. Drag slowly across the **Strike / Rub Surface** (top for screeching metallic friction, bottom for low hull groans) while nudging the **Morph** puck.
+4. Drag slowly across the **Strike** surface to bow it (top for screeching metallic friction, bottom for low hull groans) while nudging the **Morph** puck.
 
 </details>
 
@@ -195,11 +216,38 @@ Run **`Script: tRoshan_Resonance Maker - Create surface variations.lua`**:
 </details>
 
 <details>
-<summary><strong>Recipe 6:</strong> Creaking Door or Bowed Metal (Rub)</summary>
+<summary><strong>Recipe 6:</strong> Creaking Door or Bowed Cymbal (Bow)</summary>
 
-1. Corner A = **`Hollow Wood`** for a creak, or **`Sci-Fi Hull`** for bowed metal; **`Decay = 2.5 s`**, **`Inharm = 58%`**, **`Shimmer = 60%`**.
-2. Drag slowly and low on the surface for sparse, heavy stick-slip creaks; speed up and move higher for a continuous bowed tone.
+1. Corner A = **`Hollow Wood`** for a creak, or **`Steel Plate`** with Shape **`Plate`** for a bowed cymbal; **`Decay = 2.5 s`**, **`Shimmer = 60%`**.
+2. For the creak, set **`Bow = 85%`** and drag slowly: the bow grabs and slips in heavy, irregular creaks. For the cymbal, set **`Bow = 40%`** and drag steadily: it blooms into a sustained, shimmering drone.
 3. Record the track output while you perform, then pick the best take.
+
+</details>
+
+<details>
+<summary><strong>Recipe 7:</strong> Singing Glass from a Synth Pad (Bow mode)</summary>
+
+1. Put a soft pad or a held vocal on the track before Resonance Maker. Corner A = **`Crystal Glass`**, **`Key Track`** on if you also want MIDI.
+2. Click **`Bow`** in the Exciter header. The input no longer strikes; its level is the bow speed.
+3. **`Bow = 35%`**, **`Body Mix = 100%`**. Swells in the pad now make the glass sing and fade with it.
+
+</details>
+
+<details>
+<summary><strong>Recipe 8:</strong> Plucked and Bowed Strings from MIDI</summary>
+
+1. Click **`String`** in the Shape strip and turn **`Key Track`** on. **`Decay = 4 s`**, **`Tilt = +30%`** for a warm gut string, **`Strike Pos = 15%`**.
+2. In `Strike` mode, MIDI notes pluck it. Switch Play Mode to **`Bow`** and held notes bow it: velocity sets the bow speed, **`Bow`** sets the pressure.
+3. Add **`Rattle = 30%`** for a buzzing sitar-like bridge.
+
+</details>
+
+<details>
+<summary><strong>Recipe 9:</strong> Snare, Tambourine-ish Shells and Junk Percussion (Rattle)</summary>
+
+1. Shape **`Drum`**, Size **`+20%`**, Corner A = **`Hollow Wood`**, Mallet **`Hard`**, then **`Rattle = 60–80%`** for snare wires.
+2. For junk percussion, use **`Steel Plate`** with Shape **`Plate`** and **`Rattle = 40%`**: a loose sheet of metal that buzzes on loud hits only.
+3. Drive it from dry footsteps or a drum loop: only hits loud enough to close the gap rattle, so it follows the dynamics.
 
 </details>
 
@@ -213,7 +261,7 @@ Run **`Script: tRoshan_Resonance Maker - Create surface variations.lua`**:
 
 Everything in Resonance Maker is built so that trying things is safe:
 
-- **Undo / Redo** (header buttons, or **Ctrl+Z** and **Ctrl+Shift+Z** / **Ctrl+Y** while the window has focus): every knob drag, slider move, pad drag, material pick, Inspire roll and sculpt stroke is one step (up to 32). Strikes and rubs on the surface are auditions and are never recorded.
+- **Undo / Redo** (header buttons, or **Ctrl+Z** and **Ctrl+Shift+Z** / **Ctrl+Y** while the window has focus): every knob drag, slider move, pad drag, material pick, Inspire roll and sculpt stroke is one step (up to 32). Strikes and bow strokes on the surface are auditions and are never recorded.
 - **A/B:** click **A** or **B** to switch between two complete sounds; the one you leave is remembered. **Right-click** A/B to copy the current sound into the other slot, then change one and flip back and forth.
 - **Typed values:** **Alt-click** any knob or the Size slider, type a value and press **Enter** (**Esc** cancels). Units are optional: `2.5s`, `250ms`, `-6`, `+12`.
 - **Reset:** double-click a knob, the Size slider, the morph pad or the Partials bars.

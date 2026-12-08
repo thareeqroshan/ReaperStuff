@@ -102,15 +102,20 @@ local co = coroutine.create(function()
   tap("strike", 190, 330, 8)
   reset_ui()
 
-  -- 3. rub: slow then fast strokes; grain follows speed, height sets pressure
+  -- 3. bow: a slow stroke low on the pad (light), then faster strokes high up (heavy pressure)
   P(11, 0); P(12, 1); P(16, 4)
-  mouse(-50, -50, 0); frame("rub", 3)
-  glide("rub", 480, 450, 60, 250, 0, 4)
-  mouse(60, 250, 1); frame("rub")
-  glide("rub", 60, 250, 320, 250, 1, 14)
-  glide("rub", 320, 250, 60, 140, 1, 5)
-  glide("rub", 60, 140, 320, 140, 1, 4)
-  mouse(320, 140, 0); for _ = 1, 5 do frame("rub") end
+  mouse(-50, -50, 0); frame("bow", 3)
+  glide("bow", 480, 450, 60, 300, 0, 4)
+  mouse(60, 300, 1); frame("bow")
+  glide("bow", 60, 300, 320, 300, 1, 14)
+  glide("bow", 320, 300, 60, 130, 1, 5)
+  glide("bow", 60, 130, 320, 130, 1, 6)
+  glide("bow", 320, 130, 60, 130, 1, 6)
+  mouse(60, 130, 0); for _ = 1, 6 do frame("bow") end
+  -- Bow mode in the Exciter header: MIDI notes and input audio bow instead of strike
+  glide("bow", 60, 130, 930, 383, 0, 5)
+  tap("bow", 930, 383, 3)
+  tap("bow", 870, 383, 2)
   reset_ui()
 
   -- 4. shimmer + tension on a metal hit
@@ -163,7 +168,7 @@ local co = coroutine.create(function()
   -- 7. shape and size: the same strike through Bar, Plate, Shell, Drum, Tube, then small -> huge
   P(11, 0); P(12, 0); P(13, 1); P(17, 0); P(20, 35); P(21, 0); P(22, 0); P(23, 0); P(24, 0)
   mouse(-50, -50, 0); frame("shape-size", 3)
-  local cells = { 732, 782, 833, 884, 935 }
+  local cells = { 721, 765, 808, 851, 895 }
   local lx, ly = 480, 450
   for _, cx in ipairs(cells) do
     glide("shape-size", lx, ly, cx, 119, 0, 3); lx, ly = cx, 119
@@ -174,6 +179,33 @@ local co = coroutine.create(function()
   glide("shape-size", 808, 167, 680, 167, 1, 4); strike(0.9, 0.35); for _ = 1, 4 do frame("shape-size") end
   glide("shape-size", 680, 167, 940, 167, 1, 6); strike(0.9, 0.35); for _ = 1, 7 do frame("shape-size") end
   mouse(940, 167, 0); frame("shape-size", 2)
+  reset_ui()
+
+  -- 8. string: the String cell, a few plucks along the string, then a bowed stroke
+  P(11, 0); P(12, 0); P(13, 1); P(17, 0); P(23, 0); P(24, 0); P(25, 0); P(0, -12)
+  mouse(-50, -50, 0); frame("string", 3)
+  glide("string", 480, 450, 938, 119, 0, 4)
+  tap("string", 938, 119, 2)
+  glide("string", 938, 119, 120, 150, 0, 4)
+  tap("string", 120, 150, 5)
+  glide("string", 120, 150, 260, 150, 0, 3)
+  tap("string", 260, 150, 5)
+  glide("string", 260, 150, 70, 220, 0, 3)
+  mouse(70, 220, 1); frame("string")
+  glide("string", 70, 220, 320, 200, 1, 14)
+  mouse(320, 200, 0); for _ = 1, 6 do frame("string") end
+  reset_ui()
+
+  -- 9. rattle: a drum, then turn Rattle up between hits; the hits start to buzz like snare wires
+  P(0, 0); P(25, 0); P(23, 4); P(24, 20); P(27, 0); P(11, 0); P(12, 0)
+  mouse(-50, -50, 0); frame("rattle", 3)
+  strike(1, 0.3); for _ = 1, 5 do frame("rattle") end
+  glide("rattle", 480, 450, 769, 530, 0, 4)
+  knob("rattle", 769, 530, 50, 6)
+  strike(1, 0.3); for _ = 1, 6 do frame("rattle") end
+  knob("rattle", 769, 530 - 50, 40, 5)
+  strike(1, 0.3); for _ = 1, 6 do frame("rattle") end
+  strike(0.5, 0.3); for _ = 1, 6 do frame("rattle") end
   reset_ui()
 
   mf:close()

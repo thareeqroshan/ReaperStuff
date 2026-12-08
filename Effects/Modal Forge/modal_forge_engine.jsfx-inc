@@ -281,11 +281,22 @@ function a_engine_consts() (
   K_AUD = 0.05;               // audio input -> body calibration
   K_MAL = 0.85;               // mallet pulse -> body calibration
   LV_THR = 0.36;               // body leveler threshold (~-9 dBFS)
+  // waveguide string (String control): two delay lines either side of the bow/strike point
+  WG_NB = 66000; WG_BB = 82400; WG_LEN = 16384; WG_MAXD = 16000;
+  K_STR = 26;               // feed (force) -> string velocity
+  K_SO = 0.55;                // string bridge velocity -> output
+  // bow (stick-slip friction, STK-style bow table)
+  BOW_VM = 0.06;              // bow speed -> modal velocity units
+  BOW_VS = 0.05;              // bow speed -> string velocity units
+  BOW_TS = 9;                 // modal velocity scale inside the friction curve
 );
 
 function a_reset_states() local(p) (
   p = RB; loop(NM, p[0] = p[1] = p[2] = p[3] = 0; p += M_STR; );
   ten_lvl = 0; bank_e = 0; bank_idle = 1; n_act = NM;
+  vmod = 0; vb_s = 0; bow_c = 0;
+  memset(WG_NB, 0, WG_LEN); memset(WG_BB, 0, WG_LEN); wg_lp = 0; wg_on = 0; wg_ex = 0;
+  rt_env = 0; rt_side = 0; rt_jit = 1;
 );
 
 // Snap every smoothed per-mode value onto its target (first block, or a fresh start)
@@ -295,6 +306,7 @@ function a_snap_all() local(k) (
     S_LF[k] = T_LF[k]; S_LT[k] = T_LT[k]; S_A[k] = T_A[k]; S_G[k] = T_G[k]; S_P[k] = T_P[k];
     k += 1;
   );
+  S_SF = T_SF; wg_beta = wg_beta_t; wg_a = wg_a_t;
 );
 
 // ---------------------------------------------------------------------------------------------
@@ -403,6 +415,12 @@ function a_compute_targets() local(wA, wB, wC, wD, pA, pB, pC, pD, f0, inh, dec,
   );
   body_norm = 1 / sqrt(esq + 0.02);
   k = 0; loop(NM, T_A[k] = FIN_A[k] * body_norm; k += 1; );
+  // string targets: pitch = body pitch, decay = Decay (with Size), tone from Tilt, bow/strike point from Strike Pos
+  T_SF = log(max(5, min(f0, nyq * 0.5)));
+  wg_t60 = max(0.05, dec);
+  wg_a_t = max(0.12, min(0.97, 0.6 - 0.45 * tilt));
+  wg_beta_t = 0.04 + 0.42 * pos;
+  str_t = max(0, min(1, slider26 / 100));
 );
 
 // ---------------------------------------------------------------------------------------------
@@ -460,6 +478,18 @@ function a_control() local(k, p, r, f, w, det, pan, pa, pb, g, l1, r1, l2, r2, e
     p = RB; loop(NM, p[9] += p[13] * CR; p[10] += p[14] * CR; p[11] += p[15] * CR; p[12] += p[16] * CR; p += M_STR; );
   );
   n_act = na;
+  // bow coupling gain: one sample of friction force moves the driving-point velocity by about half the slip
+  g = 0; k = 0; loop(NM, g += S_G[k] * S_G[k]; k += 1; );
+  bow_kf = (twin_on ? 0.25 : 0.5) / max(0.0001, g);
+  // string: smoothed pitch (with Tension), delay split at the bow/strike point, loop loss from Decay
+  S_SF += (T_SF - S_SF) * cs_f;
+  wg_beta += (wg_beta_t - wg_beta) * cs_a;
+  wg_a += (wg_a_t - wg_a) * cs_a;
+  f = exp(S_SF + mu);
+  e = max(4, min(WG_MAXD, srate / f - 1.5));
+  wg_dn = e * (1 - wg_beta); wg_db = e * wg_beta;
+  wg_g = pow(10, -3 / (wg_t60 * f));
+  wg_xg = 2 * $pi * f / srate; wg_leak = 1 - 2 * $pi * 25 / srate;
   (esum != esum) || esum > 1000000 ? ( a_reset_states(); nan_count += 1; esum = 0; );
   bank_e = esum;
   e = sqrt(esum);
@@ -501,31 +531,49 @@ function a_block_scalars() (
   scr_target = max(gmem_scrape, ui_scrape_amt);
   scr_press = max(0, min(1, 1 - ui_scrape_y));
   scr_ks = 1 - exp(-1 / (0.04 * srate));
+  bow_press = max(0, min(1, slider27 / 100));
+  // dragging on the pad: higher on the pad presses harder (top doubles the knob, bottom about a third)
+  scr_target > 0.001 ? bow_press = max(0, min(1, bow_press * (0.35 + 1.65 * scr_press)));
+  rattle = max(0, min(1, slider28 / 100));
+  play_bow = slider29 >= 0.5;
+  bow_ks = 1 - exp(-1 / (0.015 * srate)); bow_lift = 1 / (0.012 * srate);
+  inb_a = 1 - exp(-1 / (0.004 * srate)); inb_r = 1 - exp(-1 / (0.08 * srate));
+  rt_dec = exp(-1 / (0.0016 * srate));
 );
 
 function a_midi_in() local(ofs, m1, m2, m3, st) (
   mq_n = 0; mq_i = 0; spos = 0;
   while (midirecv(ofs, m1, m2, m3)) (
     st = m1 & 0xF0;
-    st == 0x90 && m3 > 0 && mq_n < MQ_MAX ? (
-      MQ[mq_n * 3] = ofs; MQ[mq_n * 3 + 1] = m2; MQ[mq_n * 3 + 2] = m3;
+    (st == 0x90 || st == 0x80) && mq_n < MQ_MAX ? (
+      MQ[mq_n * 3] = ofs; MQ[mq_n * 3 + 1] = m2; MQ[mq_n * 3 + 2] = st == 0x80 ? 0 : m3;   // velocity 0 = note-off
       mq_n += 1;
     );
     midisend(ofs, m1, m2, m3);
   );
 );
 
+// Strike mode: note-ons strike. Bow mode: a held note bows at a speed set by its velocity.
 function a_fire_note(note, vel) (
-  midi_count += 1;
-  slider23 >= 0.5 ? ( key_st = note - 60; a_compute_targets(); k_snap = 1; );
-  a_fire_strike(max(0, min(1, slider11 / 100)), vel / 127, 1 - vel / 127);
+  vel > 0 ? (
+    midi_count += 1;
+    slider23 >= 0.5 && (!play_bow || midi_held == 0 || note != midi_note) ? (
+      key_st = note - 60; a_compute_targets(); k_snap = midi_held == 0 || !play_bow;
+    );
+    play_bow ? (
+      midi_held += 1; midi_note = note; midi_bow = 0.25 + 0.75 * vel / 127;
+    ) : a_fire_strike(max(0, min(1, slider11 / 100)), vel / 127, 1 - vel / 127);
+  ) : (
+    midi_held = max(0, midi_held - 1);
+    midi_held == 0 ? midi_bow = 0;
+  );
 );
 
 // ---------------------------------------------------------------------------------------------
 // Per-sample processing of spl0/spl1
 // ---------------------------------------------------------------------------------------------
 function a_process() local(xl, xr, xm, tg, mal, clk, scr, feed, accL, accR, p, zr, zi, nr, ni, bl, br,
-                            dry_l, dry_r, ol, or, a, t, wd, kk, tb, fa, u) (
+                            dry_l, dry_r, ol, or, a, t, wd, kk, tb, fa, u, fx, vm, bw, bc2, vrel, rd, ri, fr, nut_o, br_o, brf, nrf, vs, nv, so, d, gap, sd, bz, bz2) (
   // MIDI strikes land on their exact sample
   while (mq_i < mq_n && MQ[mq_i * 3] <= spos) (
     a_fire_note(MQ[mq_i * 3 + 1], MQ[mq_i * 3 + 2]);
@@ -583,15 +631,31 @@ function a_process() local(xl, xr, xm, tg, mal, clk, scr, feed, accL, accR, p, z
     scr = (scr_hp * 0.10 + scr_gr * 0.5) * scr_amt;
   );
 
-  fa = (0.5 * (xl + xr) + (0.5 * (hpl + hpr) - 0.5 * (xl + xr)) * bright_s * 0.6) * K_AUD * tb;
+  // ---- bow: speed from a pad drag, a held MIDI note, or (Bow mode) the input's level ----
+  inb += (xm - inb) * (xm > inb ? inb_a : inb_r);
+  vb_t = max(scr_target, play_bow ? max(midi_bow, min(1, inb * 3.5)) : 0);
+  vb_s += (vb_t - vb_s) * bow_ks;
+  // contact: lands with the bow, lifts off within ~12 ms on release, so the body rings on freely
+  bow_c = vb_t > 0.0005 ? bow_c + (1 - bow_c) * bow_ks : max(0, bow_c - bow_lift);
+  bc2 = bow_c * bow_c;
+  str_s += (str_t - str_s) * ks;
+  bw = 0;
+  bc2 > 0 ? (
+    vrel = vb_s * BOW_VM - vmod;
+    t = abs(vrel * (5 - 4 * bow_press) * BOW_TS) + 0.75; t = 1 / (t * t * t * t);
+    bw = vrel * min(1, t) * bow_kf * bc2;
+  );
+
+  fa = (0.5 * (xl + xr) + (0.5 * (hpl + hpr) - 0.5 * (xl + xr)) * bright_s * 0.6) * K_AUD * tb * (play_bow ? 0.15 : 1);
   // gentle fixed 1st-order high-pass on the body feed: bass thumps no longer over-drive the low modes
   fh = fhp_a * (fh + fa - fpx); fpx = fa;
-  feed = fh + mal + clk * 0.5 + scr;
+  fx = fh + mal + clk * 0.5 + scr * (1 - 0.65 * bow_c);
+  feed = str_s < 0.999 ? fx + bw : 0;
   feed_acc += abs(feed);
   (bank_idle && feed != 0) ? (bank_idle = 0);
 
   // ---- modal body: 28 modes x 2 twin resonators ----
-  accL = accR = 0;
+  accL = accR = 0; vm = 0;
   bank_idle == 0 ? (
     p = RB;
     twin_on ? (
@@ -599,11 +663,11 @@ function a_process() local(xl, xr, xm, tg, mal, clk, scr, feed, accL, accR, p, z
         u = feed * p[8];
         zr = p[0]; zi = p[1];
         nr = p[4] * zr - p[5] * zi + u; ni = p[5] * zr + p[4] * zi;
-        p[0] = nr; p[1] = ni;
+        p[0] = nr; p[1] = ni; vm += p[8] * nr;
         accL += ni * p[9]; accR += ni * p[10];
         zr = p[2]; zi = p[3];
         nr = p[6] * zr - p[7] * zi + u; ni = p[7] * zr + p[6] * zi;
-        p[2] = nr; p[3] = ni;
+        p[2] = nr; p[3] = ni; vm += p[8] * nr;
         accL += ni * p[11]; accR += ni * p[12];
         p += M_STR;
       );
@@ -611,7 +675,7 @@ function a_process() local(xl, xr, xm, tg, mal, clk, scr, feed, accL, accR, p, z
       loop(n_act,
         zr = p[0]; zi = p[1];
         nr = p[4] * zr - p[5] * zi + feed * p[8]; ni = p[5] * zr + p[4] * zi;
-        p[0] = nr; p[1] = ni;
+        p[0] = nr; p[1] = ni; vm += p[8] * nr;
         accL += ni * p[9]; accR += ni * p[10];
         p += M_STR;
       );
@@ -619,6 +683,54 @@ function a_process() local(xl, xr, xm, tg, mal, clk, scr, feed, accL, accR, p, z
     g_ramp ? (
       p = RB;
       loop(NM, p[9] += p[13]; p[10] += p[14]; p[11] += p[15]; p[12] += p[16]; p += M_STR; );
+    );
+  );
+
+  vmod = vm;   // driving-point velocity seen by the bow on the next sample
+
+  // ---- waveguide string (String control), crossfaded with the modes ----
+  (str_s > 0.0005 || wg_on) ? (
+    wg_on = str_s > 0.0005;
+    rd = wg_wp - wg_dn; ri = floor(rd); fr = rd - ri;
+    nut_o = WG_NB[ri & 16383] * (1 - fr) + WG_NB[(ri - 1) & 16383] * fr;
+    rd = wg_wp - wg_db; ri = floor(rd); fr = rd - ri;
+    br_o = WG_BB[ri & 16383] * (1 - fr) + WG_BB[(ri - 1) & 16383] * fr;
+    wg_lp += (br_o - wg_lp) * wg_a;
+    brf = -wg_lp * wg_g; nrf = -nut_o;
+    vs = brf + nrf;
+    wg_ex = wg_ex * wg_leak + fx * wg_xg;   // force -> imparted velocity (leaky integral), so hits sound like a hammer, not a click
+    nv = wg_ex * K_STR;
+    bc2 > 0 ? (
+      vrel = vb_s * BOW_VS - vs;
+      t = abs(vrel * (5 - 4 * bow_press)) + 0.75; t = 1 / (t * t * t * t);
+      nv += vrel * min(1, t) * bc2;
+    );
+    WG_NB[wg_wp] = brf + nv; WG_BB[wg_wp] = nrf + nv;
+    wg_wp = (wg_wp + 1) & 16383;
+    so = br_o * K_SO;
+    t = max(0, min(1, slider10 / 100)) * 0.6;
+    accL = accL * (1 - str_s) + so * str_s;
+    accR = accR * (1 - str_s) + (so * (1 - t) - nut_o * K_SO * t) * str_s;
+    abs(so) < 0.0000000001 && !wg_on ? ( memset(WG_NB, 0, WG_LEN); memset(WG_BB, 0, WG_LEN); wg_lp = 0; wg_ex = 0; );
+  );
+
+  // ---- rattle: a loose part chatters each time the body swings past its gap ----
+  rattle > 0.001 ? (
+    d = (accL + accR) * 0.5;
+    gap = (0.30 * (1 - rattle) + 0.012) * rt_jit;
+    sd = d > gap ? 1 : d < -gap ? -1 : 0;
+    sd != 0 && sd != rt_side ? (
+      rt_env += min(1, abs(d) * 3) * (0.55 + 0.45 * rand(1));
+      rt_jit = 0.85 + 0.3 * rand(1);
+    );
+    sd != 0 ? rt_side = sd : abs(d) < gap * 0.5 ? rt_side = 0;
+    rt_env *= rt_dec;
+    rt_env > 0.00001 ? (
+      t = rand(2) - 1; rt_lp += (t - rt_lp) * 0.4; bz = (t - rt_lp) * rt_env * rattle * 0.55;
+      t = rand(2) - 1; rt_lp2 += (t - rt_lp2) * 0.4; bz2 = (t - rt_lp2) * rt_env * rattle * 0.55;
+      // the loose contact also slaps the body's peaks a little
+      accL += bz - (accL - max(-gap, min(gap, accL))) * 0.25 * rattle;
+      accR += bz2 - (accR - max(-gap, min(gap, accR))) * 0.25 * rattle;
     );
   );
 

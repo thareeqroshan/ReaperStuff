@@ -2,7 +2,8 @@
 -- Render scenarios for dev/audio/render_harness.lua. Param indices are 0-based (slider N = index N-1):
 -- 0 pitch,1 inharm,2 decay,3 tilt,4 body mix,5 bright,6 drive,7 punch,8 warmth,9 spread,10 strike pos,
 -- 11 morph x,12 morph y,13-16 corners A-D,17 mallet,18 output,20 shimmer,21 tension,22 key track,
--- 23 shape (0 material, 1 bar, 2 plate, 3 shell, 4 drum, 5 tube), 24 size (%)
+-- 23 shape (0 material, 1 bar, 2 plate, 3 shell, 4 drum, 5 tube), 24 size (%), 25 string (%), 26 bow pressure,
+-- 27 rattle, 28 play mode (0 strike, 1 bow). Notes take len (s) so Bow mode holds them.
 return {
   { name = "hits_wood", input = "hits.wav", len = 6, params = { [11] = 0, [12] = 0 } },
   { name = "hits_steel", input = "hits.wav", len = 6, params = { [11] = 1, [12] = 0 } },
@@ -22,4 +23,13 @@ return {
   { name = "shape_sweep", input = "hits_fast.wav", len = 8, env = { { param = 23, pts = { {0, 0}, {4, 5}, {8, 0} } } } },
   { name = "size_sweep", input = "hits_fast.wav", len = 8, env = { { param = 24, pts = { {0, -100}, {4, 100}, {8, -100} } } } },
   { name = "drum_large", input = "hits.wav", len = 6, params = { [23] = 4, [24] = 60, [11] = 0, [12] = 0 } },
+  { name = "bow_midi_glass", len = 7, params = { [11] = 0, [12] = 1, [28] = 1, [26] = 50 }, notes = { {t=0.2,pitch=60,vel=100,len=2.0},{t=2.8,pitch=60,vel=60,len=1.5},{t=4.8,pitch=60,vel=127,len=1.5} } },
+  { name = "bow_midi_metal_hp", len = 5, params = { [11] = 1, [12] = 0, [28] = 1, [26] = 90 }, notes = { {t=0.2,pitch=60,vel=110,len=3.0} } },
+  { name = "bow_input_wood", input = "scrape.wav", len = 5, params = { [28] = 1, [26] = 40 } },
+  { name = "string_pluck", input = "hits.wav", len = 6, params = { [25] = 100, [0] = -12 } },
+  { name = "string_bow", len = 6, params = { [25] = 100, [28] = 1, [26] = 60, [0] = -12 }, notes = { {t=0.2,pitch=60,vel=100,len=2.5},{t=3.2,pitch=60,vel=127,len=2.5} } },
+  { name = "string_keytrack", len = 6, params = { [25] = 100, [22] = 1 }, notes = { {t=0.1,pitch=48,vel=110},{t=0.6,pitch=55,vel=110},{t=1.1,pitch=60,vel=110},{t=1.6,pitch=64,vel=110},{t=2.1,pitch=67,vel=110},{t=2.6,pitch=72,vel=110} } },
+  { name = "string_xfade", input = "hits_fast.wav", len = 8, env = { { param = 25, pts = { {0, 0}, {4, 100}, {8, 0} } } } },
+  { name = "rattle_snare", input = "hits.wav", len = 6, params = { [23] = 4, [27] = 70 } },
+  { name = "rattle_sweep", input = "hits_fast.wav", len = 8, env = { { param = 27, pts = { {0, 0}, {8, 100} } } } },
 }

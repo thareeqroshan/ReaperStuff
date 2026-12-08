@@ -11,16 +11,17 @@ Quick-lookup reference for **Resonance Maker v2.1**. Shortcuts are shown up fron
 | Where | Gesture | Action |
 | --- | --- | --- |
 | **Strike** surface | Click | Trigger mallet strike (`X` = Strike Position, `Y` = Velocity) |
-| | Left-drag across surface | Rub / scrape: drag speed sets grain rate and intensity, height sets pressure |
+| | Left-drag across surface | Bow: drag speed sets bow speed, height sets pressure (scaled from the **Bow** knob); letting go lifts the bow |
 | | `Space` (window focused) | Strike again at the last spot |
-| **MIDI** | Note-on on the track | Strike with the note's velocity (sample-accurate) |
+| **MIDI** | Note-on on the track | `Strike` mode: strike with the note's velocity (sample-accurate) · `Bow` mode: bow while the note is held (velocity = bow speed) |
 | | Click **Key Track** (header) | Notes also set the pitch (C4 = Pitch knob) · click again for strike-only |
 | **Material** pad | Left-drag puck · Double-click | Morph smoothly across 4 corners · Re-center `(0.50, 0.50)` |
 | | Click corner chip (`A` / `B` / `C` / `D`) | Pick from 12 recipes + `Custom ▸ Captured / Inspired` |
-| **Knobs** *(8 Body, 6 Exciter)* | Drag up/down · `Shift` + drag | Adjust value · 5× fine adjustment |
+| **Knobs** *(8 Body, 8 Exciter)* | Drag up/down · `Shift` + drag | Adjust value · 5× fine adjustment |
 | | Mouse wheel · Double-click | Nudge value (`±2%`) · Reset to default |
 | | `Alt` + click | Type a value (`Enter` sets, `Esc` cancels) |
-| **Shape** strip | Click a cell · drag across · double-click | Pick `Material`, `Bar`, `Plate`, `Shell`, `Drum`, `Tube` · blend between neighbours · back to `Material` |
+| **Shape** strip | Click a cell · drag across · double-click | Pick `Material`, `Bar`, `Plate`, `Shell`, `Drum`, `Tube`, `String` · blend between neighbours (past `Tube` crossfades into the string) · back to `Material` |
+| **Exciter** header | Click `Strike` / `Bow` | Play Mode: what MIDI notes and input audio do |
 | **Size** slider | Click / drag · `Shift` + drag · wheel | Set size (`Tiny` → `Huge`) · fine · nudge |
 | | Double-click · `Alt` + click | Reset to `0%` · type a value |
 | **Partials** *(28 bars)* | Left-drag across bars | Paint per-mode level multipliers (`0×` – `4×`) |
@@ -36,7 +37,7 @@ Quick-lookup reference for **Resonance Maker v2.1**. Shortcuts are shown up fron
 ## Detailed Reference
 
 <details>
-<summary><strong>Parameter Ranges & Defaults</strong> (all 25 automatable parameters)</summary>
+<summary><strong>Parameter Ranges & Defaults</strong> (all 29 automatable parameters)</summary>
 
 | Param | Name | Range | Default | Note |
 | :-: | --- | --- | :-: | --- |
@@ -61,6 +62,10 @@ Quick-lookup reference for **Resonance Maker v2.1**. Shortcuts are shown up fron
 | 22 | **MIDI Key Track** | `Off`, `On` | `Off` | `On`: MIDI notes set pitch, C4 = Pitch knob. Notes always strike |
 | 23 | **Shape** | `0` – `5` | `0` (Material) | `0` Material ratios · `1` Bar · `2` Plate · `3` Shell · `4` Drum · `5` Tube; fractional values blend neighbours |
 | 24 | **Size (%)** | `-100%` – `+100%` | `0%` | `+100%`: 2 octaves lower, ~2.5× longer ring, darker tilt · `-100%`: the opposite |
+| 25 | **String (%)** | `0%` – `100%` | `0%` | Crossfades the modal body into a waveguide string (the `String` cell sets `100%`). Pitch, Decay, Tilt (tone), Strike Pos (pluck/bow point) and Spread apply |
+| 26 | **Bow Pressure (%)** | `0%` – `100%` | `50%` | Bow pressure for pad drags and Bow mode: low = airy, high = gritty growl |
+| 27 | **Rattle (%)** | `0%` – `100%` | `0%` | Loose-contact buzz each time the body swings past a gap; more = smaller gap |
+| 28 | **Play Mode** | `Strike`, `Bow` | `Strike` | `Bow`: held MIDI notes and input audio bow the body (velocity / input level = bow speed) instead of striking |
 
 </details>
 
