@@ -1,8 +1,9 @@
 desc:Phase Sampler
 //author: tRoshan
 //tags: sampler instrument multisample round-robin modulation
-//version: 1.1
+//version: 1.2
 //changelog:
+//  UX pass: all 16 slot tabs reachable (scrolling strip, wheel, Left/Right keys); selected slot's Gain/Tune/Root grouped in its own color, global knobs labelled ALL SLOTS; Key Map uses per-slot root notes with a clickable keyboard zone view (drag or right-click to set roots, shared roots become round-robin layers); Velocity mode shows its lanes; bigger waveform handles with hover values and cursors; clicking the waveform no longer plays (use the play button, double-click or Space); Clear all asks twice; UI widgets moved to phase_sampler_ui.jsfx-inc
 //  Redesigned UI to match Kilohearts Phase Plant aesthetic: flat matte charcoal surfaces, full-width waveform, compact horizontal multi-sample strip (only loaded slots), top-bar Macros, clean dropdown menus, filled modulator graphs with draggable value fields, and corner '+' modulation routing
 //  Initial v1.0: 16-slot multi-sampler with Shuffle/Round-Robin/No-Repeat/Velocity/Key/Stack modes, 7 modulators, SVF filter, drag-and-drop, and Timeline/Media Explorer loader actions
 //provides:
@@ -192,6 +193,9 @@ TEAL  = 0x42b8a8;
   route_src = -1; // -1 = normal mode, 0..6 = Phase Plant inline Route Mode
   gmem_last_seq = 0;
   audition_req = 0;
+  audition_req_note = -1;
+  audition_req_slot = -1;
+  audition_note = 60;
   audition_rel_timer = 0;
   humanize_on = 0;
   prng_s = 2463534242;
@@ -517,6 +521,40 @@ function rebuild_shuffle_bag(n) local(i, j, tmp) (
   shuf_pos = 0;
 );
 
+// Key Map: each active slot owns the keys from its root note up to the next higher root.
+// Notes below the lowest root use the lowest slot. Slots sharing a root become round-robin
+// layers of that zone. If every active slot has the same root (the default), fall back to the
+// legacy layout: 60 -> 1st active slot, 61 -> 2nd, ... (wrapping outside that range).
+function keymap_pick(note, n) local(i, r, best_r, lo_r, all_same, cnt, k, pick) (
+  all_same = 1; best_r = -1; lo_r = 999; i = 0;
+  loop(n,
+    r = SL_ROOT[ACTIVE_SL[i]];
+    r != SL_ROOT[ACTIVE_SL[0]] ? all_same = 0;
+    r <= note && r > best_r ? best_r = r;
+    r < lo_r ? lo_r = r;
+    i += 1;
+  );
+  (all_same && n > 1) ? (
+    i = note - 60;
+    (i >= 0 && i < n) ? ACTIVE_SL[i] : ACTIVE_SL[((note % n) + n) % n];
+  ) : (
+    best_r < 0 ? best_r = lo_r;
+    cnt = 0; i = 0;
+    loop(n, SL_ROOT[ACTIVE_SL[i]] == best_r ? cnt += 1; i += 1;);
+    k = cnt > 1 ? (km_rr % cnt) : 0;
+    cnt > 1 ? km_rr += 1;
+    pick = ACTIVE_SL[0]; i = 0;
+    loop(n,
+      SL_ROOT[ACTIVE_SL[i]] == best_r ? (
+        k == 0 ? pick = ACTIVE_SL[i];
+        k -= 1;
+      );
+      i += 1;
+    );
+    pick;
+  );
+);
+
 function pick_slot_for_note(note, vel_n) local(n, mode, idx, tries, sl) (
   n = collect_active_slots();
   n <= 0 ? -1 : (
@@ -547,9 +585,8 @@ function pick_slot_for_note(note, vel_n) local(n, mode, idx, tries, sl) (
     ) : mode == 4 ? ( // Velocity layers
       idx = min(n - 1, max(0, floor(vel_n * n)));
       ACTIVE_SL[idx];
-    ) : mode == 5 ? ( // Key Map (C3 = 60 -> slot 0, C#3 -> slot 1, ...)
-      idx = note - 60;
-      (idx >= 0 && idx < n) ? ACTIVE_SL[idx] : ACTIVE_SL[((note % n) + n) % n];
+    ) : mode == 5 ? ( // Key Map
+      keymap_pick(note, n);
     ) : ( // Stack handled by caller
       ACTIVE_SL[0];
     );
@@ -826,16 +863,26 @@ gmem[6] = slider33;
 process_gmem_commands();
 
 // Handle UI audition button trigger
+// audition_req: 1 = play note through the multi-sample mode, 2 = play one specific slot.
+// audition_req_note / audition_req_slot are set by the UI before raising audition_req.
 audition_req ? (
+  audition_rel_timer > 0 ? handle_note_off(audition_note);
+  audition_note = (audition_req_note >= 0 && audition_req_note <= 127) ? floor(audition_req_note) : 60;
+  audition_req == 2 && audition_req_slot >= 0 && audition_req_slot < MAX_SLOTS ? (
+    trigger_voice_slot(floor(audition_req_slot), audition_note, 0.86);
+  ) : (
+    handle_note_on(audition_note, 110);
+  );
   audition_req = 0;
-  handle_note_on(60, 110);
+  audition_req_note = -1;
+  audition_req_slot = -1;
   audition_rel_timer = floor(srate * 0.35);
 );
 audition_rel_timer > 0 ? (
   audition_rel_timer -= samplesblock;
   audition_rel_timer <= 0 ? (
     audition_rel_timer = 0;
-    handle_note_off(60);
+    handle_note_off(audition_note);
   );
 );
 
@@ -1281,17 +1328,21 @@ gfx_rect(MG, main_y + 6, 3, 20);
 // --- 2A. Module Header Row: Sample Name + Clean Dropdown Selectors ---
 hdr_y = main_y + 6;
 n_loaded = count_loaded_slots();
+sel_col = u_slot_col(sel);
 SL_LOADED[sel] ? (
   _dur = (SL_END[sel] - SL_START[sel]) * SL_LEN[sel] / max(1, SL_SR[sel]);
+  sprintf(#snum, "%d", sel + 1);
+  u_fill_rr(MG + 12, hdr_y + 3, 18, 16, 3, u_mixc(K_SURF, sel_col, 0.35));
+  u_text_c(MG + 12, hdr_y + 3, 18, 16, #snum, 2, K_TXT, 1);
   gfx_setfont(2);
   u_colh(K_TXT, 1);
-  gfx_x = MG + 14; gfx_y = hdr_y + 5;
+  gfx_x = MG + 36; gfx_y = hdr_y + 5;
   gfx_drawstr(120 + sel);
   gfx_measurestr(120 + sel, tw_n, th_n);
   gfx_setfont(4);
   sprintf(#smeta, "  %.2fs · %.1fk · %s", _dur, SL_SR[sel] / 1000.0, SL_CH[sel] == 1 ? "Mono" : "Stereo");
   u_colh(K_DIM, 1);
-  gfx_x = MG + 14 + tw_n; gfx_y = hdr_y + 6;
+  gfx_x = MG + 36 + tw_n; gfx_y = hdr_y + 6;
   gfx_drawstr(#smeta);
 ) : (
   gfx_setfont(2);
@@ -1307,50 +1358,120 @@ mm == 0 ? strcpy(#mm_s, "Shuffle") : mm == 1 ? strcpy(#mm_s, "Round Robin") : mm
 pm = floor(slider10 + 0.5);
 pm == 0 ? strcpy(#pm_s, "One-Shot") : pm == 1 ? strcpy(#pm_s, "Gate") : pm == 2 ? strcpy(#pm_s, "Loop") : strcpy(#pm_s, "Ping-Pong");
 
-hx = W - MG - 12;
+L_row(MG + 12, hdr_y, W - 2 * MG - 24, 22, 6);
 // Polyphony stepper
-hx -= 52;
 sprintf(#poly_s, "%d voice", floor(slider13 + 0.5));
 floor(slider13 + 0.5) == 1 ? strcpy(#poly_s, "Mono");
-u_flat_btn(hx, hdr_y, 52, 22, #poly_s, floor(slider13 + 0.5) == 1, K_AMBER) ? (
+_x = L_right(52);
+u_flat_btn(_x, hdr_y, 52, 22, #poly_s, floor(slider13 + 0.5) == 1, K_AMBER) ? (
   _p = floor(slider13 + 0.5);
   slider13 = (_p == 1) ? 4 : (_p == 4) ? 8 : (_p == 8) ? 12 : (_p == 12) ? 16 : 1;
   slider_automate(slider13);
 );
-hx -= 6;
 // Keytrack toggle
-hx -= 58;
-u_flat_btn(hx, hdr_y, 58, 22, slider12 >= 0.5 ? "Keytrack" : "Fixed", slider12 >= 0.5, K_CYAN) ? (
+_x = L_right(58);
+u_flat_btn(_x, hdr_y, 58, 22, slider12 >= 0.5 ? "Keytrack" : "Fixed", slider12 >= 0.5, K_CYAN) ? (
   slider12 = slider12 >= 0.5 ? 0 : 1; slider_automate(slider12);
 );
-hx -= 6;
 // Play Mode dropdown (id = 2)
-hx -= 92;
-u_dropdown(2, hx, hdr_y, 92, 22, #pm_s, K_TEAL);
-hx -= 6;
-// Multi-Sample Mode dropdown (id = 1)
-hx -= 104;
-u_dropdown(1, hx, hdr_y, 104, 22, #mm_s, K_CYAN);
+_x = L_right(92);
+u_dropdown(2, _x, hdr_y, 92, 22, #pm_s, K_TEAL);
+// Multi-Sample Mode dropdown (id = 1): only meaningful with 2+ samples
+n_loaded >= 2 ? (
+  _x = L_right(104);
+  u_dropdown(1, _x, hdr_y, 104, 22, #mm_s, K_CYAN);
+);
+// Clear all (two-step so one stray click can't wipe the kit)
+n_loaded > 0 ? (
+  L_x1 -= 4;
+  _x = L_right(64);
+  u_confirm_btn(1, _x, hdr_y, 64, 22, "Clear all", "Sure?", 0xe85a5a) ? (
+    clear_all_slots(); slider30 += 1; slider_automate(slider30);
+  );
+  u_in(_x, hdr_y, 64, 22) ? strcpy(#hint_str, "Remove every loaded sample · Click twice to confirm");
+);
 
-// --- 2B. Full-Width Lush Phase Plant Waveform Viewport ---
+// ---------- sampler-specific UI helpers ----------
+// Is slot s audible right now (loaded, and on — or soloed when any solo is active)?
+// U_ACT[] is refreshed once per frame by u_refresh_active() (UI-thread scratch memory).
+U_ACT = 3000;
+function u_refresh_active() local(i, has_solo) (
+  has_solo = 0; i = 0;
+  loop(MAX_SLOTS, SL_LOADED[i] && SL_SOLO[i] ? has_solo = 1; i += 1;);
+  i = 0;
+  loop(MAX_SLOTS, U_ACT[i] = SL_LOADED[i] && (has_solo ? SL_SOLO[i] : SL_ON[i]); i += 1;);
+);
+function u_slot_active(s) ( U_ACT[s]; );
+u_refresh_active();
+// UI mirror of keymap_pick(): which slot a note lands on (first layer if several share a root).
+// u_km_layers receives the number of slots sharing that zone.
+function u_keymap_slot(note) local(s, n, r, r0, all_same, best_r, lo_r, pick, idx, k)
+(
+  n = 0; all_same = 1; best_r = -1; lo_r = 999; r0 = -1; s = 0;
+  loop(MAX_SLOTS,
+    u_slot_active(s) ? (
+      r = SL_ROOT[s];
+      r0 < 0 ? r0 = r;
+      r != r0 ? all_same = 0;
+      r <= note && r > best_r ? best_r = r;
+      r < lo_r ? lo_r = r;
+      n += 1;
+    );
+    s += 1;
+  );
+  u_km_layers = 1;
+  n == 0 ? -1 : (all_same && n > 1) ? (
+    idx = note - 60;
+    (idx < 0 || idx >= n) ? idx = ((note % n) + n) % n;
+    k = 0; pick = -1; s = 0;
+    loop(MAX_SLOTS, u_slot_active(s) ? (k == idx ? pick = s; k += 1;); s += 1;);
+    pick;
+  ) : (
+    best_r < 0 ? best_r = lo_r;
+    pick = -1; u_km_layers = 0; s = 0;
+    loop(MAX_SLOTS,
+      u_slot_active(s) && SL_ROOT[s] == best_r ? (pick < 0 ? pick = s; u_km_layers += 1;);
+      s += 1;
+    );
+    pick;
+  );
+);
+// Ask the audio thread to play one slot at its root note (deliberate audition).
+function u_play_slot(s) (
+  audition_req_slot = s; audition_req_note = SL_ROOT[s]; audition_req = 2;
+);
+// Ask the audio thread to play a note through the current multi-sample mode.
+function u_play_note(note) (
+  audition_req_note = note; audition_req = 1;
+);
+
+// --- 2B. Waveform viewport (+ zone view in Key Map / Velocity modes) ---
 strip_h = 26;
 ctrl_h = 96;
 wx = MG + 12;
 wy = main_y + 34;
 ww = W - 2 * MG - 24;
 wh = max(110, main_h - 34 - strip_h - ctrl_h - 20);
+show_zones = (mm == 4 || mm == 5) && n_loaded >= 2;
+kb_h = show_zones ? (mm == 5 ? 46 : 30) : 0;
+wave_h = show_zones ? max(70, wh - kb_h - 6) : wh;
+kb_y = wy + wave_h + 6;
+wh = show_zones ? wave_h + 6 + kb_h : wh;
 
-u_fill_rr(wx, wy, ww, wh, 4, K_WELL);
+u_fill_rr(wx, wy, ww, wave_h, 4, K_WELL);
 
 // Subtle center axis line
 u_colh(0x21242c, 1);
-gfx_line(wx + 4, wy + wh * 0.5, wx + ww - 4, wy + wh * 0.5);
+gfx_line(wx + 4, wy + wave_h * 0.5, wx + ww - 4, wy + wave_h * 0.5);
 
 SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
   wf_base = WF_PEAKS + sel * 1024;
-  wf_mid = wy + wh * 0.5;
-  wf_amp = wh * 0.43;
+  wf_mid = wy + wave_h * 0.5;
+  wf_amp = wave_h * 0.43;
   norm_vis = SL_NORM[sel] >= 0.5 ? min(4.0, 0.891 / max(0.01, SL_PK[sel])) : 1.0;
+  wf_col = sel_col;
+  wf_hi = u_mixc(sel_col, 0xffffff, 0.35);
+  len_s = SL_LEN[sel] / max(1, SL_SR[sel]);
 
   x_st = wx + SL_START[sel] * ww;
   x_en = wx + SL_END[sel] * ww;
@@ -1360,13 +1481,39 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
   x_fi = x_st + SL_FIN[sel] * span_px;
   x_fo = x_en - SL_FOUT[sel] * span_px;
 
+  // ---- Handle hit-testing: nearest handle wins, generous 12 px zones ----
+  // 1 start, 2 end (whole height) · 3 fade in, 4 fade out (top band) · 5/6 loop start/end (bottom band)
+  HIT = 12; band = 26;
+  // Play button lives in the bottom-left corner of the waveform
+  pb_x = wx + 8; pb_y = wy + wave_h - 30; pb_s = 22;
+  pm >= 2 ? pb_y = wy + wave_h - 30 - 14; // stay clear of the loop flags
+  pb_hv = u_in(pb_x, pb_y, pb_s, pb_s);
+  wf_hot = 0; best_d = HIT + 1;
+  in_wave = u_in(wx, wy, ww, wave_h);
+  in_wave ? (
+    my < wy + band ? (
+      abs(mx - x_fi) < best_d ? (best_d = abs(mx - x_fi); wf_hot = 3;);
+      abs(mx - x_fo) < best_d ? (best_d = abs(mx - x_fo); wf_hot = 4;);
+    );
+    pm >= 2 && my > wy + wave_h - band ? (
+      abs(mx - x_ls) < best_d ? (best_d = abs(mx - x_ls); wf_hot = 5;);
+      abs(mx - x_le) < best_d ? (best_d = abs(mx - x_le); wf_hot = 6;);
+    );
+    wf_hot == 0 ? (
+      abs(mx - x_st) < best_d ? (best_d = abs(mx - x_st); wf_hot = 1;);
+      abs(mx - x_en) < best_d ? (best_d = abs(mx - x_en); wf_hot = 2;);
+    );
+  );
+  pb_hv ? wf_hot = 0;
+  ui_wf_drag > 0 ? wf_hot = ui_wf_drag;
+
   // Loop shaded region
   pm >= 2 ? (
     u_colh(K_TEAL, 0.11);
-    gfx_rect(x_ls, wy + 1, max(1, x_le - x_ls), wh - 2);
+    gfx_rect(x_ls, wy + 1, max(1, x_le - x_ls), wave_h - 2);
   );
 
-  // Waveform fill + silky anti-aliased top/bottom peak contours
+  // Waveform fill + contours, tinted with the slot's identity color
   px = 0; prev_yt = wf_mid; prev_yb = wf_mid;
   loop(ww - 2,
     b = min(WF_BINS - 1, floor(px * WF_BINS / max(1, ww - 2)));
@@ -1376,10 +1523,10 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
     y_bot = wf_mid - vmn * wf_amp;
     cx_p = wx + 1 + px;
     in_rng = (cx_p >= x_st && cx_p <= x_en);
-    u_colh(in_rng ? K_CYAN : 0x3a4150, in_rng ? 0.34 : 0.18);
+    u_colh(in_rng ? wf_col : 0x3a4150, in_rng ? 0.34 : 0.18);
     gfx_line(cx_p, y_top, cx_p, y_bot);
     px > 0 ? (
-      u_colh(in_rng ? 0x7bd0f7 : 0x4b5466, in_rng ? 0.92 : 0.40);
+      u_colh(in_rng ? wf_hi : 0x4b5466, in_rng ? 0.92 : 0.40);
       gfx_line(cx_p - 1, prev_yt, cx_p, y_top, 1);
       gfx_line(cx_p - 1, prev_yb, cx_p, y_bot, 1);
     );
@@ -1387,74 +1534,95 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
     px += 1;
   );
 
-  // Clean dimmed trim masks outside [Start .. End]
+  // Dimmed trim masks outside [Start .. End]
   u_colh(K_WELL, 0.62);
-  x_st > wx + 1 ? gfx_rect(wx + 1, wy + 1, x_st - wx - 1, wh - 2);
-  x_en < wx + ww - 1 ? gfx_rect(x_en, wy + 1, wx + ww - 1 - x_en, wh - 2);
+  x_st > wx + 1 ? gfx_rect(wx + 1, wy + 1, x_st - wx - 1, wave_h - 2);
+  x_en < wx + ww - 1 ? gfx_rect(x_en, wy + 1, wx + ww - 1 - x_en, wave_h - 2);
 
-  // Subtle fade-in / fade-out curves (warm amber hairline)
-  SL_FIN[sel] > 0.002 ? (
-    u_colh(K_AMBER, 0.72);
-    gfx_line(x_st, wy + wh - 2, x_fi, wy + 4, 1);
-  );
-  SL_FOUT[sel] > 0.002 ? (
-    u_colh(K_AMBER, 0.72);
-    gfx_line(x_fo, wy + 4, x_en, wy + wh - 2, 1);
-  );
+  // Fade curves (amber), drawn from the top fade handles down to the trim markers
+  u_colh(K_AMBER, wf_hot == 3 ? 1 : 0.72);
+  SL_FIN[sel] > 0.002 ? gfx_line(x_st, wy + wave_h - 2, x_fi, wy + 10, 1);
+  u_colh(K_AMBER, wf_hot == 4 ? 1 : 0.72);
+  SL_FOUT[sel] > 0.002 ? gfx_line(x_fo, wy + 10, x_en, wy + wave_h - 2, 1);
 
-  // Sample Start modulation/offset marker
+  // Sample Start offset marker (global Start knob)
   slider5 > 0.1 ? (
     x_so = x_st + (slider5 * 0.01) * span_px;
     u_colh(K_GOLD, 0.80);
-    gfx_line(x_so, wy + 2, x_so, wy + wh - 2);
+    gfx_line(x_so, wy + 2, x_so, wy + wave_h - 2);
   );
 
-  // Loop handles
+  // Loop handles: line + bottom flag; flag grows when hot
   pm >= 2 ? (
-    u_colh(K_TEAL, 0.90);
-    gfx_line(x_ls, wy + 2, x_ls, wy + wh - 2);
-    gfx_line(x_le, wy + 2, x_le, wy + wh - 2);
-    gfx_triangle(x_ls, wy + wh - 2, x_ls + 8, wy + wh - 2, x_ls, wy + wh - 10);
-    gfx_triangle(x_le, wy + wh - 2, x_le - 8, wy + wh - 2, x_le, wy + wh - 10);
+    _hs = (wf_hot == 5) ? 13 : 9;
+    u_colh(K_TEAL, wf_hot == 5 ? 1 : 0.85);
+    gfx_rect(x_ls - (wf_hot == 5), wy + 2, 1 + 2 * (wf_hot == 5), wave_h - 4);
+    gfx_triangle(x_ls, wy + wave_h - 2, x_ls + _hs, wy + wave_h - 2, x_ls, wy + wave_h - 2 - _hs);
+    _hs = (wf_hot == 6) ? 13 : 9;
+    u_colh(K_TEAL, wf_hot == 6 ? 1 : 0.85);
+    gfx_rect(x_le - (wf_hot == 6), wy + 2, 1 + 2 * (wf_hot == 6), wave_h - 4);
+    gfx_triangle(x_le, wy + wave_h - 2, x_le - _hs, wy + wave_h - 2, x_le, wy + wave_h - 2 - _hs);
   );
 
-  // Crisp Start & End markers + subtle top handle tabs
-  u_colh(K_CYAN, 0.92);
-  gfx_line(x_st, wy + 1, x_st, wy + wh - 2);
-  gfx_line(x_en, wy + 1, x_en, wy + wh - 2);
-  gfx_triangle(x_st, wy + 1, x_st + 8, wy + 1, x_st, wy + 9);
-  gfx_triangle(x_en, wy + 1, x_en - 8, wy + 1, x_en, wy + 9);
+  // Start & End markers: line + top flag; thicker and brighter when hot
+  _hs = (wf_hot == 1) ? 13 : 9;
+  u_colh(wf_hot == 1 ? K_TXT : wf_hi, wf_hot == 1 ? 1 : 0.9);
+  gfx_rect(x_st - (wf_hot == 1), wy + 1, 1 + 2 * (wf_hot == 1), wave_h - 2);
+  gfx_triangle(x_st, wy + 1, x_st + _hs, wy + 1, x_st, wy + 1 + _hs);
+  _hs = (wf_hot == 2) ? 13 : 9;
+  u_colh(wf_hot == 2 ? K_TXT : wf_hi, wf_hot == 2 ? 1 : 0.9);
+  gfx_rect(x_en - (wf_hot == 2), wy + 1, 1 + 2 * (wf_hot == 2), wave_h - 2);
+  gfx_triangle(x_en, wy + 1, x_en - _hs, wy + 1, x_en, wy + 1 + _hs);
 
-  // Subtle fade handle dots
-  u_colh(K_AMBER, 0.92);
-  gfx_circle(x_fi, wy + 6, 3.0, 1, 1);
-  gfx_circle(x_fo, wy + 6, 3.0, 1, 1);
+  // Fade handle dots (5 px, with a hover ring)
+  _fy = wy + 10;
+  wf_hot == 3 ? (u_colh(K_AMBER, 0.3); gfx_circle(x_fi, _fy, 9, 1, 1););
+  wf_hot == 4 ? (u_colh(K_AMBER, 0.3); gfx_circle(x_fo, _fy, 9, 1, 1););
+  u_colh(K_AMBER, 1);
+  gfx_circle(x_fi, _fy, 5, 1, 1);
+  gfx_circle(x_fo, _fy, 5, 1, 1);
+  u_colh(K_WELL, 1);
+  gfx_circle(x_fi, _fy, 2, 1, 1);
+  gfx_circle(x_fo, _fy, 2, 1, 1);
 
-  // Live glowing voice playheads
+  // Live voice playheads
   v = 0;
   loop(MAX_VOICES,
     vp = VOICES + v * V_STRIDE;
     vp[0] && vp[1] == sel ? (
       vx = wx + (vp[5] / max(1, SL_LEN[sel])) * ww;
       vx >= wx && vx <= wx + ww ? (
-        u_colh(K_CYAN, 0.28);
-        gfx_rect(vx - 2, wy + 2, 5, wh - 4);
+        u_colh(wf_col, 0.28);
+        gfx_rect(vx - 2, wy + 2, 5, wave_h - 4);
         u_colh(K_TXT, 0.95);
-        gfx_line(vx, wy + 2, vx, wy + wh - 2);
+        gfx_line(vx, wy + 2, vx, wy + wave_h - 2);
       );
     );
     v += 1;
   );
 
-  // Waveform interactive dragging & click-to-audition
-  u_in(wx, wy, ww, wh) && m_click ? (
-    abs(mx - x_fi) < 9 && my < wy + 18 ? ui_wf_drag = 3
-    : abs(mx - x_fo) < 9 && my < wy + 18 ? ui_wf_drag = 4
-    : pm >= 2 && abs(mx - x_ls) < 10 && my > wy + wh - 22 ? ui_wf_drag = 5
-    : pm >= 2 && abs(mx - x_le) < 10 && my > wy + wh - 22 ? ui_wf_drag = 6
-    : abs(mx - x_st) < 10 ? ui_wf_drag = 1
-    : abs(mx - x_en) < 10 ? ui_wf_drag = 2
-    : (audition_req = 1;);
+  // ---- Deliberate play button ----
+  u_fill_rr(pb_x, pb_y, pb_s, pb_s, 11, pb_hv ? u_mixc(K_SURF2, sel_col, 0.45) : u_mixc(K_WELL, K_SURF2, 0.8));
+  u_colh(pb_hv ? K_TXT : wf_hi, 1);
+  gfx_triangle(pb_x + 8, pb_y + 6, pb_x + 8, pb_y + 16, pb_x + 16, pb_y + 11);
+  pb_hv ? (
+    sprintf(#hint_str, "Play slot %d at its root note · Shortcut: double-click the waveform or press Space", sel + 1);
+    u_cursor(32649);
+  );
+
+  // ---- Waveform interaction ----
+  in_wave && m_click ? (
+    pb_hv ? (
+      u_play_slot(sel);
+    ) : wf_hot > 0 ? (
+      ui_wf_drag = wf_hot;
+    ) : m_dclick ? (
+      u_play_slot(sel);
+    );
+  );
+  wf_hot > 0 ? u_cursor(32644);
+  in_wave && !pb_hv && wf_hot == 0 && ui_wf_drag == 0 ? (
+    strcpy(#hint_str, "Drag the flags to trim · amber dots set fades · Double-click, Space or the play button to hear this slot");
   );
   ui_wf_drag > 0 ? (
     m_cap & 1 ? (
@@ -1470,130 +1638,351 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
       slider30 += 1; slider_automate(slider30);
     );
   );
+
+  // ---- Value bubble for the hot handle ----
+  wf_hot > 0 ? (
+    span_s = (SL_END[sel] - SL_START[sel]) * len_s;
+    wf_hot == 1 ? (sprintf(#wb, "Start %.3f s", SL_START[sel] * len_s); _bx = x_st;)
+    : wf_hot == 2 ? (sprintf(#wb, "End %.3f s", SL_END[sel] * len_s); _bx = x_en;)
+    : wf_hot == 3 ? (sprintf(#wb, "Fade in %.0f ms", SL_FIN[sel] * span_s * 1000); _bx = x_fi;)
+    : wf_hot == 4 ? (sprintf(#wb, "Fade out %.0f ms", SL_FOUT[sel] * span_s * 1000); _bx = x_fo;)
+    : wf_hot == 5 ? (sprintf(#wb, "Loop start %.3f s", SL_LSTART[sel] * len_s); _bx = x_ls;)
+    : (sprintf(#wb, "Loop end %.3f s", SL_LEND[sel] * len_s); _bx = x_le;);
+    _bw = u_text_w(#wb, 4) + 12;
+    _bx = max(wx + 4, min(wx + ww - _bw - 4, _bx - _bw * 0.5));
+    _by = (wf_hot >= 5) ? wy + wave_h - 44 : wy + 20;
+    u_fill_rr(_bx, _by, _bw, 16, 3, K_SURF2);
+    u_text_c(_bx, _by, _bw, 16, #wb, 4, K_TXT, 1);
+    !(ui_wf_drag > 0) ? strcpy(#hint_str, "Drag to move · the bubble shows the exact value");
+  );
+
+  // Space plays the selected slot
+  k_ch == 32 ? u_play_slot(sel);
 ) : (
   gfx_setfont(1);
   strcpy(#em1, "Drop audio files here");
   gfx_measurestr(#em1, tw, th);
   u_colh(K_SUB, 0.95);
-  gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wh * 0.5 - 15;
+  gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wave_h * 0.5 - 15;
   gfx_drawstr(#em1);
 
   gfx_setfont(3);
   strcpy(#em2, "or select items on Timeline / Media Explorer and run  'Phase Sampler - Create from selection'");
   gfx_measurestr(#em2, tw, th);
   u_colh(K_DIM, 1);
-  gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wh * 0.5 + 8;
+  gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wave_h * 0.5 + 8;
   gfx_drawstr(#em2);
 );
 
-// --- 2C. Clean Horizontal Multi-Sample Strip (ONLY loaded slots — zero empty box wall!) ---
-sy = wy + wh + 6;
-sx = wx;
-// Reserve right side for compact per-slot controls when a slot is loaded
-right_tools_w = SL_LOADED[sel] ? 276 : 0;
-tabs_max_x = wx + ww - right_tools_w - 6;
+// --- 2B'. Zone view: keyboard (Key Map) or velocity lanes (Velocity) ---
+show_zones ? (
+  kfl = 0; s = 0; loop(MAX_SLOTS, kfl = max(kfl, SL_FLASH[s]); s += 1;);
+  mm == 5 ? (
+    // Legacy layout (every slot on the same root) gets a conversion button beside the keyboard
+    all_same = 1; r0 = -1; n_act = 0; s = 0;
+    loop(MAX_SLOTS, u_slot_active(s) ? (r0 < 0 ? r0 = SL_ROOT[s]; SL_ROOT[s] != r0 ? all_same = 0; n_act += 1;); s += 1;);
+    km_legacy = all_same && n_act > 1;
+    kbw = ww - (km_legacy ? 166 : 0);
+    // Visible range: as many octaves as fit at >= 16 px per white key, centred on the roots in use.
+    kb_oct = max(2, min(8, floor(kbw / (16 * 7))));
+    r_lo = 127; r_hi = 0; s = 0;
+    loop(MAX_SLOTS, u_slot_active(s) ? (r_lo = min(r_lo, SL_ROOT[s]); r_hi = max(r_hi, SL_ROOT[s]);); s += 1;);
+    r_lo > r_hi ? (r_lo = 60; r_hi = 60;);
+    kb_lo = 12 * floor(((r_lo + r_hi) * 0.5) / 12) - 12 * floor(kb_oct / 2);
+    kb_lo = max(0, min(128 - 12 * kb_oct, kb_lo));
+    kb_hi = kb_lo + 12 * kb_oct - 1;
+    kw = kbw / (7 * kb_oct);
+    bk_h = floor(kb_h * 0.6);
+    kb_hot = -1;
+    u_fill_rr(wx, kb_y, kbw, kb_h, 3, K_WELL);
+    // Pass 1 = white keys, pass 2 = black keys on top
+    pass = 0;
+    loop(2,
+      n_ = kb_lo; wi = 0;
+      while (n_ <= kb_hi) (
+        blk = u_is_black(n_);
+        blk == pass ? (
+          kx = blk ? (wx + wi * kw - kw * 0.32) : (wx + wi * kw);
+          kwid = blk ? kw * 0.64 : kw - 1;
+          khh = blk ? bk_h : kb_h;
+          zs = u_keymap_slot(n_);
+          kfill = zs >= 0 ? u_mixc(blk ? 0x14161a : 0x2a2e36, u_slot_col(zs), blk ? 0.45 : 0.55) : (blk ? 0x101215 : 0x23262c);
+          // Hit test (black keys win because they're on top)
+          k_in = !dd_open && mx >= kx && mx < kx + kwid && my >= kb_y && my < kb_y + khh;
+          k_in && (blk || kb_hot < 0 || !u_is_black(kb_hot)) ? kb_hot = n_;
+          n_ == last_note && kfl > 0.05 ? kfill = u_mixc(kfill, 0xffffff, kfl * 0.5);
+          n_ == kb_hot_last ? kfill = u_mixc(kfill, 0xffffff, 0.22);
+          u_colh(kfill, 1);
+          gfx_rect(kx, kb_y, kwid, khh);
+          // Root marker: slot-colored cap with the slot number
+          s = 0;
+          loop(MAX_SLOTS,
+            u_slot_active(s) && SL_ROOT[s] == n_ ? (
+              u_colh(u_slot_col(s), 1);
+              gfx_rect(kx, kb_y + khh - 4, kwid, 4);
+              !blk ? (
+                sprintf(#kr, "%d", s + 1);
+                u_text_c(kx, kb_y + khh - 18, kwid, 12, #kr, 4, s == sel ? K_TXT : K_BG, 1);
+              );
+            );
+            s += 1;
+          );
+          // C labels for orientation
+          !blk && (n_ % 12 == 0) ? (u_note_name(n_, #kn); u_text(kx + 2, kb_y + 2, #kn, 4, K_DIM, 1););
+        );
+        !blk ? wi += 1;
+        n_ += 1;
+      );
+      pass += 1;
+    );
+    kb_hot_last = kb_hot;
+    // Hover + interaction
+    kb_hot >= 0 ? (
+      zs = u_keymap_slot(kb_hot);
+      u_note_name(kb_hot, #kn);
+      sel_is_root = SL_LOADED[sel] && SL_ROOT[sel] == kb_hot;
+      zs >= 0 ? (
+        u_km_layers > 1 ? sprintf(#hint_str, "%s plays slot %d + %d layers (round robin) · Click to play · Right-click: make %s the root of slot %d", #kn, zs + 1, u_km_layers - 1, #kn, sel + 1)
+                        : sprintf(#hint_str, "%s plays slot %d · Click to play · Drag a numbered root to move it · Right-click: make %s the root of slot %d", #kn, zs + 1, #kn, sel + 1);
+      ) : sprintf(#hint_str, "%s · Right-click: make it the root of slot %d", #kn, sel + 1);
+      m_click ? (
+        sel_is_root ? (ui_drag_id = 700;) : (u_play_note(kb_hot););
+        zs >= 0 && !sel_is_root ? (slider31 = zs; sel = zs;);
+      );
+      m_rclick && SL_LOADED[sel] ? (SL_ROOT[sel] = kb_hot; slider30 += 1; slider_automate(slider30););
+      u_cursor(32649);
+    );
+    ui_drag_id == 700 ? (
+      m_cap & 1 ? (
+        kb_hot >= 0 && SL_LOADED[sel] ? SL_ROOT[sel] = kb_hot;
+        u_cursor(32644);
+      ) : (
+        ui_drag_id = -1; slider30 += 1; slider_automate(slider30);
+      );
+    );
+    // Legacy layout: one click converts the implicit C4, C#4, D4... layout into explicit roots
+    km_legacy ? (
+      _bw = 160;
+      _by = kb_y + (kb_h - 24) * 0.5;
+      u_flat_btn(wx + ww - _bw, _by, _bw, 24, "Spread roots from C4", 0, K_CYAN) ? (
+        k = 0; s = 0;
+        loop(MAX_SLOTS, u_slot_active(s) ? (SL_ROOT[s] = min(127, 60 + k); k += 1;); s += 1;);
+        slider30 += 1; slider_automate(slider30);
+      );
+      u_in(wx + ww - _bw, _by, _bw, 24) ? strcpy(#hint_str, "All slots share one root, so keys map C4, C#4, D4... in slot order. Click to give each slot its own root on those keys");
+    );
+  ) : (
+    // Velocity lanes: active slots split 0..127 evenly, in slot order (matches the audio engine)
+    u_fill_rr(wx, kb_y, ww, kb_h, 3, K_WELL);
+    n_act = 0; s = 0; loop(MAX_SLOTS, u_slot_active(s) ? n_act += 1; s += 1;);
+    n_act > 0 ? (
+      lw = ww / n_act; k = 0; s = 0;
+      loop(MAX_SLOTS,
+        u_slot_active(s) ? (
+          lx = wx + k * lw;
+          l_in = u_in(lx, kb_y, lw, kb_h);
+          fl = SL_FLASH[s];
+          u_colh(u_mixc(0x23262c, u_slot_col(s), (s == sel ? 0.6 : 0.4) + (l_in ? 0.15 : 0) + fl * 0.3), 1);
+          gfx_rect(lx + 1, kb_y + 1, lw - 2, kb_h - 2);
+          sprintf(#vl, "%d", s + 1);
+          u_text_c(lx, kb_y, lw, kb_h, #vl, 2, s == sel ? K_TXT : K_BG, 1);
+          l_in ? (
+            v_lo = floor(k * 128 / n_act); v_hi = floor((k + 1) * 128 / n_act) - 1;
+            sprintf(#hint_str, "Velocity %d-%d plays slot %d (%s) · Click to play and select", max(1, v_lo), v_hi, s + 1, 120 + s);
+            m_click ? (slider31 = s; sel = s; u_play_slot(s););
+            u_cursor(32649);
+          );
+          k += 1;
+        );
+        s += 1;
+      );
+      // Last played velocity
+      lvx = wx + last_vel * ww;
+      u_colh(K_TXT, 0.4 + kfl * 0.6);
+      gfx_rect(lvx - 1, kb_y, 2, kb_h);
+    );
+  );
+);
 
-n_loaded > 0 ? (
-  // Compute compact tab width based on loaded count
-  tab_w = min(124, max(54, floor((tabs_max_x - sx - (n_loaded - 1) * 4) / n_loaded)));
-  s = 0;
+// --- 2C. Multi-sample strip: scrollable slot tabs + the selected slot's own controls ---
+sy = wy + wh + 6;
+
+// Keyboard: Left/Right arrows (or [ and ]) step through loaded slots
+(k_ch == 0x6C656674 || k_ch == '[' || k_ch == 0x72676874 || k_ch == ']') && n_loaded > 0 ? (
+  _dir = (k_ch == 0x72676874 || k_ch == ']') ? 1 : -1;
+  _s = sel; _i = 0;
+  loop(MAX_SLOTS,
+    _i == 0 ? (
+      _s = (_s + _dir + MAX_SLOTS) % MAX_SLOTS;
+      SL_LOADED[_s] ? (_i = 1; slider31 = _s; sel = _s; sel_col = u_slot_col(sel););
+    );
+  );
+);
+
+// Selected slot's controls, grouped in a box tinted with the slot color (right side)
+slot_w = 0;
+SL_LOADED[sel] ? (
+  // With a single sample the slot's Gain/Tune would duplicate the global knobs, so they are
+  // hidden and a Remove button replaces the tab's 'x'.
+  multi = n_loaded >= 2;
+  show_root = (mm == 5 && multi) || slider12 >= 0.5;
+  slot_w = 66 + (multi ? 76 + 68 : 64) + (show_root ? 74 : 0) + 42 + 50 + 4;
+  spx = wx + ww - slot_w;
+  u_fill_rr(spx, sy - 2, slot_w, 26, 4, u_mixc(K_SURF, sel_col, 0.10));
+  u_colh(sel_col, 0.9); gfx_rect(spx, sy + 2, 2, 18);
+  sprintf(#slt, "SLOT %d", sel + 1);
+  u_text(spx + 8, sy + 5, #slt, 2, sel_col, 1);
+  u_in(spx, sy - 2, 64, 26) ? strcpy(#hint_str, "Controls on this row only change the selected slot. The knobs below change every slot.");
+  L_row(spx + 66, sy, slot_w - 66, 22, 4);
+  multi ? (
+  // Gain
+  _x = L_left(72);
+  sprintf(#sg_s, "Gain %+.1f", SL_GAIN[sel]);
+  _v = u_drag_pill(500, _x, sy, 72, 22, #sg_s, SL_GAIN[sel], -24, 12, 0, 0.2, 0.5, sel_col, sel_col);
+  _v != SL_GAIN[sel] ? (SL_GAIN[sel] = _v; ui_drag_id != 500 ? (slider30 += 1; slider_automate(slider30);););
+  u_pill_released == 500 ? (slider30 += 1; slider_automate(slider30););
+  u_in(_x, sy, 72, 22) ? sprintf(#hint_str, "Slot %d gain (dB) · Drag or scroll · Double-click resets · Global Gain below scales all slots", sel + 1);
+  // Tune
+  _x = L_left(64);
+  sprintf(#st_s, "Tune %+.0f", SL_TUNE[sel]);
+  _v = u_drag_pill(501, _x, sy, 64, 22, #st_s, SL_TUNE[sel], -24, 24, 0, 0.17, 1, sel_col, sel_col);
+  _v != SL_TUNE[sel] ? (SL_TUNE[sel] = _v; ui_drag_id != 501 ? (slider30 += 1; slider_automate(slider30);););
+  u_pill_released == 501 ? (slider30 += 1; slider_automate(slider30););
+  u_in(_x, sy, 64, 22) ? sprintf(#hint_str, "Slot %d tune (semitones) · Drag or scroll · Double-click resets · Global Pitch below shifts all slots", sel + 1);
+  );
+  // Root note (only where it matters: keytracking or Key Map)
+  show_root ? (
+    _x = L_left(70);
+    u_note_name(SL_ROOT[sel], #rn_s);
+    sprintf(#rt_s, "Root %s", #rn_s);
+    _v = u_drag_pill(502, _x, sy, 70, 22, #rt_s, SL_ROOT[sel], 0, 127, 60, 0.15, 1, sel_col, sel_col);
+    _v != SL_ROOT[sel] ? (SL_ROOT[sel] = _v; ui_drag_id != 502 ? (slider30 += 1; slider_automate(slider30);););
+    u_pill_released == 502 ? (slider30 += 1; slider_automate(slider30););
+    u_in(_x, sy, 70, 22) ? sprintf(#hint_str, "Slot %d root note: plays at original pitch on this key%s · Drag or scroll · Double-click = C4", sel + 1, mm == 5 ? " and owns the keys up to the next root" : "");
+  );
+  _x = L_left(38);
+  u_flat_btn(_x, sy, 38, 22, "Rev", SL_REV[sel] >= 0.5, sel_col) ? (SL_REV[sel] = !SL_REV[sel]; slider30 += 1; slider_automate(slider30););
+  _x = L_left(46);
+  u_flat_btn(_x, sy, 46, 22, "Norm", SL_NORM[sel] >= 0.5, sel_col) ? (SL_NORM[sel] = !SL_NORM[sel]; slider30 += 1; slider_automate(slider30););
+  !multi ? (
+    _x = L_left(60);
+    u_flat_btn(_x, sy, 60, 22, "Remove", 0, 0xe85a5a) ? (clear_slot(sel); slider30 += 1; slider_automate(slider30););
+  );
+);
+
+// Tabs fill the remaining width. If they don't all fit, the strip scrolls:
+// chevrons at both ends, mouse wheel over the strip, and the selected tab is kept in view.
+tabs_x0 = wx;
+tabs_x1 = wx + ww - slot_w - (slot_w > 0 ? 8 : 0);
+TAB_MIN = 66; TAB_MAX = 124; TAB_GAP = 4;
+n_loaded == 1 ? (
+  u_text(tabs_x0 + 2, sy + 6, "Drop more files to add round-robin variations", 4, K_DIM, 1);
+) : n_loaded > 1 ? (
+  tab_w = min(TAB_MAX, floor((tabs_x1 - tabs_x0 - (n_loaded - 1) * TAB_GAP) / n_loaded));
+  need_scroll = tab_w < TAB_MIN;
+  need_scroll ? (
+    tab_w = TAB_MIN;
+    view_x0 = tabs_x0 + 22; view_x1 = tabs_x1 - 22;
+  ) : (
+    view_x0 = tabs_x0; view_x1 = tabs_x1;
+    tab_scroll = 0;
+  );
+  pitch_w = tab_w + TAB_GAP;
+  n_vis = max(1, floor((view_x1 - view_x0 + TAB_GAP) / pitch_w));
+  max_scroll = max(0, n_loaded - n_vis);
+  // Index of the selected tab among loaded slots
+  sel_i = 0; s = 0; loop(sel, SL_LOADED[s] ? sel_i += 1; s += 1;);
+  // Keep the selection visible when it changes (click, arrows, drop)
+  sel != tab_last_sel ? (
+    sel_i < tab_scroll ? tab_scroll = sel_i;
+    sel_i >= tab_scroll + n_vis ? tab_scroll = sel_i - n_vis + 1;
+    tab_last_sel = sel;
+  );
+  u_in(tabs_x0, sy, tabs_x1 - tabs_x0, 22) && m_wheel != 0 && need_scroll ? (tab_scroll += (m_wheel > 0 ? -1 : 1));
+  tab_scroll = max(0, min(max_scroll, tab_scroll));
+
+  need_scroll ? (
+    // Chevrons, with a count of hidden tabs on each side
+    u_flat_btn(tabs_x0, sy, 18, 22, "<", 0, sel_col) && tab_scroll > 0 ? tab_scroll -= 1;
+    u_flat_btn(tabs_x1 - 18, sy, 18, 22, ">", 0, sel_col) && tab_scroll < max_scroll ? tab_scroll += 1;
+    tab_scroll > 0 ? (u_colh(K_CYAN, 1); gfx_circle(tabs_x0 + 15, sy + 4, 2, 1, 1););
+    tab_scroll < max_scroll ? (u_colh(K_CYAN, 1); gfx_circle(tabs_x1 - 3, sy + 4, 2, 1, 1););
+    (u_in(tabs_x0, sy, 18, 22) || u_in(tabs_x1 - 18, sy, 18, 22)) ?
+      sprintf(#hint_str, "%d samples loaded, %d hidden · Scroll the strip, use the arrows, or press Left/Right", n_loaded, max_scroll);
+  );
+
+  sx = view_x0; ti = 0; s = 0;
   loop(MAX_SLOTS,
     SL_LOADED[s] ? (
-      (sx + tab_w <= tabs_max_x + 2) ? (
+      ti >= tab_scroll && ti < tab_scroll + n_vis ? (
         is_sel = (s == sel);
+        sc = u_slot_col(s);
         hv_t = u_in(sx, sy, tab_w, 22);
         fl = SL_FLASH[s];
-        tbg = is_sel ? u_mixc(K_SURF2, K_CYAN, 0.22) : (hv_t ? K_SURF2 : 0x1d2026);
-        fl > 0.05 ? tbg = u_mixc(tbg, K_CYAN, fl * 0.42);
+        tbg = is_sel ? u_mixc(K_SURF2, sc, 0.26) : (hv_t ? K_SURF2 : 0x1d2026);
+        fl > 0.05 ? tbg = u_mixc(tbg, sc, fl * 0.5);
         u_fill_rr(sx, sy, tab_w, 22, 3, tbg);
-        is_sel ? (
-          u_colh(K_CYAN, 0.95);
-          gfx_rect(sx + 2, sy + 20, tab_w - 4, 2);
-        );
-        // Active LED dot
-        u_colh(fl > 0.08 ? K_TXT : (SL_ON[s] ? K_CYAN : K_DIM), 1);
-        gfx_circle(sx + 9, sy + 11, 2.6, 1, 1);
-
-        // Compact label (number + short name)
+        is_sel ? ( u_colh(sc, 0.95); gfx_rect(sx + 2, sy + 20, tab_w - 4, 2); );
+        // On/off LED in the slot color (click to mute)
+        led_hv = hv_t && mx < sx + 16;
+        led_hv ? (u_colh(sc, 0.25); gfx_circle(sx + 9, sy + 11, 6, 1, 1););
+        u_colh(fl > 0.08 ? K_TXT : (SL_ON[s] ? sc : K_DIM), 1);
+        gfx_circle(sx + 9, sy + 11, 3, SL_ON[s] ? 1 : 0, 1);
+        // Label: number + short name
         gfx_setfont(4);
-        max_ch = max(4, floor((tab_w - 28) / 6));
+        max_ch = max(3, floor((tab_w - (hv_t ? 34 : 24)) / 6));
         strcpy(#dn, 120 + s);
         strlen(#dn) > max_ch ? strcpy_substr(#dn, 120 + s, 0, max_ch);
         sprintf(#tl, "%d %s", s + 1, #dn);
         u_colh(SL_ON[s] ? (is_sel ? K_TXT : K_SUB) : K_DIM, 1);
-        gfx_x = sx + 16; gfx_y = sy + 6;
+        gfx_x = sx + 17; gfx_y = sy + 6;
         gfx_drawstr(#tl);
-
-        // Hover 'x' to remove slot cleanly
-        hv_t && tab_w >= 64 ? (
-          u_colh(K_SUB, 0.9);
-          gfx_x = sx + tab_w - 11; gfx_y = sy + 6;
-          gfx_drawstr("x");
+        // Remove 'x' on hover
+        x_hv = hv_t && mx >= sx + tab_w - 16;
+        hv_t ? (
+          x_hv ? (u_fill_rr(sx + tab_w - 16, sy + 3, 14, 16, 3, 0x5a2a2e););
+          u_text_c(sx + tab_w - 16, sy + 3, 14, 16, "x", 4, x_hv ? K_TXT : K_SUB, 1);
         );
-
         hv_t && m_click ? (
-          (tab_w >= 64 && mx >= sx + tab_w - 15) ? (
+          x_hv ? (
             clear_slot(s);
             slider30 += 1; slider_automate(slider30);
-          ) : (mx < sx + 15) ? (
+          ) : led_hv ? (
             SL_ON[s] = !SL_ON[s]; shuf_cnt = 0;
+            slider30 += 1; slider_automate(slider30);
           ) : (
             slider31 = s; sel = s;
+            m_dclick ? u_play_slot(s);
           );
         );
         hv_t ? (
-          sprintf(#hint_str, "Slot %d: %s · Click to inspect · Click dot to mute/unmute · Click 'x' to remove", s + 1, 120 + s);
+          x_hv ? sprintf(#hint_str, "Remove slot %d (%s)", s + 1, 120 + s)
+          : led_hv ? sprintf(#hint_str, "Slot %d is %s · Click to %s", s + 1, SL_ON[s] ? "on" : "muted", SL_ON[s] ? "mute it" : "unmute it")
+          : sprintf(#hint_str, "Slot %d: %s · Click to select · Double-click to play · Left/Right arrows step slots", s + 1, 120 + s);
         );
-        sx += tab_w + 4;
+        sx += pitch_w;
       );
+      ti += 1;
     );
     s += 1;
   );
 ) : (
   gfx_setfont(4);
   u_colh(K_DIM, 1);
-  gfx_x = sx + 2; gfx_y = sy + 6;
+  gfx_x = tabs_x0 + 2; gfx_y = sy + 6;
   gfx_drawstr("Loaded samples appear here (up to 16 round-robin / multi-sample slots)");
 );
 
-// Right side of strip: Per-slot micro controls (Gain / Tune / Rev / Norm / Clear)
-SL_LOADED[sel] ? (
-  tx = wx + ww;
-  tx -= 40; u_flat_btn(tx, sy, 40, 22, "Clear", 0, 0xe85a5a) ? (clear_all_slots(); slider30 += 1; slider_automate(slider30););
-  tx -= 4;
-  tx -= 42; u_flat_btn(tx, sy, 42, 22, "Norm", SL_NORM[sel] >= 0.5, K_TEAL) ? (SL_NORM[sel] = !SL_NORM[sel]; slider30 += 1; slider_automate(slider30););
-  tx -= 4;
-  tx -= 36; u_flat_btn(tx, sy, 36, 22, "Rev",  SL_REV[sel] >= 0.5, K_AMBER) ? (SL_REV[sel] = !SL_REV[sel]; slider30 += 1; slider_automate(slider30););
-  tx -= 6;
-  // Per-slot draggable Tune pill
-  tx -= 68;
-  sprintf(#st_s, "Tune %+.0f", SL_TUNE[sel]);
-  u_flat_btn(tx, sy, 68, 22, #st_s, abs(SL_TUNE[sel]) > 0.05, K_CYAN);
-  u_in(tx, sy, 68, 22) ? (
-    m_dclick ? SL_TUNE[sel] = 0;
-    m_wheel != 0 ? SL_TUNE[sel] = max(-24, min(24, SL_TUNE[sel] + (m_wheel > 0 ? 1 : -1)));
-    m_click ? (ui_drag_id = 501; ui_drag_y0 = my; ui_drag_v0 = SL_TUNE[sel];);
-    strcpy(#hint_str, "Per-slot Tune (semitones) · Drag vertically or scroll · Double-click to reset");
-  );
-  ui_drag_id == 501 ? (m_cap & 1 ? SL_TUNE[sel] = max(-24, min(24, ui_drag_v0 + (ui_drag_y0 - my) / 6.0)) : ui_drag_id = -1;);
-  tx -= 4;
-  // Per-slot draggable Gain pill
-  tx -= 68;
-  sprintf(#sg_s, "Gain %+.1f", SL_GAIN[sel]);
-  u_flat_btn(tx, sy, 68, 22, #sg_s, abs(SL_GAIN[sel]) > 0.05, K_CYAN);
-  u_in(tx, sy, 68, 22) ? (
-    m_dclick ? SL_GAIN[sel] = 0;
-    m_wheel != 0 ? SL_GAIN[sel] = max(-24, min(12, SL_GAIN[sel] + (m_wheel > 0 ? 0.5 : -0.5)));
-    m_click ? (ui_drag_id = 500; ui_drag_y0 = my; ui_drag_v0 = SL_GAIN[sel];);
-    strcpy(#hint_str, "Per-slot Gain (dB) · Drag vertically or scroll · Double-click to reset");
-  );
-  ui_drag_id == 500 ? (m_cap & 1 ? SL_GAIN[sel] = max(-24, min(12, ui_drag_v0 + (ui_drag_y0 - my) / 5.0)) : ui_drag_id = -1;);
-);
 
 // --- 2D. Unified Spacious Main Control Strip (ONE airy row: Sample | Filter & Drive) ---
 ctrl_y = sy + strip_h + 6;
 u_colh(K_LINE, 0.7);
 gfx_line(wx, ctrl_y, wx + ww, ctrl_y);
+// Scope legend sitting on the divider: everything in this row affects every slot
+_lw = u_text_w("ALL SLOTS", 2) + 22;
+u_fill_rr(wx, ctrl_y - 8, _lw, 16, 3, K_SURF);
+u_caption(wx + 4, ctrl_y - 6, "ALL SLOTS", K_SUB);
+u_in(wx, ctrl_y - 8, _lw, 16) ? strcpy(#hint_str, "These knobs shape every slot. Per-slot Gain / Tune / Root sit on the slot row above, in the slot's color.");
 
 ky = ctrl_y + 52;
 kr = 20;
@@ -1603,7 +1992,7 @@ lkw = left_w / 4;
 
 // Pitch (target 0)
 sprintf(#v_s, "%+.1f st", slider3);
-_n = u_pp_knob(10, wx + lkw * 0.5, ky, kr, "Pitch", #v_s, (slider3 + 24) / 48.0, 0.5, K_CYAN, 0);
+_n = u_pp_knob(10, wx + lkw * 0.5, ky, kr, "Master Pitch", #v_s, (slider3 + 24) / 48.0, 0.5, K_CYAN, 0);
 abs(_n - (slider3 + 24) / 48.0) > 0.000001 ? (slider3 = _n * 48 - 24; slider_automate(slider3););
 
 // Start (target 1)
@@ -1613,7 +2002,7 @@ abs(_n - slider5 / 100.0) > 0.000001 ? (slider5 = _n * 100; slider_automate(slid
 
 // Gain (target 2)
 sprintf(#v_s, "%+.1f dB", slider1);
-_n = u_pp_knob(13, wx + lkw * 2.5, ky, kr, "Gain", #v_s, (slider1 + 24) / 36.0, 24 / 36.0, K_CYAN, 2);
+_n = u_pp_knob(13, wx + lkw * 2.5, ky, kr, "Master Gain", #v_s, (slider1 + 24) / 36.0, 24 / 36.0, K_CYAN, 2);
 abs(_n - (slider1 + 24) / 36.0) > 0.000001 ? (slider1 = _n * 36 - 24; slider_automate(slider1););
 
 // Pan (target 3)

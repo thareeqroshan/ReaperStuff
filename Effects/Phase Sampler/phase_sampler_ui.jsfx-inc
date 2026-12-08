@@ -451,6 +451,7 @@ function u_input_frame() local(now_t) (
     );
   );
   u_prev_cap = m_cap;
+  u_pill_released = 0;
   u_cursor_want = 0; // widgets set this to a cursor id while hovered; applied by u_cursor_apply()
 );
 
@@ -530,6 +531,7 @@ function u_in_circle(cx, cy, r) ( !dd_open && ((mx - cx) * (mx - cx) + (my - cy)
 // ---------- draggable value pill ----------
 // A flat pill showing a label that edits *val (by reference via the returned value).
 // Drag vertically (Shift = fine), mouse wheel steps, double-click resets.
+// When a drag ends, u_pill_released is set to id for that frame.
 // ppu = value units per pixel of drag, step = wheel step. Returns the new value.
 function u_drag_pill(id, x, y, w, h, label, val, lo, hi, def, ppu, step, acc, tint)
 local(hv, nv, bg, act) (
@@ -545,7 +547,10 @@ local(hv, nv, bg, act) (
     m_cap & 1 ? (
       nv = max(lo, min(hi, ui_drag_v0 + (ui_drag_y0 - my) * ppu * ((m_cap & 8) ? 0.2 : 1)));
       step >= 1 ? nv = floor(nv + 0.5);
-    ) : ui_drag_id = -1;
+    ) : (
+      ui_drag_id = -1;
+      u_pill_released = id; // lets the caller bump its edit counter once per gesture
+    );
   );
   hv && m_wheel != 0 ? nv = max(lo, min(hi, val + (m_wheel > 0 ? step : -step)));
   hv || ui_drag_id == id ? u_cursor(32645); // vertical resize cursor
