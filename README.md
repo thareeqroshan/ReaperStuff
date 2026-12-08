@@ -31,7 +31,7 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | Copy FX parameters from the last focused FX | Copies the last focused FX's parameters |
 | Paste FX parameters to the last focused FX | Applies previously copied parameters to the last focused FX |
 | Pan item 10 units to the left / right | Pans the selected items and shows the take pan envelope |
-| LFO Maker | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
+| [LFO Maker](Effects/LFO%20Maker/README.md) | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
 | Phase Sampler | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
 
 ## Requirements
@@ -132,46 +132,29 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## LFO Maker
 
-Installing **LFO Maker** through ReaPack adds the effect **JS: LFO Maker** and two actions:
-**Script: tRoshan_LFO Maker - Link service.lua** and
-**Script: tRoshan_LFO Maker - Start link service with REAPER.lua**.
+**8-lane visual modulator** (`Whoosh`, `Random`, `Envelope`, `Wave`, `Steps`) for driving track FX parameters and other LFOs with exact timeline lock.
 
-1. Start the link service when you want to link parameters from the LFO Maker window:
-   **Actions › Show action list**, search `LFO Maker - Link service.lua`, **Run**. The window shows
-   these steps in **Destinations** while the service isn't running. It runs in the background until
-   you click **Stop** in the **Destinations** header or run the action again. A toolbar button for it
-   lights up while it runs. Links you made keep working without it: you only need it to add or
-   change links from the window and for envelope presets. Run only one link service at a time: if
-   you also have a copy you installed by hand, stop it. The service doesn't start while another one
-   is running. After updating LFO Maker, run the action twice (stop, then start) so the new version
-   runs.
-   It never starts by itself. To start it whenever REAPER starts, run **Start link service with
-   REAPER** once; run it again to turn that off. It adds three marked lines to `Scripts\__startup.lua`
-   in REAPER's resource folder (creating the file if needed; anything else in it stays as it is),
-   and shows on or off in the Action List, menus and toolbars. It doesn't start or stop the service
-   itself.
-2. Add **JS: LFO Maker** to the track whose plugins you want to modulate. It can only drive
-   parameters of plugins on the same track.
-3. Pick an LFO in the rail on the left (**Add LFO** shows another, up to eight), choose its mode in
-   the top bar and shape it with the settings under the graph. **Sync** turns lengths and rates
-   into note values at the project tempo. **Timeline** (the default) makes every LFO follow the
-   project position, so playback from any point and renders sound the same; while stopped, an LFO
-   waits at its value at the edit cursor. **Free** runs the LFOs all the time and **MIDI**
-   restarts them on each MIDI note.
-4. Touch a plugin knob, then click **Add** in **Destinations** to link it to the selected LFO. Or
-   click **Add parameter** and move the knob you want. One LFO can drive any number of
-   parameters. Each one has **Depth** (how far and which way the LFO moves it), **Base** (where
-   it rests), an on/off switch that mutes it, and **×** to unlink it.
-5. To make the selected LFO move another LFO's **Rate**, **Depth** or **Offset**, click
-   **Modulate LFO** in **Destinations** and pick the LFO and what to modulate. Each modulation is
-   a row with its **Amount**, an on/off switch and **×**. This happens inside the LFO Maker, so it
-   needs no link service.
+> **[Product README & Quick Start](Effects/LFO%20Maker/README.md)** · **[Tutorial & Sound Design Recipes](Effects/LFO%20Maker/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/LFO%20Maker/docs/REFERENCE.md)**
 
-Links are REAPER parameter modulation saved with the project, so they keep working when the
-service isn't running; you only need it to add or change them from the LFO Maker window. You can
-also link a parameter yourself with **Parameter modulation > Link from MIDI or FX parameter**,
-choosing the LFO Maker's **Out 1** to **Out 8**. Envelope presets are shared by every project and
-stored in `Data\LFO Maker\envelope presets.txt` in REAPER's resource folder.
+<p align="center">
+  <a href="Effects/LFO%20Maker/README.md">
+    <img src="Effects/LFO%20Maker/docs/media/hero-overview.gif" alt="LFO Maker controlling ReaEQ and ReaDelay live in REAPER" width="100%">
+  </a>
+</p>
+
+1. Add **JS: LFO Maker** to your track (above the plugins you want to modulate).
+2. Run **Actions › `LFO Maker - Link service.lua`** when you want to link parameters from the window, then touch any knob on the track and click **Add** (or **Add parameter** to learn).
+3. Click **`+ Add LFO`** for up to 8 lanes, toggle **Sync** for musical note values, or click **Modulate LFO** to route one LFO into another's **Rate**, **Depth**, or **Offset** (no Link service needed).
+
+<details>
+<summary>Link service, auto-start & manual linking notes</summary>
+
+- Installing **LFO Maker** via ReaPack adds **JS: LFO Maker**, **Script: tRoshan_LFO Maker - Link service.lua**, and **Script: tRoshan_LFO Maker - Start link service with REAPER.lua**.
+- Stop the service anytime via **Stop** in **Destinations** (or run the action again). Existing links are native REAPER parameter modulation and keep working without it. After updating LFO Maker, restart the service (stop, then start). Run only one copy at a time.
+- Run **Start link service with REAPER** once to opt in to auto-start (adds 3 marked lines to `Scripts/__startup.lua`, leaving other lines untouched); run again to turn off.
+- You can also link manually via **Parameter modulation › Link from MIDI or FX parameter › LFO Maker › Out 1–8**. Shared envelope presets live in `Data/LFO Maker/envelope presets.txt`.
+
+</details>
 
 ## Development
 
