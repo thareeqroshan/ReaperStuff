@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Headless Linux REAPER sandbox runner for ReaScripts and JSFX (including LFO Maker).
+"""Headless Linux REAPER sandbox runner for ReaScripts and JSFX.
 
 Spins up an isolated portable Linux REAPER instance inside its own Xvfb + openbox
-display with Dummy Audio, installs this repository's JSFX/ReaScripts, and runs either:
-  - LFO Maker sandbox tests (--tests t_basic,t_timing ... or --all)
-  - Any arbitrary Lua test script (--script path/to/test.lua)
-Supports parallel sharding (--jobs N) across independent Xvfb displays.
+display with Dummy Audio, loads cached UserPlugins (js_ReaScriptAPI, ReaImGui),
+installs this repository's JSFX/ReaScripts, and runs one of four modes:
+  - LFO Maker suite:   reaper-sandbox --tests t_basic,t_timing --jobs 2
+  - Any JSFX check:    reaper-sandbox --jsfx Effects/.../my.jsfx --shot my_ui
+  - Any ReaScript:     reaper-sandbox --reascript ReaScripts/my.lua --shot my_gui
+  - Custom harness:    reaper-sandbox --script path/to/harness.lua
 """
 
 from __future__ import annotations
@@ -23,8 +25,28 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 DEFAULT_REAPER_DIR = Path.home() / ".local/share/reaper-cloud/reaper_linux_x86_64/REAPER"
-DEFAULT_JSAPI_PATH = Path.home() / ".local/share/reaper-cloud/UserPlugins/reaper_js_ReaScriptAPI64.so"
+DEFAULT_PLUGINS_DIR = Path.home() / ".local/share/reaper-cloud/UserPlugins"
 DEFAULT_LICENSE_PATH = Path.home() / ".local/share/reaper-cloud/reaper-license.rk"
+
+JSON_LUA_HELPER = r"""
+local function _enc(v)
+  local t = type(v)
+  if t == "table" then
+    if #v > 0 or next(v) == nil then
+      local p = {} for i, x in ipairs(v) do p[i] = _enc(x) end
+      return "[" .. table.concat(p, ",") .. "]"
+    end
+    local p = {}
+    for k, x in pairs(v) do p[#p + 1] = _enc(tostring(k)) .. ":" .. _enc(x) end
+    return "{" .. table.concat(p, ",") .. "}"
+  elseif t == "string" then
+    return '"' .. v:gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end) .. '"'
+  elseif t == "boolean" then return tostring(v)
+  elseif t == "number" then return (v ~= v or v == math.huge or v == -math.huge) and "null" or string.format("%.10g", v)
+  end
+  return "null"
+end
+"""
 
 
 def find_repo_root(start: Path) -> Path:
@@ -145,13 +167,204 @@ def start_xvfb(screen: str = "1280x900x24") -> tuple[subprocess.Popen, str]:
     return proc, f":{disp}"
 
 
+def build_jsfx_runner_lua(
+    *,
+    jsfx_rel: str,
+    params: list[tuple[int, float]],
+    duration: float,
+    shot_name: str,
+    eval_lua: Path | None,
+) -> str:
+    param_lines = "\n".join(f"  reaper.TrackFX_SetParam(tr, fx, {idx}, {val})" for idx, val in params)
+    eval_block = ""
+    if eval_lua is not None:
+        eval_block = f"""
+  local _efn, _eerr = loadfile([==[{eval_lua.resolve()}]==])
+  if not _efn then
+    check("eval script loaded", false, tostring(_eerr))
+  else
+    local _ok, _rerr = xpcall(function() _efn(T) end, debug.traceback)
+    check("eval script ran without error", _ok, _ok and "" or tostring(_rerr))
+  end
+"""
+    shot_block = ""
+    if shot_name:
+        shot_block = f"""
+  reaper.TrackFX_Show(tr, fx, 3)
+  sleep(0.9)
+  local ack = shot({json.dumps(shot_name)}, "*")
+  check("JSFX UI screenshot captured", ack:find("^ok ") ~= nil, ack)
+"""
+    return f"""-- Auto-generated generic JSFX smoke/iteration harness
+local OUT = os.getenv("REAPER_SANDBOX_OUT")
+local checks, logs = {{}}, {{}}
+local function log(...) local t = {{}} for i = 1, select("#", ...) do t[#t + 1] = tostring(select(i, ...)) end logs[#logs + 1] = table.concat(t, " ") end
+local function check(name, ok, detail) checks[#checks + 1] = {{ name = name, ok = not not ok, detail = detail ~= nil and tostring(detail) or "" }} return ok end
+local function sleep(s) local t = reaper.time_precise() + s; repeat coroutine.yield() until reaper.time_precise() >= t end
+local function wait(fn, timeout) local t = reaper.time_precise() + (timeout or 5); repeat if fn() then return true end coroutine.yield() until reaper.time_precise() >= t; return false end
+local shotn = 0
+local function shot(name, title)
+  shotn = shotn + 1
+  local req = OUT .. "/shotreq_" .. shotn .. ".txt"
+  local f = assert(io.open(req .. ".tmp", "w")); f:write(name .. "\\n" .. (title or "*") .. "\\n"); f:close(); os.rename(req .. ".tmp", req)
+  local ack = OUT .. "/shotack_" .. shotn .. ".txt"
+  wait(function() return reaper.file_exists(ack) end, 10)
+  local a = io.open(ack); local s = a and a:read("l") or "no ack"; if a then a:close() end
+  log("shot", name, s)
+  return s
+end
+{JSON_LUA_HELPER}
+local function finish()
+  local f = assert(io.open(OUT .. "/result.tmp", "w"))
+  f:write(_enc({{ checks = checks, log = logs }}))
+  f:close()
+  os.rename(OUT .. "/result.tmp", OUT .. "/result.json")
+end
+
+local co = coroutine.create(function()
+  sleep(0.4)
+  if reaper.Audio_IsRunning() == 0 then reaper.Audio_Init() end
+  wait(function() return reaper.Audio_IsRunning() == 1 end, 5)
+  log("reaper", reaper.GetAppVersion(), "audio", reaper.Audio_IsRunning(), "js_api", reaper.JS_Window_Find ~= nil, "imgui", reaper.ImGui_CreateContext ~= nil)
+  reaper.InsertTrackAtIndex(0, true)
+  local tr = reaper.GetTrack(0, 0)
+  reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "jsfx_test", true)
+  local fx = reaper.TrackFX_AddByName(tr, "JS:" .. {json.dumps(jsfx_rel)}, false, -1)
+  check("JSFX loaded", fx >= 0, {json.dumps(jsfx_rel)})
+  if fx < 0 then return end
+  local np = reaper.TrackFX_GetNumParams(tr, fx)
+  local _, fxname = reaper.TrackFX_GetFXName(tr, fx)
+  check("JSFX compiled with parameters", np >= 3, string.format("%s (%d params)", tostring(fxname), np))
+{param_lines}
+  sleep({duration})
+  local sample_count = math.min(np, 12)
+  local vals = {{}}
+  for p = 0, sample_count - 1 do
+    local v = reaper.TrackFX_GetParam(tr, fx, p)
+    local _, pn = reaper.TrackFX_GetParamName(tr, fx, p)
+    vals[#vals + 1] = string.format("%d:%s=%.4g", p, tostring(pn), v)
+  end
+  log("params:", table.concat(vals, ", "))
+  local T = {{ tr = tr, fx = fx, np = np, check = check, log = log, sleep = sleep, wait = wait, shot = shot }}
+{eval_block}
+{shot_block}
+end)
+
+local function step()
+  local ok, err = coroutine.resume(co)
+  if not ok then check("runner", false, err .. "\\n" .. debug.traceback(co)); finish(); return end
+  if coroutine.status(co) == "dead" then finish(); return end
+  reaper.defer(step)
+end
+reaper.defer(step)
+"""
+
+
+def build_reascript_runner_lua(
+    *,
+    script_path: Path,
+    setup_path: Path | None,
+    wait_sec: float,
+    shot_name: str,
+    shot_title: str,
+) -> str:
+    setup_block = ""
+    if setup_path is not None:
+        setup_block = f"""
+  local _sfn, _serr = loadfile([==[{setup_path.resolve()}]==])
+  if not _sfn then
+    check("setup script loaded", false, tostring(_serr))
+    return
+  end
+  local _sok, _srunerr = xpcall(_sfn, debug.traceback)
+  check("setup script ran cleanly", _sok, _sok and "" or tostring(_srunerr))
+  if not _sok then return end
+"""
+    shot_block = ""
+    if shot_name:
+        shot_block = f"""
+  local ack = shot({json.dumps(shot_name)}, {json.dumps(shot_title or "*")})
+  check("ReaScript window screenshot captured", ack:find("^ok ") ~= nil, ack)
+"""
+    return f"""-- Auto-generated generic ReaScript + ReaImGui runner
+local OUT = os.getenv("REAPER_SANDBOX_OUT")
+local checks, logs = {{}}, {{}}
+local function log(...) local t = {{}} for i = 1, select("#", ...) do t[#t + 1] = tostring(select(i, ...)) end logs[#logs + 1] = table.concat(t, " ") end
+local function check(name, ok, detail) checks[#checks + 1] = {{ name = name, ok = not not ok, detail = detail ~= nil and tostring(detail) or "" }} return ok end
+local function sleep(s) local t = reaper.time_precise() + s; repeat coroutine.yield() until reaper.time_precise() >= t end
+local function wait(fn, timeout) local t = reaper.time_precise() + (timeout or 5); repeat if fn() then return true end coroutine.yield() until reaper.time_precise() >= t; return false end
+local shotn = 0
+local function shot(name, title)
+  shotn = shotn + 1
+  local req = OUT .. "/shotreq_" .. shotn .. ".txt"
+  local f = assert(io.open(req .. ".tmp", "w")); f:write(name .. "\\n" .. (title or "*") .. "\\n"); f:close(); os.rename(req .. ".tmp", req)
+  local ack = OUT .. "/shotack_" .. shotn .. ".txt"
+  wait(function() return reaper.file_exists(ack) end, 10)
+  local a = io.open(ack); local s = a and a:read("l") or "no ack"; if a then a:close() end
+  log("shot", name, s)
+  return s
+end
+{JSON_LUA_HELPER}
+local function finish()
+  local f = assert(io.open(OUT .. "/result.tmp", "w"))
+  f:write(_enc({{ checks = checks, log = logs }}))
+  f:close()
+  os.rename(OUT .. "/result.tmp", OUT .. "/result.json")
+end
+
+-- Wrap reaper.defer so runtime errors inside deferred ReaImGui loops are caught cleanly
+local _orig_defer = reaper.defer
+local _defer_errors = {{}}
+reaper.defer = function(fn)
+  return _orig_defer(function()
+    local ok, err = xpcall(fn, debug.traceback)
+    if not ok then _defer_errors[#_defer_errors + 1] = tostring(err) end
+  end)
+end
+
+local co = coroutine.create(function()
+  sleep(0.4)
+  if reaper.Audio_IsRunning() == 0 then reaper.Audio_Init() end
+  log("reaper", reaper.GetAppVersion(), "audio", reaper.Audio_IsRunning(), "js_api", reaper.JS_Window_Find ~= nil, "imgui", reaper.ImGui_CreateContext ~= nil)
+{setup_block}
+  local spath = [==[{script_path.resolve()}]==]
+  -- Provide script path via get_action_context fallback when loaded with dofile
+  local _orig_ctx = reaper.get_action_context
+  reaper.get_action_context = function()
+    local is_new, fn, sec, cmd, mode, res, val, ctx = _orig_ctx()
+    return is_new, spath, sec, cmd, mode, res, val, ctx
+  end
+  local fn, lerr = loadfile(spath)
+  if not fn then
+    check("ReaScript syntax valid", false, tostring(lerr))
+    return
+  end
+  local ok, err = xpcall(fn, debug.traceback)
+  check("ReaScript ran without error", ok, ok and spath or tostring(err))
+  if not ok then return end
+  sleep({wait_sec})
+  check("No deferred runtime errors", #_defer_errors == 0, table.concat(_defer_errors, "\\n"))
+{shot_block}
+end)
+
+local function step()
+  local ok, err = coroutine.resume(co)
+  if not ok then check("runner", false, err .. "\\n" .. debug.traceback(co)); finish(); return end
+  if coroutine.status(co) == "dead" then finish(); return end
+  _orig_defer(step)
+end
+_orig_defer(step)
+"""
+
+
 def run_single_sandbox(
     *,
     repo_root: Path,
     tests: list[str],
-    script_path: Path | None,
+    startup_lua_override: str | None,
+    jsfx_source: Path | None,
     reaper_dir: Path,
-    jsapi_path: Path,
+    plugins_dir: Path,
     license_path: Path | None,
     block_size: int,
     sample_rate: int,
@@ -160,6 +373,7 @@ def run_single_sandbox(
     keep: bool,
     extra_env: dict[str, str],
     tag: str = "sandbox",
+    label: str = "",
 ) -> dict:
     if not (reaper_dir / "reaper").exists():
         raise FileNotFoundError(
@@ -187,6 +401,7 @@ def run_single_sandbox(
             app / "UserPlugins",
             app / "Data",
             app / "Effects" / "Probe",
+            app / "Effects" / "SandboxTarget",
             fx_dir,
             sc_dir / "Functions",
             out,
@@ -203,8 +418,10 @@ def run_single_sandbox(
             else:
                 shutil.copy2(item, dst)
 
-        if jsapi_path.exists():
-            shutil.copy2(jsapi_path, app / "UserPlugins" / jsapi_path.name)
+        # Load all cached native Linux REAPER extensions (js_ReaScriptAPI, ReaImGui, etc.)
+        if plugins_dir.exists():
+            for so in plugins_dir.glob("*.so"):
+                shutil.copy2(so, app / "UserPlugins" / so.name)
         if license_path and license_path.exists():
             shutil.copy2(license_path, app / "reaper-license.rk")
 
@@ -233,13 +450,21 @@ def run_single_sandbox(
             for pf in (lfo_dev / "probe").glob("*.jsfx"):
                 shutil.copy2(pf, app / "Effects" / "Probe" / pf.name)
 
-        # Expose repository ReaScripts inside the sandbox Scripts/ tree for general ReaScript tests
+        # Copy target JSFX (and any sibling .jsfx-inc files) for --jsfx mode
+        if jsfx_source is not None:
+            jsfx_resolved = jsfx_source.resolve()
+            shutil.copy2(jsfx_resolved, app / "Effects" / "SandboxTarget" / jsfx_resolved.name)
+            for inc in jsfx_resolved.parent.glob("*.jsfx-inc"):
+                shutil.copy2(inc, app / "Effects" / "SandboxTarget" / inc.name)
+
+        # Expose repository ReaScripts inside sandbox Scripts/
         repo_scripts_link = app / "Scripts" / "ReaperStuff"
         if (repo_root / "ReaScripts").exists() and not repo_scripts_link.exists():
             repo_scripts_link.symlink_to(repo_root / "ReaScripts")
 
-        if script_path is not None:
-            startup_code = f'dofile([==[{script_path.resolve()}]==])\n'
+        if startup_lua_override is not None:
+            (tdir / "harness.lua").write_text(startup_lua_override, encoding="utf-8")
+            startup_code = f'dofile([==[{tdir / "harness.lua"}]==])\n'
         else:
             runner_src = (lfo_dev / "runner.lua").read_text(encoding="utf-8")
             (tdir / "runner.lua").write_text(make_runner_cross_platform(runner_src), encoding="utf-8")
@@ -288,6 +513,7 @@ def run_single_sandbox(
                 "DISPLAY": display,
                 "HOME": str(root / "home"),
                 "XDG_CONFIG_HOME": str(root / "home" / ".config"),
+                "LIBGL_ALWAYS_SOFTWARE": "1",
                 "LFO_OUT": str(out),
                 "LFO_TDIR": str(tdir),
                 "LFO_TESTS": ",".join(tests),
@@ -315,8 +541,8 @@ def run_single_sandbox(
         )
         reaper_log.close()
 
-        label = ", ".join(tests) if tests else str(script_path)
-        print(f"[{tag}] REAPER pid {reaper_proc.pid} on {display} ({label})", flush=True)
+        run_label = label or ", ".join(tests)
+        print(f"[{tag}] REAPER pid {reaper_proc.pid} on {display} ({run_label})", flush=True)
 
         deadline = time.monotonic() + timeout_sec
         result_file = out / "result.json"
@@ -418,16 +644,26 @@ def run_single_sandbox(
                 n = req.stem.replace("shotreq_", "", 1)
                 lines = req.read_text(encoding="utf-8").splitlines()
                 name = lines[0] if len(lines) > 0 else f"shot_{n}"
-                title_pat = lines[1] if len(lines) > 1 else ""
+                title_pat = lines[1] if len(lines) > 1 else "*"
                 match_wid = None
-                for wid, pid, title in wins:
-                    if pid == reaper_proc.pid and title_pat.lower() in title.lower():
-                        match_wid = wid
-                        break
+                if title_pat == "*":
+                    # Match the newest non-main REAPER window (FX window or ReaImGui GUI)
+                    candidates = [
+                        (wid, title)
+                        for wid, pid, title in wins
+                        if pid == reaper_proc.pid and not re.search(r"REAPER v\d|unsaved project|^Scanning ", title)
+                    ]
+                    if candidates:
+                        match_wid = candidates[-1][0]
+                else:
+                    for wid, pid, title in wins:
+                        if pid == reaper_proc.pid and title_pat.lower() in title.lower():
+                            match_wid = wid
+                            break
                 if match_wid:
                     msg = capture_window(env, match_wid, out / f"{name}.png")
                 else:
-                    msg = "no window"
+                    msg = f"no window (available: {[t for _, p, t in wins if p == reaper_proc.pid]})"
                 req.unlink(missing_ok=True)
                 (out / f"shotack_{n}.txt").write_text(msg + "\n", encoding="utf-8")
 
@@ -461,18 +697,44 @@ def run_single_sandbox(
     return {"tag": tag, "status": status, "result": result_data}
 
 
+def print_single_output(out: dict) -> int:
+    print(f"\n[{out['tag']}] status: {out['status']}")
+    checks = out["result"].get("checks", [])
+    passed = 0
+    failed = 0
+    for c in checks:
+        ok = bool(c.get("ok"))
+        passed += int(ok)
+        failed += int(not ok)
+        det = f"  -- {c['detail']}" if c.get("detail") else ""
+        print(f"  {'PASS' if ok else 'FAIL'} {c.get('name')}{det}")
+    for line in out["result"].get("log", []):
+        print(f"  [log] {line}")
+    print(f"\n[summary] {passed} passed, {failed} failed")
+    return 0 if out["status"] == "done" and failed == 0 else 1
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Headless Linux REAPER sandbox runner")
+    parser = argparse.ArgumentParser(description="Headless Linux REAPER sandbox runner for ReaScripts and JSFX")
     parser.add_argument("--tests", "-t", default="", help="Comma-separated LFO Maker test names (e.g. t_basic,t_timing)")
     parser.add_argument("--all", action="store_true", help="Run all LFO Maker tests in Effects/LFO Maker/dev/tests")
-    parser.add_argument("--script", "-s", default="", help="Run a custom Lua script inside REAPER (writes result.json to REAPER_SANDBOX_OUT)")
+    parser.add_argument("--jsfx", default="", help="Compile and smoke-test any .jsfx file inside REAPER")
+    parser.add_argument("--param", action="append", default=[], help="For --jsfx: set parameter IDX=VALUE (repeatable)")
+    parser.add_argument("--duration", type=float, default=0.8, help="For --jsfx: audio run time in seconds before sampling")
+    parser.add_argument("--eval-lua", default="", help="For --jsfx: optional Lua file returning function(T) for extra assertions")
+    parser.add_argument("--reascript", default="", help="Run any .lua ReaScript (including ReaImGui GUIs) inside REAPER")
+    parser.add_argument("--setup", default="", help="For --reascript: optional Lua setup file run before the ReaScript")
+    parser.add_argument("--wait", type=float, default=1.2, help="For --reascript: seconds to let defer/GUI loops run")
+    parser.add_argument("--shot", default="", help="For --jsfx/--reascript: capture a PNG screenshot with this basename")
+    parser.add_argument("--shot-title", default="*", help="For --reascript: window title substring to capture (default: newest non-main window)")
+    parser.add_argument("--script", "-s", default="", help="Run a raw custom Lua harness script as __startup.lua")
     parser.add_argument("--jobs", "-j", type=int, default=1, help="Parallel REAPER sandbox shards (recommended <= 2 on 2-vCPU VM)")
     parser.add_argument("--block-size", type=int, default=1024)
     parser.add_argument("--srate", type=int, default=44100)
-    parser.add_argument("--timeout", type=int, default=0, help="Per-shard timeout in seconds (default: 100 * tests + 60)")
+    parser.add_argument("--timeout", type=int, default=0, help="Per-shard timeout in seconds")
     parser.add_argument("--shots-dir", default="", help="Directory to save PNG screenshots")
     parser.add_argument("--reaper-dir", default=str(DEFAULT_REAPER_DIR))
-    parser.add_argument("--jsapi", default=str(DEFAULT_JSAPI_PATH))
+    parser.add_argument("--plugins-dir", default=str(DEFAULT_PLUGINS_DIR))
     parser.add_argument("--license", default=str(DEFAULT_LICENSE_PATH))
     parser.add_argument("--keep", action="store_true", help="Keep temporary sandbox folder after run")
     parser.add_argument("--env", action="append", default=[], help="Extra KEY=VALUE env var for REAPER")
@@ -488,38 +750,108 @@ def main() -> int:
             extra_env[k] = v
 
     reaper_dir = Path(args.reaper_dir)
-    jsapi_path = Path(args.jsapi)
+    plugins_dir = Path(args.plugins_dir)
     license_path = Path(args.license) if args.license else None
 
-    if args.script:
-        script_path = Path(args.script)
-        timeout = args.timeout if args.timeout > 0 else 120
+    # Mode 1: Generic JSFX test
+    if args.jsfx:
+        jsfx_path = Path(args.jsfx)
+        if not jsfx_path.exists():
+            print(f"error: JSFX file not found: {jsfx_path}", file=sys.stderr)
+            return 1
+        params: list[tuple[int, float]] = []
+        for p in args.param:
+            if "=" not in p:
+                print(f"error: --param must be IDX=VALUE, got {p!r}", file=sys.stderr)
+                return 1
+            k, v = p.split("=", 1)
+            params.append((int(k), float(v)))
+        eval_path = Path(args.eval_lua) if args.eval_lua else None
+        lua_code = build_jsfx_runner_lua(
+            jsfx_rel=f"SandboxTarget/{jsfx_path.name}",
+            params=params,
+            duration=args.duration,
+            shot_name=args.shot,
+            eval_lua=eval_path,
+        )
         out = run_single_sandbox(
             repo_root=repo_root,
             tests=[],
-            script_path=script_path,
+            startup_lua_override=lua_code,
+            jsfx_source=jsfx_path,
             reaper_dir=reaper_dir,
-            jsapi_path=jsapi_path,
+            plugins_dir=plugins_dir,
             license_path=license_path,
             block_size=args.block_size,
             sample_rate=args.srate,
-            timeout_sec=timeout,
+            timeout_sec=args.timeout if args.timeout > 0 else 90,
+            shots_dir=shots_dir,
+            keep=args.keep,
+            extra_env=extra_env,
+            tag="jsfx",
+            label=str(jsfx_path),
+        )
+        return print_single_output(out)
+
+    # Mode 2: Generic ReaScript / ReaImGui test
+    if args.reascript:
+        script_path = Path(args.reascript)
+        if not script_path.exists():
+            print(f"error: ReaScript file not found: {script_path}", file=sys.stderr)
+            return 1
+        setup_path = Path(args.setup) if args.setup else None
+        lua_code = build_reascript_runner_lua(
+            script_path=script_path,
+            setup_path=setup_path,
+            wait_sec=args.wait,
+            shot_name=args.shot,
+            shot_title=args.shot_title,
+        )
+        out = run_single_sandbox(
+            repo_root=repo_root,
+            tests=[],
+            startup_lua_override=lua_code,
+            jsfx_source=None,
+            reaper_dir=reaper_dir,
+            plugins_dir=plugins_dir,
+            license_path=license_path,
+            block_size=args.block_size,
+            sample_rate=args.srate,
+            timeout_sec=args.timeout if args.timeout > 0 else 90,
+            shots_dir=shots_dir,
+            keep=args.keep,
+            extra_env=extra_env,
+            tag="reascript",
+            label=str(script_path),
+        )
+        return print_single_output(out)
+
+    # Mode 3: Raw custom harness script
+    if args.script:
+        script_path = Path(args.script)
+        if not script_path.exists():
+            print(f"error: script file not found: {script_path}", file=sys.stderr)
+            return 1
+        out = run_single_sandbox(
+            repo_root=repo_root,
+            tests=[],
+            startup_lua_override=f'dofile([==[{script_path.resolve()}]==])\n',
+            jsfx_source=None,
+            reaper_dir=reaper_dir,
+            plugins_dir=plugins_dir,
+            license_path=license_path,
+            block_size=args.block_size,
+            sample_rate=args.srate,
+            timeout_sec=args.timeout if args.timeout > 0 else 120,
             shots_dir=shots_dir,
             keep=args.keep,
             extra_env=extra_env,
             tag="script",
+            label=str(script_path),
         )
-        print(f"[script] status: {out['status']}")
-        checks = out["result"].get("checks", [])
-        for c in checks:
-            mark = "PASS" if c.get("ok") else "FAIL"
-            det = f"  -- {c['detail']}" if c.get("detail") else ""
-            print(f"  {mark} {c.get('name')}{det}")
-        for line in out["result"].get("log", []):
-            print(f"  [log] {line}")
-        fails = sum(1 for c in checks if not c.get("ok"))
-        return 0 if out["status"] == "done" and fails == 0 else 1
+        return print_single_output(out)
 
+    # Mode 4: LFO Maker sandbox suite
     if args.tests:
         tests = [t.strip().removesuffix(".lua") for t in args.tests.split(",") if t.strip()]
     elif args.all:
@@ -539,9 +871,10 @@ def main() -> int:
             run_single_sandbox(
                 repo_root=repo_root,
                 tests=shards[0],
-                script_path=None,
+                startup_lua_override=None,
+                jsfx_source=None,
                 reaper_dir=reaper_dir,
-                jsapi_path=jsapi_path,
+                plugins_dir=plugins_dir,
                 license_path=license_path,
                 block_size=args.block_size,
                 sample_rate=args.srate,
@@ -562,9 +895,10 @@ def main() -> int:
                         run_single_sandbox,
                         repo_root=repo_root,
                         tests=shard,
-                        script_path=None,
+                        startup_lua_override=None,
+                        jsfx_source=None,
                         reaper_dir=reaper_dir,
-                        jsapi_path=jsapi_path,
+                        plugins_dir=plugins_dir,
                         license_path=license_path,
                         block_size=args.block_size,
                         sample_rate=args.srate,

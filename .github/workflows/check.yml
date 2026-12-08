@@ -25,3 +25,23 @@ jobs:
       # list, not add to it.
       - name: Validate every package
         run: bundle exec reapack-index --check
+
+  lua-and-jsfx-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.4
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.4
+
+      - name: Check Lua syntax
+        run: |
+          find ReaScripts Effects tests -type f -name '*.lua' -print0 | xargs -0 -n1 luac5.4 -p
+
+      - name: Check LFO Maker generator sync
+        run: python3 "Effects/LFO Maker/dev/sync_gen.py" --check
+
+      - name: Run Lua 5.4 ReaScript regression tests
+        run: lua5.4 tests/reascript_regressions.lua

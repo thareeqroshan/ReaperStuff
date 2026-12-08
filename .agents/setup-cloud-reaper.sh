@@ -4,14 +4,21 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REAPER_HOME="$HOME/.local/share/reaper-cloud"
 REAPER_DIR="$REAPER_HOME/reaper_linux_x86_64/REAPER"
-JSAPI_PATH="$REAPER_HOME/UserPlugins/reaper_js_ReaScriptAPI64.so"
+PLUGINS_DIR="$REAPER_HOME/UserPlugins"
 JSAPI_VERSION="1.310"
+JSAPI_PATH="$PLUGINS_DIR/reaper_js_ReaScriptAPI64.so"
+IMGUI_VERSION="0.10.0.5"
+IMGUI_PATH="$PLUGINS_DIR/reaper_imgui-x86_64.so"
+
+# Enforce repo owner's Git commit identity (matches connected GitHub account)
+git config --global user.name "thareeqroshan"
+git config --global user.email "thareeqroshan@gmail.com"
 
 # Ensure non-interactive bash shells inherit PATH additions from ~/.bashrc
 if [ -f "$HOME/.bashrc" ]; then
   sed -i '/case \$- in/,/esac/d' "$HOME/.bashrc" 2>/dev/null || true
 fi
-mkdir -p "$HOME/.local/bin" "$REAPER_HOME/UserPlugins"
+mkdir -p "$HOME/.local/bin" "$PLUGINS_DIR"
 grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.bashrc" 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -48,6 +55,12 @@ if [ ! -f "$JSAPI_PATH" ]; then
   curl -fsSL "https://github.com/juliansader/ReaExtensions/raw/master/js_ReaScriptAPI/v${JSAPI_VERSION}/reaper_js_ReaScriptAPI64.so" -o "$JSAPI_PATH"
 fi
 
+# Download Linux x86_64 ReaImGui extension
+if [ ! -f "$IMGUI_PATH" ]; then
+  echo "[setup] downloading reaper_imgui-x86_64.so v${IMGUI_VERSION}"
+  curl -fsSL "https://github.com/cfillion/reaimgui/releases/download/v${IMGUI_VERSION}/reaper_imgui-x86_64.so" -o "$IMGUI_PATH"
+fi
+
 # Install Bundler gems for reapack-index --check
 if [ -f "$REPO_ROOT/Gemfile" ] && command -v bundle >/dev/null 2>&1; then
   (
@@ -58,12 +71,27 @@ if [ -f "$REPO_ROOT/Gemfile" ] && command -v bundle >/dev/null 2>&1; then
 fi
 
 # Link convenient CLI entrypoints onto PATH
-chmod +x "$REPO_ROOT/Effects/LFO Maker/dev/sandbox.py" "$REPO_ROOT/Effects/LFO Maker/dev/sync_gen.py"
+chmod +x \
+  "$REPO_ROOT/Effects/LFO Maker/dev/sandbox.py" \
+  "$REPO_ROOT/Effects/LFO Maker/dev/sync_gen.py" \
+  "$REPO_ROOT/.agents/reaper-check.sh"
 ln -sfn "$REPO_ROOT/Effects/LFO Maker/dev/sandbox.py" "$HOME/.local/bin/reaper-sandbox"
 ln -sfn "$REPO_ROOT/Effects/LFO Maker/dev/sync_gen.py" "$HOME/.local/bin/sync-lfo-gen"
+ln -sfn "$REPO_ROOT/.agents/reaper-check.sh" "$HOME/.local/bin/reaper-check"
+
+# Install repo-local AI skills into ~/.agents/skills for cloud agent discovery
+if [ -d "$REPO_ROOT/.agents/skills" ]; then
+  mkdir -p "$HOME/.agents/skills"
+  for skill_dir in "$REPO_ROOT/.agents/skills"/*; do
+    if [ -d "$skill_dir" ]; then
+      ln -sfn "$skill_dir" "$HOME/.agents/skills/$(basename "$skill_dir")"
+    fi
+  done
+fi
 
 echo "[setup] cloud REAPER environment ready."
-echo "  - Lua regressions: lua5.4 tests/reascript_regressions.lua"
-echo "  - ReaPack check:   BUNDLE_PATH=vendor/bundle bundle exec reapack-index --check"
+echo "  - Fast check:      reaper-check"
+echo "  - ReaScript test:  reaper-sandbox --reascript ReaScripts/<file>.lua --shot gui"
+echo "  - JSFX test:       reaper-sandbox --jsfx Effects/<path>.jsfx --shot ui"
+echo "  - LFO Maker suite: reaper-sandbox --tests t_basic,t_timing --jobs 2"
 echo "  - LFO generator:   sync-lfo-gen"
-echo "  - REAPER sandbox:  reaper-sandbox --tests t_basic,t_timing --jobs 2"
