@@ -3,7 +3,7 @@ desc:Phase Sampler
 //tags: sampler instrument multisample round-robin modulation
 //version: 1.2
 //changelog:
-//  UX pass: all 16 slot tabs reachable (scrolling strip, wheel, Left/Right keys); selected slot's Gain/Tune/Root grouped in its own color, global knobs labelled ALL SLOTS; Key Map uses per-slot root notes with a clickable keyboard zone view (drag or right-click to set roots, shared roots become round-robin layers); Velocity mode shows its lanes; bigger waveform handles with hover values and cursors; clicking the waveform no longer plays (use the play button, double-click or Space); Clear all asks twice; UI widgets moved to phase_sampler_ui.jsfx-inc
+//  UX pass: all 16 slot tabs reachable (scrolling strip, wheel, Left/Right keys); selected slot's Gain/Tune/Root grouped in its own color, global knobs labelled ALL SLOTS; Key Map uses per-slot root notes with a clickable keyboard zone view (drag or right-click to set roots, shared roots become round-robin layers); Velocity mode shows its lanes; bigger waveform handles with hover values and cursors; clicking the waveform no longer plays (use the play button, double-click or Space); Clear all asks twice; UI widgets moved to phase_sampler_ui.jsfx-inc; slot tabs drop file extensions and keep take numbers visible (Footst.._01) and stretch to fill the strip when it scrolls; Key Map legacy layout marks the real C4, C#4... keys and fades the wrapped repeats, shared roots show "N+", octave labels readable on colored keys
 //  Redesigned UI to match Kilohearts Phase Plant aesthetic: flat matte charcoal surfaces, full-width waveform, compact horizontal multi-sample strip (only loaded slots), top-bar Macros, clean dropdown menus, filled modulator graphs with draggable value fields, and corner '+' modulation routing
 //  Initial v1.0: 16-slot multi-sampler with Shuffle/Round-Robin/No-Repeat/Velocity/Key/Stack modes, 7 modulators, SVF filter, drag-and-drop, and Timeline/Media Explorer loader actions
 //provides:
@@ -1706,7 +1706,9 @@ show_zones ? (
           kwid = blk ? kw * 0.64 : kw - 1;
           khh = blk ? bk_h : kb_h;
           zs = u_keymap_slot(n_);
-          kfill = zs >= 0 ? u_mixc(blk ? 0x14161a : 0x2a2e36, u_slot_col(zs), blk ? 0.45 : 0.55) : (blk ? 0x101215 : 0x23262c);
+          // Legacy layout wraps outside C4.. so those repeats are drawn faint: the bright run is the real map
+          km_wrap = km_legacy && (n_ < 60 || n_ >= 60 + n_act);
+          kfill = zs >= 0 ? u_mixc(blk ? 0x14161a : 0x2a2e36, u_slot_col(zs), (blk ? 0.45 : 0.55) * (km_wrap ? 0.35 : 1)) : (blk ? 0x101215 : 0x23262c);
           // Hit test (black keys win because they're on top)
           k_in = !dd_open && mx >= kx && mx < kx + kwid && my >= kb_y && my < kb_y + khh;
           k_in && (blk || kb_hot < 0 || !u_is_black(kb_hot)) ? kb_hot = n_;
@@ -1714,21 +1716,26 @@ show_zones ? (
           n_ == kb_hot_last ? kfill = u_mixc(kfill, 0xffffff, 0.22);
           u_colh(kfill, 1);
           gfx_rect(kx, kb_y, kwid, khh);
-          // Root marker: slot-colored cap with the slot number
-          s = 0;
+          // Root marker: slot-colored cap with the slot number. Legacy layout marks the implicit
+          // C4, C#4, D4... keys; slots sharing one root show the first slot number and a '+'.
+          mk_s = -1; mk_n = 0; s = 0; k = 0;
           loop(MAX_SLOTS,
-            u_slot_active(s) && SL_ROOT[s] == n_ ? (
-              u_colh(u_slot_col(s), 1);
-              gfx_rect(kx, kb_y + khh - 4, kwid, 4);
-              !blk ? (
-                sprintf(#kr, "%d", s + 1);
-                u_text_c(kx, kb_y + khh - 18, kwid, 12, #kr, 4, s == sel ? K_TXT : K_BG, 1);
-              );
+            u_slot_active(s) ? (
+              (km_legacy ? (60 + k == n_) : (SL_ROOT[s] == n_)) ? (mk_s < 0 || s == sel ? mk_s = s; mk_n += 1;);
+              k += 1;
             );
             s += 1;
           );
-          // C labels for orientation
-          !blk && (n_ % 12 == 0) ? (u_note_name(n_, #kn); u_text(kx + 2, kb_y + 2, #kn, 4, K_DIM, 1););
+          mk_s >= 0 ? (
+            u_colh(u_slot_col(mk_s), 1);
+            gfx_rect(kx, kb_y + khh - 4, kwid, 4);
+            !blk ? (
+              mk_n > 1 ? sprintf(#kr, "%d+", mk_s + 1) : sprintf(#kr, "%d", mk_s + 1);
+              u_text_c(kx - 4, kb_y + khh - 18, kwid + 8, 12, #kr, 4, mk_s == sel ? K_TXT : K_BG, 1);
+            );
+          );
+          // C labels for orientation (dark ink so they read on colored keys)
+          !blk && (n_ % 12 == 0) ? (u_note_name(n_, #kn); u_text(kx + 2, kb_y + 2, #kn, 4, zs >= 0 && !km_wrap ? K_BG : K_SUB, 1););
         );
         !blk ? wi += 1;
         n_ += 1;
@@ -1889,6 +1896,8 @@ n_loaded == 1 ? (
   );
   pitch_w = tab_w + TAB_GAP;
   n_vis = max(1, floor((view_x1 - view_x0 + TAB_GAP) / pitch_w));
+  // When scrolling, stretch the visible tabs to fill the strip instead of leaving a gap
+  need_scroll ? (tab_w = floor((view_x1 - view_x0 + TAB_GAP) / n_vis) - TAB_GAP; pitch_w = tab_w + TAB_GAP;);
   max_scroll = max(0, n_loaded - n_vis);
   // Index of the selected tab among loaded slots
   sel_i = 0; s = 0; loop(sel, SL_LOADED[s] ? sel_i += 1; s += 1;);
@@ -1930,10 +1939,10 @@ n_loaded == 1 ? (
         gfx_circle(sx + 9, sy + 11, 3, SL_ON[s] ? 1 : 0, 1);
         // Label: number + short name
         gfx_setfont(4);
-        max_ch = max(3, floor((tab_w - (hv_t ? 34 : 24)) / 6));
-        strcpy(#dn, 120 + s);
-        strlen(#dn) > max_ch ? strcpy_substr(#dn, 120 + s, 0, max_ch);
-        sprintf(#tl, "%d %s", s + 1, #dn);
+        sprintf(#tn, "%d ", s + 1);
+        gfx_measurestr(#tn, tn_w, tn_h);
+        u_fit_name(#dn, 120 + s, tab_w - 17 - tn_w - (hv_t ? 18 : 6));
+        sprintf(#tl, "%s%s", #tn, #dn);
         u_colh(SL_ON[s] ? (is_sel ? K_TXT : K_SUB) : K_DIM, 1);
         gfx_x = sx + 17; gfx_y = sy + 6;
         gfx_drawstr(#tl);
