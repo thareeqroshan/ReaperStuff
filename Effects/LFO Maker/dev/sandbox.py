@@ -450,19 +450,29 @@ def run_single_sandbox(
             for pf in (lfo_dev / "probe").glob("*.jsfx"):
                 shutil.copy2(pf, app / "Effects" / "Probe" / pf.name)
 
-        # Install Phase Sampler package at its ReaPack paths if present
-        ps_pkg = repo_root / "Effects" / "Phase Sampler"
-        if (ps_pkg / "phase_sampler.jsfx").exists():
-            ps_fx_dir = app / "Effects" / "tRoshan Scripts" / "Effects" / "Phase Sampler"
-            ps_sc_dir = app / "Scripts" / "tRoshan Scripts" / "Effects" / "Phase Sampler"
-            ps_fx_dir.mkdir(parents=True, exist_ok=True)
-            (ps_sc_dir / "Functions").mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ps_pkg / "phase_sampler.jsfx", ps_fx_dir / "phase_sampler.jsfx")
-            for lua_f in ps_pkg.glob("*.lua"):
-                shutil.copy2(lua_f, ps_sc_dir / lua_f.name)
-            if (ps_pkg / "Functions").exists():
-                for fn_f in (ps_pkg / "Functions").glob("*.lua"):
-                    shutil.copy2(fn_f, ps_sc_dir / "Functions" / fn_f.name)
+        # Install all other JSFX packages under Effects/<PackageName>/ at their ReaPack paths
+        effects_root = repo_root / "Effects"
+        if effects_root.exists():
+            for pkg_dir in sorted(effects_root.iterdir()):
+                if not pkg_dir.is_dir() or pkg_dir.name == "LFO Maker":
+                    continue
+                jsfx_files = list(pkg_dir.glob("*.jsfx")) + list(pkg_dir.glob("*.jsfx-inc"))
+                lua_files = list(pkg_dir.glob("*.lua"))
+                fn_dir = pkg_dir / "Functions"
+                if not jsfx_files and not lua_files:
+                    continue
+                pkg_fx_dir = app / "Effects" / "tRoshan Scripts" / "Effects" / pkg_dir.name
+                pkg_sc_dir = app / "Scripts" / "tRoshan Scripts" / "Effects" / pkg_dir.name
+                pkg_fx_dir.mkdir(parents=True, exist_ok=True)
+                for jf in jsfx_files:
+                    shutil.copy2(jf, pkg_fx_dir / jf.name)
+                if lua_files or fn_dir.exists():
+                    (pkg_sc_dir / "Functions").mkdir(parents=True, exist_ok=True)
+                    for lf in lua_files:
+                        shutil.copy2(lf, pkg_sc_dir / lf.name)
+                    if fn_dir.exists():
+                        for ff in fn_dir.glob("*.lua"):
+                            shutil.copy2(ff, pkg_sc_dir / "Functions" / ff.name)
 
         # Copy target JSFX (and any sibling .jsfx-inc files) for --jsfx mode
         if jsfx_source is not None:

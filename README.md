@@ -33,6 +33,9 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | Pan item 10 units to the left / right | Pans the selected items and shows the take pan envelope |
 | [LFO Maker](Effects/LFO%20Maker/README.md) | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
 | Phase Sampler | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
+| Doppler Forge | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition exciters, interactive vector flight-deck radar, and timeline apex/variation companion scripts |
+| Modal Forge | A 28-mode physical-modeling modal resonator JSFX with Exciter/Body split, 4-corner Material Morph pad, playable Strike & Rub Chladni surface, paintable 28-bar Modal Harp, FFT Material Capture from timeline items, and surface-variation companion scripts |
+| Perspective Studio | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a 2D architectural blueprint stage, real-time wall occlusion/diffraction rays, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
 
 ## Requirements
 
@@ -40,7 +43,7 @@ REAPER 7. Most scripts need nothing else — these are the exceptions:
 
 | Requirement | Needed by |
 | --- | --- |
-| [ReaImGui](https://github.com/cfillion/reaimgui) | Video Scene Detect, Randomise Take Files by Group, Item Properties Randomizer, Rename Selected Regions / Tracks, Create Regions From Selected Items |
+| [ReaImGui](https://github.com/cfillion/reaimgui) | Video Scene Detect, Randomise Take Files by Group, Item Properties Randomizer, Rename Selected Regions / Tracks, Create Regions From Selected Items; *(optional)* Perspective Studio companion dialogs |
 | [PySceneDetect](https://www.scenedetect.com/) ([CLI reference](https://www.scenedetect.com/cli/)) | Video Scene Detect |
 | js_ReaScriptAPI *(optional)* | Track Navigation (scroll-into-view), Phase Sampler (loading directly from Media Explorer selection) |
 | LFO Maker - Link service *(installed with LFO Maker)* | LFO Maker, only to link parameters from its window and to save envelope presets |
@@ -156,6 +159,36 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 </details>
 
+## Doppler Forge
+
+Install **Doppler Forge** through ReaPack to get **JS: Doppler Forge** plus two companion actions:
+
+- **Timeline Apex (default)** locks the flyby's Closest Point of Approach (CPA) to **Apex Time** on the project timeline, so playback from any position and offline renders hit the exact same frame.
+- Switch to **Loop / Free**, **One-Shot** (click **LAUNCH FLYBY** or send a MIDI note), or **Live Fly** (drag the orb directly across the radar to perform real-time velocity-derived Doppler).
+- Drag **Start `[S]`**, **Curve `[C]`**, **End `[E]`**, or the **Listener** on the vector radar, pick from 8 Flight Presets, or click **MUTATE** to generate new trajectories. Switch the **Audition Exciter** (`Jet Noise`, `Eng Saw`, `Sci-Fi`) to preview flybys on an empty track.
+- **tRoshan_Doppler Forge - Pin apex to cursor.lua**: inserts or reuses Doppler Forge on the selected item's track (or selected track), matches **Pass Duration** to the time selection or item length, and pins **Apex Time** to the item's Snap Offset (if set) or the Edit Cursor.
+- **tRoshan_Doppler Forge - Create flyby variations.lua**: takes selected source item(s) and creates staggered variation tracks with randomized alternating L↔R trajectories, presets, speeds, and elevation heights.
+
+## Modal Forge
+
+Install **Modal Forge** through ReaPack to get **JS: Modal Forge** plus two companion actions:
+
+- Splits incoming audio into a conditioned **Exciter** (Drive, Transient Punch, Brightness) and a 28-mode **Resonant Body** with Pitch, Inharmonicity, Decay, Damping Tilt, Stereo Spread, Warmth, and Strike Position.
+- Click the **Strike / Rub Surface** to play the material directly with Hard, Soft, Metal, or Wood mallets (X = strike position, Y = velocity), or drag across it for continuous scrape/friction excitation.
+- Morph continuously between 4 assignable corner materials across 12 physical recipes plus **Captured** and **Inspired** (generated with **INSPIRE**). Left-drag across the **Modal Harp** bars to sculpt partial levels; right-drag or Shift-drag to sculpt per-mode decays; double-click or click **FLAT** to reset.
+- **tRoshan_Modal Forge - Capture material from selected item.lua**: analyzes the selected timeline audio item via FFT and two-window decay estimation, loading up to 28 extracted resonant partials into Modal Forge's **Captured** slot.
+- **tRoshan_Modal Forge - Create surface variations.lua**: duplicates selected dry impact or footstep item(s) onto 4 surface-variant tracks (**Wood**, **Metal**, **Stone**, **Glass**), each pre-dialed with Modal Forge.
+
+## Perspective Studio
+
+Install **Perspective Studio** through ReaPack to get **JS: Perspective Studio** plus two companion actions:
+
+- Drag the **Sound Source**, the **Listener** (or its outer ring to rotate head facing), and the **Wall / Door** obstacle (center to move, end handles to resize and rotate) on the 2D blueprint stage. Live acoustic rays switch between **Emerald** (clear line-of-sight), **Amber** (edge diffraction), and **Coral** (occluded through the wall) across 7 wall materials.
+- Pick from 8 one-click **Perspective Scenes** (*Intimate*, *Mid Room*, *Next Room*, *Hallway*, *Exterior*, *Car Cabin*, *Helmet*, *Underwater*), save a custom snapshot with **STORE CUSTOM**, or explore with **EXPLORE / DICE**.
+- Use the bottom audition bar (**Test Burst**, **Voice Spam**, and non-spatialized **Background Bed** mixes) to stress-test whether an asset cuts through at distance or behind cover.
+- **tRoshan_Perspective Studio - Snap perspective to scene cuts.lua**: reads project markers and/or regions (such as cuts from **Video Scene Detect**) and writes square-step **Perspective Scene** automation on the selected track's Perspective Studio FX (uses a compact ReaImGui picker when ReaImGui is installed, with a direct fallback otherwise).
+- **tRoshan_Perspective Studio - Export attenuation table.lua**: reads the active distance curve, air-absorption LPF, and reverb send parameters and copies/exports a Wwise- and FMOD-ready breakpoint table (TSV, CSV, and Markdown).
+
 ## Development
 
 `index.xml` is generated by [reapack-index](https://github.com/cfillion/reapack-index) in GitHub
@@ -189,12 +222,14 @@ bundle exec reapack-index --check
 ```
 
 `.reapack-index.conf`, which reapack-index reads in both workflows and locally, makes it skip the
-cached gems in `vendor/bundle` and LFO Maker's development files in `Effects/LFO Maker/dev`. An
+cached gems in `vendor/bundle` and the JSFX development folders (`Effects/*/dev`). An
 `--ignore` on the command line replaces that list instead of adding to it.
 
-LFO Maker is developed in this repository. [Effects/LFO Maker/dev](Effects/LFO%20Maker/dev/README.md)
-has its developer notes and a test harness that runs the JSFX and its link service in a throw-away
-REAPER. ReaPack doesn't install anything from that folder.
+Developer notes and sandbox test harnesses live under each JSFX package's `dev/` folder (ignored by ReaPack):
+- [Effects/LFO Maker/dev/README.md](Effects/LFO%20Maker/dev/README.md)
+- [Effects/Doppler Forge/dev/README.md](Effects/Doppler%20Forge/dev/README.md)
+- [Effects/Modal Forge/dev/README.md](Effects/Modal%20Forge/dev/README.md)
+- [Effects/Perspective Studio/dev/README.md](Effects/Perspective%20Studio/dev/README.md)
 
 Both workflows use `.github/actions/setup-reapack` to cache the gems pinned in `Gemfile.lock`.
 An exact cache hit skips Bundler installation and configures it through environment variables;
