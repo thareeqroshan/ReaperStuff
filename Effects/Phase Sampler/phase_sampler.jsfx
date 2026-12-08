@@ -234,7 +234,7 @@ TEAL  = 0x42b8a8;
   ui_drag_id = -1;
   ui_wf_drag = 0;
   ui_hover_hint = 0;
-  strcpy(#hint_str, "Drop audio files anywhere, or run 'Phase Sampler - Create from selection' on Timeline / Media Explorer");
+  strcpy(#hint_str, "Drop audio files anywhere, or select items and run 'Phase Sampler - Load selection into sampler'");
 );
 
 // Assign unique instance ID if unset
@@ -1461,7 +1461,7 @@ UIA = 1;
 u_input_frame();
 ps_n = count_loaded_slots();
 m_wheel != 0 ? un_wheel_t = time_precise();
-df_n = 0; while (gfx_getdropfile(df_n, #drop_f)) df_n += 1;
+df_n = 0; while (gfx_getdropfile(df_n, #drop_f)) (df_n += 1;);
 // Undo: snapshot the state as any gesture starts; pushed in un_frame_end() if it changed something
 un_frame_begin(m_click || m_rclick || m_wheel != 0 || k_ch > 0 || df_n > 0);
 

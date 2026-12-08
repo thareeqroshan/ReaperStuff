@@ -255,7 +255,7 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
   tgt >= 0 ? (
     r_src >= 0 ? (
       r_col = SRC_COL[r_src];
-      u_colh(r_col, hv ? 0.70 : 0.24);
+      u_colh(r_col, hv ? 0.80 : 0.45);
       g_circ(cx, cy, r_mod_arc, 0);
       hv && ui_link_src >= 0 ? g_circ(cx, cy, r_mod_arc + 1, 0);
       cur_d = MOD_MAT[r_src * 16 + tgt];
