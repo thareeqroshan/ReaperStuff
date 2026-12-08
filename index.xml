@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="091343e5a6f0c1f0f4713c2828416c5048e884f5">
+<index version="1" name="tRoshan Scripts" commit="496d1abe25551b4bad26f30ab738cd2d27fad895">
   <category name="Effects/LFO Maker">
     <reapack name="lfo_maker.jsfx" type="effect" desc="LFO Maker">
       <version name="1.0" author="tRoshan" time="2026-12-02T14:38:45Z">
@@ -55,6 +55,14 @@ Supports drag-and-drop audio loading plus companion actions to load selected Tim
         <source main="main" type="script" file="tRoshan_Phase Sampler - Create from selection.lua">https://github.com/thareeqroshan/ReaperStuff/raw/e8ee6a5dcb98da73ad0469db1c6073c1abcd4611/Effects/Phase%20Sampler/tRoshan_Phase%20Sampler%20-%20Create%20from%20selection.lua</source>
         <source main="main" type="script" file="tRoshan_Phase Sampler - Load selection into sampler.lua">https://github.com/thareeqroshan/ReaperStuff/raw/e8ee6a5dcb98da73ad0469db1c6073c1abcd4611/Effects/Phase%20Sampler/tRoshan_Phase%20Sampler%20-%20Load%20selection%20into%20sampler.lua</source>
         <source type="script" file="Functions/Phase Sampler loader.lua">https://github.com/thareeqroshan/ReaperStuff/raw/e8ee6a5dcb98da73ad0469db1c6073c1abcd4611/Effects/Phase%20Sampler/Functions/Phase%20Sampler%20loader.lua</source>
+      </version>
+      <version name="1.1" author="tRoshan" time="2026-12-08T06:24:12Z">
+        <changelog><![CDATA[Redesigned UI to match Kilohearts Phase Plant aesthetic: flat matte charcoal surfaces, full-width waveform, compact horizontal multi-sample strip (only loaded slots), top-bar Macros, clean dropdown menus, filled modulator graphs with draggable value fields, and corner '+' modulation routing
+Initial v1.0: 16-slot multi-sampler with Shuffle/Round-Robin/No-Repeat/Velocity/Key/Stack modes, 7 modulators, SVF filter, drag-and-drop, and Timeline/Media Explorer loader actions]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/3d5f305e6898dc7ee2bd05e796b4b65e41640dbe/Effects/Phase%20Sampler/phase_sampler.jsfx</source>
+        <source main="main" type="script" file="tRoshan_Phase Sampler - Create from selection.lua">https://github.com/thareeqroshan/ReaperStuff/raw/3d5f305e6898dc7ee2bd05e796b4b65e41640dbe/Effects/Phase%20Sampler/tRoshan_Phase%20Sampler%20-%20Create%20from%20selection.lua</source>
+        <source main="main" type="script" file="tRoshan_Phase Sampler - Load selection into sampler.lua">https://github.com/thareeqroshan/ReaperStuff/raw/3d5f305e6898dc7ee2bd05e796b4b65e41640dbe/Effects/Phase%20Sampler/tRoshan_Phase%20Sampler%20-%20Load%20selection%20into%20sampler.lua</source>
+        <source type="script" file="Functions/Phase Sampler loader.lua">https://github.com/thareeqroshan/ReaperStuff/raw/3d5f305e6898dc7ee2bd05e796b4b65e41640dbe/Effects/Phase%20Sampler/Functions/Phase%20Sampler%20loader.lua</source>
       </version>
     </reapack>
   </category>
