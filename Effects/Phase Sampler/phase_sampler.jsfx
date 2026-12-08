@@ -7,6 +7,7 @@ desc:Phase Sampler
 //  Redesigned UI to match Kilohearts Phase Plant aesthetic: flat matte charcoal surfaces, full-width waveform, compact horizontal multi-sample strip (only loaded slots), top-bar Macros, clean dropdown menus, filled modulator graphs with draggable value fields, and corner '+' modulation routing
 //  Initial v1.0: 16-slot multi-sampler with Shuffle/Round-Robin/No-Repeat/Velocity/Key/Stack modes, 7 modulators, SVF filter, drag-and-drop, and Timeline/Media Explorer loader actions
 //provides:
+//  phase_sampler_edit.jsfx-inc
 //  phase_sampler_ui.jsfx-inc
 //  [script main] tRoshan_Phase Sampler - Create from selection.lua
 //  [script main] tRoshan_Phase Sampler - Load selection into sampler.lua
@@ -16,6 +17,7 @@ desc:Phase Sampler
 // Drop audio files onto the window, or select items on the Timeline / Media Explorer and run
 // "tRoshan_Phase Sampler - Create from selection.lua" or "Load selection into sampler.lua".
 
+import phase_sampler_edit.jsfx-inc
 import phase_sampler_ui.jsfx-inc
 
 options:gmem=tRoshanPhaseSampler
@@ -804,6 +806,8 @@ function eval_lfo_shape(shape, ph, sh_val) (
   : sh_val;
 );
 
+un_setup(); // undo/redo storage (phase_sampler_edit.jsfx-inc)
+
 // ---------- serialization (stores paths + slices + per-slot params + mod matrix) ----------
 @serialize
 file_var(0, ser_ver);
@@ -1218,6 +1222,254 @@ SRC_COL[6] = K_ROSE;  // Macro 2
 
 // Palette, widgets and input live in phase_sampler_ui.jsfx-inc
 u_fonts();
+gfx_setfont(5, "DejaVu Sans", 20, 'b');
+
+// ---------- edit engine (undo/redo, typed entry) — needs @init functions, so it lives here ----------
+function un_restore(src, sidx) local(s, k, want, i, mask, bit) (
+  // 1) sample presence: reload or clear slots so audio matches the snapshot
+  s = 0;
+  loop(16,
+    want = src[128 + s];
+    want >= 0.5 ? (
+      (!SL_LOADED[s] || stricmp(sidx + s, 100 + s) != 0) ? (
+        load_slot_from_path(s, sidx + s, 0, 1, 0.002, 0.005, 0, 0, 0, 0);
+      );
+    ) : (
+      SL_LOADED[s] ? clear_slot(s);
+    );
+    s += 1;
+  );
+  // 2) per-slot params (skip SL_LOADED, which reflects what really loaded)
+  k = 1;
+  loop(UN_NARR - 1,
+    memcpy(UN_ARRS[k], src + 128 + k * 16, 16);
+    k += 1;
+  );
+  // 3) routing
+  memcpy(MOD_MAT, src, 128);
+  // 4) sliders
+  mask = 0; bit = 1; i = 0;
+  loop(32,
+    i != 29 && i != 32 ? (
+      slider(i + 1) != src[368 + i] ? (
+        slider(i + 1) = src[368 + i];
+        mask += bit;
+      );
+    );
+    bit *= 2;
+    i += 1;
+  );
+  mask > 0 ? slider_automate(mask);
+  shuf_cnt = 0;
+  slider30 += 1; slider_automate(slider30);
+);
+
+function un_undo() local(idx) (
+  un_n > 0 ? (
+    rd_n < UN_MAX ? (
+      un_save(UN_REDO + rd_n * UN_SZ, UN_SR_REDO + rd_n * 16);
+      rd_n += 1;
+    );
+    un_head = (un_head + UN_MAX - 1) % UN_MAX;
+    un_n -= 1;
+    idx = un_head;
+    un_restore(UN_RING + idx * UN_SZ, UN_SR_RING + idx * 16);
+    un_pend = 0;
+    un_msg_t = time_precise(); strcpy(#un_msg, "Undo");
+  );
+);
+
+function un_redo() (
+  rd_n > 0 ? (
+    un_save(UN_RING + un_head * UN_SZ, UN_SR_RING + un_head * 16);
+    un_head = (un_head + 1) % UN_MAX;
+    un_n = min(UN_MAX, un_n + 1);
+    rd_n -= 1;
+    un_restore(UN_REDO + rd_n * UN_SZ, UN_SR_REDO + rd_n * 16);
+    un_pend = 0;
+    un_msg_t = time_precise(); strcpy(#un_msg, "Redo");
+  );
+);
+
+function te_apply(id, v) local(t) (
+  id >= 1000 ? (
+    MOD_MAT[route_src * 16 + id - 1000] = max(-1, min(1, v / 100));
+    (id - 1000 == 4 || id - 1000 == 5) && slider6 < 0.5 ? (slider6 = 1; slider_automate(slider6););
+    slider30 += 1; slider_automate(slider30);
+  ) :
+  id == 10 ? (slider3 = max(-24, min(24, v)); slider_automate(slider3);) :
+  id == 12 ? (slider5 = max(0, min(100, v)); slider_automate(slider5);) :
+  id == 13 ? (slider1 = max(-24, min(12, v)); slider_automate(slider1);) :
+  id == 14 ? (
+    t = te_has_l ? -abs(v) : te_has_r ? abs(v) : v;
+    slider2 = max(-100, min(100, t)); slider_automate(slider2);
+  ) :
+  id == 20 ? (
+    slider7 = max(20, min(20000, v)); slider_automate(slider7);
+    slider6 < 0.5 ? (slider6 = 1; slider_automate(slider6););
+  ) :
+  id == 21 ? (
+    slider8 = max(0, min(95, v)); slider_automate(slider8);
+    slider6 < 0.5 ? (slider6 = 1; slider_automate(slider6););
+  ) :
+  id == 22 ? (slider9 = max(0, min(100, v)); slider_automate(slider9);) :
+  id == 23 ? (slider29 = max(0, min(100, v)); slider_automate(slider29);) :
+  id == 30 ? (slider14 = max(0.5, min(4000, v)); slider_automate(slider14);) :
+  id == 31 ? (slider15 = max(1, min(5000, v)); slider_automate(slider15);) :
+  id == 32 ? (slider16 = max(0, min(100, v)); slider_automate(slider16);) :
+  id == 33 ? (slider17 = max(1, min(5000, v)); slider_automate(slider17);) :
+  id == 40 ? (slider18 = max(0.5, min(4000, v)); slider_automate(slider18);) :
+  id == 41 ? (slider19 = max(1, min(5000, v)); slider_automate(slider19);) :
+  id == 42 ? (slider20 = max(0, min(100, v)); slider_automate(slider20);) :
+  id == 43 ? (slider21 = max(1, min(5000, v)); slider_automate(slider21);) :
+  id == 50 ? (slider24 < 0.5 ? (slider23 = max(0.05, min(20, v)); slider_automate(slider23););) :
+  id == 51 ? (slider26 = max(0, min(100, v)); slider_automate(slider26);) :
+  id == 60 ? (slider27 = max(0, min(100, v)); slider_automate(slider27);) :
+  id == 61 ? (slider28 = max(0, min(100, v)); slider_automate(slider28);) :
+  id == 500 ? (SL_GAIN[sel] = max(-24, min(12, v)); slider30 += 1; slider_automate(slider30);) :
+  id == 501 ? (SL_TUNE[sel] = max(-24, min(24, v)); slider30 += 1; slider_automate(slider30););
+);
+
+function te_commit() local(v) (
+  te_id >= 0 ? (
+    v = te_parse(#te_buf);
+    te_ok && !te_fresh ? te_apply(te_id, v);
+    te_id = -1;
+  );
+);
+
+// Keyboard for the typed-value field; returns 1 if the key was consumed
+function te_key(c) (
+  te_id < 0 ? 0 : (
+    c == 13 ? te_commit()
+    : c == 27 ? te_cancel()
+    : c == 8 ? (
+      te_fresh ? strcpy(#te_buf, "") : strlen(#te_buf) > 0 ? str_delsub(#te_buf, strlen(#te_buf) - 1, 1);
+      te_fresh = 0;
+    ) : c >= 32 && c < 127 ? (
+      te_fresh ? strcpy(#te_buf, "");
+      te_fresh = 0;
+      strlen(#te_buf) < 20 ? (sprintf(#te_ch, "%c", c); strcat(#te_buf, #te_ch););
+    );
+    1;
+  );
+);
+
+function te_draw() local(tw, th, bl) (
+  te_id >= 0 ? (
+    u_rrect(te_x, te_y, te_w, 18, 3, K_WELL, K_CYAN);
+    gfx_setfont(3);
+    te_fresh ? (
+      gfx_measurestr(#te_buf, tw, th);
+      u_colh(K_CYAN, 0.35);
+      gfx_rect(te_x + (te_w - tw) * 0.5 - 2, te_y + 3, tw + 4, 12);
+    );
+    gfx_measurestr(#te_buf, tw, th);
+    u_colh(K_TXT, 1);
+    gfx_x = te_x + (te_w - tw) * 0.5; gfx_y = te_y + 3;
+    gfx_drawstr(#te_buf);
+    bl = (floor((time_precise() - te_t0) * 2) % 2) == 0;
+    bl && !te_fresh ? (u_colh(K_TXT, 0.9); gfx_line(gfx_x + 1, te_y + 3, gfx_x + 1, te_y + 14););
+    strcpy(#hint_str, "Type a value (e.g. 250, -6, 1.5k, 30L) · Enter to apply · Esc to cancel");
+  );
+);
+
+// Resolve a '+' link drag once all widgets have run this frame
+function link_frame_end() local(idx, dx, dy, ln, k) (
+  ui_link_src >= 0 ? (
+    (m_cap & 1) ? (
+      !ui_link_moved && (abs(mx - ui_link_mx0) > 4 || abs(my - ui_link_my0) > 4) ? ui_link_moved = 1;
+      ui_link_moved ? (
+        // patch cable from the '+' badge to the cursor
+        u_colh(SRC_COL[ui_link_src], 0.9);
+        k = -1;
+        loop(3, gfx_line(ui_link_x0, ui_link_y0 + k, mx, my + k, 1); k += 1;);
+        u_colh(SRC_COL[ui_link_src], ui_link_hot >= 0 ? 1 : 0.6);
+        gfx_circle(mx, my, ui_link_hot >= 0 ? 6 : 4, 1, 1);
+        ui_link_hot < 0 ? strcpy(#hint_str, "Drop on a glowing knob or value to modulate it");
+      );
+    ) : (
+      ui_link_moved ? (
+        ui_link_hot >= 0 ? (
+          idx = ui_link_src * 16 + ui_link_hot;
+          abs(MOD_MAT[idx]) < 0.005 ? MOD_MAT[idx] = 0.35; // starting depth (guess: audible, not extreme)
+          (ui_link_hot == 4 || ui_link_hot == 5) && slider6 < 0.5 ? (slider6 = 1; slider_automate(slider6););
+          ui_flash_tgt = ui_link_hot; ui_flash_src = ui_link_src; ui_flash_t = time_precise();
+          route_src = ui_link_src; // stay in Route Mode so depth can be dragged right away
+          slider30 += 1; slider_automate(slider30);
+        );
+      ) : (
+        route_src = (route_src == ui_link_src) ? -1 : ui_link_src;
+      );
+      ui_link_src = -1;
+    );
+  );
+  ui_link_hot = -1;
+);
+
+function src_name(s, dst) (
+  s == 0 ? strcpy(dst, "Mod Env") : s == 1 ? strcpy(dst, "LFO") : s == 2 ? strcpy(dst, "Random")
+  : s == 3 ? strcpy(dst, "Velocity") : s == 4 ? strcpy(dst, "Note") : s == 5 ? strcpy(dst, "Macro 1") : strcpy(dst, "Macro 2");
+);
+
+// Empty state: one big, calm drop target instead of a wall of inactive controls
+function draw_empty_state(x, y, w, h) local(t, pulse, cx, cy, i, bh, d, ix, tw, th, bx) (
+  t = time_precise();
+  pulse = 0.5 + 0.5 * sin(t * 2.4);
+  u_fill_rr(x, y, w, h, 4, K_BG);
+  u_fill_rr(x, y, w, h, 6, K_SURF);
+  // dashed drop outline
+  u_colh(K_CYAN, 0.25 + 0.25 * pulse);
+  d = 0;
+  while (d < w - 40) ( gfx_rect(x + 20 + d, y + 18, min(10, w - 40 - d), 2); gfx_rect(x + 20 + d, y + h - 20, min(10, w - 40 - d), 2); d += 18; );
+  d = 0;
+  while (d < h - 38) ( gfx_rect(x + 18, y + 20 + d, 2, min(10, h - 38 - d)); gfx_rect(x + w - 20, y + 20 + d, 2, min(10, h - 38 - d)); d += 18; );
+  cx = x + w * 0.5; cy = y + h * 0.5 - 40;
+  // waveform glyph
+  i = 0;
+  loop(13,
+    bh = 6 + 30 * abs(sin(i * 0.9 + 0.6)) * (1 - abs(i - 6) / 8);
+    u_colh(K_CYAN, 0.55 + 0.35 * pulse * (i % 2));
+    gfx_rect(cx - 52 + i * 8, cy - bh * 0.5, 4, bh);
+    i += 1;
+  );
+  gfx_setfont(5);
+  strcpy(#es1, "Drop audio files here");
+  gfx_measurestr(#es1, tw, th);
+  u_colh(K_TXT, 1); gfx_x = cx - tw * 0.5; gfx_y = cy + 34; gfx_drawstr(#es1);
+  gfx_setfont(3);
+  strcpy(#es2, "One file becomes a playable instrument. Drop several to get round-robin variations.");
+  gfx_measurestr(#es2, tw, th);
+  u_colh(K_SUB, 1); gfx_x = cx - tw * 0.5; gfx_y = cy + 62; gfx_drawstr(#es2);
+  // secondary path, as a quiet card
+  strcpy(#es3, "Or select items on the Timeline / files in Media Explorer and run");
+  strcpy(#es4, "Phase Sampler - Load selection into sampler");
+  gfx_setfont(4); gfx_measurestr(#es3, tw, th);
+  bx = max(tw, 300) + 32;
+  u_fill_rr(cx - bx * 0.5, cy + 92, bx, 44, 4, u_mixc(K_SURF, K_BG, 0.5));
+  u_colh(K_DIM, 1); gfx_x = cx - tw * 0.5; gfx_y = cy + 100; gfx_drawstr(#es3);
+  gfx_setfont(2); gfx_measurestr(#es4, tw, th);
+  u_colh(K_CYAN, 0.95); gfx_x = cx - tw * 0.5; gfx_y = cy + 116; gfx_drawstr(#es4);
+);
+
+UIA = 1;
+gfx_ext_retina = 1; // ask for a full-resolution backing store on HiDPI screens
+
+u_input_frame();
+ps_n = count_loaded_slots();
+m_wheel != 0 ? un_wheel_t = time_precise();
+df_n = 0; while (gfx_getdropfile(df_n, #drop_f)) df_n += 1;
+// Undo: snapshot the state as any gesture starts; pushed in un_frame_end() if it changed something
+un_frame_begin(m_click || m_rclick || m_wheel != 0 || k_ch > 0 || df_n > 0);
+
+// Typed-value field: keys go to it first; a click elsewhere applies it
+te_key(k_ch) ? k_ch = 0;
+te_id >= 0 && m_click && !(mx >= te_x && mx < te_x + te_w && my >= te_y && my < te_y + 18) ? (te_commit(); m_click = 0;);
+// Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo (only if REAPER passes the keys to the plugin window)
+k_ch == 26 ? ((m_cap & 8) ? un_redo() : un_undo(); k_ch = 0;);
+k_ch == 25 ? (un_redo(); k_ch = 0;);
+// Route Mode: clicking the (dimmed) waveform area exits it instead of auditioning
+route_src >= 0 && m_click && mx >= wx && mx < wx + ww && my >= wy && my < wy + wh ? (route_src = -1; m_click = 0;);
 
 // Native drag-and-drop audio files directly onto the window
 df_i = 0; df_loaded = 0;
@@ -1236,7 +1488,6 @@ df_i > 0 ? (
   df_loaded > 0 ? (slider30 += 1; slider_automate(slider30););
 );
 
-u_input_frame();
 // Esc exits Route Mode or open dropdown
 k_ch == 27 ? (route_src = -1; dd_open = 0;);
 
@@ -1306,6 +1557,21 @@ u_flat_btn(rx, tb_y + 8, 74, 24, "> Audition", audition_rel_timer > 0, K_CYAN) ?
 rx -= 8;
 rx -= 82;
 u_flat_btn(rx, tb_y + 8, 82, 24, "* Humanize", humanize_on, K_VIO) ? (toggle_humanize(););
+
+// Undo / Redo (always visible; dimmed when there is nothing to undo/redo)
+rx -= 14; rx -= 46;
+UIA = rd_n > 0 ? 1 : 0.4;
+u_flat_btn(rx, tb_y + 8, 46, 24, "Redo", 0, K_CYAN) ? un_redo();
+u_in(rx, tb_y + 8, 46, 24) ? strcpy(#hint_str, "Redo (Ctrl+Shift+Z)");
+rx -= 4; rx -= 46;
+UIA = un_n > 0 ? 1 : 0.4;
+u_flat_btn(rx, tb_y + 8, 46, 24, "Undo", 0, K_CYAN) ? un_undo();
+u_in(rx, tb_y + 8, 46, 24) ? sprintf(#hint_str, "Undo (Ctrl+Z) · %d step%s available", un_n, un_n == 1 ? "" : "s");
+UIA = 1;
+
+// Empty state: block the controls drawn underneath; the overlay itself is drawn at the end
+ps_mx = mx; ps_my = my;
+ps_n == 0 ? (mx = -10000; my = -10000;);
 
 // ============================================================================
 // MAIN LAYOUT PROPORTIONS
@@ -2028,13 +2294,15 @@ rkw = (wx + ww - rk_x) / 4;
 // Cutoff (target 4)
 cut_n = log(max(20, slider7) / 20.0) / log(1000.0);
 slider7 >= 1000 ? sprintf(#v_s, "%.1fk", slider7 / 1000.0) : sprintf(#v_s, "%.0f Hz", slider7);
+UIA = fm > 0 ? 1 : 0.45; // filter off: dim, but touching Cutoff/Reso turns Lowpass on
 _n = u_pp_knob(20, rk_x + rkw * 0.5, ky, kr, "Cutoff", #v_s, cut_n, 1.0, fm > 0 ? K_TEAL : K_DIM, 4);
-abs(_n - cut_n) > 0.000001 ? (slider7 = 20.0 * (1000.0 ^ _n); slider_automate(slider7););
+abs(_n - cut_n) > 0.000001 ? (slider7 = 20.0 * (1000.0 ^ _n); slider_automate(slider7); fm == 0 ? (slider6 = fm = 1; slider_automate(slider6);););
 
 // Resonance (target 5)
 sprintf(#v_s, "%.0f%%", slider8);
 _n = u_pp_knob(21, rk_x + rkw * 1.5, ky, kr, "Reso", #v_s, slider8 / 95.0, 10 / 95.0, fm > 0 ? K_TEAL : K_DIM, 5);
-abs(_n - slider8 / 95.0) > 0.000001 ? (slider8 = _n * 95.0; slider_automate(slider8););
+abs(_n - slider8 / 95.0) > 0.000001 ? (slider8 = _n * 95.0; slider_automate(slider8); fm == 0 ? (slider6 = fm = 1; slider_automate(slider6);););
+UIA = 1;
 
 // Drive (target 6)
 sprintf(#v_s, "%.0f%%", slider9);
@@ -2084,7 +2352,9 @@ sprintf(#v_s, "%.0f%%", slider16);
 _n = u_pp_val(32, tx0 + 8 + (vcw+3)*2,   val_y, vcw, val_h, "Sus", #v_s, es_n, 1.0, K_CYAN, -1);
 abs(_n - es_n) > 0.000001 ? (slider16 = _n * 100; slider_automate(slider16););
 sprintf(#v_s, "%.0fms", slider17);
+UIA = slider10 < 0.5 ? 0.45 : 1; // One-Shot ignores note-off, so Release has no effect
 _n = u_pp_val(33, tx0 + 8 + (vcw+3)*3,   val_y, vcw, val_h, "Rel", #v_s, er_n, log(120.0)/log(5000.0), K_CYAN, 10);
+UIA = 1;
 abs(_n - er_n) > 0.000001 ? (slider17 = 1.0 * (5000.0 ^ _n); slider_automate(slider17););
 
 // --- Tile 1: MOD ENV (Source 0) ---
@@ -2110,7 +2380,9 @@ sprintf(#v_s, "%.0f%%", slider20);
 _n = u_pp_val(42, tx1 + 8 + (vcw+3)*2,   val_y, vcw, val_h, "Sus", #v_s, ms_n, 0.0, K_AMBER, -1);
 abs(_n - ms_n) > 0.000001 ? (slider20 = _n * 100; slider_automate(slider20););
 sprintf(#v_s, "%.0fms", slider21);
+UIA = slider10 < 0.5 ? 0.45 : 1; // One-Shot ignores note-off, so Release has no effect
 _n = u_pp_val(43, tx1 + 8 + (vcw+3)*3,   val_y, vcw, val_h, "Rel", #v_s, mr_n, log(200.0)/log(5000.0), K_AMBER, -1);
+UIA = 1;
 abs(_n - mr_n) > 0.000001 ? (slider21 = 1.0 * (5000.0 ^ _n); slider_automate(slider21););
 
 // --- Tile 2: LFO (Source 1) ---
@@ -2232,6 +2504,34 @@ sprintf(#kn_t, "Note %d", last_note);
 gfx_x = tx4 + 10; gfx_y = ny0 + 60; gfx_drawstr(#kn_t);
 
 // ============================================================================
+// 3B. OVERLAYS: route focus, empty state, link cable, typed-value field
+// ============================================================================
+mx = ps_mx; my = ps_my; // undo the empty-state input block
+
+// Route Mode: dim the waveform so attention goes to the glowing targets; a click there exits
+route_src >= 0 && ps_n > 0 ? (
+  u_colh(K_BG, 0.6);
+  gfx_rect(wx, wy, ww, wh);
+  gfx_setfont(3);
+  strcpy(#rx_s, "Click here or press Done to finish routing");
+  gfx_measurestr(#rx_s, _tw, _th);
+  u_colh(K_SUB, 1); gfx_x = wx + (ww - _tw) * 0.5; gfx_y = wy + wh * 0.5 - _th * 0.5;
+  gfx_drawstr(#rx_s);
+);
+
+// Empty state cross-fades away as soon as the first sample arrives
+ps_ov += ((ps_n == 0) - ps_ov) * 0.25;
+ps_ov > 0.01 ? (
+  UIA = ps_ov;
+  draw_empty_state(MG, main_y, W - 2 * MG, H - main_y - hint_h - 10);
+  UIA = 1;
+);
+
+link_frame_end();
+te_draw();
+time_precise() - un_msg_t < 1.5 ? sprintf(#hint_str, "%s · %d undo / %d redo step%s left", #un_msg, un_n, rd_n, rd_n == 1 ? "" : "s");
+
+// ============================================================================
 // 4. BOTTOM STATUS BAR (clean Route Mode banner or subtle contextual hint)
 // ============================================================================
 hy = H - hint_h - 3;
@@ -2248,12 +2548,15 @@ route_src >= 0 ? (
   : route_src == 4 ? strcpy(#rn, "NOTE")
   : route_src == 5 ? strcpy(#rn, "MACRO 1")
   : strcpy(#rn, "MACRO 2");
-  sprintf(#rb_msg, "ROUTING %s  —  Drag any glowing knob or value to set depth · Double-click to clear · Esc to exit", #rn);
-  u_rrect(MG, hy, W - 2 * MG - sw_r - 14, hint_h, 3, u_mixc(K_BG, SRC_COL[route_src], 0.25), SRC_COL[route_src]);
+  sprintf(#rb_msg, "ROUTING %s  —  Drag a glowing control to set depth · Alt-click to type · Double-click clears", #rn);
+  rb_w = W - 2 * MG - sw_r - 14;
+  u_rrect(MG, hy, rb_w, hint_h, 3, u_mixc(K_BG, SRC_COL[route_src], 0.25), SRC_COL[route_src]);
   gfx_setfont(2);
   u_colh(K_TXT, 1);
   gfx_x = MG + 10; gfx_y = hy + 4;
   gfx_drawstr(#rb_msg);
+  // Visible way out of Route Mode (Esc and clicking the '+' again still work)
+  u_flat_btn(MG + rb_w - 58, hy + 2, 56, hint_h - 4, "Done", 1, SRC_COL[route_src]) ? route_src = -1;
 ) : (
   gfx_setfont(4);
   u_colh(K_DIM, 1);
@@ -2304,3 +2607,6 @@ dd_open > 0 ? (
 );
 
 u_cursor_apply();
+
+// Undo: once the gesture has finished, record it if it changed anything
+un_frame_end((m_cap & 3) || te_id >= 0 || ui_link_src >= 0 || ui_drag_id >= 0 || ui_wf_drag > 0 || (time_precise() - un_wheel_t < 0.45));

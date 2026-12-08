@@ -10,6 +10,12 @@
 
 @init
 
+UIA = 1;          // global alpha multiplier (fades / dimmed controls); reset each frame by the host
+ui_link_src = -1; // modulator being dragged from its '+' badge (-1 = none)
+ui_link_hot = -1; // target under the cursor while link-dragging
+ui_flash_tgt = -1;
+te_id = -1;       // control id with an open typed-value field (-1 = none)
+
 // ---------- Kilohearts Phase Plant matte charcoal palette ----------
 K_BG    = 0x1b1d21; // main matte canvas
 K_SURF  = 0x24272d; // elevated module surface (tonal depth, no harsh boxes)
@@ -29,7 +35,7 @@ K_ROSE  = 0xe06d8c; // macro 2
 
 // ---------- UI drawing helpers (UI-thread only!) ----------
 function u_colh(h, a) (
-  gfx_set(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255, a);
+  gfx_set(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255, a * UIA);
 );
 
 function u_mixc(c1, c2, t) local(r1, g1, b1, r2, g2, b2) (
@@ -131,26 +137,39 @@ function u_mod_plus(cx, cy, rad, src_idx) local(hv, act, col, n_rt, t) (
   gfx_line(cx, cy - 3.5, cx, cy + 3.5);
 
   hv ? (
-    sprintf(#hint_str, "Modulator route (%d active target%s) — click '+' then drag any knob or parameter to modulate", n_rt, n_rt == 1 ? "" : "s");
+    sprintf(#hint_str, "Drag '+' onto a knob to modulate it (%d target%s) · Click to route several at once", n_rt, n_rt == 1 ? "" : "s");
+    u_cursor(32649);
   );
+  // Press starts a link drag; the host resolves it on release (drop on a knob = route,
+  // release without moving = toggle Route Mode). See link_frame_end().
   hv && m_click ? (
-    route_src = act ? -1 : src_idx;
+    ui_link_src = src_idx; ui_link_x0 = cx; ui_link_y0 = cy;
+    ui_link_mx0 = mx; ui_link_my0 = my; ui_link_moved = 0;
+    m_click = 0;
   );
 );
 
 // Flat Kilohearts Phase Plant Knob (clean dark circle, thin crisp arc, glowing mod arcs, no double borders!)
 function u_pp_knob(id, cx, cy, rad, label, val_str, norm, def_norm, acc, tgt)
-local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_col, sens) (
+local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_col, sens, r_src, ft) (
   a0 = -2.356194;
   a1 =  2.356194;
   r_mod_arc = rad + 5;
   hv = !dd_open && ((mx - cx) * (mx - cx) + (my - cy) * (my - cy)) <= (r_mod_arc + 4) * (r_mod_arc + 4);
   new_n = norm;
+  r_src = (ui_link_src >= 0 && ui_link_moved) ? ui_link_src : route_src;
+  hv && r_src >= 0 && ui_link_src >= 0 && tgt >= 0 ? (
+    ui_link_hot = tgt; strcpy(#link_lbl, label);
+    sprintf(#hint_str, "Release to modulate %s", label);
+  );
 
   // Route Mode vs Normal Mode interaction
   (route_src >= 0 && tgt >= 0) ? (
     cur_d = MOD_MAT[route_src * 16 + tgt];
-    hv && m_dclick ? (
+    hv && m_click && (m_cap & 16) ? (
+      sprintf(#te_init, "%+.0f%%", cur_d * 100);
+      te_open(1000 + tgt, cx - 34, cy + rad + 3, 68, #te_init); m_click = 0;
+    ) : hv && m_dclick ? (
       MOD_MAT[route_src * 16 + tgt] = 0;
       slider30 += 1; slider_automate(slider30);
     ) : hv && m_click ? (
@@ -167,9 +186,11 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
         slider30 += 1; slider_automate(slider30);
       );
     );
-    hv ? sprintf(#hint_str, "Route -> %s (%+.0f%%) · Drag vertically for depth · Double-click to clear", label, cur_d * 100);
+    hv ? sprintf(#hint_str, "Route -> %s (%+.0f%%) · Drag for depth · Alt-click to type · Double-click to clear", label, cur_d * 100);
   ) : (
-    hv && m_dclick ? (
+    hv && m_click && (m_cap & 16) ? (
+      te_open(id, cx - 34, cy + rad + 3, 68, val_str); m_click = 0;
+    ) : hv && m_dclick ? (
       new_n = def_norm;
     ) : hv && m_rclick && tgt >= 0 ? (
       s = 0; loop(NUM_SRCS, MOD_MAT[s * 16 + tgt] = 0; s += 1;);
@@ -189,19 +210,20 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
       new_n = max(0, min(1, norm + (m_wheel > 0 ? 1 : -1) * ((m_cap & 8) ? 0.005 : 0.03)));
     );
     hv ? (
-      tgt >= 0 ? sprintf(#hint_str, "%s: %s · Drag (Shift fine) · Double-click reset · Right-click clear mod", label, val_str)
-               : sprintf(#hint_str, "%s: %s · Drag (Shift fine) · Double-click reset", label, val_str);
+      tgt >= 0 ? sprintf(#hint_str, "%s: %s · Drag (Shift fine) · Alt-click type · Double-click reset · Right-click clear mod", label, val_str)
+               : sprintf(#hint_str, "%s: %s · Drag (Shift fine) · Alt-click type · Double-click reset", label, val_str);
     );
   );
 
   // Outer modulation arcs or Route Mode target ring
   a_cur = a0 + new_n * (a1 - a0);
   tgt >= 0 ? (
-    route_src >= 0 ? (
-      r_col = SRC_COL[route_src];
-      u_colh(r_col, hv ? 0.55 : 0.24);
+    r_src >= 0 ? (
+      r_col = SRC_COL[r_src];
+      u_colh(r_col, hv ? 0.70 : 0.24);
       gfx_circle(cx, cy, r_mod_arc, 0, 1);
-      cur_d = MOD_MAT[route_src * 16 + tgt];
+      hv && ui_link_src >= 0 ? gfx_circle(cx, cy, r_mod_arc + 1, 0, 1);
+      cur_d = MOD_MAT[r_src * 16 + tgt];
       abs(cur_d) > 0.005 ? (
         da1 = max(a0, min(a1, a_cur + cur_d * (a1 - a0)));
         u_colh(r_col, 0.95);
@@ -226,6 +248,15 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
         u_colh(K_TXT, 0.92);
         gfx_circle(cx + sin(ma) * r_mod_arc, cy - cos(ma) * r_mod_arc, 2.1, 1, 1);
       );
+    );
+  );
+
+  // Expanding ring right after a route was dropped on this knob
+  tgt >= 0 && tgt == ui_flash_tgt ? (
+    ft = (time_precise() - ui_flash_t) / 0.6;
+    ft < 1 ? (
+      u_colh(SRC_COL[ui_flash_src], 0.8 * (1 - ft));
+      gfx_circle(cx, cy, r_mod_arc + 2 + ft * 10, 0, 1);
     );
   );
 
@@ -280,13 +311,21 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
 
 // Phase Plant draggable flat value cell (used inside bottom modulator tiles — zero tiny cramped knobs!)
 function u_pp_val(id, x, y, w, h, label, val_str, norm, def_norm, acc, tgt)
-local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off) (
+local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
   hv = u_in(x, y, w, h);
   new_n = norm;
+  r_src = (ui_link_src >= 0 && ui_link_moved) ? ui_link_src : route_src;
+  hv && r_src >= 0 && ui_link_src >= 0 && tgt >= 0 ? (
+    ui_link_hot = tgt; strcpy(#link_lbl, label);
+    sprintf(#hint_str, "Release to modulate %s", label);
+  );
 
   (route_src >= 0 && tgt >= 0) ? (
     cur_d = MOD_MAT[route_src * 16 + tgt];
-    hv && m_dclick ? (
+    hv && m_click && (m_cap & 16) ? (
+      sprintf(#te_init, "%+.0f%%", cur_d * 100);
+      te_open(1000 + tgt, x, y + h * 0.5 - 9, w, #te_init); m_click = 0;
+    ) : hv && m_dclick ? (
       MOD_MAT[route_src * 16 + tgt] = 0; slider30 += 1; slider_automate(slider30);
     ) : hv && m_click ? (
       ui_drag_id = 1000 + tgt; ui_drag_y0 = my; ui_drag_v0 = cur_d;
@@ -301,9 +340,11 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off) (
         ui_drag_id = -1; slider30 += 1; slider_automate(slider30);
       );
     );
-    hv ? sprintf(#hint_str, "Route -> %s (%+.0f%%) · Drag vertically for depth · Double-click to clear", label, cur_d * 100);
+    hv ? sprintf(#hint_str, "Route -> %s (%+.0f%%) · Drag for depth · Alt-click to type · Double-click to clear", label, cur_d * 100);
   ) : (
-    hv && m_dclick ? (
+    hv && m_click && (m_cap & 16) ? (
+      te_open(id, x, y + h * 0.5 - 9, w, val_str); m_click = 0;
+    ) : hv && m_dclick ? (
       new_n = def_norm;
     ) : hv && m_rclick && tgt >= 0 ? (
       s = 0; loop(NUM_SRCS, MOD_MAT[s * 16 + tgt] = 0; s += 1;);
@@ -322,16 +363,16 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off) (
     hv && m_wheel != 0 ? (
       new_n = max(0, min(1, norm + (m_wheel > 0 ? 1 : -1) * ((m_cap & 8) ? 0.005 : 0.03)));
     );
-    hv ? sprintf(#hint_str, "%s: %s · Drag vertically (Shift fine) · Double-click reset", label, val_str);
+    hv ? sprintf(#hint_str, "%s: %s · Drag (Shift fine) · Alt-click type · Double-click reset", label, val_str);
   );
 
   // Subtle flat cell surface
   u_fill_rr(x, y, w, h, 3, hv ? K_SURF2 : 0x1c1f24);
   // Route mode highlight outline
-  (route_src >= 0 && tgt >= 0) ? (
-    r_col = SRC_COL[route_src];
-    cur_d = MOD_MAT[route_src * 16 + tgt];
-    u_colh(r_col, abs(cur_d) > 0.005 ? 0.90 : (hv ? 0.65 : 0.28));
+  (r_src >= 0 && tgt >= 0) ? (
+    r_col = SRC_COL[r_src];
+    cur_d = MOD_MAT[r_src * 16 + tgt];
+    u_colh(r_col, abs(cur_d) > 0.005 ? 0.90 : (hv ? 0.75 : 0.28));
     gfx_roundrect(x, y, w - 1, h - 1, 3, 1);
   );
 

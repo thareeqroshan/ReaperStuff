@@ -1,0 +1,144 @@
+// Phase Sampler edit helpers (undo/redo, typed value entry)
+// Imported by phase_sampler.jsfx. UI-thread (@gfx) helpers only.
+//
+// Undo model: a snapshot is 400 floats + 16 sample paths.
+//   [0..127]   MOD_MAT (7 sources x 16 targets)
+//   [128..367] 15 per-slot arrays x 16 slots (see un_setup)
+//   [368..399] slider1..slider32 (slider30 "Edit Count" is ignored)
+// The UI takes a "pending" snapshot when a gesture starts (click, wheel, key,
+// file drop) and pushes it onto the undo ring once the gesture ends, only if
+// something actually changed. This catches every edit without per-widget code.
+// un_restore / un_undo / un_redo live in phase_sampler.jsfx @gfx because they call
+// load_slot_from_path / clear_slot, which are defined after this file is imported.
+
+@init
+
+function un_setup() local(k) (
+  UN_SZ    = 400;
+  UN_MAX   = 24;
+  UN_ARRS  = 2400;           // table of per-slot array base addresses
+  UN_NARR  = 15;
+  UN_ARRS[0]  = SL_LOADED; UN_ARRS[1]  = SL_START; UN_ARRS[2]  = SL_END;
+  UN_ARRS[3]  = SL_LSTART; UN_ARRS[4]  = SL_LEND;  UN_ARRS[5]  = SL_FIN;
+  UN_ARRS[6]  = SL_FOUT;   UN_ARRS[7]  = SL_GAIN;  UN_ARRS[8]  = SL_PAN;
+  UN_ARRS[9]  = SL_TUNE;   UN_ARRS[10] = SL_REV;   UN_ARRS[11] = SL_NORM;
+  UN_ARRS[12] = SL_ON;     UN_ARRS[13] = SL_SOLO;  UN_ARRS[14] = SL_ROOT;
+  // Snapshot storage lives above the audio pool (AUDIO_POOL_MAX = 15.8M)
+  UN_RING  = 16000000;                     // undo ring: UN_MAX snapshots
+  UN_REDO  = UN_RING + UN_MAX * UN_SZ;     // redo stack: UN_MAX snapshots
+  UN_PEND  = UN_REDO + UN_MAX * UN_SZ;     // pending (gesture start) snapshot
+  UN_CUR   = UN_PEND + UN_SZ;              // scratch for comparisons
+  // Sample path strings: ring 200.., redo 600.., pending 990..1005
+  UN_SR_RING = 200;
+  UN_SR_REDO = 600;
+  UN_SR_PEND = 990;
+  un_head = 0; un_n = 0; rd_n = 0; un_pend = 0;
+);
+
+function un_save(dst, sidx) local(k, i, s) (
+  memcpy(dst, MOD_MAT, 128);
+  k = 0;
+  loop(UN_NARR,
+    memcpy(dst + 128 + k * 16, UN_ARRS[k], 16);
+    k += 1;
+  );
+  i = 0;
+  loop(32,
+    dst[368 + i] = slider(i + 1);
+    i += 1;
+  );
+  dst[368 + 29] = 0; // slider30 = Edit Count, never part of undo
+  sidx >= 0 ? (
+    s = 0;
+    loop(16, strcpy(sidx + s, 100 + s); s += 1;);
+  );
+);
+
+// 1 if the live state differs from snapshot (snap, sidx)
+function un_differs(snap, sidx) local(i, d, s) (
+  un_save(UN_CUR, -1);
+  d = 0; i = 0;
+  while (!d && i < UN_SZ) (
+    abs(UN_CUR[i] - snap[i]) > 0.0000001 ? d = 1;
+    i += 1;
+  );
+  !d ? (
+    s = 0;
+    while (!d && s < 16) (
+      SL_LOADED[s] && stricmp(sidx + s, 100 + s) != 0 ? d = 1;
+      s += 1;
+    );
+  );
+  d;
+);
+
+function un_copy_snap(dst, dsidx, src, ssidx) local(s) (
+  memcpy(dst, src, UN_SZ);
+  s = 0;
+  loop(16, strcpy(dsidx + s, ssidx + s); s += 1;);
+);
+
+// Push the pending snapshot (a finished edit) and drop the redo history
+function un_commit_pending() (
+  un_copy_snap(UN_RING + un_head * UN_SZ, UN_SR_RING + un_head * 16, UN_PEND, UN_SR_PEND);
+  un_head = (un_head + 1) % UN_MAX;
+  un_n = min(UN_MAX, un_n + 1);
+  rd_n = 0;
+);
+
+// Call once per frame BEFORE widgets run. `starting` = a gesture began this frame.
+function un_frame_begin(starting) (
+  starting && !un_pend ? (
+    un_save(UN_PEND, UN_SR_PEND);
+    un_pend = 1;
+  );
+);
+
+// Call once per frame AFTER widgets ran. `busy` = gesture still in progress.
+function un_frame_end(busy) (
+  un_pend && !busy ? (
+    un_differs(UN_PEND, UN_SR_PEND) ? un_commit_pending();
+    un_pend = 0;
+  );
+);
+
+// ---------- typed value entry (Alt-click a knob or value) ----------
+// te_parse: reads a number from a user string; accepts "+3.5", "-12 dB",
+// "1.5k" (x1000), "250ms", "30L"/"30R" (pan). Sets te_ok, te_has_l, te_has_r.
+function te_parse(str) local(i, n, c, v, sign, frac, seen, k) (
+  n = strlen(str);
+  v = 0; sign = 1; frac = 0; seen = 0; k = 0;
+  te_has_l = 0; te_has_r = 0;
+  i = 0;
+  while (i < n) (
+    c = str_getchar(str, i);
+    c >= '0' && c <= '9' ? (
+      frac > 0 ? (v += (c - '0') * frac; frac *= 0.1;) : (v = v * 10 + (c - '0'));
+      seen = 1;
+    ) : c == '.' && frac == 0 ? (
+      frac = 0.1;
+    ) : c == '-' && !seen ? (
+      sign = -1;
+    ) : (c == 'k' || c == 'K') && seen ? (
+      k = 1;
+    ) : (c == 'l' || c == 'L') ? (
+      te_has_l = 1;
+    ) : (c == 'r' || c == 'R') ? (
+      te_has_r = 1;
+    );
+    i += 1;
+  );
+  te_ok = seen;
+  v = v * sign;
+  k ? v *= 1000;
+  v;
+);
+
+function te_open(id, x, y, w, init_str) (
+  te_id = id; te_x = x; te_y = y; te_w = w;
+  strcpy(#te_buf, init_str);
+  te_fresh = 1; // first typed character replaces the shown value
+  te_t0 = time_precise();
+);
+
+function te_cancel() ( te_id = -1; );
