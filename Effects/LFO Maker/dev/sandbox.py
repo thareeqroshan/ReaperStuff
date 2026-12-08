@@ -450,6 +450,20 @@ def run_single_sandbox(
             for pf in (lfo_dev / "probe").glob("*.jsfx"):
                 shutil.copy2(pf, app / "Effects" / "Probe" / pf.name)
 
+        # Install Phase Sampler package at its ReaPack paths if present
+        ps_pkg = repo_root / "Effects" / "Phase Sampler"
+        if (ps_pkg / "phase_sampler.jsfx").exists():
+            ps_fx_dir = app / "Effects" / "tRoshan Scripts" / "Effects" / "Phase Sampler"
+            ps_sc_dir = app / "Scripts" / "tRoshan Scripts" / "Effects" / "Phase Sampler"
+            ps_fx_dir.mkdir(parents=True, exist_ok=True)
+            (ps_sc_dir / "Functions").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ps_pkg / "phase_sampler.jsfx", ps_fx_dir / "phase_sampler.jsfx")
+            for lua_f in ps_pkg.glob("*.lua"):
+                shutil.copy2(lua_f, ps_sc_dir / lua_f.name)
+            if (ps_pkg / "Functions").exists():
+                for fn_f in (ps_pkg / "Functions").glob("*.lua"):
+                    shutil.copy2(fn_f, ps_sc_dir / "Functions" / fn_f.name)
+
         # Copy target JSFX (and any sibling .jsfx-inc files) for --jsfx mode
         if jsfx_source is not None:
             jsfx_resolved = jsfx_source.resolve()
