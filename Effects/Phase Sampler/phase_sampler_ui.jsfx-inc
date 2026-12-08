@@ -17,6 +17,16 @@ ui_flash_tgt = -1;
 te_id = -1;       // control id with an open typed-value field (-1 = none)
 UIS = 1;          // HiDPI scale: physical pixels per layout pixel (host sets it from gfx_ext_retina)
 
+// Defined first: EEL2 needs a function defined before any function that calls it.
+// Request a mouse cursor for this frame (32644 = horizontal resize, 32649 = hand). Last request wins.
+function u_cursor(id) ( u_cursor_want = id; );
+function u_cursor_apply() (
+  u_cursor_want != u_cursor_cur ? (
+    gfx_setcursor(u_cursor_want > 0 ? u_cursor_want : 32512);
+    u_cursor_cur = u_cursor_want;
+  );
+);
+
 // ---------- HiDPI drawing primitives ----------
 // All layout math is in logical pixels; these scale to the backing store. Horizontal and
 // vertical lines become UIS-thick rects so hairlines and per-pixel fills stay gap-free.
@@ -518,15 +528,6 @@ function u_input_frame() local(now_t) (
   u_prev_cap = m_cap;
   u_pill_released = 0;
   u_cursor_want = 0; // widgets set this to a cursor id while hovered; applied by u_cursor_apply()
-);
-
-// Request a mouse cursor for this frame (32644 = horizontal resize, 32649 = hand). Last request wins.
-function u_cursor(id) ( u_cursor_want = id; );
-function u_cursor_apply() (
-  u_cursor_want != u_cursor_cur ? (
-    gfx_setcursor(u_cursor_want > 0 ? u_cursor_want : 32512);
-    u_cursor_cur = u_cursor_want;
-  );
 );
 
 // ---------- text helpers ----------
