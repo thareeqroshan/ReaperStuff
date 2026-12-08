@@ -167,6 +167,28 @@ def start_xvfb(screen: str = "1280x900x24") -> tuple[subprocess.Popen, str]:
     return proc, f":{disp}"
 
 
+def jsfx_gfx_width(path: Path) -> int:
+    """Width requested by the JSFX's `@gfx W H` line (0 if none)."""
+    try:
+        m = re.search(r"^@gfx\s+(\d+)", path.read_text(encoding="utf-8", errors="replace"), re.M)
+    except OSError:
+        return 0
+    return int(m.group(1)) if m else 0
+
+
+def make_contact_sheet(pngs: list[Path], dest: Path, cols: int = 3, width: int = 490) -> str:
+    """Tile screenshots (half size, labelled) into one PNG: one image to review instead of many."""
+    if not pngs or shutil.which("montage") is None:
+        return "skipped (no shots or ImageMagick montage missing)"
+    res = subprocess.run(
+        ["montage", "-label", "%t", "-font", "DejaVu-Sans", "-pointsize", "13", "-fill", "#dddddd",
+         "-background", "#16181c", "-geometry", f"{width}x+6+6", "-tile", f"{cols}x",
+         *[str(p) for p in pngs], str(dest)],
+        capture_output=True, text=True, timeout=60,
+    )
+    return "ok" if res.returncode == 0 else f"failed: {res.stderr.strip()[:200]}"
+
+
 def build_jsfx_runner_lua(
     *,
     jsfx_rel: str,
@@ -174,6 +196,7 @@ def build_jsfx_runner_lua(
     duration: float,
     shot_name: str,
     eval_lua: Path | None,
+    gfx_w: int = 0,
 ) -> str:
     param_lines = "\n".join(f"  reaper.TrackFX_SetParam(tr, fx, {idx}, {val})" for idx, val in params)
     eval_block = ""
@@ -194,6 +217,13 @@ def build_jsfx_runner_lua(
   sleep(0.9)
   local ack = shot({json.dumps(shot_name)}, "*")
   check("JSFX UI screenshot captured", ack:find("^ok ") ~= nil, ack)
+  local _sw = tonumber(ack:match("^ok (%d+)x")) or 0
+  if {gfx_w} > 0 then
+    -- A JSFX that fails to compile still loads and exposes its sliders, but its window only
+    -- shows the error text at a small default size, so a narrow shot means a compile error.
+    check("JSFX compiled (UI rendered at its @gfx width)", _sw >= {gfx_w} - 2,
+      _sw >= {gfx_w} - 2 and ack or ("window is " .. _sw .. " px wide, @gfx asks for {gfx_w}: open the shot to read the error"))
+  end
 """
     return f"""-- Auto-generated generic JSFX smoke/iteration harness
 local OUT = os.getenv("REAPER_SANDBOX_OUT")
@@ -374,6 +404,7 @@ def run_single_sandbox(
     extra_env: dict[str, str],
     tag: str = "sandbox",
     label: str = "",
+    sheet_name: str = "",
 ) -> dict:
     if not (reaper_dir / "reaper").exists():
         raise FileNotFoundError(
@@ -703,6 +734,10 @@ def run_single_sandbox(
                 for p in pngs:
                     shutil.copy2(p, shots_dir / p.name)
                 print(f"[{tag}] screenshots copied to {shots_dir}: {', '.join(p.name for p in pngs)}", flush=True)
+                if sheet_name:
+                    sheet = shots_dir / f"{sheet_name}.png"
+                    status = make_contact_sheet([shots_dir / p.name for p in pngs if p.stem != sheet_name], sheet)
+                    print(f"[{tag}] contact sheet {sheet}: {status}", flush=True)
 
     finally:
         for p in (reaper_proc, wm_proc, xvfb_proc):
@@ -750,6 +785,7 @@ def main() -> int:
     parser.add_argument("--setup", default="", help="For --reascript: optional Lua setup file run before the ReaScript")
     parser.add_argument("--wait", type=float, default=1.2, help="For --reascript: seconds to let defer/GUI loops run")
     parser.add_argument("--shot", default="", help="For --jsfx/--reascript: capture a PNG screenshot with this basename")
+    parser.add_argument("--sheet", default="", help="Also tile every screenshot of the run into one labelled PNG with this basename (cheaper to review)")
     parser.add_argument("--shot-title", default="*", help="For --reascript: window title substring to capture (default: newest non-main window)")
     parser.add_argument("--script", "-s", default="", help="Run a raw custom Lua harness script as __startup.lua")
     parser.add_argument("--jobs", "-j", type=int, default=1, help="Parallel REAPER sandbox shards (recommended <= 2 on 2-vCPU VM)")
@@ -797,6 +833,7 @@ def main() -> int:
             duration=args.duration,
             shot_name=args.shot,
             eval_lua=eval_path,
+            gfx_w=jsfx_gfx_width(jsfx_path),
         )
         out = run_single_sandbox(
             repo_root=repo_root,
@@ -809,7 +846,7 @@ def main() -> int:
             block_size=args.block_size,
             sample_rate=args.srate,
             timeout_sec=args.timeout if args.timeout > 0 else 90,
-            shots_dir=shots_dir,
+            shots_dir=shots_dir, sheet_name=args.sheet,
             keep=args.keep,
             extra_env=extra_env,
             tag="jsfx",
@@ -842,7 +879,7 @@ def main() -> int:
             block_size=args.block_size,
             sample_rate=args.srate,
             timeout_sec=args.timeout if args.timeout > 0 else 90,
-            shots_dir=shots_dir,
+            shots_dir=shots_dir, sheet_name=args.sheet,
             keep=args.keep,
             extra_env=extra_env,
             tag="reascript",
@@ -867,7 +904,7 @@ def main() -> int:
             block_size=args.block_size,
             sample_rate=args.srate,
             timeout_sec=args.timeout if args.timeout > 0 else 120,
-            shots_dir=shots_dir,
+            shots_dir=shots_dir, sheet_name=args.sheet,
             keep=args.keep,
             extra_env=extra_env,
             tag="script",

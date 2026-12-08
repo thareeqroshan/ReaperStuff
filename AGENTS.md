@@ -39,6 +39,15 @@ Run **any JSFX** in a real headless REAPER instance with Dummy Audio (44.1 kHz /
 reaper-sandbox --jsfx "Effects/LFO Maker/lfo_maker.jsfx" --param 8=0 --shot lfo_ui
 ```
 Screenshots are copied to `Effects/LFO Maker/dev/shots/` (git-ignored) unless `--shots-dir` is passed. Inspect them directly to verify `@gfx` or ReaImGui layout visually before finishing UI work.
+- Add `--sheet sheet` to tile every shot of a run into one labelled half-size PNG: review that one image instead of opening each shot (much cheaper in tokens).
+- `--jsfx` fails the run if the window is narrower than the JSFX's `@gfx` width. A JSFX with a compile error still loads and exposes its sliders, but its window only shows the error text.
+- Scripted UI states: `Effects/Phase Sampler/dev/ui_shots.lua` loads generated samples through the real loader scripts and runs a scenario file (`--env PS_SCEN=/abs/path.lua`). It can set params, click and drag through the gmem mouse hook, and take shots. Copy that pattern for other JSFX.
+
+### Cloud environment notes
+- Network: the environment must allow `www.reaper.fm` **and** `dlcf.reaper.fm` (the tarball redirects there), plus `raw.githubusercontent.com`, `github.com`, and `release-assets.githubusercontent.com` for the extensions.
+- REAPER and the extensions are pinned and SHA-256 checked in `setup-cloud-reaper.sh`. Bump `REAPER_VERSION` and `REAPER_SHA256` together.
+- `REAPER_SETUP_MINIMAL=1 bash .agents/setup-cloud-reaper.sh` installs only what headless JSFX/ReaScript runs need: no Ruby/ReaPack tooling and no ReaImGui. Use the full setup before `reaper-check`.
+- EEL2 gotchas the sandbox catches: names are case-insensitive (`UN_PEND` is `un_pend`), functions must be defined before their first caller, and `while (c) x += 1;` needs parentheses around the body.
 
 ### Tier 3 — LFO Maker integration suite & parallel runs
 ```bash

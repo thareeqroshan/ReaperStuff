@@ -1,12 +1,14 @@
 desc:Phase Sampler
 //author: tRoshan
 //tags: sampler instrument multisample round-robin modulation
-//version: 1.2
+//version: 1.3
 //changelog:
+//  Adaptive screen: empty plugin shows one big drop target; the slot strip and Multi-Sample Mode appear once there are 2+ samples; Cutoff/Reso dim while the filter is off (touching them turns on Lowpass) and Release dims in One-Shot. Routing: drag a modulator's '+' onto any knob to route it, Done button and click-on-waveform to leave Route Mode. Undo/Redo buttons (Ctrl+Z / Ctrl+Shift+Z) for knobs, routing and slot edits, including removed samples. Alt-click any knob or value to type a number (250, -6, 1.5k, 30L). HiDPI/Retina rendering via gfx_ext_retina
 //  UX pass: all 16 slot tabs reachable (scrolling strip, wheel, Left/Right keys); selected slot's Gain/Tune/Root grouped in its own color, global knobs labelled ALL SLOTS; Key Map uses per-slot root notes with a clickable keyboard zone view (drag or right-click to set roots, shared roots become round-robin layers); Velocity mode shows its lanes; bigger waveform handles with hover values and cursors; clicking the waveform no longer plays (use the play button, double-click or Space); Clear all asks twice; UI widgets moved to phase_sampler_ui.jsfx-inc; slot tabs drop file extensions and keep take numbers visible (Footst.._01) and stretch to fill the strip when it scrolls; Key Map legacy layout marks the real C4, C#4... keys and fades the wrapped repeats, shared roots show "N+", octave labels readable on colored keys
 //  Redesigned UI to match Kilohearts Phase Plant aesthetic: flat matte charcoal surfaces, full-width waveform, compact horizontal multi-sample strip (only loaded slots), top-bar Macros, clean dropdown menus, filled modulator graphs with draggable value fields, and corner '+' modulation routing
 //  Initial v1.0: 16-slot multi-sampler with Shuffle/Round-Robin/No-Repeat/Velocity/Key/Stack modes, 7 modulators, SVF filter, drag-and-drop, and Timeline/Media Explorer loader actions
 //provides:
+//  phase_sampler_edit.jsfx-inc
 //  phase_sampler_ui.jsfx-inc
 //  [script main] tRoshan_Phase Sampler - Create from selection.lua
 //  [script main] tRoshan_Phase Sampler - Load selection into sampler.lua
@@ -16,6 +18,7 @@ desc:Phase Sampler
 // Drop audio files onto the window, or select items on the Timeline / Media Explorer and run
 // "tRoshan_Phase Sampler - Create from selection.lua" or "Load selection into sampler.lua".
 
+import phase_sampler_edit.jsfx-inc
 import phase_sampler_ui.jsfx-inc
 
 options:gmem=tRoshanPhaseSampler
@@ -231,7 +234,7 @@ TEAL  = 0x42b8a8;
   ui_drag_id = -1;
   ui_wf_drag = 0;
   ui_hover_hint = 0;
-  strcpy(#hint_str, "Drop audio files anywhere, or run 'Phase Sampler - Create from selection' on Timeline / Media Explorer");
+  strcpy(#hint_str, "Drop audio files anywhere, or select items and run 'Phase Sampler - Load selection into sampler'");
 );
 
 // Assign unique instance ID if unset
@@ -804,6 +807,9 @@ function eval_lfo_shape(shape, ph, sh_val) (
   : sh_val;
 );
 
+un_setup(); // undo/redo storage (phase_sampler_edit.jsfx-inc)
+gfx_ext_retina = 1; // opt in to a full-resolution backing store on HiDPI screens
+
 // ---------- serialization (stores paths + slices + per-slot params + mod matrix) ----------
 @serialize
 file_var(0, ser_ver);
@@ -1217,7 +1223,256 @@ SRC_COL[5] = K_GOLD;  // Macro 1
 SRC_COL[6] = K_ROSE;  // Macro 2
 
 // Palette, widgets and input live in phase_sampler_ui.jsfx-inc
+UIS = max(1, gfx_ext_retina); // 2 on Retina / 200% scaling; layout stays in logical pixels
 u_fonts();
+gfx_setfont(5, "DejaVu Sans", 20 * UIS, 'b');
+
+// ---------- edit engine (undo/redo, typed entry) — needs @init functions, so it lives here ----------
+function un_restore(src, sidx) local(s, k, want, i, mask, bit) (
+  // 1) sample presence: reload or clear slots so audio matches the snapshot
+  s = 0;
+  loop(16,
+    want = src[128 + s];
+    want >= 0.5 ? (
+      (!SL_LOADED[s] || stricmp(sidx + s, 100 + s) != 0) ? (
+        load_slot_from_path(s, sidx + s, 0, 1, 0.002, 0.005, 0, 0, 0, 0);
+      );
+    ) : (
+      SL_LOADED[s] ? clear_slot(s);
+    );
+    s += 1;
+  );
+  // 2) per-slot params (skip SL_LOADED, which reflects what really loaded)
+  k = 1;
+  loop(UN_NARR - 1,
+    memcpy(UN_ARRS[k], src + 128 + k * 16, 16);
+    k += 1;
+  );
+  // 3) routing
+  memcpy(MOD_MAT, src, 128);
+  // 4) sliders
+  mask = 0; bit = 1; i = 0;
+  loop(32,
+    i != 29 && i != 32 ? (
+      slider(i + 1) != src[368 + i] ? (
+        slider(i + 1) = src[368 + i];
+        mask += bit;
+      );
+    );
+    bit *= 2;
+    i += 1;
+  );
+  mask > 0 ? slider_automate(mask);
+  shuf_cnt = 0;
+  slider30 += 1; slider_automate(slider30);
+);
+
+function un_undo() local(idx) (
+  un_n > 0 ? (
+    rd_n < UN_MAX ? (
+      un_save(UNB_REDO + rd_n * UN_SZ, UN_SR_REDO + rd_n * 16);
+      rd_n += 1;
+    );
+    un_head = (un_head + UN_MAX - 1) % UN_MAX;
+    un_n -= 1;
+    idx = un_head;
+    un_restore(UN_RING + idx * UN_SZ, UN_SR_RING + idx * 16);
+    un_pend = 0;
+    un_msg_t = time_precise(); strcpy(#un_msg, "Undo");
+  );
+);
+
+function un_redo() (
+  rd_n > 0 ? (
+    un_save(UN_RING + un_head * UN_SZ, UN_SR_RING + un_head * 16);
+    un_head = (un_head + 1) % UN_MAX;
+    un_n = min(UN_MAX, un_n + 1);
+    rd_n -= 1;
+    un_restore(UNB_REDO + rd_n * UN_SZ, UN_SR_REDO + rd_n * 16);
+    un_pend = 0;
+    un_msg_t = time_precise(); strcpy(#un_msg, "Redo");
+  );
+);
+
+function te_apply(id, v) local(t) (
+  id >= 1000 ? (
+    MOD_MAT[route_src * 16 + id - 1000] = max(-1, min(1, v / 100));
+    (id - 1000 == 4 || id - 1000 == 5) && slider6 < 0.5 ? (slider6 = 1; slider_automate(slider6););
+    slider30 += 1; slider_automate(slider30);
+  ) :
+  id == 10 ? (slider3 = max(-24, min(24, v)); slider_automate(slider3);) :
+  id == 12 ? (slider5 = max(0, min(100, v)); slider_automate(slider5);) :
+  id == 13 ? (slider1 = max(-24, min(12, v)); slider_automate(slider1);) :
+  id == 14 ? (
+    t = te_has_l ? -abs(v) : te_has_r ? abs(v) : v;
+    slider2 = max(-100, min(100, t)); slider_automate(slider2);
+  ) :
+  id == 20 ? (
+    slider7 = max(20, min(20000, v)); slider_automate(slider7);
+    slider6 < 0.5 ? (slider6 = 1; slider_automate(slider6););
+  ) :
+  id == 21 ? (
+    slider8 = max(0, min(95, v)); slider_automate(slider8);
+    slider6 < 0.5 ? (slider6 = 1; slider_automate(slider6););
+  ) :
+  id == 22 ? (slider9 = max(0, min(100, v)); slider_automate(slider9);) :
+  id == 23 ? (slider29 = max(0, min(100, v)); slider_automate(slider29);) :
+  id == 30 ? (slider14 = max(0.5, min(4000, v)); slider_automate(slider14);) :
+  id == 31 ? (slider15 = max(1, min(5000, v)); slider_automate(slider15);) :
+  id == 32 ? (slider16 = max(0, min(100, v)); slider_automate(slider16);) :
+  id == 33 ? (slider17 = max(1, min(5000, v)); slider_automate(slider17);) :
+  id == 40 ? (slider18 = max(0.5, min(4000, v)); slider_automate(slider18);) :
+  id == 41 ? (slider19 = max(1, min(5000, v)); slider_automate(slider19);) :
+  id == 42 ? (slider20 = max(0, min(100, v)); slider_automate(slider20);) :
+  id == 43 ? (slider21 = max(1, min(5000, v)); slider_automate(slider21);) :
+  id == 50 ? (slider24 < 0.5 ? (slider23 = max(0.05, min(20, v)); slider_automate(slider23););) :
+  id == 51 ? (slider26 = max(0, min(100, v)); slider_automate(slider26);) :
+  id == 60 ? (slider27 = max(0, min(100, v)); slider_automate(slider27);) :
+  id == 61 ? (slider28 = max(0, min(100, v)); slider_automate(slider28);) :
+  id == 500 ? (SL_GAIN[sel] = max(-24, min(12, v)); slider30 += 1; slider_automate(slider30);) :
+  id == 501 ? (SL_TUNE[sel] = max(-24, min(24, v)); slider30 += 1; slider_automate(slider30);) :
+  id == 502 ? (SL_ROOT[sel] = max(0, min(127, floor(v + 0.5))); slider30 += 1; slider_automate(slider30););
+);
+
+function te_commit() local(v) (
+  te_id >= 0 ? (
+    v = te_parse(#te_buf);
+    te_ok && !te_fresh ? te_apply(te_id, v);
+    te_id = -1;
+  );
+);
+
+// Keyboard for the typed-value field; returns 1 if the key was consumed
+function te_key(c) (
+  te_id < 0 ? 0 : (
+    c == 13 ? te_commit()
+    : c == 27 ? te_cancel()
+    : c == 8 ? (
+      te_fresh ? strcpy(#te_buf, "") : strlen(#te_buf) > 0 ? str_delsub(#te_buf, strlen(#te_buf) - 1, 1);
+      te_fresh = 0;
+    ) : c >= 32 && c < 127 ? (
+      te_fresh ? strcpy(#te_buf, "");
+      te_fresh = 0;
+      strlen(#te_buf) < 20 ? (sprintf(#te_ch, "%c", c); strcat(#te_buf, #te_ch););
+    );
+    1;
+  );
+);
+
+function te_draw() local(tw, th, bl) (
+  te_id >= 0 ? (
+    u_rrect(te_x, te_y, te_w, 18, 3, K_WELL, K_CYAN);
+    gfx_setfont(3);
+    te_fresh ? (
+      gfx_measurestr(#te_buf, tw, th); tw /= UIS; th /= UIS;
+      u_colh(K_CYAN, 0.35);
+      g_rect(te_x + (te_w - tw) * 0.5 - 2, te_y + 3, tw + 4, 12);
+    );
+    gfx_measurestr(#te_buf, tw, th); tw /= UIS; th /= UIS;
+    u_colh(K_TXT, 1);
+    gfx_x = te_x + (te_w - tw) * 0.5; gfx_y = te_y + 3;
+    g_str(#te_buf);
+    bl = (floor((time_precise() - te_t0) * 2) % 2) == 0;
+    bl && !te_fresh ? (u_colh(K_TXT, 0.9); g_line(gfx_x + 1, te_y + 3, gfx_x + 1, te_y + 14););
+    strcpy(#hint_str, "Type a value (e.g. 250, -6, 1.5k, 30L) · Enter to apply · Esc to cancel");
+  );
+);
+
+// Resolve a '+' link drag once all widgets have run this frame
+function link_frame_end() local(idx, dx, dy, ln, k) (
+  ui_link_src >= 0 ? (
+    (m_cap & 1) ? (
+      !ui_link_moved && (abs(mx - ui_link_mx0) > 4 || abs(my - ui_link_my0) > 4) ? ui_link_moved = 1;
+      ui_link_moved ? (
+        // patch cable from the '+' badge to the cursor
+        u_colh(SRC_COL[ui_link_src], 0.9);
+        k = -1;
+        loop(3, g_line(ui_link_x0, ui_link_y0 + k, mx, my + k); k += 1;);
+        u_colh(SRC_COL[ui_link_src], ui_link_hot >= 0 ? 1 : 0.6);
+        g_circ(mx, my, ui_link_hot >= 0 ? 6 : 4, 1);
+        ui_link_hot < 0 ? strcpy(#hint_str, "Drop on a glowing knob or value to modulate it");
+      );
+    ) : (
+      ui_link_moved ? (
+        ui_link_hot >= 0 ? (
+          idx = ui_link_src * 16 + ui_link_hot;
+          abs(MOD_MAT[idx]) < 0.005 ? MOD_MAT[idx] = 0.35; // starting depth (guess: audible, not extreme)
+          (ui_link_hot == 4 || ui_link_hot == 5) && slider6 < 0.5 ? (slider6 = 1; slider_automate(slider6););
+          ui_flash_tgt = ui_link_hot; ui_flash_src = ui_link_src; ui_flash_t = time_precise();
+          route_src = ui_link_src; // stay in Route Mode so depth can be dragged right away
+          slider30 += 1; slider_automate(slider30);
+        );
+      ) : (
+        route_src = (route_src == ui_link_src) ? -1 : ui_link_src;
+      );
+      ui_link_src = -1;
+    );
+  );
+  ui_link_hot = -1;
+);
+
+function src_name(s, dst) (
+  s == 0 ? strcpy(dst, "Mod Env") : s == 1 ? strcpy(dst, "LFO") : s == 2 ? strcpy(dst, "Random")
+  : s == 3 ? strcpy(dst, "Velocity") : s == 4 ? strcpy(dst, "Note") : s == 5 ? strcpy(dst, "Macro 1") : strcpy(dst, "Macro 2");
+);
+
+// Empty state: one big, calm drop target instead of a wall of inactive controls
+function draw_empty_state(x, y, w, h) local(t, pulse, cx, cy, i, bh, d, ix, tw, th, bx) (
+  t = time_precise();
+  pulse = 0.5 + 0.5 * sin(t * 2.4);
+  u_fill_rr(x, y, w, h, 4, K_BG);
+  u_fill_rr(x, y, w, h, 6, K_SURF);
+  // dashed drop outline
+  u_colh(K_CYAN, 0.25 + 0.25 * pulse);
+  d = 0;
+  while (d < w - 40) ( g_rect(x + 20 + d, y + 18, min(10, w - 40 - d), 2); g_rect(x + 20 + d, y + h - 20, min(10, w - 40 - d), 2); d += 18; );
+  d = 0;
+  while (d < h - 38) ( g_rect(x + 18, y + 20 + d, 2, min(10, h - 38 - d)); g_rect(x + w - 20, y + 20 + d, 2, min(10, h - 38 - d)); d += 18; );
+  cx = x + w * 0.5; cy = y + h * 0.5 - 40;
+  // waveform glyph
+  i = 0;
+  loop(13,
+    bh = 6 + 30 * abs(sin(i * 0.9 + 0.6)) * (1 - abs(i - 6) / 8);
+    u_colh(K_CYAN, 0.55 + 0.35 * pulse * (i % 2));
+    g_rect(cx - 52 + i * 8, cy - bh * 0.5, 4, bh);
+    i += 1;
+  );
+  gfx_setfont(5);
+  strcpy(#es1, "Drop audio files here");
+  gfx_measurestr(#es1, tw, th); tw /= UIS; th /= UIS;
+  u_colh(K_TXT, 1); gfx_x = cx - tw * 0.5; gfx_y = cy + 34; g_str(#es1);
+  gfx_setfont(3);
+  strcpy(#es2, "One file becomes a playable instrument. Drop several to get round-robin variations.");
+  gfx_measurestr(#es2, tw, th); tw /= UIS; th /= UIS;
+  u_colh(K_SUB, 1); gfx_x = cx - tw * 0.5; gfx_y = cy + 62; g_str(#es2);
+  // secondary path, as a quiet card
+  strcpy(#es3, "Or select items on the Timeline / files in Media Explorer and run");
+  strcpy(#es4, "Phase Sampler - Load selection into sampler");
+  gfx_setfont(4); gfx_measurestr(#es3, tw, th); tw /= UIS; th /= UIS;
+  bx = max(tw, 300) + 32;
+  u_fill_rr(cx - bx * 0.5, cy + 92, bx, 44, 4, u_mixc(K_SURF, K_BG, 0.5));
+  u_colh(K_DIM, 1); gfx_x = cx - tw * 0.5; gfx_y = cy + 100; g_str(#es3);
+  gfx_setfont(2); gfx_measurestr(#es4, tw, th); tw /= UIS; th /= UIS;
+  u_colh(K_CYAN, 0.95); gfx_x = cx - tw * 0.5; gfx_y = cy + 116; g_str(#es4);
+);
+
+UIA = 1;
+
+u_input_frame();
+ps_n = count_loaded_slots();
+m_wheel != 0 ? un_wheel_t = time_precise();
+df_n = 0; while (gfx_getdropfile(df_n, #drop_f)) (df_n += 1;);
+// Undo: snapshot the state as any gesture starts; pushed in un_frame_end() if it changed something
+un_frame_begin(m_click || m_rclick || m_wheel != 0 || k_ch > 0 || df_n > 0);
+
+// Typed-value field: keys go to it first; a click elsewhere applies it
+te_key(k_ch) ? k_ch = 0;
+te_id >= 0 && m_click && !(mx >= te_x && mx < te_x + te_w && my >= te_y && my < te_y + 18) ? (te_commit(); m_click = 0;);
+// Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo (only if REAPER passes the keys to the plugin window)
+k_ch == 26 ? ((m_cap & 8) ? un_redo() : un_undo(); k_ch = 0;);
+k_ch == 25 ? (un_redo(); k_ch = 0;);
+// Route Mode: clicking the (dimmed) waveform area exits it instead of auditioning
+route_src >= 0 && m_click && mx >= wx && mx < wx + ww && my >= wy && my < wy + wh ? (route_src = -1; m_click = 0;);
 
 // Native drag-and-drop audio files directly onto the window
 df_i = 0; df_loaded = 0;
@@ -1236,14 +1491,13 @@ df_i > 0 ? (
   df_loaded > 0 ? (slider30 += 1; slider_automate(slider30););
 );
 
-u_input_frame();
 // Esc exits Route Mode or open dropdown
 k_ch == 27 ? (route_src = -1; dd_open = 0;);
 
 // Clear matte canvas
-W = gfx_w; H = gfx_h;
+W = (gfx_w / UIS); H = (gfx_h / UIS);
 u_colh(K_BG, 1);
-gfx_rect(0, 0, W, H);
+g_rect(0, 0, W, H);
 
 MG = 10; GP = 8;
 sel = max(0, min(MAX_SLOTS - 1, floor(slider31 + 0.5)));
@@ -1256,15 +1510,15 @@ u_fill_rr(MG, tb_y, W - 2 * MG, tb_h, 4, K_SURF);
 
 // Clean minimalist brand mark
 u_colh(K_CYAN, 1);
-gfx_circle(MG + 16, tb_y + tb_h * 0.5, 4.0, 1, 1);
+g_circ(MG + 16, tb_y + tb_h * 0.5, 4.0, 1);
 gfx_setfont(1);
 u_colh(K_TXT, 1);
 gfx_x = MG + 27; gfx_y = tb_y + 13;
-gfx_drawstr("PHASE SAMPLER");
+g_str("PHASE SAMPLER");
 
 // Subtle vertical divider
 u_colh(K_LINE, 1);
-gfx_line(MG + 152, tb_y + 8, MG + 152, tb_y + tb_h - 8);
+g_line(MG + 152, tb_y + 8, MG + 152, tb_y + tb_h - 8);
 
 // Phase Plant Top Macro Bar: M1 & M2 inline with '+' route buttons!
 // Macro 1
@@ -1272,9 +1526,9 @@ m1x = MG + 182; m_cy = tb_y + tb_h * 0.5;
 _n = u_pp_knob(60, m1x, m_cy, 12, "", "", slider27 / 100.0, 0.0, K_GOLD, -1);
 abs(_n - slider27 / 100.0) > 0.000001 ? (slider27 = _n * 100; slider_automate(slider27););
 gfx_setfont(4);
-u_colh(K_SUB, 1); gfx_x = m1x + 19; gfx_y = tb_y + 8; gfx_drawstr("Macro 1");
+u_colh(K_SUB, 1); gfx_x = m1x + 19; gfx_y = tb_y + 8; g_str("Macro 1");
 sprintf(#m1s, "%.0f%%", slider27);
-u_colh(K_TXT, 0.9); gfx_x = m1x + 19; gfx_y = tb_y + 20; gfx_drawstr(#m1s);
+u_colh(K_TXT, 0.9); gfx_x = m1x + 19; gfx_y = tb_y + 20; g_str(#m1s);
 u_mod_plus(m1x + 76, m_cy, 8, 5);
 
 // Macro 2
@@ -1282,9 +1536,9 @@ m2x = MG + 292;
 _n = u_pp_knob(61, m2x, m_cy, 12, "", "", slider28 / 100.0, 0.0, K_ROSE, -1);
 abs(_n - slider28 / 100.0) > 0.000001 ? (slider28 = _n * 100; slider_automate(slider28););
 gfx_setfont(4);
-u_colh(K_SUB, 1); gfx_x = m2x + 19; gfx_y = tb_y + 8; gfx_drawstr("Macro 2");
+u_colh(K_SUB, 1); gfx_x = m2x + 19; gfx_y = tb_y + 8; g_str("Macro 2");
 sprintf(#m2s, "%.0f%%", slider28);
-u_colh(K_TXT, 0.9); gfx_x = m2x + 19; gfx_y = tb_y + 20; gfx_drawstr(#m2s);
+u_colh(K_TXT, 0.9); gfx_x = m2x + 19; gfx_y = tb_y + 20; g_str(#m2s);
 u_mod_plus(m2x + 76, m_cy, 8, 6);
 
 // Right side: Humanize · Audition · Clean Stereo Meter
@@ -1295,9 +1549,9 @@ u_fill_rr(rx, tb_y + 13, mw, 14, 2, K_WELL);
 ml_w = min(mw - 4, floor(min(1, sqrt(meter_l)) * (mw - 4)));
 mr_w = min(mw - 4, floor(min(1, sqrt(meter_r)) * (mw - 4)));
 u_colh(meter_l > 0.95 ? 0xe85a5a : K_CYAN, 0.95);
-ml_w > 0 ? gfx_rect(rx + 2, tb_y + 15, ml_w, 4);
+ml_w > 0 ? g_rect(rx + 2, tb_y + 15, ml_w, 4);
 u_colh(meter_r > 0.95 ? 0xe85a5a : K_CYAN, 0.95);
-mr_w > 0 ? gfx_rect(rx + 2, tb_y + 21, mr_w, 4);
+mr_w > 0 ? g_rect(rx + 2, tb_y + 21, mr_w, 4);
 
 rx -= 10;
 rx -= 74;
@@ -1306,6 +1560,21 @@ u_flat_btn(rx, tb_y + 8, 74, 24, "> Audition", audition_rel_timer > 0, K_CYAN) ?
 rx -= 8;
 rx -= 82;
 u_flat_btn(rx, tb_y + 8, 82, 24, "* Humanize", humanize_on, K_VIO) ? (toggle_humanize(););
+
+// Undo / Redo (always visible; dimmed when there is nothing to undo/redo)
+rx -= 14; rx -= 46;
+UIA = rd_n > 0 ? 1 : 0.4;
+u_flat_btn(rx, tb_y + 8, 46, 24, "Redo", 0, K_CYAN) ? un_redo();
+u_in(rx, tb_y + 8, 46, 24) ? strcpy(#hint_str, "Redo (Ctrl+Shift+Z)");
+rx -= 4; rx -= 46;
+UIA = un_n > 0 ? 1 : 0.4;
+u_flat_btn(rx, tb_y + 8, 46, 24, "Undo", 0, K_CYAN) ? un_undo();
+u_in(rx, tb_y + 8, 46, 24) ? sprintf(#hint_str, "Undo (Ctrl+Z) · %d step%s available", un_n, un_n == 1 ? "" : "s");
+UIA = 1;
+
+// Empty state: block the controls drawn underneath; the overlay itself is drawn at the end
+ps_mx = mx; ps_my = my;
+ps_n == 0 ? (mx = -10000; my = -10000;);
 
 // ============================================================================
 // MAIN LAYOUT PROPORTIONS
@@ -1323,7 +1592,7 @@ dock_y = main_y + main_h + GP + dock_lbl_h;
 u_fill_rr(MG, main_y, W - 2 * MG, main_h, 4, K_SURF);
 // Subtle Kilohearts cyan top-left module accent stripe
 u_colh(K_CYAN, 0.9);
-gfx_rect(MG, main_y + 6, 3, 20);
+g_rect(MG, main_y + 6, 3, 20);
 
 // --- 2A. Module Header Row: Sample Name + Clean Dropdown Selectors ---
 hdr_y = main_y + 6;
@@ -1337,18 +1606,18 @@ SL_LOADED[sel] ? (
   gfx_setfont(2);
   u_colh(K_TXT, 1);
   gfx_x = MG + 36; gfx_y = hdr_y + 5;
-  gfx_drawstr(120 + sel);
-  gfx_measurestr(120 + sel, tw_n, th_n);
+  g_str(120 + sel);
+  gfx_measurestr(120 + sel, tw_n, th_n); tw_n /= UIS; th_n /= UIS;
   gfx_setfont(4);
   sprintf(#smeta, "  %.2fs · %.1fk · %s", _dur, SL_SR[sel] / 1000.0, SL_CH[sel] == 1 ? "Mono" : "Stereo");
   u_colh(K_DIM, 1);
   gfx_x = MG + 36 + tw_n; gfx_y = hdr_y + 6;
-  gfx_drawstr(#smeta);
+  g_str(#smeta);
 ) : (
   gfx_setfont(2);
   u_colh(K_SUB, 1);
   gfx_x = MG + 14; gfx_y = hdr_y + 5;
-  gfx_drawstr("SAMPLER  ·  No samples loaded");
+  g_str("SAMPLER  ·  No samples loaded");
 );
 
 // Right side of header: Clean compact dropdowns (Mode, Play, KeyTrk, Poly)
@@ -1462,7 +1731,7 @@ u_fill_rr(wx, wy, ww, wave_h, 4, K_WELL);
 
 // Subtle center axis line
 u_colh(0x21242c, 1);
-gfx_line(wx + 4, wy + wave_h * 0.5, wx + ww - 4, wy + wave_h * 0.5);
+g_line(wx + 4, wy + wave_h * 0.5, wx + ww - 4, wy + wave_h * 0.5);
 
 SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
   wf_base = WF_PEAKS + sel * 1024;
@@ -1510,7 +1779,7 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
   // Loop shaded region
   pm >= 2 ? (
     u_colh(K_TEAL, 0.11);
-    gfx_rect(x_ls, wy + 1, max(1, x_le - x_ls), wave_h - 2);
+    g_rect(x_ls, wy + 1, max(1, x_le - x_ls), wave_h - 2);
   );
 
   // Waveform fill + contours, tinted with the slot's identity color
@@ -1524,11 +1793,11 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
     cx_p = wx + 1 + px;
     in_rng = (cx_p >= x_st && cx_p <= x_en);
     u_colh(in_rng ? wf_col : 0x3a4150, in_rng ? 0.34 : 0.18);
-    gfx_line(cx_p, y_top, cx_p, y_bot);
+    g_line(cx_p, y_top, cx_p, y_bot);
     px > 0 ? (
       u_colh(in_rng ? wf_hi : 0x4b5466, in_rng ? 0.92 : 0.40);
-      gfx_line(cx_p - 1, prev_yt, cx_p, y_top, 1);
-      gfx_line(cx_p - 1, prev_yb, cx_p, y_bot, 1);
+      g_line(cx_p - 1, prev_yt, cx_p, y_top);
+      g_line(cx_p - 1, prev_yb, cx_p, y_bot);
     );
     prev_yt = y_top; prev_yb = y_bot;
     px += 1;
@@ -1536,54 +1805,54 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
 
   // Dimmed trim masks outside [Start .. End]
   u_colh(K_WELL, 0.62);
-  x_st > wx + 1 ? gfx_rect(wx + 1, wy + 1, x_st - wx - 1, wave_h - 2);
-  x_en < wx + ww - 1 ? gfx_rect(x_en, wy + 1, wx + ww - 1 - x_en, wave_h - 2);
+  x_st > wx + 1 ? g_rect(wx + 1, wy + 1, x_st - wx - 1, wave_h - 2);
+  x_en < wx + ww - 1 ? g_rect(x_en, wy + 1, wx + ww - 1 - x_en, wave_h - 2);
 
   // Fade curves (amber), drawn from the top fade handles down to the trim markers
   u_colh(K_AMBER, wf_hot == 3 ? 1 : 0.72);
-  SL_FIN[sel] > 0.002 ? gfx_line(x_st, wy + wave_h - 2, x_fi, wy + 10, 1);
+  SL_FIN[sel] > 0.002 ? g_line(x_st, wy + wave_h - 2, x_fi, wy + 10);
   u_colh(K_AMBER, wf_hot == 4 ? 1 : 0.72);
-  SL_FOUT[sel] > 0.002 ? gfx_line(x_fo, wy + 10, x_en, wy + wave_h - 2, 1);
+  SL_FOUT[sel] > 0.002 ? g_line(x_fo, wy + 10, x_en, wy + wave_h - 2);
 
   // Sample Start offset marker (global Start knob)
   slider5 > 0.1 ? (
     x_so = x_st + (slider5 * 0.01) * span_px;
     u_colh(K_GOLD, 0.80);
-    gfx_line(x_so, wy + 2, x_so, wy + wave_h - 2);
+    g_line(x_so, wy + 2, x_so, wy + wave_h - 2);
   );
 
   // Loop handles: line + bottom flag; flag grows when hot
   pm >= 2 ? (
     _hs = (wf_hot == 5) ? 13 : 9;
     u_colh(K_TEAL, wf_hot == 5 ? 1 : 0.85);
-    gfx_rect(x_ls - (wf_hot == 5), wy + 2, 1 + 2 * (wf_hot == 5), wave_h - 4);
-    gfx_triangle(x_ls, wy + wave_h - 2, x_ls + _hs, wy + wave_h - 2, x_ls, wy + wave_h - 2 - _hs);
+    g_rect(x_ls - (wf_hot == 5), wy + 2, 1 + 2 * (wf_hot == 5), wave_h - 4);
+    g_tri(x_ls, wy + wave_h - 2, x_ls + _hs, wy + wave_h - 2, x_ls, wy + wave_h - 2 - _hs);
     _hs = (wf_hot == 6) ? 13 : 9;
     u_colh(K_TEAL, wf_hot == 6 ? 1 : 0.85);
-    gfx_rect(x_le - (wf_hot == 6), wy + 2, 1 + 2 * (wf_hot == 6), wave_h - 4);
-    gfx_triangle(x_le, wy + wave_h - 2, x_le - _hs, wy + wave_h - 2, x_le, wy + wave_h - 2 - _hs);
+    g_rect(x_le - (wf_hot == 6), wy + 2, 1 + 2 * (wf_hot == 6), wave_h - 4);
+    g_tri(x_le, wy + wave_h - 2, x_le - _hs, wy + wave_h - 2, x_le, wy + wave_h - 2 - _hs);
   );
 
   // Start & End markers: line + top flag; thicker and brighter when hot
   _hs = (wf_hot == 1) ? 13 : 9;
   u_colh(wf_hot == 1 ? K_TXT : wf_hi, wf_hot == 1 ? 1 : 0.9);
-  gfx_rect(x_st - (wf_hot == 1), wy + 1, 1 + 2 * (wf_hot == 1), wave_h - 2);
-  gfx_triangle(x_st, wy + 1, x_st + _hs, wy + 1, x_st, wy + 1 + _hs);
+  g_rect(x_st - (wf_hot == 1), wy + 1, 1 + 2 * (wf_hot == 1), wave_h - 2);
+  g_tri(x_st, wy + 1, x_st + _hs, wy + 1, x_st, wy + 1 + _hs);
   _hs = (wf_hot == 2) ? 13 : 9;
   u_colh(wf_hot == 2 ? K_TXT : wf_hi, wf_hot == 2 ? 1 : 0.9);
-  gfx_rect(x_en - (wf_hot == 2), wy + 1, 1 + 2 * (wf_hot == 2), wave_h - 2);
-  gfx_triangle(x_en, wy + 1, x_en - _hs, wy + 1, x_en, wy + 1 + _hs);
+  g_rect(x_en - (wf_hot == 2), wy + 1, 1 + 2 * (wf_hot == 2), wave_h - 2);
+  g_tri(x_en, wy + 1, x_en - _hs, wy + 1, x_en, wy + 1 + _hs);
 
   // Fade handle dots (5 px, with a hover ring)
   _fy = wy + 10;
-  wf_hot == 3 ? (u_colh(K_AMBER, 0.3); gfx_circle(x_fi, _fy, 9, 1, 1););
-  wf_hot == 4 ? (u_colh(K_AMBER, 0.3); gfx_circle(x_fo, _fy, 9, 1, 1););
+  wf_hot == 3 ? (u_colh(K_AMBER, 0.3); g_circ(x_fi, _fy, 9, 1););
+  wf_hot == 4 ? (u_colh(K_AMBER, 0.3); g_circ(x_fo, _fy, 9, 1););
   u_colh(K_AMBER, 1);
-  gfx_circle(x_fi, _fy, 5, 1, 1);
-  gfx_circle(x_fo, _fy, 5, 1, 1);
+  g_circ(x_fi, _fy, 5, 1);
+  g_circ(x_fo, _fy, 5, 1);
   u_colh(K_WELL, 1);
-  gfx_circle(x_fi, _fy, 2, 1, 1);
-  gfx_circle(x_fo, _fy, 2, 1, 1);
+  g_circ(x_fi, _fy, 2, 1);
+  g_circ(x_fo, _fy, 2, 1);
 
   // Live voice playheads
   v = 0;
@@ -1593,9 +1862,9 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
       vx = wx + (vp[5] / max(1, SL_LEN[sel])) * ww;
       vx >= wx && vx <= wx + ww ? (
         u_colh(wf_col, 0.28);
-        gfx_rect(vx - 2, wy + 2, 5, wave_h - 4);
+        g_rect(vx - 2, wy + 2, 5, wave_h - 4);
         u_colh(K_TXT, 0.95);
-        gfx_line(vx, wy + 2, vx, wy + wave_h - 2);
+        g_line(vx, wy + 2, vx, wy + wave_h - 2);
       );
     );
     v += 1;
@@ -1604,7 +1873,7 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
   // ---- Deliberate play button ----
   u_fill_rr(pb_x, pb_y, pb_s, pb_s, 11, pb_hv ? u_mixc(K_SURF2, sel_col, 0.45) : u_mixc(K_WELL, K_SURF2, 0.8));
   u_colh(pb_hv ? K_TXT : wf_hi, 1);
-  gfx_triangle(pb_x + 8, pb_y + 6, pb_x + 8, pb_y + 16, pb_x + 16, pb_y + 11);
+  g_tri(pb_x + 8, pb_y + 6, pb_x + 8, pb_y + 16, pb_x + 16, pb_y + 11);
   pb_hv ? (
     sprintf(#hint_str, "Play slot %d at its root note · Shortcut: double-click the waveform or press Space", sel + 1);
     u_cursor(32649);
@@ -1661,17 +1930,17 @@ SL_LOADED[sel] && SL_LEN[sel] > 0 ? (
 ) : (
   gfx_setfont(1);
   strcpy(#em1, "Drop audio files here");
-  gfx_measurestr(#em1, tw, th);
+  gfx_measurestr(#em1, tw, th); tw /= UIS; th /= UIS;
   u_colh(K_SUB, 0.95);
   gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wave_h * 0.5 - 15;
-  gfx_drawstr(#em1);
+  g_str(#em1);
 
   gfx_setfont(3);
   strcpy(#em2, "or select items on Timeline / Media Explorer and run  'Phase Sampler - Create from selection'");
-  gfx_measurestr(#em2, tw, th);
+  gfx_measurestr(#em2, tw, th); tw /= UIS; th /= UIS;
   u_colh(K_DIM, 1);
   gfx_x = wx + (ww - tw) * 0.5; gfx_y = wy + wave_h * 0.5 + 8;
-  gfx_drawstr(#em2);
+  g_str(#em2);
 );
 
 // --- 2B'. Zone view: keyboard (Key Map) or velocity lanes (Velocity) ---
@@ -1715,7 +1984,7 @@ show_zones ? (
           n_ == last_note && kfl > 0.05 ? kfill = u_mixc(kfill, 0xffffff, kfl * 0.5);
           n_ == kb_hot_last ? kfill = u_mixc(kfill, 0xffffff, 0.22);
           u_colh(kfill, 1);
-          gfx_rect(kx, kb_y, kwid, khh);
+          g_rect(kx, kb_y, kwid, khh);
           // Root marker: slot-colored cap with the slot number. Legacy layout marks the implicit
           // C4, C#4, D4... keys; slots sharing one root show the first slot number and a '+'.
           mk_s = -1; mk_n = 0; s = 0; k = 0;
@@ -1728,7 +1997,7 @@ show_zones ? (
           );
           mk_s >= 0 ? (
             u_colh(u_slot_col(mk_s), 1);
-            gfx_rect(kx, kb_y + khh - 4, kwid, 4);
+            g_rect(kx, kb_y + khh - 4, kwid, 4);
             !blk ? (
               mk_n > 1 ? sprintf(#kr, "%d+", mk_s + 1) : sprintf(#kr, "%d", mk_s + 1);
               u_text_c(kx - 4, kb_y + khh - 18, kwid + 8, 12, #kr, 4, mk_s == sel ? K_TXT : K_BG, 1);
@@ -1790,7 +2059,7 @@ show_zones ? (
           l_in = u_in(lx, kb_y, lw, kb_h);
           fl = SL_FLASH[s];
           u_colh(u_mixc(0x23262c, u_slot_col(s), (s == sel ? 0.6 : 0.4) + (l_in ? 0.15 : 0) + fl * 0.3), 1);
-          gfx_rect(lx + 1, kb_y + 1, lw - 2, kb_h - 2);
+          g_rect(lx + 1, kb_y + 1, lw - 2, kb_h - 2);
           sprintf(#vl, "%d", s + 1);
           u_text_c(lx, kb_y, lw, kb_h, #vl, 2, s == sel ? K_TXT : K_BG, 1);
           l_in ? (
@@ -1806,7 +2075,7 @@ show_zones ? (
       // Last played velocity
       lvx = wx + last_vel * ww;
       u_colh(K_TXT, 0.4 + kfl * 0.6);
-      gfx_rect(lvx - 1, kb_y, 2, kb_h);
+      g_rect(lvx - 1, kb_y, 2, kb_h);
     );
   );
 );
@@ -1836,7 +2105,7 @@ SL_LOADED[sel] ? (
   slot_w = 66 + (multi ? 76 + 68 : 64) + (show_root ? 74 : 0) + 42 + 50 + 4;
   spx = wx + ww - slot_w;
   u_fill_rr(spx, sy - 2, slot_w, 26, 4, u_mixc(K_SURF, sel_col, 0.10));
-  u_colh(sel_col, 0.9); gfx_rect(spx, sy + 2, 2, 18);
+  u_colh(sel_col, 0.9); g_rect(spx, sy + 2, 2, 18);
   sprintf(#slt, "SLOT %d", sel + 1);
   u_text(spx + 8, sy + 5, #slt, 2, sel_col, 1);
   u_in(spx, sy - 2, 64, 26) ? strcpy(#hint_str, "Controls on this row only change the selected slot. The knobs below change every slot.");
@@ -1914,8 +2183,8 @@ n_loaded == 1 ? (
     // Chevrons, with a count of hidden tabs on each side
     u_flat_btn(tabs_x0, sy, 18, 22, "<", 0, sel_col) && tab_scroll > 0 ? tab_scroll -= 1;
     u_flat_btn(tabs_x1 - 18, sy, 18, 22, ">", 0, sel_col) && tab_scroll < max_scroll ? tab_scroll += 1;
-    tab_scroll > 0 ? (u_colh(K_CYAN, 1); gfx_circle(tabs_x0 + 15, sy + 4, 2, 1, 1););
-    tab_scroll < max_scroll ? (u_colh(K_CYAN, 1); gfx_circle(tabs_x1 - 3, sy + 4, 2, 1, 1););
+    tab_scroll > 0 ? (u_colh(K_CYAN, 1); g_circ(tabs_x0 + 15, sy + 4, 2, 1););
+    tab_scroll < max_scroll ? (u_colh(K_CYAN, 1); g_circ(tabs_x1 - 3, sy + 4, 2, 1););
     (u_in(tabs_x0, sy, 18, 22) || u_in(tabs_x1 - 18, sy, 18, 22)) ?
       sprintf(#hint_str, "%d samples loaded, %d hidden · Scroll the strip, use the arrows, or press Left/Right", n_loaded, max_scroll);
   );
@@ -1931,21 +2200,21 @@ n_loaded == 1 ? (
         tbg = is_sel ? u_mixc(K_SURF2, sc, 0.26) : (hv_t ? K_SURF2 : 0x1d2026);
         fl > 0.05 ? tbg = u_mixc(tbg, sc, fl * 0.5);
         u_fill_rr(sx, sy, tab_w, 22, 3, tbg);
-        is_sel ? ( u_colh(sc, 0.95); gfx_rect(sx + 2, sy + 20, tab_w - 4, 2); );
+        is_sel ? ( u_colh(sc, 0.95); g_rect(sx + 2, sy + 20, tab_w - 4, 2); );
         // On/off LED in the slot color (click to mute)
         led_hv = hv_t && mx < sx + 16;
-        led_hv ? (u_colh(sc, 0.25); gfx_circle(sx + 9, sy + 11, 6, 1, 1););
+        led_hv ? (u_colh(sc, 0.25); g_circ(sx + 9, sy + 11, 6, 1););
         u_colh(fl > 0.08 ? K_TXT : (SL_ON[s] ? sc : K_DIM), 1);
-        gfx_circle(sx + 9, sy + 11, 3, SL_ON[s] ? 1 : 0, 1);
+        g_circ(sx + 9, sy + 11, 3, SL_ON[s] ? 1 : 0);
         // Label: number + short name
         gfx_setfont(4);
         sprintf(#tn, "%d ", s + 1);
-        gfx_measurestr(#tn, tn_w, tn_h);
+        gfx_measurestr(#tn, tn_w, tn_h); tn_w /= UIS; tn_h /= UIS;
         u_fit_name(#dn, 120 + s, tab_w - 17 - tn_w - (hv_t ? 18 : 6));
         sprintf(#tl, "%s%s", #tn, #dn);
         u_colh(SL_ON[s] ? (is_sel ? K_TXT : K_SUB) : K_DIM, 1);
         gfx_x = sx + 17; gfx_y = sy + 6;
-        gfx_drawstr(#tl);
+        g_str(#tl);
         // Remove 'x' on hover
         x_hv = hv_t && mx >= sx + tab_w - 16;
         hv_t ? (
@@ -1979,14 +2248,14 @@ n_loaded == 1 ? (
   gfx_setfont(4);
   u_colh(K_DIM, 1);
   gfx_x = tabs_x0 + 2; gfx_y = sy + 6;
-  gfx_drawstr("Loaded samples appear here (up to 16 round-robin / multi-sample slots)");
+  g_str("Loaded samples appear here (up to 16 round-robin / multi-sample slots)");
 );
 
 
 // --- 2D. Unified Spacious Main Control Strip (ONE airy row: Sample | Filter & Drive) ---
 ctrl_y = sy + strip_h + 6;
 u_colh(K_LINE, 0.7);
-gfx_line(wx, ctrl_y, wx + ww, ctrl_y);
+g_line(wx, ctrl_y, wx + ww, ctrl_y);
 // Scope legend sitting on the divider: everything in this row affects every slot
 _lw = u_text_w("ALL SLOTS", 2) + 22;
 u_fill_rr(wx, ctrl_y - 8, _lw, 16, 3, K_SURF);
@@ -2022,7 +2291,7 @@ abs(_n - (slider2 + 100) / 200.0) > 0.000001 ? (slider2 = _n * 200 - 100; slider
 // Clean vertical hairline divider between Sample and Filter
 div_x = wx + left_w + 8;
 u_colh(K_LINE, 0.85);
-gfx_line(div_x, ctrl_y + 12, div_x, ctrl_y + ctrl_h - 6);
+g_line(div_x, ctrl_y + 12, div_x, ctrl_y + ctrl_h - 6);
 
 // Right half: Clean Filter Mode dropdown + 4 generous knobs (Cutoff, Reso, Drive, Vel->Amp)
 fm = floor(slider6 + 0.5);
@@ -2037,13 +2306,15 @@ rkw = (wx + ww - rk_x) / 4;
 // Cutoff (target 4)
 cut_n = log(max(20, slider7) / 20.0) / log(1000.0);
 slider7 >= 1000 ? sprintf(#v_s, "%.1fk", slider7 / 1000.0) : sprintf(#v_s, "%.0f Hz", slider7);
+UIA = fm > 0 ? 1 : 0.45; // filter off: dim, but touching Cutoff/Reso turns Lowpass on
 _n = u_pp_knob(20, rk_x + rkw * 0.5, ky, kr, "Cutoff", #v_s, cut_n, 1.0, fm > 0 ? K_TEAL : K_DIM, 4);
-abs(_n - cut_n) > 0.000001 ? (slider7 = 20.0 * (1000.0 ^ _n); slider_automate(slider7););
+abs(_n - cut_n) > 0.000001 ? (slider7 = 20.0 * (1000.0 ^ _n); slider_automate(slider7); fm == 0 ? (slider6 = fm = 1; slider_automate(slider6);););
 
 // Resonance (target 5)
 sprintf(#v_s, "%.0f%%", slider8);
 _n = u_pp_knob(21, rk_x + rkw * 1.5, ky, kr, "Reso", #v_s, slider8 / 95.0, 10 / 95.0, fm > 0 ? K_TEAL : K_DIM, 5);
-abs(_n - slider8 / 95.0) > 0.000001 ? (slider8 = _n * 95.0; slider_automate(slider8););
+abs(_n - slider8 / 95.0) > 0.000001 ? (slider8 = _n * 95.0; slider_automate(slider8); fm == 0 ? (slider6 = fm = 1; slider_automate(slider6);););
+UIA = 1;
 
 // Drive (target 6)
 sprintf(#v_s, "%.0f%%", slider9);
@@ -2061,7 +2332,7 @@ abs(_n - slider29 / 100.0) > 0.000001 ? (slider29 = _n * 100.0; slider_automate(
 gfx_setfont(4);
 u_colh(K_DIM, 1);
 gfx_x = MG + 2; gfx_y = dock_y - 14;
-gfx_drawstr("MODULATORS");
+g_str("MODULATORS");
 
 n_tiles = 5;
 tw_m = (W - 2 * MG - GP * (n_tiles - 1)) / n_tiles;
@@ -2073,8 +2344,8 @@ gr_h = val_y - gr_y - 8;
 // --- Tile 0: AMP ENV ---
 tx0 = MG;
 u_fill_rr(tx0, dock_y, tw_m, dock_h, 4, K_SURF);
-u_colh(K_CYAN, 0.9); gfx_rect(tx0, dock_y + 6, 3, 14);
-gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx0 + 11; gfx_y = dock_y + 7; gfx_drawstr("AMP ENV");
+u_colh(K_CYAN, 0.9); g_rect(tx0, dock_y + 6, 3, 14);
+gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx0 + 11; gfx_y = dock_y + 7; g_str("AMP ENV");
 
 ea_n = log(max(0.5, slider14) / 0.5) / log(8000.0);
 ed_n = log(max(1, slider15) / 1.0) / log(5000.0);
@@ -2093,14 +2364,16 @@ sprintf(#v_s, "%.0f%%", slider16);
 _n = u_pp_val(32, tx0 + 8 + (vcw+3)*2,   val_y, vcw, val_h, "Sus", #v_s, es_n, 1.0, K_CYAN, -1);
 abs(_n - es_n) > 0.000001 ? (slider16 = _n * 100; slider_automate(slider16););
 sprintf(#v_s, "%.0fms", slider17);
+UIA = slider10 < 0.5 ? 0.45 : 1; // One-Shot ignores note-off, so Release has no effect
 _n = u_pp_val(33, tx0 + 8 + (vcw+3)*3,   val_y, vcw, val_h, "Rel", #v_s, er_n, log(120.0)/log(5000.0), K_CYAN, 10);
+UIA = 1;
 abs(_n - er_n) > 0.000001 ? (slider17 = 1.0 * (5000.0 ^ _n); slider_automate(slider17););
 
 // --- Tile 1: MOD ENV (Source 0) ---
 tx1 = MG + (tw_m + GP);
 u_rrect(tx1, dock_y, tw_m, dock_h, 4, K_SURF, route_src == 0 ? K_AMBER : -1);
-u_colh(K_AMBER, 0.9); gfx_rect(tx1, dock_y + 6, 3, 14);
-gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx1 + 11; gfx_y = dock_y + 7; gfx_drawstr("MOD ENV");
+u_colh(K_AMBER, 0.9); g_rect(tx1, dock_y + 6, 3, 14);
+gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx1 + 11; gfx_y = dock_y + 7; g_str("MOD ENV");
 u_mod_plus(tx1 + tw_m - 15, dock_y + 13, 8, 0);
 
 ma_n = log(max(0.5, slider18) / 0.5) / log(8000.0);
@@ -2119,21 +2392,23 @@ sprintf(#v_s, "%.0f%%", slider20);
 _n = u_pp_val(42, tx1 + 8 + (vcw+3)*2,   val_y, vcw, val_h, "Sus", #v_s, ms_n, 0.0, K_AMBER, -1);
 abs(_n - ms_n) > 0.000001 ? (slider20 = _n * 100; slider_automate(slider20););
 sprintf(#v_s, "%.0fms", slider21);
+UIA = slider10 < 0.5 ? 0.45 : 1; // One-Shot ignores note-off, so Release has no effect
 _n = u_pp_val(43, tx1 + 8 + (vcw+3)*3,   val_y, vcw, val_h, "Rel", #v_s, mr_n, log(200.0)/log(5000.0), K_AMBER, -1);
+UIA = 1;
 abs(_n - mr_n) > 0.000001 ? (slider21 = 1.0 * (5000.0 ^ _n); slider_automate(slider21););
 
 // --- Tile 2: LFO (Source 1) ---
 tx2 = MG + (tw_m + GP) * 2;
 u_rrect(tx2, dock_y, tw_m, dock_h, 4, K_SURF, route_src == 1 ? K_TEAL : -1);
-u_colh(K_TEAL, 0.9); gfx_rect(tx2, dock_y + 6, 3, 14);
-gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx2 + 11; gfx_y = dock_y + 7; gfx_drawstr("LFO");
+u_colh(K_TEAL, 0.9); g_rect(tx2, dock_y + 6, 3, 14);
+gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx2 + 11; gfx_y = dock_y + 7; g_str("LFO");
 u_mod_plus(tx2 + tw_m - 15, dock_y + 13, 8, 1);
 
 // Lush filled LFO waveform well
 lfo_gh = gr_h - 24;
 u_fill_rr(tx2 + 8, gr_y, tw_m - 16, lfo_gh, 3, K_WELL);
 lmid = gr_y + lfo_gh * 0.5;
-u_colh(0x21242c, 1); gfx_line(tx2 + 10, lmid, tx2 + tw_m - 10, lmid);
+u_colh(0x21242c, 1); g_line(tx2 + 10, lmid, tx2 + tw_m - 10, lmid);
 lsh = floor(slider22 + 0.5);
 px = 0; prev_ly = lmid;
 loop(tw_m - 22,
@@ -2141,16 +2416,16 @@ loop(tw_m - 22,
   lv = eval_lfo_shape(lsh, lph, sin(floor(lph * 8) * 12.9898) * 0.8);
   ly = lmid - lv * (lfo_gh * 0.39);
   u_colh(K_TEAL, 0.16);
-  gfx_line(tx2 + 11 + px, ly, tx2 + 11 + px, lmid);
+  g_line(tx2 + 11 + px, ly, tx2 + 11 + px, lmid);
   px > 0 ? (
     u_colh(K_TEAL, 0.92);
-    gfx_line(tx2 + 11 + px - 1, prev_ly, tx2 + 11 + px, ly, 1);
+    g_line(tx2 + 11 + px - 1, prev_ly, tx2 + 11 + px, ly);
   );
   prev_ly = ly; px += 1;
 );
 lpx = tx2 + 11 + glfo_ph * (tw_m - 22);
 lpy = lmid - eval_lfo_shape(lsh, glfo_ph, glfo_sh) * (lfo_gh * 0.39);
-u_colh(K_TXT, 0.95); gfx_circle(lpx, lpy, 2.8, 1, 1);
+u_colh(K_TXT, 0.95); g_circ(lpx, lpy, 2.8, 1);
 
 // Clean shape dropdown + Sync / Retrig flat toggles
 lsh == 0 ? strcpy(#ls_s, "Sine") : lsh == 1 ? strcpy(#ls_s, "Tri") : lsh == 2 ? strcpy(#ls_s, "Saw")
@@ -2184,13 +2459,13 @@ abs(_n - slider26 / 100.0) > 0.000001 ? (slider26 = _n * 100; slider_automate(sl
 // --- Tile 3: RANDOM (Source 2) ---
 tx3 = MG + (tw_m + GP) * 3;
 u_rrect(tx3, dock_y, tw_m, dock_h, 4, K_SURF, route_src == 2 ? K_VIO : -1);
-u_colh(K_VIO, 0.9); gfx_rect(tx3, dock_y + 6, 3, 14);
-gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx3 + 11; gfx_y = dock_y + 7; gfx_drawstr("RANDOM");
+u_colh(K_VIO, 0.9); g_rect(tx3, dock_y + 6, 3, 14);
+gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx3 + 11; gfx_y = dock_y + 7; g_str("RANDOM");
 u_mod_plus(tx3 + tw_m - 15, dock_y + 13, 8, 2);
 
 u_fill_rr(tx3 + 8, gr_y, tw_m - 16, gr_h, 3, K_WELL);
 rmid = slider32 >= 0.5 ? (gr_y + gr_h - 6) : (gr_y + gr_h * 0.5);
-u_colh(0x21242c, 1); gfx_line(tx3 + 10, rmid, tx3 + tw_m - 10, rmid);
+u_colh(0x21242c, 1); g_line(tx3 + 10, rmid, tx3 + tw_m - 10, rmid);
 bw_r = (tw_m - 28) / 10;
 i = 0;
 loop(10,
@@ -2199,11 +2474,11 @@ loop(10,
   u_colh(K_VIO, i == 9 ? 0.95 : 0.35 + i * 0.05);
   slider32 >= 0.5 ? (
     rh_b = max(2, floor(abs(rv) * (gr_h - 14)));
-    gfx_rect(rx_b, gr_y + gr_h - 6 - rh_b, max(4, bw_r - 3), rh_b);
+    g_rect(rx_b, gr_y + gr_h - 6 - rh_b, max(4, bw_r - 3), rh_b);
   ) : (
     rh_b = floor(rv * (gr_h * 0.42));
-    rh_b >= 0 ? gfx_rect(rx_b, rmid - rh_b, max(4, bw_r - 3), max(2, rh_b))
-              : gfx_rect(rx_b, rmid, max(4, bw_r - 3), max(2, -rh_b));
+    rh_b >= 0 ? g_rect(rx_b, rmid - rh_b, max(4, bw_r - 3), max(2, rh_b))
+              : g_rect(rx_b, rmid, max(4, bw_r - 3), max(2, -rh_b));
   );
   i += 1;
 );
@@ -2215,30 +2490,58 @@ tx4 = MG + (tw_m + GP) * 4;
 hh = floor((dock_h - GP) * 0.5);
 // Top: VELOCITY
 u_rrect(tx4, dock_y, tw_m, hh, 4, K_SURF, route_src == 3 ? K_GRN : -1);
-u_colh(K_GRN, 0.9); gfx_rect(tx4, dock_y + 6, 3, 14);
-gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx4 + 11; gfx_y = dock_y + 7; gfx_drawstr("VELOCITY");
+u_colh(K_GRN, 0.9); g_rect(tx4, dock_y + 6, 3, 14);
+gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx4 + 11; gfx_y = dock_y + 7; g_str("VELOCITY");
 u_mod_plus(tx4 + tw_m - 15, dock_y + 13, 8, 3);
 u_fill_rr(tx4 + 10, dock_y + 34, tw_m - 20, 20, 3, K_WELL);
 u_colh(K_GRN, 0.80);
-gfx_rect(tx4 + 12, dock_y + 36, max(2, floor(last_vel * (tw_m - 24))), 16);
+g_rect(tx4 + 12, dock_y + 36, max(2, floor(last_vel * (tw_m - 24))), 16);
 gfx_setfont(4); u_colh(K_DIM, 1);
 sprintf(#vs_t, "Vel %d", floor(last_vel * 127 + 0.5));
-gfx_x = tx4 + 10; gfx_y = dock_y + 60; gfx_drawstr(#vs_t);
+gfx_x = tx4 + 10; gfx_y = dock_y + 60; g_str(#vs_t);
 
 // Bottom: NOTE / KEY
 ny0 = dock_y + hh + GP;
 ny_h = dock_h - hh - GP;
 u_rrect(tx4, ny0, tw_m, ny_h, 4, K_SURF, route_src == 4 ? K_CYAN : -1);
-u_colh(K_CYAN, 0.9); gfx_rect(tx4, ny0 + 6, 3, 14);
-gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx4 + 11; gfx_y = ny0 + 7; gfx_drawstr("NOTE");
+u_colh(K_CYAN, 0.9); g_rect(tx4, ny0 + 6, 3, 14);
+gfx_setfont(2); u_colh(K_TXT, 0.92); gfx_x = tx4 + 11; gfx_y = ny0 + 7; g_str("NOTE");
 u_mod_plus(tx4 + tw_m - 15, ny0 + 13, 8, 4);
 u_fill_rr(tx4 + 10, ny0 + 34, tw_m - 20, 20, 3, K_WELL);
-u_colh(0x282d38, 1); gfx_line(tx4 + 10 + (tw_m - 20) * 0.5, ny0 + 36, tx4 + 10 + (tw_m - 20) * 0.5, ny0 + 52);
+u_colh(0x282d38, 1); g_line(tx4 + 10 + (tw_m - 20) * 0.5, ny0 + 36, tx4 + 10 + (tw_m - 20) * 0.5, ny0 + 52);
 kn_x = tx4 + 12 + ((SRC_VIS[4] + 1) * 0.5) * (tw_m - 28);
-u_colh(K_CYAN, 0.90); gfx_rect(kn_x - 2, ny0 + 36, 5, 16);
+u_colh(K_CYAN, 0.90); g_rect(kn_x - 2, ny0 + 36, 5, 16);
 gfx_setfont(4); u_colh(K_DIM, 1);
 sprintf(#kn_t, "Note %d", last_note);
-gfx_x = tx4 + 10; gfx_y = ny0 + 60; gfx_drawstr(#kn_t);
+gfx_x = tx4 + 10; gfx_y = ny0 + 60; g_str(#kn_t);
+
+// ============================================================================
+// 3B. OVERLAYS: route focus, empty state, link cable, typed-value field
+// ============================================================================
+mx = ps_mx; my = ps_my; // undo the empty-state input block
+
+// Route Mode: dim the waveform so attention goes to the glowing targets; a click there exits
+route_src >= 0 && ps_n > 0 ? (
+  u_colh(K_BG, 0.6);
+  g_rect(wx, wy, ww, wh);
+  gfx_setfont(3);
+  strcpy(#rx_s, "Click here or press Done to finish routing");
+  gfx_measurestr(#rx_s, _tw, _th); _tw /= UIS; _th /= UIS;
+  u_colh(K_SUB, 1); gfx_x = wx + (ww - _tw) * 0.5; gfx_y = wy + wh * 0.5 - _th * 0.5;
+  g_str(#rx_s);
+);
+
+// Empty state cross-fades away as soon as the first sample arrives
+ps_ov += ((ps_n == 0) - ps_ov) * 0.25;
+ps_ov > 0.01 ? (
+  UIA = ps_ov;
+  draw_empty_state(MG, main_y, W - 2 * MG, H - main_y - hint_h - 10);
+  UIA = 1;
+);
+
+link_frame_end();
+te_draw();
+time_precise() - un_msg_t < 1.5 ? sprintf(#hint_str, "%s · %d undo / %d redo step%s left", #un_msg, un_n, rd_n, rd_n == 1 ? "" : "s");
 
 // ============================================================================
 // 4. BOTTOM STATUS BAR (clean Route Mode banner or subtle contextual hint)
@@ -2247,7 +2550,7 @@ hy = H - hint_h - 3;
 ram_mb = (pool_top - AUDIO_POOL) * 8 / 1048576.0;
 sprintf(#stat_r, "Voices %d/%d  ·  %.1f MB", b_active_v, floor(slider13 + 0.5), ram_mb);
 gfx_setfont(4);
-gfx_measurestr(#stat_r, sw_r, sh_r);
+gfx_measurestr(#stat_r, sw_r, sh_r); sw_r /= UIS; sh_r /= UIS;
 
 route_src >= 0 ? (
   route_src == 0 ? strcpy(#rn, "MOD ENV")
@@ -2257,23 +2560,26 @@ route_src >= 0 ? (
   : route_src == 4 ? strcpy(#rn, "NOTE")
   : route_src == 5 ? strcpy(#rn, "MACRO 1")
   : strcpy(#rn, "MACRO 2");
-  sprintf(#rb_msg, "ROUTING %s  —  Drag any glowing knob or value to set depth · Double-click to clear · Esc to exit", #rn);
-  u_rrect(MG, hy, W - 2 * MG - sw_r - 14, hint_h, 3, u_mixc(K_BG, SRC_COL[route_src], 0.25), SRC_COL[route_src]);
+  sprintf(#rb_msg, "ROUTING %s  —  Drag a glowing control to set depth · Alt-click to type · Double-click clears", #rn);
+  rb_w = W - 2 * MG - sw_r - 14;
+  u_rrect(MG, hy, rb_w, hint_h, 3, u_mixc(K_BG, SRC_COL[route_src], 0.25), SRC_COL[route_src]);
   gfx_setfont(2);
   u_colh(K_TXT, 1);
   gfx_x = MG + 10; gfx_y = hy + 4;
-  gfx_drawstr(#rb_msg);
+  g_str(#rb_msg);
+  // Visible way out of Route Mode (Esc and clicking the '+' again still work)
+  u_flat_btn(MG + rb_w - 58, hy + 2, 56, hint_h - 4, "Done", 1, SRC_COL[route_src]) ? route_src = -1;
 ) : (
   gfx_setfont(4);
   u_colh(K_DIM, 1);
   gfx_x = MG + 2; gfx_y = hy + 4;
-  gfx_drawstr(#hint_str);
+  g_str(#hint_str);
 );
 
 gfx_setfont(4);
 u_colh(K_DIM, 1);
 gfx_x = W - MG - sw_r - 2; gfx_y = hy + 4;
-gfx_drawstr(#stat_r);
+g_str(#stat_r);
 
 // ============================================================================
 // 5. NON-MODAL IN-WINDOW DROPDOWN MENUS (drawn last, never freezes audio!)
@@ -2313,3 +2619,6 @@ dd_open > 0 ? (
 );
 
 u_cursor_apply();
+
+// Undo: once the gesture has finished, record it if it changed anything
+un_frame_end((m_cap & 3) || te_id >= 0 || ui_link_src >= 0 || (time_precise() - un_wheel_t < 0.45));
