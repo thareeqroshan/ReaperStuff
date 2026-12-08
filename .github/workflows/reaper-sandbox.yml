@@ -1,0 +1,64 @@
+name: reaper-sandbox
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: "Comma-separated LFO Maker tests (leave empty for all tests sharded across 4 runners)"
+        required: false
+        default: ""
+
+jobs:
+  lfo-maker-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up headless Linux REAPER
+        run: bash .agents/setup-cloud-reaper.sh
+
+      - name: Run LFO Maker sandbox shard ${{ matrix.shard }}
+        env:
+          INPUT_TESTS: ${{ inputs.tests }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: "4"
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, sys
+          from pathlib import Path
+
+          raw = os.environ.get("INPUT_TESTS", "").strip()
+          if raw:
+            all_tests = [t.strip().removesuffix(".lua") for t in raw.split(",") if t.strip()]
+          else:
+            all_tests = sorted(p.stem for p in Path("Effects/LFO Maker/dev/tests").glob("t_*.lua"))
+
+          idx = int(os.environ["SHARD_INDEX"])
+          total = int(os.environ["SHARD_TOTAL"])
+          mine = [t for i, t in enumerate(all_tests) if i % total == idx]
+          if not mine:
+            print(f"Shard {idx}: no tests assigned")
+            sys.exit(0)
+          print(f"Shard {idx}: running {mine}")
+          cmd = [
+            sys.executable,
+            "Effects/LFO Maker/dev/sandbox.py",
+            "--tests",
+            ",".join(mine),
+            "--shots-dir",
+            f"shots-shard-{idx}",
+          ]
+          sys.exit(subprocess.call(cmd))
+          PY
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reaper-shots-shard-${{ matrix.shard }}
+          path: shots-shard-${{ matrix.shard }}/*.png
+          if-no-files-found: ignore

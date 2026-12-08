@@ -1,0 +1,70 @@
+# AI Agent Guide — thareeqroshan/ReaperStuff
+
+This repository contains REAPER 7 ReaScripts (`ReaScripts/`) and JSFX plugins (`Effects/`), distributed via ReaPack.
+
+## Git & GitHub Policy (Required)
+- **Author identity:** Always commit as `thareeqroshan <thareeqroshan@gmail.com>` via the connected GitHub account (`gh`). Never use any other email or `noreply` address.
+- **Branching & releases:** Work on feature branches, open a PR into `master`, and wait for checks before merging.
+- **Never edit `index.xml` manually:** `.github/workflows/deploy.yml` regenerates `index.xml` automatically on `master` after merge.
+- **Never commit REAPER licenses (`reaper-license.rk`), screenshots (`shots/`), or `vendor/bundle/`.**
+
+## Fast Cloud Iteration Workflow
+
+The cloud environment (`.agents/environment.json` -> `.agents/setup-cloud-reaper.sh`) pre-installs:
+- `lua5.4` / `luac5.4` and Bundler (`reapack-index`)
+- Portable Linux x86_64 **REAPER 7** (`~/.local/share/reaper-cloud/reaper_linux_x86_64/REAPER`)
+- Native Linux extensions in `~/.local/share/reaper-cloud/UserPlugins/`:
+  - `reaper_js_ReaScriptAPI64.so`
+  - `reaper_imgui-x86_64.so` (renders via Mesa software OpenGL under `Xvfb`)
+- CLI commands on `PATH`: `reaper-check`, `reaper-sandbox`, `sync-lfo-gen`
+
+### Tier 1 — Instant checks (<2s, run before every commit)
+```bash
+reaper-check
+```
+Runs:
+1. `luac5.4 -p` syntax check on all `.lua` files in `ReaScripts/`, `Effects/`, and `tests/`
+2. `sync-lfo-gen --check` (ensures LFO Maker's `u_` UI generator matches `a_`)
+3. `lua5.4 tests/reascript_regressions.lua` (mocked Lua 5.4 regression suite)
+4. `BUNDLE_PATH=vendor/bundle bundle exec reapack-index --check` (ReaPack package header validation)
+
+### Tier 2 — Fast headless REAPER iteration (5–10s per run)
+Run **any ReaScript** (including ReaImGui GUIs) in a real headless REAPER instance and capture a screenshot:
+```bash
+reaper-sandbox --reascript ReaScripts/tRoshan_Create_Regions_From_Selected_Items.lua \
+  --setup /tmp/setup.lua --shot regions_ui --wait 1.5
+```
+Run **any JSFX** in a real headless REAPER instance with Dummy Audio (44.1 kHz / 1024 blocks), verify compilation & parameters, and capture its `@gfx` UI:
+```bash
+reaper-sandbox --jsfx "Effects/LFO Maker/lfo_maker.jsfx" --param 8=0 --shot lfo_ui
+```
+Screenshots are copied to `Effects/LFO Maker/dev/shots/` (git-ignored) unless `--shots-dir` is passed. Inspect them directly to verify `@gfx` or ReaImGui layout visually before finishing UI work.
+
+### Tier 3 — LFO Maker integration suite & parallel runs
+```bash
+# Run targeted LFO Maker tests in parallel (2 shards recommended on a 2-vCPU cloud VM)
+reaper-sandbox --tests t_basic,t_timing --jobs 2
+
+# Run the entire 21-test LFO Maker suite across 2 parallel shards
+reaper-sandbox --all --jobs 2
+```
+For wider parallelism (4+ runners), dispatch the GitHub Actions workflow `.github/workflows/reaper-sandbox.yml` (`gh workflow run reaper-sandbox.yml`).
+
+## Critical Repository Conventions & Gotchas
+
+### ReaPack packaging
+- Every installable script/JSFX needs valid ReaPack metadata headers (`@description`, `@version`, `@author`, `@changelog`, optional `@provides`).
+- Helper modules and test files must carry `@noindex` (or live in an ignored path listed in `.reapack-index.conf`).
+- Always bump `@version` (or `//version:` in JSFX) and update `@changelog` when shipping user-facing changes, then run `reaper-check`.
+
+### ReaScripts
+- Keep pure logic testable without REAPER where practical and add regression cases to `tests/reascript_regressions.lua`.
+- Balance `Undo_BeginBlock` / `Undo_EndBlock` and `PreventUIRefresh(1)` / `PreventUIRefresh(-1)` on every code path (including early returns and errors).
+- Use `package.config:sub(1, 1)` (or forward slashes) so scripts work across Windows, macOS, and Linux.
+- ReaImGui scripts check `reaper.ImGui_CreateContext` and use `reaper.ImGui_*` directly (avoid pulling in SWS unless explicitly required).
+
+### JSFX (especially LFO Maker)
+- Read `Effects/LFO Maker/dev/README.md` before modifying `Effects/LFO Maker/lfo_maker.jsfx` or its link service.
+- **Dual generator rule:** In `lfo_maker.jsfx`, edit only the `a_` (audio thread) functions, then run `sync-lfo-gen` to regenerate the `u_` (UI thread) copy. EEL2 locals are not thread-safe across `@block`/`@gfx`.
+- **Headless Dummy Audio:** Linux REAPER uses `linux_audio_mode=2` for Dummy Audio and `audiocloseinactive=0` so outputs do not freeze when the window isn't active.
+- **If JSFX outputs stay 0 or frozen:** Check for EEL2 compile errors first (REAPER loads uncompiled JSFX silently with dead outputs).

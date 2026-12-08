@@ -2,22 +2,24 @@
 """Cross-platform port of Effects/LFO Maker/dev/sync_gen.ps1.
 
 Regenerates the window copy (u_) of the LFO Maker generator from the audio copy (a_).
-Usage: sync_gen.py [path/to/lfo_maker.jsfx]
+Usage: sync_gen.py [--check] [path/to/lfo_maker.jsfx]
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
 
 
 def main() -> int:
-    if len(sys.argv) > 1:
-        path = Path(sys.argv[1])
-    else:
-        path = Path(__file__).resolve().parent.parent / "lfo_maker.jsfx"
+    parser = argparse.ArgumentParser(description="Sync LFO Maker u_ generator from a_ generator")
+    parser.add_argument("--check", action="store_true", help="Exit 1 if u_ is out of sync without modifying the file")
+    parser.add_argument("path", nargs="?", default="", help="Path to lfo_maker.jsfx")
+    args = parser.parse_args()
 
+    path = Path(args.path) if args.path else (Path(__file__).resolve().parent.parent / "lfo_maker.jsfx")
     if not path.exists():
         print(f"error: file not found: {path}", file=sys.stderr)
         return 1
@@ -36,6 +38,9 @@ def main() -> int:
     new_s = s[:u0] + u_block + s[u1:]
 
     if new_s != s:
+        if args.check:
+            print(f"error: u_ generator in {path} is out of sync with a_ (run sync-lfo-gen)", file=sys.stderr)
+            return 1
         path.write_bytes(new_s.encode("utf-8"))
         count = len(re.findall(r"(?m)^function a_", a_block))
         print(f"u_ generator regenerated ({count} functions)")
