@@ -1,0 +1,2184 @@
+desc:Perspective Studio
+//author: tRoshan
+//tags: spatial distance occlusion worldizing perspective game-audio post-production
+//version: 1.0
+//changelog:
+//  Initial v1.0: interactive architectural blueprint stage with draggable Source, Listener (drag the ring to turn the head) and Wall/Door obstacle (drag ends to resize and rotate)
+//  Distance attenuation with Logarithmic / Linear / S-Curve / Custom Exponential rolloff, Max Attenuation and air absorption LPF + high-shelf damping
+//  Real-time occlusion, obstruction and edge diffraction (emerald / amber / coral rays) across 7 wall materials with body resonance
+//  Distance-driven early reflections + FDN late tail (8 spaces), 8 worldizer color profiles, head shadow + ITD and far-field narrowing
+//  8 one-click perspective scene cards, Dice randomizer, Test Burst / Voice Spam / Background Bed audition bar
+//  Companion scripts: snap perspective automation to scene-cut markers, export Wwise/FMOD attenuation table
+//provides:
+//  [script main] tRoshan_Perspective Studio - Snap perspective to scene cuts.lua
+//  [script main] tRoshan_Perspective Studio - Export attenuation table.lua
+//  [script nomain] Functions/Perspective Studio helper.lua
+
+// Perspective Studio: a spatial-context / distance / occlusion simulator and worldizer for
+// game audio and post-production. Drag the Source, the Listener and the Wall on the blueprint
+// stage and hear distance rolloff, air absorption, occlusion, diffraction, space and head
+// orientation update smoothly. Scene cards recall complete perspectives in one click.
+
+options:gmem=tRoshanPerspectiveStudio
+options:no_meter
+
+slider1:2<0,8,1{Custom (stored),Intimate / Close,Mid Room,Next Room (Closed Door),Down Hallway,Distant Exterior,Car Cabin,Helmet / Comms,Underwater}>-Perspective Scene
+slider2:4.5<0.5,80,0.01>-Source Distance (m)
+slider3:-38<-180,180,0.1>-Source Azimuth (deg)
+slider4:0.5<-40,40,0.01>-Listener X (m)
+slider5:-3<-25,25,0.01>-Listener Y (m)
+slider6:0<-180,180,0.1>-Listener Facing (deg)
+slider7:4.2<-60,60,0.01>-Wall Center X (m)
+slider8:2.2<-40,40,0.01>-Wall Center Y (m)
+slider9:3.6<0.5,60,0.01>-Wall Length (m)
+slider10:100<-180,180,0.1>-Wall Angle (deg)
+slider11:2<0,6,1{None / Open,Glass Window,Wood Door,Drywall,Concrete,Heavy Steel,Underwater / Submerged}>-Wall Material
+slider12:0<0,100,0.1>-Occlusion Amount (%)
+slider13:0<0,3,1{Logarithmic / Inverse,Linear,S-Curve,Custom Exponential}>-Rolloff Curve
+slider14:1<0.5,20,0.01>-Min Distance (m)
+slider15:40<2,80,0.01>-Max Distance (m)
+slider16:48<6,80,0.1>-Max Attenuation (dB)
+slider17:2<0.2,5,0.01>-Custom Exponent
+slider18:100<0,200,0.1>-Air Absorption (%)
+slider19:2<0,7,1{Dry / Anechoic,Small Room,Living Room,Hallway,Large Hall,Exterior,Car Cabin,Tiled Bathroom}>-Space Type
+slider20:100<0,200,0.1>-Space Amount (%)
+slider21:0<0,7,1{Off,Small Speaker,Phone / Radio,Car Cabin,Helmet Comms,Megaphone / PA,TV Next Room,Underwater}>-Worldizer Profile
+slider22:100<0,100,0.1>-Worldizer Mix (%)
+slider23:70<0,100,0.1>-Head Shadow (%)
+slider24:60<0,100,0.1>-Far-Field Narrowing (%)
+slider25:100<0,100,0.1>-Effect Mix (%)
+slider26:0<-24,12,0.1>-Output Gain (dB)
+slider27:0<0,3,1{Off,Dialogue Burst,Transient Click,Pink Ambience}>-Test Signal
+slider28:0<0,1,1{Off,On}>-Voice Spam
+slider29:0<0,3,1{Off,Room Tone,Battle Rumble,Crowd Walla}>-Background Bed
+slider30:-36<-60,-12,0.1>-Bed Level (dB)
+slider31:16<6,160,0.1>-Stage View (m)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+ext_noinit = 1;
+gfx_ext_retina = 1;
+
+// ---------------------------------------------------------------------------
+// Memory map (tables are constant and rebuilt on load; buffers sized per srate)
+// ---------------------------------------------------------------------------
+SC_TAB  = 0;    // 9 scenes x 24 values (row 0 = user "Custom" snapshot)
+SC_W    = 24;
+MAT_TAB = 256;  // 7 materials x 8: loss dB, LPF Hz, body res Hz, res dB, res Q
+SPC_TAB = 320;  // 8 spaces x 8: size, RT60 s, damping Hz, base wet, ER level, predelay ms
+WZ_TAB  = 400;  // 8 worldizer profiles x 8: HP, LP, peak Hz, peak dB, peak Q, sat, makeup dB, wobble
+ER_T    = 480;  // 8 early-reflection tap times (ms at size 1)
+ER_GN   = 490;  // 8 early-reflection tap gains
+FDN_MS  = 500;  // 4 FDN line lengths (ms at size 1)
+VOW     = 510;  // 5 vowels x 3 formants (dialogue test burst)
+BUF0    = 1024;
+
+function put(v) ( tp[0] = v; tp += 1; );
+
+// Scene rows: dist, az, Lx, Ly, facing, Wx, Wy, Wlen, Wang, material, occl%, curve, minD, maxD,
+//             maxAtt, exp, air%, space, space%, worldizer, wz mix, view, head shadow, narrowing
+tp = SC_TAB + SC_W * 1; // 1 Intimate / Close
+put(0.8); put(25); put(0); put(-1.2); put(0); put(2.6); put(0.8); put(2.2); put(70); put(3); put(0); put(0);
+put(1); put(40); put(48); put(2); put(100); put(2); put(45); put(0); put(100); put(7); put(70); put(60);
+tp = SC_TAB + SC_W * 2; // 2 Mid Room
+put(4.5); put(-38); put(0.5); put(-3); put(0); put(4.2); put(2.2); put(3.6); put(100); put(2); put(0); put(0);
+put(1); put(40); put(48); put(2); put(100); put(2); put(100); put(0); put(100); put(16); put(70); put(60);
+tp = SC_TAB + SC_W * 3; // 3 Next Room (Closed Door)
+put(7.5); put(8); put(0); put(-4.2); put(0); put(0); put(-0.6); put(16); put(0); put(2); put(0); put(0);
+put(1); put(40); put(48); put(2); put(100); put(2); put(110); put(0); put(100); put(20); put(70); put(60);
+tp = SC_TAB + SC_W * 4; // 4 Down Hallway
+put(24); put(88); put(-12); put(0); put(90); put(0); put(1.6); put(12); put(0); put(4); put(0); put(0);
+put(1); put(40); put(48); put(2); put(100); put(3); put(120); put(0); put(100); put(32); put(70); put(60);
+tp = SC_TAB + SC_W * 5; // 5 Distant Exterior
+put(62); put(50); put(-18); put(-8); put(45); put(-2); put(18); put(16); put(55); put(4); put(0); put(0);
+put(1.5); put(80); put(54); put(2); put(120); put(5); put(100); put(0); put(100); put(110); put(70); put(75);
+tp = SC_TAB + SC_W * 6; // 6 Car Cabin
+put(5.5); put(75); put(0); put(0); put(0); put(1.6); put(0.6); put(3.2); put(90); put(1); put(0); put(0);
+put(1); put(40); put(48); put(2); put(100); put(6); put(100); put(3); put(75); put(12); put(70); put(50);
+tp = SC_TAB + SC_W * 7; // 7 Helmet / Comms
+put(0.5); put(-70); put(0); put(0); put(0); put(2.2); put(1.5); put(2); put(90); put(0); put(0); put(0);
+put(1); put(40); put(48); put(2); put(100); put(6); put(35); put(4); put(100); put(6); put(85); put(60);
+tp = SC_TAB + SC_W * 8; // 8 Underwater
+put(7); put(-25); put(0); put(-2); put(0); put(0); put(1.4); put(26); put(0); put(6); put(0); put(0);
+put(1); put(40); put(48); put(2); put(60); put(4); put(70); put(7); put(100); put(20); put(70); put(60);
+// Row 0 (Custom) defaults to Mid Room until the user stores a snapshot (restored by @serialize)
+!snap_ok ? memcpy(SC_TAB, SC_TAB + SC_W * 2, SC_W);
+
+// Materials: loss dB, LPF Hz, body resonance Hz, resonance dB, resonance Q
+tp = MAT_TAB;      put(0);   put(20000); put(500);  put(0); put(1);   put(0); put(0); put(0); // None / Open
+tp = MAT_TAB + 8;  put(-14); put(5000);  put(1800); put(4); put(2.0); put(0); put(0); put(0); // Glass Window
+tp = MAT_TAB + 16; put(-20); put(1500);  put(260);  put(5); put(1.6); put(0); put(0); put(0); // Wood Door
+tp = MAT_TAB + 24; put(-26); put(950);   put(170);  put(6); put(1.4); put(0); put(0); put(0); // Drywall
+tp = MAT_TAB + 32; put(-42); put(380);   put(95);   put(5); put(1.2); put(0); put(0); put(0); // Concrete
+tp = MAT_TAB + 40; put(-48); put(300);   put(140);  put(8); put(4.0); put(0); put(0); put(0); // Heavy Steel
+tp = MAT_TAB + 48; put(-22); put(650);   put(420);  put(7); put(2.5); put(0); put(0); put(0); // Underwater
+
+// Spaces: size, RT60, damping Hz, base wet, ER level, predelay ms
+tp = SPC_TAB;      put(0.5);  put(0.2);  put(6000); put(0);    put(0);   put(0);  put(0); put(0); // Dry
+tp = SPC_TAB + 8;  put(0.55); put(0.45); put(7000); put(0.35); put(1.0); put(2);  put(0); put(0); // Small Room
+tp = SPC_TAB + 16; put(0.8);  put(0.7);  put(6000); put(0.45); put(0.9); put(4);  put(0); put(0); // Living Room
+tp = SPC_TAB + 24; put(1.25); put(1.5);  put(5000); put(0.6);  put(1.1); put(6);  put(0); put(0); // Hallway
+tp = SPC_TAB + 32; put(2.2);  put(2.6);  put(4500); put(0.75); put(0.7); put(18); put(0); put(0); // Large Hall
+tp = SPC_TAB + 40; put(1.8);  put(0.9);  put(3000); put(0.45); put(0.6); put(35); put(0); put(0); // Exterior
+tp = SPC_TAB + 48; put(0.25); put(0.25); put(4000); put(0.3);  put(1.2); put(1);  put(0); put(0); // Car Cabin
+tp = SPC_TAB + 56; put(0.6);  put(1.3);  put(9000); put(0.7);  put(1.2); put(2);  put(0); put(0); // Tiled Bathroom
+
+// Worldizer: HP Hz, LP Hz, peak Hz, peak dB, peak Q, saturation, makeup dB, wobble
+tp = WZ_TAB;      put(20);  put(20000); put(1000); put(0);  put(1.0); put(0);    put(0);  put(0); // Off
+tp = WZ_TAB + 8;  put(320); put(7000);  put(2200); put(6);  put(1.2); put(0.35); put(-1); put(0); // Small Speaker
+tp = WZ_TAB + 16; put(450); put(3400);  put(1500); put(5);  put(1.0); put(0.55); put(2);  put(0); // Phone / Radio
+tp = WZ_TAB + 24; put(35);  put(6000);  put(110);  put(7);  put(1.1); put(0.1);  put(-2); put(0); // Car Cabin
+tp = WZ_TAB + 32; put(280); put(4200);  put(1150); put(9);  put(2.8); put(0.6);  put(-1); put(0); // Helmet Comms
+tp = WZ_TAB + 40; put(600); put(4200);  put(2400); put(10); put(1.8); put(0.9);  put(-3); put(0); // Megaphone / PA
+tp = WZ_TAB + 48; put(160); put(2800);  put(750);  put(4);  put(1.0); put(0.15); put(3);  put(0); // TV Next Room
+tp = WZ_TAB + 56; put(60);  put(700);   put(320);  put(7);  put(1.6); put(0.08); put(4);  put(1); // Underwater
+
+tp = ER_T;   put(7.1); put(11.3); put(15.7); put(19.9); put(24.6); put(31.2); put(38.4); put(45.9);
+tp = ER_GN;  put(0.8); put(0.7);  put(0.62); put(0.55); put(0.47); put(0.4);  put(0.33); put(0.27);
+tp = FDN_MS; put(31.7); put(37.9); put(43.1); put(47.3);
+tp = VOW;    put(730); put(1090); put(2440);  put(530); put(1840); put(2480);  put(270); put(2290); put(3010);
+             put(570); put(840);  put(2410);  put(300); put(870);  put(2240);
+
+// ===========================================================================
+// SHARED MATH. Edit ONLY the a_ (audio thread) copy between the SHARED markers,
+// then run `python3 "Effects/Perspective Studio/dev/sync_shared.py"` to regenerate
+// the u_ (UI thread) copy. EEL2 function locals are static, so @block and @gfx
+// must never call the same function.
+// ===========================================================================
+//@@SHARED_BEGIN
+function a_wrap180(x) ( x - 360 * floor((x + 180) / 360); );
+
+function a_curve_db(dd) local(mn, mx, dn, f, fl) (
+  mn = max(0.5, slider14);
+  mx = max(mn + 0.5, slider15);
+  dn = max(0, min(1, (dd - mn) / (mx - mn)));
+  slider13 < 0.5 ? (
+    f = dd <= mn ? 0 : min(1, log(dd / mn) / log(mx / mn));
+    -slider16 * f;
+  ) : slider13 < 1.5 ? (
+    fl = 10 ^ (-slider16 / 20);
+    20 * log10(max(1 - dn * (1 - fl), 0.000001));
+  ) : slider13 < 2.5 ? (
+    -slider16 * dn * dn * (3 - 2 * dn);
+  ) : (
+    -slider16 * (dn ^ max(0.05, slider17));
+  );
+);
+
+function a_air_fc(dd) ( max(700, min(20000, 20000 * 10 ^ (-(dd * slider18 / 100) / 80))); );
+
+function a_dist_norm(dd) local(mn, mx) (
+  mn = max(0.5, slider14);
+  mx = max(mn + 0.5, slider15);
+  dd <= mn ? 0 : min(1, log(dd / mn) / log(mx / mn));
+);
+
+function a_wet_lin(dd, dbv, gocc) local(st) (
+  st = max(0, min(7, floor(slider19 + 0.5)));
+  SPC_TAB[st * 8 + 3] * slider20 / 100 * (0.35 + 0.65 * a_dist_norm(dd)) * 10 ^ (0.3 * dbv / 20) * gocc ^ 0.6;
+);
+
+function a_calc() local(rx, ry, wdx, wdy, den, t, u, qx, qy, d1, d2, dsl, dl, ld, fcd, lt, fct, ge, gt, ge2, gt2, m, mb, ca, sa) (
+  a_lx = slider4; a_ly = slider5;
+  a_d = max(0.5, min(80, slider2));
+  a_az = slider3;
+  a_sx = a_lx + a_d * sin(a_az * $pi / 180);
+  a_sy = a_ly + a_d * cos(a_az * $pi / 180);
+  ca = cos(slider10 * $pi / 180); sa = sin(slider10 * $pi / 180);
+  a_wx1 = slider7 - 0.5 * slider9 * ca; a_wy1 = slider8 - 0.5 * slider9 * sa;
+  a_wx2 = slider7 + 0.5 * slider9 * ca; a_wy2 = slider8 + 0.5 * slider9 * sa;
+  a_mat = max(0, min(6, floor(slider11 + 0.5)));
+  a_rel = a_wrap180(a_az - slider6);
+  a_pan = sin(a_rel * $pi / 180);
+  a_behind = max(0, -cos(a_rel * $pi / 180));
+
+  // --- wall geometry: segment intersection + edge detour (signed clearance) ---
+  a_occl = 0; a_v = -100; a_edge = 1; a_ix = a_sx; a_iy = a_sy;
+  a_mat > 0 ? (
+    rx = a_lx - a_sx; ry = a_ly - a_sy;
+    wdx = a_wx2 - a_wx1; wdy = a_wy2 - a_wy1;
+    den = rx * wdy - ry * wdx;
+    qx = a_wx1 - a_sx; qy = a_wy1 - a_sy;
+    abs(den) > 0.000000001 ? (
+      t = (qx * wdy - qy * wdx) / den;
+      u = (qx * ry - qy * rx) / den;
+      (t > 0 && t < 1 && u > 0 && u < 1) ? (
+        a_occl = 1;
+        a_ix = a_sx + t * rx; a_iy = a_sy + t * ry;
+      );
+    );
+    dsl = sqrt(rx * rx + ry * ry);
+    d1 = sqrt(sqr(a_wx1 - a_sx) + sqr(a_wy1 - a_sy)) + sqrt(sqr(a_lx - a_wx1) + sqr(a_ly - a_wy1)) - dsl;
+    d2 = sqrt(sqr(a_wx2 - a_sx) + sqr(a_wy2 - a_sy)) + sqrt(sqr(a_lx - a_wx2) + sqr(a_ly - a_wy2)) - dsl;
+    a_edge = d1 <= d2 ? 1 : 2;
+    dl = max(0, min(d1, d2));
+    a_v = a_occl ? dl : -dl;
+  );
+
+  // --- edge path (obstruction when clear, diffraction when shadowed): continuous through v = 0 ---
+  a_v <= 0 ? (
+    ld = -6 * exp(a_v / 0.5);
+    fcd = exp(log(6000) + log(20000 / 6000) * (1 - exp(a_v / 0.5)));
+  ) : (
+    ld = -6 - 14 * sqrt(min(a_v, 8));
+    fcd = max(200, 6000 / (1 + 2.5 * a_v));
+  );
+  mb = a_mat > 0 ? a_mat : 3;
+  lt = MAT_TAB[mb * 8]; fct = MAT_TAB[mb * 8 + 1];
+  ge = 10 ^ (ld / 20);
+  gt = (a_occl && a_mat > 0) ? 10 ^ (lt / 20) : 0;
+  a_mat == 0 ? (ge = 1; fcd = 20000;);
+  ge2 = ge * ge; gt2 = gt * gt;
+  a_gocc = sqrt(ge2 + gt2);
+  a_wt = gt2 / max(ge2 + gt2, 0.000000000001);
+  a_we = 1 - a_wt;
+  a_fcocc = exp(a_we * log(fcd) + a_wt * log(fct));
+  a_resamt = a_wt;
+  m = max(0, min(1, slider12 / 100));
+  m > 0 ? (
+    a_gocc = a_gocc * (1 - m) + 10 ^ (lt / 20) * m;
+    a_fcocc = exp(log(a_fcocc) * (1 - m) + log(fct) * m);
+    a_resamt = a_resamt * (1 - m) + m;
+  );
+  a_resf = MAT_TAB[mb * 8 + 2];
+  a_resdb = MAT_TAB[mb * 8 + 3] * a_resamt;
+  a_resq = MAT_TAB[mb * 8 + 4];
+  a_occpct = 100 * (1 - min(1, a_gocc));
+  a_graze = a_mat > 0 && !a_occl ? exp(a_v / 0.6) : 0;
+  a_state = (a_occl && a_mat > 0) ? ((a_v < 1.8 && a_we > 0.5) ? 1 : 2) : (a_mat > 0 && a_v > -0.75 ? 1 : 0);
+  m > 0.5 ? a_state = 2;
+
+  // --- distance rolloff, air absorption, space ---
+  a_ddb = a_curve_db(a_d);
+  a_fcair = a_air_fc(a_d) * (1 - 0.45 * a_behind * slider23 / 100);
+  a_hsdb = -min(12, a_d * 0.15 * slider18 / 100);
+  a_gdir = 10 ^ (a_ddb / 20) * a_gocc;
+  a_totdb = 20 * log10(max(a_gdir, 0.0000001));
+  a_fceff = min(a_fcair, a_fcocc);
+  a_wet = a_wet_lin(a_d, a_ddb, a_gocc);
+  a_wetpct = 100 * a_wet / max(a_wet + a_gdir, 0.000000001);
+  a_dn = a_dist_norm(a_d);
+  a_width = max(0, min(1, 1 - (slider24 / 100) * a_dn));
+);
+
+function a_apply_scene(n) local(b) (
+  n = max(0, min(8, floor(n + 0.5)));
+  b = SC_TAB + n * SC_W;
+  slider2 = b[0]; slider3 = b[1]; slider4 = b[2]; slider5 = b[3]; slider6 = b[4];
+  slider7 = b[5]; slider8 = b[6]; slider9 = b[7]; slider10 = b[8]; slider11 = b[9];
+  slider12 = b[10]; slider13 = b[11]; slider14 = b[12]; slider15 = b[13]; slider16 = b[14];
+  slider17 = b[15]; slider18 = b[16]; slider19 = b[17]; slider20 = b[18]; slider21 = b[19];
+  slider22 = b[20]; slider31 = b[21]; slider23 = b[22]; slider24 = b[23];
+);
+
+function a_notify() (
+  sliderchange(slider2); sliderchange(slider3); sliderchange(slider4); sliderchange(slider5);
+  sliderchange(slider6); sliderchange(slider7); sliderchange(slider8); sliderchange(slider9);
+  sliderchange(slider10); sliderchange(slider11); sliderchange(slider12); sliderchange(slider13);
+  sliderchange(slider14); sliderchange(slider15); sliderchange(slider16); sliderchange(slider17);
+  sliderchange(slider18); sliderchange(slider19); sliderchange(slider20); sliderchange(slider21);
+  sliderchange(slider22); sliderchange(slider23); sliderchange(slider24); sliderchange(slider31);
+);
+//@@SHARED_END
+
+//@@UI_COPY_BEGIN (generated by dev/sync_shared.py - do not edit by hand)
+function u_wrap180(x) ( x - 360 * floor((x + 180) / 360); );
+
+function u_curve_db(dd) local(mn, mx, dn, f, fl) (
+  mn = max(0.5, slider14);
+  mx = max(mn + 0.5, slider15);
+  dn = max(0, min(1, (dd - mn) / (mx - mn)));
+  slider13 < 0.5 ? (
+    f = dd <= mn ? 0 : min(1, log(dd / mn) / log(mx / mn));
+    -slider16 * f;
+  ) : slider13 < 1.5 ? (
+    fl = 10 ^ (-slider16 / 20);
+    20 * log10(max(1 - dn * (1 - fl), 0.000001));
+  ) : slider13 < 2.5 ? (
+    -slider16 * dn * dn * (3 - 2 * dn);
+  ) : (
+    -slider16 * (dn ^ max(0.05, slider17));
+  );
+);
+
+function u_air_fc(dd) ( max(700, min(20000, 20000 * 10 ^ (-(dd * slider18 / 100) / 80))); );
+
+function u_dist_norm(dd) local(mn, mx) (
+  mn = max(0.5, slider14);
+  mx = max(mn + 0.5, slider15);
+  dd <= mn ? 0 : min(1, log(dd / mn) / log(mx / mn));
+);
+
+function u_wet_lin(dd, dbv, gocc) local(st) (
+  st = max(0, min(7, floor(slider19 + 0.5)));
+  SPC_TAB[st * 8 + 3] * slider20 / 100 * (0.35 + 0.65 * u_dist_norm(dd)) * 10 ^ (0.3 * dbv / 20) * gocc ^ 0.6;
+);
+
+function u_calc() local(rx, ry, wdx, wdy, den, t, u, qx, qy, d1, d2, dsl, dl, ld, fcd, lt, fct, ge, gt, ge2, gt2, m, mb, ca, sa) (
+  u_lx = slider4; u_ly = slider5;
+  u_d = max(0.5, min(80, slider2));
+  u_az = slider3;
+  u_sx = u_lx + u_d * sin(u_az * $pi / 180);
+  u_sy = u_ly + u_d * cos(u_az * $pi / 180);
+  ca = cos(slider10 * $pi / 180); sa = sin(slider10 * $pi / 180);
+  u_wx1 = slider7 - 0.5 * slider9 * ca; u_wy1 = slider8 - 0.5 * slider9 * sa;
+  u_wx2 = slider7 + 0.5 * slider9 * ca; u_wy2 = slider8 + 0.5 * slider9 * sa;
+  u_mat = max(0, min(6, floor(slider11 + 0.5)));
+  u_rel = u_wrap180(u_az - slider6);
+  u_pan = sin(u_rel * $pi / 180);
+  u_behind = max(0, -cos(u_rel * $pi / 180));
+
+  // --- wall geometry: segment intersection + edge detour (signed clearance) ---
+  u_occl = 0; u_v = -100; u_edge = 1; u_ix = u_sx; u_iy = u_sy;
+  u_mat > 0 ? (
+    rx = u_lx - u_sx; ry = u_ly - u_sy;
+    wdx = u_wx2 - u_wx1; wdy = u_wy2 - u_wy1;
+    den = rx * wdy - ry * wdx;
+    qx = u_wx1 - u_sx; qy = u_wy1 - u_sy;
+    abs(den) > 0.000000001 ? (
+      t = (qx * wdy - qy * wdx) / den;
+      u = (qx * ry - qy * rx) / den;
+      (t > 0 && t < 1 && u > 0 && u < 1) ? (
+        u_occl = 1;
+        u_ix = u_sx + t * rx; u_iy = u_sy + t * ry;
+      );
+    );
+    dsl = sqrt(rx * rx + ry * ry);
+    d1 = sqrt(sqr(u_wx1 - u_sx) + sqr(u_wy1 - u_sy)) + sqrt(sqr(u_lx - u_wx1) + sqr(u_ly - u_wy1)) - dsl;
+    d2 = sqrt(sqr(u_wx2 - u_sx) + sqr(u_wy2 - u_sy)) + sqrt(sqr(u_lx - u_wx2) + sqr(u_ly - u_wy2)) - dsl;
+    u_edge = d1 <= d2 ? 1 : 2;
+    dl = max(0, min(d1, d2));
+    u_v = u_occl ? dl : -dl;
+  );
+
+  // --- edge path (obstruction when clear, diffraction when shadowed): continuous through v = 0 ---
+  u_v <= 0 ? (
+    ld = -6 * exp(u_v / 0.5);
+    fcd = exp(log(6000) + log(20000 / 6000) * (1 - exp(u_v / 0.5)));
+  ) : (
+    ld = -6 - 14 * sqrt(min(u_v, 8));
+    fcd = max(200, 6000 / (1 + 2.5 * u_v));
+  );
+  mb = u_mat > 0 ? u_mat : 3;
+  lt = MAT_TAB[mb * 8]; fct = MAT_TAB[mb * 8 + 1];
+  ge = 10 ^ (ld / 20);
+  gt = (u_occl && u_mat > 0) ? 10 ^ (lt / 20) : 0;
+  u_mat == 0 ? (ge = 1; fcd = 20000;);
+  ge2 = ge * ge; gt2 = gt * gt;
+  u_gocc = sqrt(ge2 + gt2);
+  u_wt = gt2 / max(ge2 + gt2, 0.000000000001);
+  u_we = 1 - u_wt;
+  u_fcocc = exp(u_we * log(fcd) + u_wt * log(fct));
+  u_resamt = u_wt;
+  m = max(0, min(1, slider12 / 100));
+  m > 0 ? (
+    u_gocc = u_gocc * (1 - m) + 10 ^ (lt / 20) * m;
+    u_fcocc = exp(log(u_fcocc) * (1 - m) + log(fct) * m);
+    u_resamt = u_resamt * (1 - m) + m;
+  );
+  u_resf = MAT_TAB[mb * 8 + 2];
+  u_resdb = MAT_TAB[mb * 8 + 3] * u_resamt;
+  u_resq = MAT_TAB[mb * 8 + 4];
+  u_occpct = 100 * (1 - min(1, u_gocc));
+  u_graze = u_mat > 0 && !u_occl ? exp(u_v / 0.6) : 0;
+  u_state = (u_occl && u_mat > 0) ? ((u_v < 1.8 && u_we > 0.5) ? 1 : 2) : (u_mat > 0 && u_v > -0.75 ? 1 : 0);
+  m > 0.5 ? u_state = 2;
+
+  // --- distance rolloff, air absorption, space ---
+  u_ddb = u_curve_db(u_d);
+  u_fcair = u_air_fc(u_d) * (1 - 0.45 * u_behind * slider23 / 100);
+  u_hsdb = -min(12, u_d * 0.15 * slider18 / 100);
+  u_gdir = 10 ^ (u_ddb / 20) * u_gocc;
+  u_totdb = 20 * log10(max(u_gdir, 0.0000001));
+  u_fceff = min(u_fcair, u_fcocc);
+  u_wet = u_wet_lin(u_d, u_ddb, u_gocc);
+  u_wetpct = 100 * u_wet / max(u_wet + u_gdir, 0.000000001);
+  u_dn = u_dist_norm(u_d);
+  u_width = max(0, min(1, 1 - (slider24 / 100) * u_dn));
+);
+
+function u_apply_scene(n) local(b) (
+  n = max(0, min(8, floor(n + 0.5)));
+  b = SC_TAB + n * SC_W;
+  slider2 = b[0]; slider3 = b[1]; slider4 = b[2]; slider5 = b[3]; slider6 = b[4];
+  slider7 = b[5]; slider8 = b[6]; slider9 = b[7]; slider10 = b[8]; slider11 = b[9];
+  slider12 = b[10]; slider13 = b[11]; slider14 = b[12]; slider15 = b[13]; slider16 = b[14];
+  slider17 = b[15]; slider18 = b[16]; slider19 = b[17]; slider20 = b[18]; slider21 = b[19];
+  slider22 = b[20]; slider31 = b[21]; slider23 = b[22]; slider24 = b[23];
+);
+
+function u_notify() (
+  sliderchange(slider2); sliderchange(slider3); sliderchange(slider4); sliderchange(slider5);
+  sliderchange(slider6); sliderchange(slider7); sliderchange(slider8); sliderchange(slider9);
+  sliderchange(slider10); sliderchange(slider11); sliderchange(slider12); sliderchange(slider13);
+  sliderchange(slider14); sliderchange(slider15); sliderchange(slider16); sliderchange(slider17);
+  sliderchange(slider18); sliderchange(slider19); sliderchange(slider20); sliderchange(slider21);
+  sliderchange(slider22); sliderchange(slider23); sliderchange(slider24); sliderchange(slider31);
+);
+//@@UI_COPY_END
+
+// ---------------------------------------------------------------------------
+// Audio-thread-only DSP helpers
+// ---------------------------------------------------------------------------
+// TPT state-variable filter (Cytomic). Coefficients via svf_coef, state per instance.
+function svf_coef(g, k) instance(a1, a2, a3) (
+  a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
+);
+function svf(x, c1, c2, c3) instance(ic1, ic2, v1, v2) (
+  v1 = c1 * ic1 + c2 * (x - ic2);
+  v2 = ic2 + c2 * ic1 + c3 * (x - ic2);
+  ic1 = 2 * v1 - ic1;
+  ic2 = 2 * v2 - ic2;
+  v2;
+);
+function svf_reset() instance(ic1, ic2, v1, v2) ( ic1 = ic2 = v1 = v2 = 0; );
+
+// Interpolated ring-buffer read
+function rd(buf, len, wp, dly) local(p, i0, i1, fr) (
+  p = wp - max(1, min(len - 2, dly));
+  p < 0 ? p += len;
+  i0 = floor(p); fr = p - i0;
+  i1 = i0 + 1; i1 >= len ? i1 = 0;
+  buf[i0] + (buf[i1] - buf[i0]) * fr;
+);
+
+// Park-Miller PRNG (audio thread only), returns -1..1
+function a_noise() (
+  nz_s = nz_s * 16807;
+  nz_s -= floor(nz_s / 2147483647) * 2147483647;
+  nz_s * (2 / 2147483647) - 1;
+);
+
+function dsp_setup() (
+  dsp_sr = srate;
+  MAXFDN = ceil(0.2 * srate) + 8;
+  MAXAP  = ceil(0.05 * srate) + 8;
+  MAXER  = ceil(0.35 * srate) + 8;
+  MAXITD = 512;
+  FDN_B = BUF0;
+  AP_B  = FDN_B + 4 * MAXFDN;
+  ER_B  = AP_B + 2 * MAXAP;
+  ITD_B = ER_B + MAXER;
+  MEM_END = ITD_B + 2 * MAXITD;
+  memset(BUF0, 0, MEM_END - BUF0);
+  wp_f = wp_a = wp_e = wp_i = 0;
+  sm = 1 - exp(-1 / (0.025 * srate));
+  sm_slow = 1 - exp(-1 / (0.15 * srate));
+  hs_c20 = 1 - exp(-2 * $pi * 20000 / srate);
+  c4k = 1 - exp(-2 * $pi * 4000 / srate);
+  c700 = 1 - exp(-2 * $pi * 700 / srate);
+  c200 = 1 - exp(-2 * $pi * 200 / srate);
+  airL.svf_reset(); airR.svf_reset(); occL.svf_reset(); occR.svf_reset();
+  resL.svf_reset(); resR.svf_reset();
+  whpL.svf_reset(); whpR.svf_reset(); wlpL.svf_reset(); wlpR.svf_reset(); wpkL.svf_reset(); wpkR.svf_reset();
+  fm1.svf_reset(); fm2.svf_reset(); fm3.svf_reset();
+  bw1L.svf_reset(); bw1R.svf_reset(); bw2L.svf_reset(); bw2R.svf_reset();
+  shL = shR = hL = hR = f0 = f1 = f2 = f3 = 0;
+  pk_b0 = pk_b1 = pk_b2 = 0; rtL = rtR = brL = brR = exL = exR = 0; hfl = 0;
+  first_block = 1;
+);
+
+nz_s == 0 ? nz_s = 12345 + floor(rand(100000));
+dnv = 0.000000000000000001;
+last_scene < 0.5 && !scene_init ? (last_scene = -1; scene_init = 1;);
+trig_cnt = 0;
+dsp_setup();
+
+@serialize
+ser_v = 1;
+file_var(0, ser_v);
+file_var(0, last_scene);
+file_var(0, snap_ok);
+file_mem(0, SC_TAB, SC_W);
+file_var(0, scene_init);
+
+@block
+srate != dsp_sr ? dsp_setup();
+need_reset ? (need_reset = 0; dsp_setup(););
+
+// Scene recall when the Scene parameter changes (host automation, param list, UI card)
+sc_now = max(0, min(8, floor(slider1 + 0.5)));
+sc_now != last_scene ? (
+  last_scene = sc_now;
+  a_apply_scene(sc_now);
+  a_notify();
+);
+
+a_calc();
+
+fcap = 0.45 * srate;
+tgD = a_gdir;
+tgAir = tan($pi * min(a_fcair, fcap) / srate);
+tgOcc = tan($pi * min(a_fcocc, fcap) / srate);
+tgRes = tan($pi * min(a_resf, fcap) / srate);
+tkRes = 1 / max(0.3, a_resq);
+tresLin = 10 ^ (a_resdb / 20) - 1;
+tcHs = 1 - exp(-2 * $pi * min(5000, fcap) / srate);
+thsG = 10 ^ (a_hsdb / 20);
+b_pp = a_pan * 0.78;
+b_th = (b_pp + 1) * $pi / 4;
+tplG = cos(b_th) * sqrt(2); tprG = sin(b_th) * sqrt(2);
+b_sh = (slider23 / 100) * abs(a_pan);
+b_fcsh = exp(log(20000) - b_sh * log(20000 / 1600));
+b_csh = min(1, (1 - exp(-2 * $pi * min(b_fcsh, fcap) / srate)) / hs_c20);
+a_pan >= 0 ? (
+  tcShL = b_csh; tcShR = 1; titdL = b_sh * 0.00062 * srate; titdR = 0;
+) : (
+  tcShR = b_csh; tcShL = 1; titdR = b_sh * 0.00062 * srate; titdL = 0;
+);
+twid = a_width;
+b_sp = max(0, min(7, floor(slider19 + 0.5)));
+twetG = a_wet;
+terG = SPC_TAB[b_sp * 8 + 4] * (1.15 - 0.5 * a_dn);
+tsz = SPC_TAB[b_sp * 8];
+b_rt = max(0.1, SPC_TAB[b_sp * 8 + 1]);
+tdamp = 1 - exp(-2 * $pi * min(SPC_TAB[b_sp * 8 + 2], fcap) / srate);
+tpre = SPC_TAB[b_sp * 8 + 5] * 0.001 * srate;
+tfb0 = 10 ^ (-3 * FDN_MS[0] * tsz * 0.001 / b_rt);
+tfb1 = 10 ^ (-3 * FDN_MS[1] * tsz * 0.001 / b_rt);
+tfb2 = 10 ^ (-3 * FDN_MS[2] * tsz * 0.001 / b_rt);
+tfb3 = 10 ^ (-3 * FDN_MS[3] * tsz * 0.001 / b_rt);
+tmix = slider25 / 100;
+tout = 10 ^ (slider26 / 20);
+b_wz = max(0, min(7, floor(slider21 + 0.5)));
+b_wb = WZ_TAB + b_wz * 8;
+twzHP = tan($pi * min(b_wb[0], fcap) / srate);
+twzLP = tan($pi * min(b_wb[1], fcap) / srate);
+twzPK = tan($pi * min(b_wb[2], fcap) / srate);
+twzPKk = 1 / b_wb[4];
+twzPKl = 10 ^ (b_wb[3] / 20) - 1;
+twzSat = b_wb[5];
+twzMk = 10 ^ (b_wb[6] / 20);
+twzWob = b_wb[7];
+twzMix = b_wz > 0 ? slider22 / 100 : 0;
+bed_t = max(0, min(3, floor(slider29 + 0.5)));
+tbedG = bed_t > 0 ? 10 ^ (slider30 / 20) : 0;
+
+first_block ? (
+  first_block = 0;
+  gD = tgD; gAir = tgAir; gOcc = tgOcc; gRes = tgRes; kRes = tkRes; resLin = tresLin; hsG = thsG;
+  plG = tplG; prG = tprG; cShL = tcShL; cShR = tcShR; itdL = titdL; itdR = titdR; wid = twid;
+  wetG = twetG; erG = terG; sz = tsz; fb0 = tfb0; fb1 = tfb1; fb2 = tfb2; fb3 = tfb3; dampC = tdamp; pre = tpre;
+  mixG = tmix; outG = tout; wzHP = twzHP; wzLP = twzLP; wzPK = twzPK; wzPKk = twzPKk; wzPKl = twzPKl;
+  wzSat = twzSat; wzMk = twzMk; wzWob = twzWob; wzMix = twzMix; bedG = tbedG;
+);
+
+// ---------- Test signal triggers (UI button, gmem[21] test hook, voice-spam) ----------
+ts_mode = max(0, min(3, floor(slider27 + 0.5)));
+gmem[21] >= 0.5 ? (gmem[21] = 0; ts_fire = 1;);
+ui_trig != ui_trig_seen ? (ui_trig_seen = ui_trig; ts_fire = 1;);
+slider28 >= 0.5 && (ts_mode == 1 || ts_mode == 2) ? (
+  spam_t += samplesblock / srate;
+  spam_t >= (ts_mode == 1 ? 0.42 : 0.11) ? (spam_t = 0; ts_fire = 1;);
+) : spam_t = 0;
+ts_fire ? (
+  ts_fire = 0;
+  ts_kind = ts_mode == 2 ? 2 : 1;
+  ts_pos = 0; ts_on = 1;
+  ts_pitch = 0.9 + 0.2 * (a_noise() * 0.5 + 0.5);
+  ts_vo = floor((a_noise() * 0.5 + 0.5) * 3.99);
+  trig_cnt += 1;
+);
+
+// ---------- Telemetry (gmem) ----------
+gmem[0] += 1;
+gmem[1] = a_d; gmem[2] = a_ddb; gmem[3] = a_totdb; gmem[4] = a_fceff; gmem[5] = a_occpct;
+gmem[6] = a_we; gmem[7] = a_state; gmem[8] = a_wetpct; gmem[9] = a_pan;
+gmem[15] = trig_cnt; gmem[16] = last_scene; gmem[17] = a_fcair; gmem[18] = a_fcocc;
+gmem[20] >= 0.5 ? (gmem[20] = 0; gmem[11] = gmem[12] = gmem[13] = 0; gmem[10] = 0; gmem[14] = 0;) : (
+  gmem[11] += acc_sq; gmem[12] += acc_hf; gmem[13] += acc_n;
+  gmem[10] = max(gmem[10] * 0.98, blk_pk);
+  gmem[14] += blk_nf;
+);
+ui_pk = max(ui_pk * 0.9, blk_pk);
+ui_ts_on = ts_on;
+acc_sq = acc_hf = acc_n = 0; blk_pk = 0; blk_nf = 0;
+
+@sample
+// ---------- per-sample parameter smoothing (zipper-free) ----------
+gD += (tgD - gD) * sm;
+gAir += (tgAir - gAir) * sm;
+gOcc += (tgOcc - gOcc) * sm;
+gRes += (tgRes - gRes) * sm;
+kRes += (tkRes - kRes) * sm;
+resLin += (tresLin - resLin) * sm;
+hsG += (thsG - hsG) * sm;
+plG += (tplG - plG) * sm; prG += (tprG - prG) * sm;
+cShL += (tcShL - cShL) * sm; cShR += (tcShR - cShR) * sm;
+itdL += (titdL - itdL) * sm; itdR += (titdR - itdR) * sm;
+wid += (twid - wid) * sm;
+wetG += (twetG - wetG) * sm; erG += (terG - erG) * sm;
+sz += (tsz - sz) * sm_slow;
+fb0 += (tfb0 - fb0) * sm_slow; fb1 += (tfb1 - fb1) * sm_slow;
+fb2 += (tfb2 - fb2) * sm_slow; fb3 += (tfb3 - fb3) * sm_slow;
+dampC += (tdamp - dampC) * sm_slow;
+pre += (tpre - pre) * sm_slow;
+mixG += (tmix - mixG) * sm; outG += (tout - outG) * sm;
+wzHP += (twzHP - wzHP) * sm; wzLP += (twzLP - wzLP) * sm; wzPK += (twzPK - wzPK) * sm;
+wzPKk += (twzPKk - wzPKk) * sm; wzPKl += (twzPKl - wzPKl) * sm; wzSat += (twzSat - wzSat) * sm;
+wzMk += (twzMk - wzMk) * sm; wzWob += (twzWob - wzWob) * sm; wzMix += (twzMix - wzMix) * sm;
+bedG += (tbedG - bedG) * sm;
+dnv = -dnv;
+
+// ---------- built-in test signal ----------
+ts = 0;
+ts_on ? (
+  ts_t = ts_pos / srate;
+  ts_kind == 1 ? (
+    // Dialogue-like formant burst: 4 syllables with gliding vowels + consonant noise
+    ts_si = floor(ts_t / 0.27);
+    ts_si >= 4 ? ts_on = 0 : (
+      ts_sy = ts_t - ts_si * 0.27;
+      ts_env = ts_sy < 0.21 ? sin($pi * ts_sy / 0.21) : 0;
+      ts_vb = VOW + (((ts_si + ts_vo) & 3) + (ts_si == 2 ? 1 : 0)) * 3;
+      fF1 += (ts_vb[0] - fF1) * 0.004; fF2 += (ts_vb[1] - fF2) * 0.004; fF3 += (ts_vb[2] - fF3) * 0.004;
+      ts_f0 = 122 * ts_pitch * (1 + 0.1 * sin(2 * $pi * 1.7 * ts_t) - 0.12 * ts_t);
+      gph += ts_f0 / srate; gph -= floor(gph);
+      gls += ((2 * gph - 1) - gls) * 0.45;
+      ts_ex = gls + a_noise() * 0.05;
+      cf1.svf_coef(tan($pi * min(fF1, fcap) / srate), 1 / 6);
+      cf2.svf_coef(tan($pi * min(fF2, fcap) / srate), 1 / 9);
+      cf3.svf_coef(tan($pi * min(fF3, fcap) / srate), 1 / 12);
+      fm1.svf(ts_ex, cf1.a1, cf1.a2, cf1.a3);
+      fm2.svf(ts_ex, cf2.a1, cf2.a2, cf2.a3);
+      fm3.svf(ts_ex, cf3.a1, cf3.a2, cf3.a3);
+      ts_vc = fm1.v1 / 6 + fm2.v1 / 9 * 0.6 + fm3.v1 / 12 * 0.35;
+      ts_nz = a_noise(); ts_hp = ts_nz - ts_hpz; ts_hpz = ts_nz;
+      ts_cn = ((ts_si & 1) && ts_sy < 0.04) ? ts_hp * 0.35 * exp(-ts_sy * 70) : 0;
+      ts += (ts_vc * ts_env * 1.6 + ts_cn) * 0.5;
+    );
+  ) : (
+    // Crisp transient click
+    ts_t > 0.09 ? ts_on = 0 : (
+      ts_env = exp(-ts_t * 70);
+      ts += (a_noise() * exp(-ts_t * 500) * 0.8 + sin(2 * $pi * 3100 * ts_t) * 0.55 * ts_env + sin(2 * $pi * 780 * ts_t) * 0.35 * ts_env) * 0.5;
+    );
+  );
+  ts_pos += 1;
+);
+ts_mode == 3 ? (
+  // Continuous pink ambience (Paul Kellet economy filter)
+  pw = a_noise();
+  pk_b0 = 0.99765 * pk_b0 + pw * 0.0990460;
+  pk_b1 = 0.96300 * pk_b1 + pw * 0.2965164;
+  pk_b2 = 0.57000 * pk_b2 + pw * 1.0526913;
+  ts += (pk_b0 + pk_b1 + pk_b2 + pw * 0.1848) * 0.06;
+);
+
+srcL = spl0 + ts; srcR = spl1 + ts;
+
+// ---------- direct path: air shelf -> air LPF -> occlusion LPF -> body resonance ----------
+cA.svf_coef(gAir, 1.41421356);
+cO.svf_coef(gOcc, 1.41421356);
+cR.svf_coef(gRes, kRes);
+xL = srcL + dnv; xR = srcR + dnv;
+shL += (xL - shL) * tcHs; xL = shL + hsG * (xL - shL);
+shR += (xR - shR) * tcHs; xR = shR + hsG * (xR - shR);
+xL = airL.svf(xL, cA.a1, cA.a2, cA.a3); xR = airR.svf(xR, cA.a1, cA.a2, cA.a3);
+xL = occL.svf(xL, cO.a1, cO.a2, cO.a3); xR = occR.svf(xR, cO.a1, cO.a2, cO.a3);
+resL.svf(xL, cR.a1, cR.a2, cR.a3); xL += resLin * kRes * resL.v1;
+resR.svf(xR, cR.a1, cR.a2, cR.a3); xR += resLin * kRes * resR.v1;
+
+// reverb send: post-occlusion, pre-distance (wet/dry ratio grows with distance)
+rsend = (xL + xR) * 0.5 * wetG + dnv;
+
+xL *= gD; xR *= gD;
+// far-field narrowing + equal-power pan from listener-relative azimuth
+dmm = (xL + xR) * 0.5; dss = (xL - xR) * 0.5 * wid;
+dL = dmm * plG + dss; dR = dmm * prG - dss;
+// head shadow (off-ear LPF) + interaural time difference
+hL += (dL - hL) * cShL; hR += (dR - hR) * cShR;
+ITD_B[wp_i] = hL; ITD_B[MAXITD + wp_i] = hR;
+dL = rd(ITD_B, MAXITD, wp_i + 1, itdL + 1);
+dR = rd(ITD_B + MAXITD, MAXITD, wp_i + 1, itdR + 1);
+wp_i = (wp_i + 1) & (MAXITD - 1);
+
+// ---------- early reflections (multi-tap) ----------
+ER_B[wp_e] = rsend;
+erL = erR = 0;
+er_k = sz * 0.001 * srate;
+er_i = 0;
+loop(8,
+  er_v = rd(ER_B, MAXER, wp_e, pre + ER_T[er_i] * er_k) * ER_GN[er_i];
+  (er_i & 1) ? (erR += er_v; erL += er_v * 0.3;) : (erL += er_v; erR += er_v * 0.3;);
+  er_i += 1;
+);
+fdn_in = rd(ER_B, MAXER, wp_e, pre + 1);
+wp_e += 1; wp_e >= MAXER ? wp_e = 0;
+
+// ---------- diffusion allpasses ----------
+ap_d = rd(AP_B, MAXAP, wp_a, 5.3 * er_k);
+ap_w = fdn_in + 0.6 * ap_d; AP_B[wp_a] = ap_w; ap_y = ap_d - 0.6 * ap_w;
+ap_d = rd(AP_B + MAXAP, MAXAP, wp_a, 1.9 * er_k);
+ap_w = ap_y + 0.6 * ap_d; AP_B[MAXAP + wp_a] = ap_w; ap_y = ap_d - 0.6 * ap_w;
+wp_a += 1; wp_a >= MAXAP ? wp_a = 0;
+
+// ---------- 4-line FDN late tail (Hadamard feedback, damped) ----------
+fo0 = rd(FDN_B, MAXFDN, wp_f, FDN_MS[0] * er_k);
+fo1 = rd(FDN_B + MAXFDN, MAXFDN, wp_f, FDN_MS[1] * er_k);
+fo2 = rd(FDN_B + 2 * MAXFDN, MAXFDN, wp_f, FDN_MS[2] * er_k);
+fo3 = rd(FDN_B + 3 * MAXFDN, MAXFDN, wp_f, FDN_MS[3] * er_k);
+f0 += (fo0 - f0) * dampC; f1 += (fo1 - f1) * dampC; f2 += (fo2 - f2) * dampC; f3 += (fo3 - f3) * dampC;
+fh0 = (f0 + f1 + f2 + f3) * 0.5; fh1 = (f0 - f1 + f2 - f3) * 0.5;
+fh2 = (f0 + f1 - f2 - f3) * 0.5; fh3 = (f0 - f1 - f2 + f3) * 0.5;
+FDN_B[wp_f] = ap_y + fh0 * fb0;
+FDN_B[MAXFDN + wp_f] = -ap_y + fh1 * fb1;
+FDN_B[2 * MAXFDN + wp_f] = ap_y + fh2 * fb2;
+FDN_B[3 * MAXFDN + wp_f] = -ap_y + fh3 * fb3;
+wp_f += 1; wp_f >= MAXFDN ? wp_f = 0;
+tlL = (fo0 + fo2 * 0.7 - fo1 * 0.25) * 0.42;
+tlR = (fo1 + fo3 * 0.7 - fo2 * 0.25) * 0.42;
+
+yL = dL + erL * erG * 0.55 + tlL;
+yR = dR + erR * erG * 0.55 + tlR;
+
+// effect mix (parallel dry)
+yL = srcL + (yL - srcL) * mixG;
+yR = srcR + (yR - srcR) * mixG;
+
+// ---------- worldizer color profile ----------
+wzMix > 0.0005 ? (
+  wob_ph += 0.7 / srate; wob_ph -= floor(wob_ph);
+  w_lp = wzLP * (1 + wzWob * 0.22 * sin(2 * $pi * wob_ph));
+  cwh.svf_coef(wzHP, 1.41421356); cwl.svf_coef(w_lp, 1.41421356); cwp.svf_coef(wzPK, wzPKk);
+  whpL.svf(yL, cwh.a1, cwh.a2, cwh.a3); wzL = yL - 1.41421356 * whpL.v1 - whpL.v2;
+  whpR.svf(yR, cwh.a1, cwh.a2, cwh.a3); wzR = yR - 1.41421356 * whpR.v1 - whpR.v2;
+  wzL = wlpL.svf(wzL, cwl.a1, cwl.a2, cwl.a3); wzR = wlpR.svf(wzR, cwl.a1, cwl.a2, cwl.a3);
+  wpkL.svf(wzL, cwp.a1, cwp.a2, cwp.a3); wzL += wzPKl * wzPKk * wpkL.v1;
+  wpkR.svf(wzR, cwp.a1, cwp.a2, cwp.a3); wzR += wzPKl * wzPKk * wpkR.v1;
+  w_dr = 1 + 5 * wzSat;
+  w_t = max(-3, min(3, wzL * w_dr)); wzL = w_t * (27 + w_t * w_t) / (27 + 9 * w_t * w_t) / w_dr;
+  w_t = max(-3, min(3, wzR * w_dr)); wzR = w_t * (27 + w_t * w_t) / (27 + 9 * w_t * w_t) / w_dr;
+  yL += (wzL * wzMk - yL) * wzMix;
+  yR += (wzR * wzMk - yR) * wzMix;
+);
+
+yL *= outG; yR *= outG;
+
+// ---------- background mix bed (not spatialised: the game mix around the asset) ----------
+bedG > 0.000001 ? (
+  bnL = a_noise(); bnR = a_noise();
+  bed_t == 1 ? (
+    rtL += (bnL - rtL) * c700; rtR += (bnR - rtR) * c700;
+    hph += 60 / srate; hph -= floor(hph);
+    bL = rtL * 2.4 + sin(2 * $pi * hph) * 0.06 + sin(4 * $pi * hph) * 0.03;
+    bR = rtR * 2.4 + sin(2 * $pi * hph) * 0.06 + sin(4 * $pi * hph) * 0.03;
+  ) : bed_t == 2 ? (
+    brL = brL * 0.996 + bnL * 0.05; brR = brR * 0.996 + bnR * 0.05;
+    a_noise() > 0.99997 ? (ex_env = 0.6 + 0.4 * (a_noise() * 0.5 + 0.5););
+    ex_env *= 0.99994;
+    exL += (bnL - exL) * c200; exR += (bnR - exR) * c200;
+    a_noise() > 0.9996 ? cr_env = 1;
+    cr_env *= 0.993;
+    bL = brL * 1.2 + exL * ex_env * 6 + (bnL - bnR) * cr_env * 0.25;
+    bR = brR * 1.2 + exR * ex_env * 6 + (bnR - bnL) * cr_env * 0.25;
+  ) : (
+    wl_ph += 3.7 / srate; wl_ph >= 1 ? (wl_ph -= 1; wl_a = 0.3 + 0.7 * (a_noise() * 0.5 + 0.5); wl_b = 0.3 + 0.7 * (a_noise() * 0.5 + 0.5););
+    wl_am += ((wl_ph < 0.6 ? wl_a : wl_b * 0.4) - wl_am) * 0.002;
+    cb1.svf_coef(tan($pi * 520 / srate), 1 / 3); cb2.svf_coef(tan($pi * 1450 / srate), 1 / 4);
+    bw1L.svf(bnL, cb1.a1, cb1.a2, cb1.a3); bw2L.svf(bnL, cb2.a1, cb2.a2, cb2.a3);
+    bw1R.svf(bnR, cb1.a1, cb1.a2, cb1.a3); bw2R.svf(bnR, cb2.a1, cb2.a2, cb2.a3);
+    bL = (bw1L.v1 / 3 + bw2L.v1 / 4 * 0.6) * (0.5 + wl_am) * 1.6;
+    bR = (bw1R.v1 / 3 + bw2R.v1 / 4 * 0.6) * (0.5 + (1.3 - wl_am)) * 1.6;
+  );
+  yL += bL * bedG; yR += bR * bedG;
+);
+
+// ---------- NaN / Inf guard + meters ----------
+!(abs(yL) < 64) ? (yL = 0; blk_nf += 1; need_reset = 1;);
+!(abs(yR) < 64) ? (yR = 0; blk_nf += 1; need_reset = 1;);
+spl0 = yL; spl1 = yR;
+blk_pk = max(blk_pk, max(abs(yL), abs(yR)));
+acc_sq += (yL * yL + yR * yR) * 0.5;
+hm = (yL + yR) * 0.5; hfl += (hm - hfl) * c4k; acc_hf += sqr(hm - hfl);
+acc_n += 1;
+
+
+// ===========================================================================
+// @gfx 960 600 — Daylight Architectural Acoustic Diorama & Blueprint Studio
+// Strictly uses u_* shared math & ui_* locals/globals (zero audio-thread overlap)
+// ===========================================================================
+@gfx 960 600
+
+function ui_rgb(r, g, b, a) (
+  gfx_r = r / 255; gfx_g = g / 255; gfx_b = b / 255; gfx_a = a;
+);
+
+function ui_px(x) ( floor(ui_ox + x * ui_s + 0.5); );
+function ui_py(y) ( floor(ui_oy + y * ui_s + 0.5); );
+function ui_ps(v) ( max(1, floor(v * ui_s + 0.5)); );
+
+function ui_font(idx, sz, bold) (
+  gfx_setfont(idx, "DejaVu Sans", max(9, floor(sz * ui_s + 0.5)), bold ? 'b' : 0);
+);
+
+function ui_box(x, y, w, h) (
+  gfx_rect(ui_px(x), ui_py(y), ui_ps(w), ui_ps(h), 1);
+);
+
+function ui_frame(x, y, w, h) local(px, py, pw, ph) (
+  px = ui_px(x); py = ui_py(y); pw = ui_ps(w); ph = ui_ps(h);
+  gfx_rect(px, py, pw, 1, 1);
+  gfx_rect(px, py + ph - 1, pw, 1, 1);
+  gfx_rect(px, py, 1, ph, 1);
+  gfx_rect(px + pw - 1, py, 1, ph, 1);
+);
+
+function ui_card(x, y, w, h, fr, fg, fb, br, bg, bb) (
+  ui_rgb(0, 0, 0, 0.04);
+  ui_box(x + 1, y + 2, w, h);
+  ui_rgb(fr, fg, fb, 1);
+  ui_box(x, y, w, h);
+  ui_rgb(br, bg, bb, 1);
+  ui_frame(x, y, w, h);
+);
+
+function ui_txt(x, y, str) (
+  gfx_x = ui_px(x); gfx_y = ui_py(y);
+  gfx_drawstr(str);
+);
+
+function ui_txt_c(x, y, w, h, str) local(tw, th) (
+  gfx_measurestr(str, tw, th);
+  gfx_x = floor(ui_px(x) + (ui_ps(w) - tw) * 0.5 + 0.5);
+  gfx_y = floor(ui_py(y) + (ui_ps(h) - th) * 0.5 + 0.5);
+  gfx_drawstr(str);
+);
+
+function ui_txt_r(x, y, w, str) local(tw, th) (
+  gfx_measurestr(str, tw, th);
+  gfx_x = floor(ui_px(x) + ui_ps(w) - tw + 0.5);
+  gfx_y = ui_py(y);
+  gfx_drawstr(str);
+);
+
+function ui_in(x, y, w, h) (
+  mouse_x >= ui_px(x) && mouse_x < ui_px(x) + ui_ps(w) &&
+  mouse_y >= ui_py(y) && mouse_y < ui_py(y) + ui_ps(h);
+);
+
+function ui_thick_px(x1, y1, x2, y2, thk) local(dx, dy, len, nx, ny) (
+  dx = x2 - x1; dy = y2 - y1;
+  len = sqrt(dx * dx + dy * dy);
+  len > 0.5 ? (
+    thk <= 1.3 ? (
+      gfx_line(x1, y1, x2, y2, 1);
+    ) : (
+      nx = -dy / len * thk * 0.5;
+      ny = dx / len * thk * 0.5;
+      gfx_triangle(x1 + nx, y1 + ny, x1 - nx, y1 - ny, x2 - nx, y2 - ny);
+      gfx_triangle(x1 + nx, y1 + ny, x2 - nx, y2 - ny, x2 + nx, y2 + ny);
+    );
+  );
+);
+
+function ui_dashed_px(x1, y1, x2, y2, dlen, glen, thk) local(dx, dy, len, ux, uy, p, p2) (
+  dx = x2 - x1; dy = y2 - y1;
+  len = sqrt(dx * dx + dy * dy);
+  len > 1 ? (
+    ux = dx / len; uy = dy / len;
+    p = 0;
+    while (p < len) (
+      p2 = min(len, p + dlen);
+      ui_thick_px(x1 + ux * p, y1 + uy * p, x1 + ux * p2, y1 + uy * p2, thk);
+      p += dlen + glen;
+    );
+  );
+);
+
+function ui_rand() (
+  ui_rng == 0 ? ui_rng = 54321;
+  ui_rng = ui_rng * 16807;
+  ui_rng -= floor(ui_rng / 2147483647) * 2147483647;
+  ui_rng / 2147483647;
+);
+
+function ui_store_custom() local(b) (
+  b = SC_TAB;
+  b[0] = slider2; b[1] = slider3; b[2] = slider4; b[3] = slider5; b[4] = slider6;
+  b[5] = slider7; b[6] = slider8; b[7] = slider9; b[8] = slider10; b[9] = slider11;
+  b[10] = slider12; b[11] = slider13; b[12] = slider14; b[13] = slider15; b[14] = slider16;
+  b[15] = slider17; b[16] = slider18; b[17] = slider19; b[18] = slider20; b[19] = slider21;
+  b[20] = slider22; b[21] = slider31; b[22] = slider23; b[23] = slider24;
+  snap_ok = 1;
+  last_scene = 0;
+  slider1 = 0;
+  sliderchange(slider1);
+  slider_automate(slider1);
+);
+
+function ui_select_scene(idx) (
+  idx = max(0, min(8, floor(idx + 0.5)));
+  last_scene = idx;
+  slider1 = idx;
+  u_apply_scene(idx);
+  u_notify();
+  sliderchange(slider1);
+  slider_automate(slider1);
+);
+
+function ui_dice() local(d, az, lx, ly, fc, mat, mode, mx, my, wlen, wang, sp, wz, span) (
+  lx = (ui_rand() - 0.5) * 6;
+  ly = -2 - ui_rand() * 4;
+  fc = (ui_rand() - 0.5) * 80;
+  d = 0.8 * (55 / 0.8) ^ ui_rand();
+  az = fc + (ui_rand() - 0.5) * 150;
+  az = u_wrap180(az);
+  mode = ui_rand();
+  mode < 0.35 ? (
+    // Clear line-of-sight with room context wall off to the side
+    mat = 1 + floor(ui_rand() * 4.99);
+    mx = lx + d * 0.5 * sin((az + 65) * $pi / 180);
+    my = ly + d * 0.5 * cos((az + 65) * $pi / 180);
+    wlen = max(2.2, min(22, d * 0.65));
+    wang = u_wrap180(90 - az + (ui_rand() - 0.5) * 40);
+  ) : mode < 0.72 ? (
+    // Edge diffraction / partial doorway obstacle
+    mat = 1 + floor(ui_rand() * 4.99);
+    wlen = max(2.5, min(18, d * (0.35 + 0.4 * ui_rand())));
+    wang = u_wrap180(-az + (ui_rand() - 0.5) * 28);
+    mx = lx + d * (0.38 + 0.25 * ui_rand()) * sin(az * $pi / 180) + cos(wang * $pi / 180) * wlen * 0.42;
+    my = ly + d * (0.38 + 0.25 * ui_rand()) * cos(az * $pi / 180) + sin(wang * $pi / 180) * wlen * 0.42;
+  ) : (
+    // Solid wall occlusion
+    mat = 2 + floor(ui_rand() * 3.99);
+    wlen = max(6, min(32, d * (1.1 + 0.6 * ui_rand())));
+    wang = u_wrap180(-az + (ui_rand() - 0.5) * 22);
+    mx = lx + d * (0.35 + 0.3 * ui_rand()) * sin(az * $pi / 180);
+    my = ly + d * (0.35 + 0.3 * ui_rand()) * cos(az * $pi / 180);
+  );
+  sp = 1 + floor(ui_rand() * 6.99);
+  wz = ui_rand() < 0.68 ? 0 : (1 + floor(ui_rand() * 5.99));
+
+  slider2 = max(0.5, min(80, d));
+  slider3 = az;
+  slider4 = lx; slider5 = ly; slider6 = fc;
+  slider7 = mx; slider8 = my;
+  slider9 = wlen; slider10 = wang;
+  slider11 = mat;
+  slider12 = 0;
+  slider18 = 75 + floor(ui_rand() * 75);
+  slider19 = sp;
+  slider20 = 55 + floor(ui_rand() * 90);
+  slider21 = wz;
+  slider22 = wz > 0 ? (65 + floor(ui_rand() * 35)) : 100;
+  span = max(abs(lx) + d, max(abs(mx) + wlen * 0.5, 4)) * 2.55;
+  slider31 = max(8, min(150, span));
+  ui_store_custom();
+  u_notify();
+);
+
+function ui_scene_name(idx, out_str) (
+  idx == 0 ? strcpy(out_str, "Custom") :
+  idx == 1 ? strcpy(out_str, "Intimate") :
+  idx == 2 ? strcpy(out_str, "Mid Room") :
+  idx == 3 ? strcpy(out_str, "Next Room") :
+  idx == 4 ? strcpy(out_str, "Hallway") :
+  idx == 5 ? strcpy(out_str, "Exterior") :
+  idx == 6 ? strcpy(out_str, "Car Cabin") :
+  idx == 7 ? strcpy(out_str, "Helmet") :
+             strcpy(out_str, "Underwater");
+);
+
+function ui_scene_sub(idx, out_str) (
+  idx == 1 ? strcpy(out_str, "0.8m Close") :
+  idx == 2 ? strcpy(out_str, "4.5m Room") :
+  idx == 3 ? strcpy(out_str, "Closed Door") :
+  idx == 4 ? strcpy(out_str, "24m Corridor") :
+  idx == 5 ? strcpy(out_str, "62m Open") :
+  idx == 6 ? strcpy(out_str, "Glass + Cab") :
+  idx == 7 ? strcpy(out_str, "Comms Visor") :
+             strcpy(out_str, "Submerged");
+);
+
+function ui_mat_short(idx, out_str) (
+  idx == 0 ? strcpy(out_str, "Open") :
+  idx == 1 ? strcpy(out_str, "Glass") :
+  idx == 2 ? strcpy(out_str, "Wood") :
+  idx == 3 ? strcpy(out_str, "Drywall") :
+  idx == 4 ? strcpy(out_str, "Concrete") :
+  idx == 5 ? strcpy(out_str, "Steel") :
+             strcpy(out_str, "Submrg");
+);
+
+function ui_space_name(idx, out_str) (
+  idx == 0 ? strcpy(out_str, "Dry / Anechoic") :
+  idx == 1 ? strcpy(out_str, "Small Room") :
+  idx == 2 ? strcpy(out_str, "Living Room") :
+  idx == 3 ? strcpy(out_str, "Hallway") :
+  idx == 4 ? strcpy(out_str, "Large Hall") :
+  idx == 5 ? strcpy(out_str, "Exterior") :
+  idx == 6 ? strcpy(out_str, "Car Cabin") :
+             strcpy(out_str, "Tiled Bathroom");
+);
+
+function ui_wz_name(idx, out_str) (
+  idx == 0 ? strcpy(out_str, "Off (Natural)") :
+  idx == 1 ? strcpy(out_str, "Small Speaker") :
+  idx == 2 ? strcpy(out_str, "Phone / Radio") :
+  idx == 3 ? strcpy(out_str, "Car Cabin") :
+  idx == 4 ? strcpy(out_str, "Helmet Comms") :
+  idx == 5 ? strcpy(out_str, "Megaphone / PA") :
+  idx == 6 ? strcpy(out_str, "TV Next Room") :
+             strcpy(out_str, "Underwater");
+);
+
+function ui_fmt_hz(hz, out_str) (
+  hz >= 1000 ? sprintf(out_str, "%.1f kHz", hz / 1000) : sprintf(out_str, "%d Hz", floor(hz + 0.5));
+);
+
+// Horizontal bar slider with label + formatted value inside
+function ui_hslider(id, x, y, w, h, val, vmin, vmax, lbl, vstr, ar, ag, ab) local(hov, t, nv) (
+  hov = ui_in(x, y, w, h);
+  (ui_mclick && hov && ui_drag == 0) ? ui_drag = id;
+  ui_drag == id ? (
+    t = max(0, min(1, (mouse_x - ui_px(x)) / max(1, ui_ps(w))));
+    nv = vmin + t * (vmax - vmin);
+  ) : nv = val;
+
+  ui_rgb(236, 241, 247, 1);
+  ui_box(x, y, w, h);
+  t = max(0, min(1, (nv - vmin) / max(0.00001, vmax - vmin)));
+  ui_rgb(ar, ag, ab, ui_drag == id ? 0.30 : (hov ? 0.24 : 0.18));
+  ui_box(x, y, max(2, w * t), h);
+  ui_rgb(ar, ag, ab, 0.85);
+  ui_box(x + max(0, w * t - 2), y, 2, h);
+  ui_rgb(ui_drag == id || hov ? ar : 196, ui_drag == id || hov ? ag : 207, ui_drag == id || hov ? ab : 220, 1);
+  ui_frame(x, y, w, h);
+
+  ui_font(1, 10.5, 0);
+  ui_rgb(51, 65, 85, 1);
+  ui_txt(x + 5, y + (h - 11) * 0.5, lbl);
+  ui_font(2, 10.5, 1);
+  ui_rgb(15, 23, 42, 1);
+  ui_txt_r(x, y + (h - 11) * 0.5, w - 5, vstr);
+  nv;
+);
+
+// ---------- Responsive scaling (1:1 at 960 x 600) ----------
+ui_s = min(gfx_w / 960, gfx_h / 600);
+ui_s <= 0 ? ui_s = 1;
+ui_ox = floor((gfx_w - 960 * ui_s) * 0.5);
+ui_oy = floor((gfx_h - 600 * ui_s) * 0.5);
+
+ui_mdown = (mouse_cap & 1) != 0;
+ui_mclick = ui_mdown && !ui_prev_mdown;
+!ui_mdown ? ui_drag = 0;
+ui_anim += 0.045;
+ui_anim > 1000 ? ui_anim -= 1000;
+
+u_calc();
+
+// ---------- Outer architectural paper desk background ----------
+ui_rgb(242, 238, 230, 1);
+gfx_rect(0, 0, gfx_w, gfx_h, 1);
+ui_rgb(244, 241, 234, 1);
+ui_box(0, 0, 960, 600);
+
+
+// ===========================================================================
+// LEFT STAGE: 2D DRAFTING-BLUEPRINT ACOUSTIC FLOORPLAN (x=12..536, y=54..542)
+// ===========================================================================
+ST_X = 12; ST_Y = 54; ST_W = 524; ST_H = 488;
+VP_X = 18; VP_Y = 98; VP_W = 512; VP_H = 438;
+VP_CX = VP_X + VP_W * 0.5;
+VP_CY = VP_Y + VP_H * 0.5;
+
+// Outer blueprint card frame
+ui_card(ST_X, ST_Y, ST_W, ST_H, 252, 251, 248, 180, 196, 214);
+
+// Sunlit drafting blueprint paper fill
+ui_rgb(232, 241, 250, 1);
+ui_box(VP_X, VP_Y, VP_W, VP_H);
+
+// Mouse wheel zoom inside stage
+ui_in(VP_X, VP_Y, VP_W, VP_H) && mouse_wheel != 0 ? (
+  ui_zf = mouse_wheel > 0 ? 0.87 : 1.15;
+  slider31 = max(6, min(160, slider31 * ui_zf));
+  sliderchange(slider31);
+  slider_automate(slider31);
+  mouse_wheel = 0;
+);
+
+ui_view_m = max(6, min(160, slider31));
+ui_ppm = VP_W / ui_view_m; // virtual pixels per meter
+
+// Dynamic meter grid spacing
+ui_gstep = ui_view_m <= 10 ? 1 : ui_view_m <= 24 ? 2 : ui_view_m <= 55 ? 5 : ui_view_m <= 110 ? 10 : 20;
+ui_half_x = ceil((ui_view_m * 0.5) / ui_gstep) * ui_gstep;
+ui_half_y = ceil(((VP_H / ui_ppm) * 0.5) / ui_gstep) * ui_gstep;
+
+// Minor & major blueprint grid lines
+gx = -ui_half_x;
+while (gx <= ui_half_x) (
+  sx_v = VP_CX + gx * ui_ppm;
+  (sx_v >= VP_X && sx_v <= VP_X + VP_W) ? (
+    ui_maj = (abs(gx / (ui_gstep * 5) - floor(gx / (ui_gstep * 5) + 0.5)) < 0.01);
+    abs(gx) < 0.01 ? ui_rgb(154, 182, 212, 0.95) : ui_maj ? ui_rgb(180, 203, 227, 0.85) : ui_rgb(207, 222, 238, 0.75);
+    gfx_line(ui_px(sx_v), ui_py(VP_Y), ui_px(sx_v), ui_py(VP_Y + VP_H), 0);
+  );
+  gx += ui_gstep;
+);
+gy = -ui_half_y;
+while (gy <= ui_half_y) (
+  sy_v = VP_CY - gy * ui_ppm;
+  (sy_v >= VP_Y && sy_v <= VP_Y + VP_H) ? (
+    ui_maj = (abs(gy / (ui_gstep * 5) - floor(gy / (ui_gstep * 5) + 0.5)) < 0.01);
+    abs(gy) < 0.01 ? ui_rgb(154, 182, 212, 0.95) : ui_maj ? ui_rgb(180, 203, 227, 0.85) : ui_rgb(207, 222, 238, 0.75);
+    gfx_line(ui_px(VP_X), ui_py(sy_v), ui_px(VP_X + VP_W), ui_py(sy_v), 0);
+  );
+  gy += ui_gstep;
+);
+
+// ---------- Stage coordinate projection & interactive dragging ----------
+l_vx = VP_CX + u_lx * ui_ppm; l_vy = VP_CY - u_ly * ui_ppm;
+s_vx = VP_CX + u_sx * ui_ppm; s_vy = VP_CY - u_sy * ui_ppm;
+w1_vx = VP_CX + u_wx1 * ui_ppm; w1_vy = VP_CY - u_wy1 * ui_ppm;
+w2_vx = VP_CX + u_wx2 * ui_ppm; w2_vy = VP_CY - u_wy2 * ui_ppm;
+ix_vx = VP_CX + u_ix * ui_ppm; ix_vy = VP_CY - u_iy * ui_ppm;
+
+// Zoom buttons hit check first so stage drag doesn't steal them
+ui_zb_minus = ui_in(VP_X + VP_W - 56, VP_Y + VP_H - 26, 22, 20);
+ui_zb_plus  = ui_in(VP_X + VP_W - 30, VP_Y + VP_H - 26, 22, 20);
+(ui_mclick && ui_drag == 0 && ui_zb_minus) ? (
+  slider31 = min(160, slider31 * 1.25);
+  sliderchange(slider31); slider_automate(slider31);
+  ui_drag = -1;
+);
+(ui_mclick && ui_drag == 0 && ui_zb_plus) ? (
+  slider31 = max(6, slider31 * 0.8);
+  sliderchange(slider31); slider_automate(slider31);
+  ui_drag = -1;
+);
+
+// Convert mouse pixels -> virtual -> world meters
+mw_vx = (mouse_x - ui_ox) / ui_s;
+mw_vy = (mouse_y - ui_oy) / ui_s;
+mw_wx = (mw_vx - VP_CX) / ui_ppm;
+mw_wy = (VP_CY - mw_vy) / ui_ppm;
+
+(ui_mclick && ui_drag == 0 && ui_in(VP_X, VP_Y, VP_W, VP_H)) ? (
+  ds_m = sqrt(sqr(mw_vx - s_vx) + sqr(mw_vy - s_vy));
+  dl_m = sqrt(sqr(mw_vx - l_vx) + sqr(mw_vy - l_vy));
+  f_ang = slider6 * $pi / 180;
+  f_hx = l_vx + 24 * sin(f_ang); f_hy = l_vy - 24 * cos(f_ang);
+  df_m = sqrt(sqr(mw_vx - f_hx) + sqr(mw_vy - f_hy));
+  dw1_m = sqrt(sqr(mw_vx - w1_vx) + sqr(mw_vy - w1_vy));
+  dw2_m = sqrt(sqr(mw_vx - w2_vx) + sqr(mw_vy - w2_vy));
+
+  // Perpendicular distance to wall segment
+  ws_dx = w2_vx - w1_vx; ws_dy = w2_vy - w1_vy;
+  ws_l2 = max(1, ws_dx * ws_dx + ws_dy * ws_dy);
+  ws_t = max(0, min(1, ((mw_vx - w1_vx) * ws_dx + (mw_vy - w1_vy) * ws_dy) / ws_l2));
+  dw_seg = sqrt(sqr(mw_vx - (w1_vx + ws_t * ws_dx)) + sqr(mw_vy - (w1_vy + ws_t * ws_dy)));
+
+  ds_m <= 15 ? (
+    ui_drag = 1; // Source orb
+  ) : (u_mat > 0 && dw1_m <= 11) ? (
+    ui_drag = 4; ui_ax = u_wx2; ui_ay = u_wy2; // Wall end 1 (anchor W2)
+  ) : (u_mat > 0 && dw2_m <= 11) ? (
+    ui_drag = 5; ui_ax = u_wx1; ui_ay = u_wy1; // Wall end 2 (anchor W1)
+  ) : (df_m <= 10 || (dl_m >= 16 && dl_m <= 29)) ? (
+    ui_drag = 3; // Listener facing ring
+  ) : dl_m < 16 ? (
+    ui_drag = 2; // Listener body (keep Source anchored in room coordinates unless Shift held)
+    ui_sx_hold = u_sx; ui_sy_hold = u_sy;
+    ui_offx = u_lx - mw_wx; ui_offy = u_ly - mw_wy;
+  ) : (dw_seg <= 10) ? (
+    ui_drag = 6; // Wall body translate
+    ui_offx = slider7 - mw_wx; ui_offy = slider8 - mw_wy;
+  );
+);
+
+ui_drag == 1 ? (
+  ddx = mw_wx - u_lx; ddy = mw_wy - u_ly;
+  slider2 = max(0.5, min(80, sqrt(ddx * ddx + ddy * ddy)));
+  slider3 = atan2(ddx, ddy) * 180 / $pi;
+  sliderchange(slider2); sliderchange(slider3);
+  slider_automate(slider2); slider_automate(slider3);
+  u_calc();
+) : ui_drag == 2 ? (
+  slider4 = max(-40, min(40, mw_wx + ui_offx));
+  slider5 = max(-25, min(25, mw_wy + ui_offy));
+  !(mouse_cap & 8) ? (
+    ddx = ui_sx_hold - slider4; ddy = ui_sy_hold - slider5;
+    slider2 = max(0.5, min(80, sqrt(ddx * ddx + ddy * ddy)));
+    slider3 = atan2(ddx, ddy) * 180 / $pi;
+    sliderchange(slider2); sliderchange(slider3);
+    slider_automate(slider2); slider_automate(slider3);
+  );
+  sliderchange(slider4); sliderchange(slider5);
+  slider_automate(slider4); slider_automate(slider5);
+  u_calc();
+) : ui_drag == 3 ? (
+  ddx = mw_wx - u_lx; ddy = mw_wy - u_ly;
+  (abs(ddx) + abs(ddy) > 0.02) ? (
+    slider6 = atan2(ddx, ddy) * 180 / $pi;
+    sliderchange(slider6); slider_automate(slider6);
+    u_calc();
+  );
+) : (ui_drag == 4 || ui_drag == 5) ? (
+  ui_drag == 4 ? (
+    nwx1 = mw_wx; nwy1 = mw_wy; nwx2 = ui_ax; nwy2 = ui_ay;
+  ) : (
+    nwx1 = ui_ax; nwy1 = ui_ay; nwx2 = mw_wx; nwy2 = mw_wy;
+  );
+  slider7 = max(-60, min(60, (nwx1 + nwx2) * 0.5));
+  slider8 = max(-40, min(40, (nwy1 + nwy2) * 0.5));
+  slider9 = max(0.5, min(60, sqrt(sqr(nwx2 - nwx1) + sqr(nwy2 - nwy1))));
+  slider10 = atan2(nwy2 - nwy1, nwx2 - nwx1) * 180 / $pi;
+  sliderchange(slider7); sliderchange(slider8); sliderchange(slider9); sliderchange(slider10);
+  slider_automate(slider7); slider_automate(slider8); slider_automate(slider9); slider_automate(slider10);
+  u_calc();
+) : ui_drag == 6 ? (
+  slider7 = max(-60, min(60, mw_wx + ui_offx));
+  slider8 = max(-40, min(40, mw_wy + ui_offy));
+  sliderchange(slider7); sliderchange(slider8);
+  slider_automate(slider7); slider_automate(slider8);
+  u_calc();
+);
+
+// Recompute screen coordinates after any drag update (clamped visuals masked to viewport)
+l_vx = VP_CX + u_lx * ui_ppm; l_vy = VP_CY - u_ly * ui_ppm;
+s_vx = VP_CX + u_sx * ui_ppm; s_vy = VP_CY - u_sy * ui_ppm;
+w1_vx = VP_CX + u_wx1 * ui_ppm; w1_vy = VP_CY - u_wy1 * ui_ppm;
+w2_vx = VP_CX + u_wx2 * ui_ppm; w2_vy = VP_CY - u_wy2 * ui_ppm;
+ix_vx = VP_CX + u_ix * ui_ppm; ix_vy = VP_CY - u_iy * ui_ppm;
+
+l_px = ui_px(l_vx); l_py = ui_py(l_vy);
+s_px = ui_px(s_vx); s_py = ui_py(s_vy);
+w1_px = ui_px(w1_vx); w1_py = ui_py(w1_vy);
+w2_px = ui_px(w2_vx); w2_py = ui_py(w2_vy);
+ix_px = ui_px(ix_vx); ix_py = ui_py(ix_vy);
+
+// ---------- Polar range circles & forward listening cone around Listener ----------
+min_r_px = slider14 * ui_ppm * ui_s;
+(min_r_px >= 14 && min_r_px < 360 * ui_s) ? (
+  ui_rgb(14, 116, 144, 0.25);
+  gfx_circle(l_px, l_py, floor(min_r_px), 0, 1);
+);
+mid_r_px = u_d * ui_ppm * ui_s;
+(mid_r_px >= 18 && mid_r_px < 420 * ui_s) ? (
+  ui_rgb(100, 134, 172, 0.28);
+  gfx_circle(l_px, l_py, floor(mid_r_px), 0, 1);
+);
+
+// Listener forward field-of-view cone (±42 deg around slider6)
+fc_rad = slider6 * $pi / 180;
+cone_len = min(135, max(54, u_d * ui_ppm * 0.65)) * ui_s;
+ui_rgb(37, 99, 235, 0.065);
+ci = 0;
+loop(6,
+  ui_a0 = fc_rad + (-0.72 + ci * 0.24);
+  ui_a1 = ui_a0 + 0.24;
+  gfx_triangle(
+    l_px, l_py,
+    l_px + cone_len * sin(ui_a0), l_py - cone_len * cos(ui_a0),
+    l_px + cone_len * sin(ui_a1), l_py - cone_len * cos(ui_a1)
+  );
+  ci += 1;
+);
+
+// ---------- Acoustic Propagation Rays (Emerald / Amber / Coral-Magenta) ----------
+ed_px = u_edge == 1 ? w1_px : w2_px;
+ed_py = u_edge == 1 ? w1_py : w2_py;
+
+u_state == 0 ? (
+  // CLEAR LINE-OF-SIGHT: Luminous Emerald Ray + traveling wavefront pulses
+  ui_rgb(16, 185, 129, 0.16);
+  ui_thick_px(s_px, s_py, l_px, l_py, 10 * ui_s);
+  ui_rgb(16, 185, 129, 0.35);
+  ui_thick_px(s_px, s_py, l_px, l_py, 5 * ui_s);
+  ui_rgb(5, 150, 105, 0.96);
+  ui_thick_px(s_px, s_py, l_px, l_py, 2.4 * ui_s);
+
+  // Animated acoustic wavefront chevrons along the clear ray
+  rdx = l_px - s_px; rdy = l_py - s_py;
+  rlen = sqrt(rdx * rdx + rdy * rdy);
+  rlen > 28 * ui_s ? (
+    rux = rdx / rlen; ruy = rdy / rlen;
+    rnx = -ruy; rny = rux;
+    wi = 0;
+    loop(3,
+      wf = (ui_anim * 0.35 + wi / 3);
+      wf -= floor(wf);
+      wxp = s_px + rdx * (0.14 + 0.72 * wf);
+      wyp = s_py + rdy * (0.14 + 0.72 * wf);
+      ui_rgb(5, 150, 105, 0.75 * (1 - abs(wf - 0.5) * 1.2));
+      csz = 5.5 * ui_s;
+      ui_thick_px(wxp - rux * csz + rnx * csz, wyp - ruy * csz + rny * csz, wxp + rux * 2 * ui_s, wyp + ruy * 2 * ui_s, 1.8 * ui_s);
+      ui_thick_px(wxp - rux * csz - rnx * csz, wyp - ruy * csz - rny * csz, wxp + rux * 2 * ui_s, wyp + ruy * 2 * ui_s, 1.8 * ui_s);
+      wi += 1;
+    );
+  );
+) : u_state == 1 ? (
+  // EDGE DIFFRACTION / GRAZING OBSTRUCTION: Glowing Amber Ray
+  u_occl ? (
+    // Faint coral transmission ghost through wall
+    ui_rgb(225, 29, 72, 0.28);
+    ui_dashed_px(s_px, s_py, l_px, l_py, 6 * ui_s, 5 * ui_s, 1.6 * ui_s);
+    // Primary bent diffraction ray around active wall edge
+    ui_rgb(245, 158, 11, 0.22);
+    ui_thick_px(s_px, s_py, ed_px, ed_py, 8 * ui_s);
+    ui_thick_px(ed_px, ed_py, l_px, l_py, 8 * ui_s);
+    ui_rgb(217, 119, 6, 0.96);
+    ui_thick_px(s_px, s_py, ed_px, ed_py, 2.5 * ui_s);
+    ui_thick_px(ed_px, ed_py, l_px, l_py, 2.5 * ui_s);
+    // Diffraction scatter halo at wall corner
+    ui_rgb(245, 158, 11, 0.35);
+    gfx_circle(ed_px, ed_py, ui_ps(12), 0, 1);
+  ) : (
+    // Grazing near edge
+    ui_rgb(245, 158, 11, 0.40);
+    ui_dashed_px(s_px, s_py, ed_px, ed_py, 5 * ui_s, 4 * ui_s, 1.5 * ui_s);
+    ui_dashed_px(ed_px, ed_py, l_px, l_py, 5 * ui_s, 4 * ui_s, 1.5 * ui_s);
+    ui_rgb(245, 158, 11, 0.22);
+    ui_thick_px(s_px, s_py, l_px, l_py, 8 * ui_s);
+    ui_rgb(217, 119, 6, 0.96);
+    ui_thick_px(s_px, s_py, l_px, l_py, 2.5 * ui_s);
+  );
+) : (
+  // OCCLUDED THROUGH WALL: Vivid Coral-Magenta Ray + Attenuated Transmission + Secondary Edge Diffraction
+  (u_mat > 0 && u_occl) ? (
+    // Secondary edge diffraction wrap path in soft Amber
+    ui_rgb(217, 119, 6, 0.42);
+    ui_dashed_px(s_px, s_py, ed_px, ed_py, 6 * ui_s, 5 * ui_s, 1.6 * ui_s);
+    ui_dashed_px(ed_px, ed_py, l_px, l_py, 6 * ui_s, 5 * ui_s, 1.6 * ui_s);
+
+    // Incident ray (Source -> Wall face)
+    ui_rgb(225, 29, 72, 0.22);
+    ui_thick_px(s_px, s_py, ix_px, ix_py, 9 * ui_s);
+    ui_rgb(225, 29, 72, 0.98);
+    ui_thick_px(s_px, s_py, ix_px, ix_py, 2.8 * ui_s);
+
+    // Attenuated transmitted ray (Wall face -> Listener)
+    ui_rgb(190, 18, 60, 0.16);
+    ui_thick_px(ix_px, ix_py, l_px, l_py, 6 * ui_s);
+    ui_rgb(190, 18, 60, 0.72);
+    ui_dashed_px(ix_px, ix_py, l_px, l_py, 7 * ui_s, 4 * ui_s, 2.0 * ui_s);
+  ) : (
+    // Manual occlusion override active without wall intersection
+    ui_rgb(225, 29, 72, 0.22);
+    ui_thick_px(s_px, s_py, l_px, l_py, 8 * ui_s);
+    ui_rgb(225, 29, 72, 0.92);
+    ui_dashed_px(s_px, s_py, l_px, l_py, 8 * ui_s, 4 * ui_s, 2.5 * ui_s);
+  );
+);
+
+// ---------- Architectural Wall / Door Obstacle ----------
+u_mat == 0 ? (
+  // Ghosted open partition guide when material == Open
+  ui_rgb(148, 169, 194, 0.55);
+  ui_dashed_px(w1_px, w1_py, w2_px, w2_py, 6 * ui_s, 5 * ui_s, 2 * ui_s);
+  gfx_circle(w1_px, w1_py, ui_ps(3.5), 0, 1);
+  gfx_circle(w2_px, w2_py, ui_ps(3.5), 0, 1);
+) : (
+  // Material-coded architectural palette
+  u_mat == 1 ? (wr = 56;  wg = 189; wb = 248;) : // Glass Window
+  u_mat == 2 ? (wr = 180; wg = 105; wb = 46;)  : // Wood Door
+  u_mat == 3 ? (wr = 100; wg = 116; wb = 139;) : // Drywall
+  u_mat == 4 ? (wr = 51;  wg = 65;  wb = 85;)  : // Concrete
+  u_mat == 5 ? (wr = 30;  wg = 58;  wb = 138;) : // Heavy Steel
+               (wr = 13;  wg = 148; wb = 136;);  // Underwater / Submerged
+
+  // Drop shadow
+  ui_rgb(15, 23, 42, 0.14);
+  ui_thick_px(w1_px + 2 * ui_s, w1_py + 3 * ui_s, w2_px + 2 * ui_s, w2_py + 3 * ui_s, 9 * ui_s);
+  // Outer dark drafting border + colored material core
+  ui_rgb(24, 34, 50, 0.92);
+  ui_thick_px(w1_px, w1_py, w2_px, w2_py, 9 * ui_s);
+  ui_rgb(wr, wg, wb, 0.95);
+  ui_thick_px(w1_px, w1_py, w2_px, w2_py, 6.2 * ui_s);
+
+  // Architectural cross-hatch ticks along the wall slab
+  wdx_p = w2_px - w1_px; wdy_p = w2_py - w1_py;
+  wlen_p = sqrt(wdx_p * wdx_p + wdy_p * wdy_p);
+  wlen_p > 16 * ui_s ? (
+    wux = wdx_p / wlen_p; wuy = wdy_p / wlen_p;
+    wnx = -wuy * 3.2 * ui_s; wny = wux * 3.2 * ui_s;
+    ui_rgb(255, 255, 255, 0.42);
+    ui_hp = 8 * ui_s;
+    while (ui_hp < wlen_p - 6 * ui_s) (
+      hx = w1_px + wux * ui_hp; hy = w1_py + wuy * ui_hp;
+      gfx_line(hx - wnx - wux * 2 * ui_s, hy - wny - wuy * 2 * ui_s, hx + wnx + wux * 2 * ui_s, hy + wny + wuy * 2 * ui_s, 1);
+      ui_hp += 10 * ui_s;
+    );
+  );
+
+  // Wall impact node when occluded
+  (u_occl && u_state == 2) ? (
+    ui_rgb(255, 255, 255, 0.9);
+    gfx_circle(ix_px, ix_py, ui_ps(5.5), 1, 1);
+    ui_rgb(225, 29, 72, 1);
+    gfx_circle(ix_px, ix_py, ui_ps(4), 1, 1);
+    ui_rgb(225, 29, 72, 0.45);
+    gfx_circle(ix_px, ix_py, ui_ps(10), 0, 1);
+  );
+
+  // Glowing draggable Wall End-Handles (W1 & W2)
+  ui_rgb(wr, wg, wb, 0.32);
+  gfx_circle(w1_px, w1_py, ui_ps(9.5), 1, 1);
+  gfx_circle(w2_px, w2_py, ui_ps(9.5), 1, 1);
+  ui_rgb(24, 34, 50, 1);
+  gfx_circle(w1_px, w1_py, ui_ps(6), 1, 1);
+  gfx_circle(w2_px, w2_py, ui_ps(6), 1, 1);
+  ui_rgb(255, 255, 255, 1);
+  gfx_circle(w1_px, w1_py, ui_ps(3.6), 1, 1);
+  gfx_circle(w2_px, w2_py, ui_ps(3.6), 1, 1);
+);
+
+// ---------- Worldizer Enclosure Halo around Listener (when active) ----------
+ui_wz_idx = max(0, min(7, floor(slider21 + 0.5)));
+ui_wz_idx > 0 ? (
+  ui_rgb(67, 56, 202, 0.10);
+  gfx_circle(l_px, l_py, ui_ps(33), 1, 1);
+  ui_rgb(79, 70, 229, 0.65);
+  gfx_circle(l_px, l_py, ui_ps(33), 0, 1);
+  gfx_circle(l_px, l_py, ui_ps(36), 0, 1);
+);
+
+// ---------- Draggable Listener + Rotatable Facing-Direction Ring ----------
+ring_r = ui_ps(24);
+ui_rgb(30, 64, 175, ui_drag == 3 ? 0.30 : 0.14);
+gfx_circle(l_px, l_py, ring_r + ui_ps(2), 0, 1);
+ui_rgb(30, 64, 175, 0.72);
+gfx_circle(l_px, l_py, ring_r, 0, 1);
+
+// Facing direction nose chevron & draggable ring handle
+fx_dir = sin(fc_rad); fy_dir = -cos(fc_rad);
+rx_dir = cos(fc_rad); ry_dir = sin(fc_rad);
+fh_px = l_px + ring_r * fx_dir;
+fh_py = l_py + ring_r * fy_dir;
+
+// Forward direction pointer triangle
+ui_rgb(29, 78, 216, 0.95);
+gfx_triangle(
+  l_px + (ring_r + ui_ps(7)) * fx_dir, l_py + (ring_r + ui_ps(7)) * fy_dir,
+  l_px + (ring_r - ui_ps(2)) * fx_dir - ui_ps(5) * rx_dir, l_py + (ring_r - ui_ps(2)) * fy_dir - ui_ps(5) * ry_dir,
+  l_px + (ring_r - ui_ps(2)) * fx_dir + ui_ps(5) * rx_dir, l_py + (ring_r - ui_ps(2)) * fy_dir + ui_ps(5) * ry_dir
+);
+ui_rgb(255, 255, 255, 1);
+gfx_circle(fh_px, fh_py, ui_ps(4.2), 1, 1);
+ui_rgb(29, 78, 216, 1);
+gfx_circle(fh_px, fh_py, ui_ps(4.2), 0, 1);
+
+// Left & Right ears (oriented to head angle, off-ear tinted when head-shadowed)
+ear_d = ui_ps(12.5);
+ui_rgb(u_pan > 0.2 ? 100 : 30, u_pan > 0.2 ? 116 : 41, u_pan > 0.2 ? 139 : 59, 1);
+gfx_circle(l_px - ear_d * rx_dir, l_py - ear_d * ry_dir, ui_ps(3.8), 1, 1);
+ui_rgb(u_pan < -0.2 ? 100 : 30, u_pan < -0.2 ? 116 : 41, u_pan < -0.2 ? 139 : 59, 1);
+gfx_circle(l_px + ear_d * rx_dir, l_py + ear_d * ry_dir, ui_ps(3.8), 1, 1);
+
+// Listener head disc
+ui_rgb(15, 23, 42, 0.18);
+gfx_circle(l_px + ui_ps(1), l_py + ui_ps(2), ui_ps(12), 1, 1);
+ui_rgb(255, 255, 255, 1);
+gfx_circle(l_px, l_py, ui_ps(11.5), 1, 1);
+ui_rgb(24, 34, 53, 1);
+gfx_circle(l_px, l_py, ui_ps(11.5), 0, 1);
+gfx_circle(l_px, l_py, ui_ps(10.5), 0, 1);
+ui_font(2, 9.5, 1);
+ui_rgb(24, 34, 53, 1);
+gfx_measurestr("L", tw, th);
+gfx_x = floor(l_px - tw * 0.5 + 0.5); gfx_y = floor(l_py - th * 0.5 + 0.5);
+gfx_drawstr("L");
+
+// ---------- Draggable Sound Source Orb + Acoustic Ripple Rings ----------
+u_state == 0 ? (sr_c = 5; sg_c = 150; sb_c = 105;) :
+u_state == 1 ? (sr_c = 217; sg_c = 119; sb_c = 6;) :
+               (sr_c = 225; sg_c = 29; sb_c = 72;);
+
+// Live acoustic emission ripples (stronger when audio / test burst active)
+rip_amp = max(0.32, min(1, ui_pk * 2.2 + (ui_ts_on ? 0.6 : 0)));
+ri = 0;
+loop(2,
+  rf = (ui_anim * 0.5 + ri * 0.5);
+  rf -= floor(rf);
+  ui_rgb(sr_c, sg_c, sb_c, (1 - rf) * 0.42 * rip_amp);
+  gfx_circle(s_px, s_py, ui_ps(12 + rf * 20), 0, 1);
+  ri += 1;
+);
+
+ui_rgb(sr_c, sg_c, sb_c, 0.24);
+gfx_circle(s_px, s_py, ui_ps(15), 1, 1);
+ui_rgb(sr_c, sg_c, sb_c, 1);
+gfx_circle(s_px, s_py, ui_ps(10.5), 1, 1);
+ui_rgb(255, 255, 255, 0.95);
+gfx_circle(s_px, s_py, ui_ps(10.5), 0, 1);
+gfx_circle(s_px - ui_ps(2.5), s_py - ui_ps(2.5), ui_ps(2.5), 1, 1);
+
+// Source tag label (smartly placed away from Listener so it never overlaps)
+tag_vy = s_vy <= l_vy ? (s_vy + 14) : (s_vy - 24);
+tag_vy = max(VP_Y + 6, min(VP_Y + VP_H - 34, tag_vy));
+tag_vx = max(VP_X + 6, min(VP_X + VP_W - 76, s_vx - 34));
+ui_rgb(255, 255, 255, 0.86);
+ui_box(tag_vx, tag_vy, 72, 16);
+ui_rgb(sr_c, sg_c, sb_c, 0.75);
+ui_frame(tag_vx, tag_vy, 72, 16);
+sprintf(#ui_s1, "SRC %.1fm", u_d);
+ui_font(2, 9.5, 1);
+ui_rgb(15, 23, 42, 1);
+ui_txt_c(tag_vx, tag_vy, 72, 16, #ui_s1);
+
+// Worldizer badge on stage when Worldizer Profile is active
+ui_wz_idx > 0 ? (
+  ui_wz_name(ui_wz_idx, #ui_s2);
+  sprintf(#ui_s1, "WORLDIZER: %s", #ui_s2);
+  ui_rgb(238, 242, 255, 0.94);
+  ui_box(VP_X + 10, VP_Y + 8, 198, 20);
+  ui_rgb(79, 70, 229, 0.85);
+  ui_frame(VP_X + 10, VP_Y + 8, 198, 20);
+  ui_font(2, 9.5, 1);
+  ui_rgb(55, 48, 163, 1);
+  ui_txt_c(VP_X + 10, VP_Y + 8, 198, 20, #ui_s1);
+);
+
+// Mask any off-stage geometry spillover cleanly outside VP_X..VP_X+VP_W, VP_Y..VP_Y+VP_H
+ui_rgb(252, 251, 248, 1);
+ui_box(ST_X + 1, ST_Y + 1, ST_W - 2, VP_Y - ST_Y - 1);
+ui_box(ST_X + 1, VP_Y + VP_H, ST_W - 2, ST_Y + ST_H - (VP_Y + VP_H) - 1);
+ui_box(ST_X + 1, VP_Y, VP_X - ST_X - 1, VP_H);
+ui_box(VP_X + VP_W, VP_Y, ST_X + ST_W - (VP_X + VP_W) - 1, VP_H);
+ui_rgb(242, 238, 230, 1);
+ui_box(0, 44, 960, 10);
+ui_box(0, ST_Y, ST_X, ST_H);
+ui_box(ST_X + ST_W, ST_Y, 960 - (ST_X + ST_W), ST_H);
+ui_box(0, ST_Y + ST_H, 960, 600 - (ST_Y + ST_H));
+ui_rgb(180, 196, 214, 1);
+ui_frame(ST_X, ST_Y, ST_W, ST_H);
+
+// ===========================================================================
+// TOP ARCHITECTURAL TITLE BLOCK HEADER (y = 0..44, drawn after stage for clean clipping)
+// ===========================================================================
+ui_rgb(22, 34, 53, 1);
+ui_box(0, 0, 960, 44);
+ui_rgb(37, 99, 235, 1);
+ui_box(0, 42, 960, 2);
+
+// Blueprint geometric emblem
+ui_rgb(37, 99, 235, 0.28);
+ui_box(14, 8, 28, 28);
+ui_rgb(96, 165, 250, 1);
+ui_frame(14, 8, 28, 28);
+gfx_circle(ui_px(28), ui_py(22), ui_ps(7), 0, 1);
+ui_rgb(52, 211, 153, 1);
+gfx_circle(ui_px(32), ui_py(18), ui_ps(2.5), 1, 1);
+
+ui_font(3, 15, 1);
+ui_rgb(248, 250, 252, 1);
+ui_txt(50, 7, "PERSPECTIVE STUDIO");
+ui_font(1, 10, 0);
+ui_rgb(148, 179, 214, 1);
+ui_txt(50, 25, "ARCHITECTURAL ACOUSTIC STAGE  //  DISTANCE, OCCLUSION & WORLDIZER");
+
+// Output meter capsule in header
+ui_rgb(13, 21, 34, 1);
+ui_box(508, 11, 148, 22);
+ui_rgb(51, 69, 96, 1);
+ui_frame(508, 11, 148, 22);
+ui_font(1, 9.5, 1);
+ui_rgb(148, 163, 184, 1);
+ui_txt(515, 16, "OUT");
+ui_pk_db = 20 * log10(max(0.0001, ui_pk));
+ui_pk_norm = max(0, min(1, (ui_pk_db + 48) / 51));
+ui_rgb(30, 41, 59, 1);
+ui_box(542, 17, 74, 10);
+ui_pk_db > -1 ? ui_rgb(244, 63, 94, 1) : ui_pk_db > -12 ? ui_rgb(52, 211, 153, 1) : ui_rgb(56, 189, 248, 1);
+ui_box(542, 17, max(1, 74 * ui_pk_norm), 10);
+ui_pk_db > -47 ? sprintf(#ui_s1, "%.0fdB", ui_pk_db) : strcpy(#ui_s1, "-inf");
+ui_rgb(203, 213, 225, 1);
+ui_txt_r(616, 16, 35, #ui_s1);
+
+// [Store Custom] button
+ui_hov = ui_in(666, 9, 122, 26);
+ui_rgb(ui_hov ? 39 : 30, ui_hov ? 56 : 43, ui_hov ? 82 : 64, 1);
+ui_box(666, 9, 122, 26);
+ui_rgb(floor(slider1 + 0.5) == 0 ? 96 : 71, floor(slider1 + 0.5) == 0 ? 165 : 92, floor(slider1 + 0.5) == 0 ? 250 : 122, 1);
+ui_frame(666, 9, 122, 26);
+ui_font(2, 10.5, 1);
+ui_rgb(226, 232, 240, 1);
+ui_txt_c(666, 9, 122, 26, "STORE CUSTOM");
+(ui_mclick && ui_hov && ui_drag == 0) ? ui_store_custom();
+
+// [Explore / Dice] button
+ui_hov = ui_in(798, 9, 150, 26);
+ui_rgb(ui_hov ? 37 : 29, ui_hov ? 99 : 78, ui_hov ? 235 : 216, 1);
+ui_box(798, 9, 150, 26);
+ui_rgb(147, 197, 253, 1);
+ui_frame(798, 9, 150, 26);
+ui_font(2, 11, 1);
+ui_rgb(255, 255, 255, 1);
+ui_txt_c(798, 9, 150, 26, "EXPLORE / DICE");
+(ui_mclick && ui_hov && ui_drag == 0) ? ui_dice();
+
+// Blueprint inner drafting border & architectural crop ticks
+ui_rgb(142, 168, 196, 1);
+ui_frame(VP_X, VP_Y, VP_W, VP_H);
+ui_rgb(30, 41, 59, 0.75);
+ui_box(VP_X, VP_Y, 10, 2); ui_box(VP_X, VP_Y, 2, 10);
+ui_box(VP_X + VP_W - 10, VP_Y, 10, 2); ui_box(VP_X + VP_W - 2, VP_Y, 2, 10);
+ui_box(VP_X, VP_Y + VP_H - 2, 10, 2); ui_box(VP_X, VP_Y + VP_H - 10, 2, 10);
+ui_box(VP_X + VP_W - 10, VP_Y + VP_H - 2, 10, 2); ui_box(VP_X + VP_W - 2, VP_Y + VP_H - 10, 2, 10);
+
+// Compass N indicator + Scale Bar + Zoom [-][+] controls inside Blueprint Stage
+ui_font(2, 9.5, 1);
+ui_rgb(51, 65, 85, 0.85);
+ui_txt(VP_X + VP_W - 22, VP_Y + 8, "N");
+gfx_line(ui_px(VP_X + VP_W - 10), ui_py(VP_Y + 20), ui_px(VP_X + VP_W - 10), ui_py(VP_Y + 8), 1);
+
+// Architectural scale bar (bottom-left of blueprint)
+sc_bar_m = ui_gstep * 2;
+sc_bar_w = max(24, min(110, sc_bar_m * ui_ppm));
+ui_rgb(255, 255, 255, 0.82);
+ui_box(VP_X + 8, VP_Y + VP_H - 26, sc_bar_w + 54, 20);
+ui_rgb(148, 169, 194, 1);
+ui_frame(VP_X + 8, VP_Y + VP_H - 26, sc_bar_w + 54, 20);
+ui_rgb(30, 41, 59, 1);
+ui_box(VP_X + 14, VP_Y + VP_H - 15, sc_bar_w, 2);
+ui_box(VP_X + 14, VP_Y + VP_H - 19, 2, 6);
+ui_box(VP_X + 14 + sc_bar_w - 2, VP_Y + VP_H - 19, 2, 6);
+sprintf(#ui_s1, "%gm", sc_bar_m);
+ui_font(1, 9.5, 1);
+ui_txt(VP_X + 18 + sc_bar_w, VP_Y + VP_H - 21, #ui_s1);
+
+// Stage hint caption
+ui_font(1, 9.5, 0);
+ui_rgb(71, 85, 105, 0.9);
+ui_txt(VP_X + 74 + sc_bar_w, VP_Y + VP_H - 21, "Drag Source, Listener/Ring, or Wall & Ends");
+
+// Zoom [-] [+] buttons (bottom-right of blueprint)
+ui_rgb(255, 255, 255, 0.92);
+ui_box(VP_X + VP_W - 56, VP_Y + VP_H - 26, 22, 20);
+ui_box(VP_X + VP_W - 30, VP_Y + VP_H - 26, 22, 20);
+ui_rgb(148, 169, 194, 1);
+ui_frame(VP_X + VP_W - 56, VP_Y + VP_H - 26, 22, 20);
+ui_frame(VP_X + VP_W - 30, VP_Y + VP_H - 26, 22, 20);
+ui_font(2, 12, 1);
+ui_rgb(30, 41, 59, 1);
+ui_txt_c(VP_X + VP_W - 56, VP_Y + VP_H - 26, 22, 20, "-");
+ui_txt_c(VP_X + VP_W - 30, VP_Y + VP_H - 26, 22, 20, "+");
+
+// ---------- Top Telemetry Ribbon inside Stage Card (y = 58..94) ----------
+// Status badge
+u_state == 0 ? (
+  ui_rgb(209, 250, 229, 1); ui_box(18, 59, 110, 34);
+  ui_rgb(5, 150, 105, 1);   ui_frame(18, 59, 110, 34);
+  strcpy(#ui_s1, "CLEAR LOS");
+  ui_rgb(6, 95, 70, 1);
+) : u_state == 1 ? (
+  ui_rgb(254, 243, 199, 1); ui_box(18, 59, 110, 34);
+  ui_rgb(217, 119, 6, 1);   ui_frame(18, 59, 110, 34);
+  strcpy(#ui_s1, "DIFFRACTED");
+  ui_rgb(146, 64, 14, 1);
+) : (
+  ui_rgb(255, 228, 230, 1); ui_box(18, 59, 110, 34);
+  ui_rgb(225, 29, 72, 1);   ui_frame(18, 59, 110, 34);
+  strcpy(#ui_s1, "OCCLUDED");
+  ui_rgb(159, 18, 57, 1);
+);
+ui_font(2, 10.5, 1);
+ui_txt_c(18, 59, 110, 34, #ui_s1);
+
+// 4 Crisp Telemetry Readout Cells: DIST | GAIN | AIR/OCC LPF | OCCLUSION
+ui_tx = 134; ui_tw = 96;
+ti = 0;
+loop(4,
+  cx_t = ui_tx + ti * (ui_tw + 4);
+  ui_rgb(244, 247, 251, 1);
+  ui_box(cx_t, 59, ui_tw, 34);
+  ui_rgb(203, 213, 225, 1);
+  ui_frame(cx_t, 59, ui_tw, 34);
+
+  ti == 0 ? (
+    strcpy(#ui_s1, "DISTANCE");
+    sprintf(#ui_s2, "%.2f m", u_d);
+  ) : ti == 1 ? (
+    strcpy(#ui_s1, "DIRECT GAIN");
+    sprintf(#ui_s2, "%+.1f dB", u_totdb);
+  ) : ti == 2 ? (
+    strcpy(#ui_s1, "AIR / OCC LPF");
+    ui_fmt_hz(u_fceff, #ui_s2);
+  ) : (
+    strcpy(#ui_s1, "OCCL / WET");
+    sprintf(#ui_s2, "%d%% / %d%%", floor(u_occpct + 0.5), floor(u_wetpct + 0.5));
+  );
+
+  ui_font(1, 8.5, 1);
+  ui_rgb(100, 116, 139, 1);
+  ui_txt(cx_t + 6, 62, #ui_s1);
+  ui_font(2, 11.5, 1);
+  ui_rgb(15, 23, 42, 1);
+  ui_txt(cx_t + 6, 75, #ui_s2);
+  ti += 1;
+);
+
+
+// ===========================================================================
+// RIGHT CONSOLE: SUNLIT ARCHITECTURAL CONTROL CARDS (x=548..948)
+// ===========================================================================
+RC_X = 548; RC_W = 400;
+
+// ---------------------------------------------------------------------------
+// 1. PERSPECTIVE SCENE CARDS (y = 54..176, 8 One-Click Cards + Custom Pill)
+// ---------------------------------------------------------------------------
+ui_card(RC_X, 54, RC_W, 122, 252, 251, 248, 196, 205, 218);
+ui_font(2, 10, 1);
+ui_rgb(71, 85, 105, 1);
+ui_txt(RC_X + 10, 60, "PERSPECTIVE SCENES");
+
+sc_cur = max(0, min(8, floor(slider1 + 0.5)));
+
+// Custom recall pill in top-right of Scene card
+ui_hov = ui_in(RC_X + RC_W - 86, 58, 76, 17);
+sc_cur == 0 ? ui_rgb(219, 234, 254, 1) : ui_rgb(ui_hov ? 236 : 244, ui_hov ? 242 : 246, 250, 1);
+ui_box(RC_X + RC_W - 86, 58, 76, 17);
+sc_cur == 0 ? ui_rgb(37, 99, 235, 1) : ui_rgb(196, 207, 220, 1);
+ui_frame(RC_X + RC_W - 86, 58, 76, 17);
+ui_font(1, 9.5, 1);
+sc_cur == 0 ? ui_rgb(29, 78, 216, 1) : ui_rgb(71, 85, 105, 1);
+ui_txt_c(RC_X + RC_W - 86, 58, 76, 17, "0: CUSTOM");
+(ui_mclick && ui_hov && ui_drag == 0) ? ui_select_scene(0);
+
+// 2 rows x 4 columns of Scene Cards
+si = 0;
+loop(8,
+  s_idx = si + 1;
+  sc_col = si & 3;
+  sc_row = floor(si / 4);
+  cx_s = RC_X + 8 + sc_col * 97;
+  cy_s = 79 + sc_row * 46;
+  cw_s = 93; ch_s = 42;
+  ui_hov = ui_in(cx_s, cy_s, cw_s, ch_s);
+  is_act = (sc_cur == s_idx);
+
+  is_act ? (
+    ui_rgb(224, 238, 255, 1); ui_box(cx_s, cy_s, cw_s, ch_s);
+    ui_rgb(29, 78, 216, 1);   ui_frame(cx_s, cy_s, cw_s, ch_s);
+    ui_box(cx_s, cy_s, 3, ch_s);
+  ) : (
+    ui_rgb(ui_hov ? 241 : 248, ui_hov ? 245 : 250, ui_hov ? 251 : 252, 1);
+    ui_box(cx_s, cy_s, cw_s, ch_s);
+    ui_rgb(ui_hov ? 148 : 206, ui_hov ? 169 : 214, ui_hov ? 198 : 224, 1);
+    ui_frame(cx_s, cy_s, cw_s, ch_s);
+  );
+
+  ui_scene_name(s_idx, #ui_s1);
+  ui_scene_sub(s_idx, #ui_s2);
+  ui_font(2, 10.5, 1);
+  is_act ? ui_rgb(23, 62, 172, 1) : ui_rgb(24, 34, 50, 1);
+  ui_txt(cx_s + 7, cy_s + 6, #ui_s1);
+  ui_font(1, 9, 0);
+  is_act ? ui_rgb(59, 102, 196, 1) : ui_rgb(100, 116, 139, 1);
+  ui_txt(cx_s + 7, cy_s + 23, #ui_s2);
+
+  (ui_mclick && ui_hov && ui_drag == 0) ? ui_select_scene(s_idx);
+  si += 1;
+);
+
+// ---------------------------------------------------------------------------
+// 2. WALL MATERIAL & OBSTACLE BAR (y = 182..254)
+// ---------------------------------------------------------------------------
+ui_card(RC_X, 182, RC_W, 72, 252, 251, 248, 196, 205, 218);
+ui_font(2, 10, 1);
+ui_rgb(71, 85, 105, 1);
+ui_txt(RC_X + 10, 188, "OBSTACLE & WALL MATERIAL");
+u_mat > 0 ? (
+  sprintf(#ui_s1, "Loss %d dB  |  LPF %d Hz", floor(MAT_TAB[u_mat * 8]), floor(MAT_TAB[u_mat * 8 + 1]));
+) : (
+  strcpy(#ui_s1, "Partition Disabled (Open)");
+);
+ui_font(1, 9.5, 0);
+ui_rgb(100, 116, 139, 1);
+ui_txt_r(RC_X, 188, RC_W - 10, #ui_s1);
+
+// 7 Material Pill Buttons
+mi = 0;
+loop(7,
+  mx_b = RC_X + 8 + mi * 55;
+  my_b = 205; mw_b = 52; mh_b = 21;
+  ui_hov = ui_in(mx_b, my_b, mw_b, mh_b);
+  is_m = (u_mat == mi);
+  is_m ? (
+    ui_rgb(30, 58, 138, 1); ui_box(mx_b, my_b, mw_b, mh_b);
+    ui_rgb(29, 78, 216, 1); ui_frame(mx_b, my_b, mw_b, mh_b);
+    ui_rgb(255, 255, 255, 1);
+  ) : (
+    ui_rgb(ui_hov ? 236 : 244, ui_hov ? 242 : 247, 251, 1); ui_box(mx_b, my_b, mw_b, mh_b);
+    ui_rgb(196, 207, 220, 1); ui_frame(mx_b, my_b, mw_b, mh_b);
+    ui_rgb(51, 65, 85, 1);
+  );
+  ui_mat_short(mi, #ui_s1);
+  ui_font(1, 9.5, is_m ? 1 : 0);
+  ui_txt_c(mx_b, my_b, mw_b, mh_b, #ui_s1);
+  (ui_mclick && ui_hov && ui_drag == 0) ? (
+    slider11 = mi;
+    sliderchange(slider11); slider_automate(slider11);
+    u_calc();
+  );
+  mi += 1;
+);
+
+// Manual Occlusion % & Wall Length sliders
+sprintf(#ui_s1, "%d%%", floor(slider12 + 0.5));
+nv = ui_hslider(101, RC_X + 8, 231, 188, 17, slider12, 0, 100, "Occl Force", #ui_s1, 225, 29, 72);
+nv != slider12 ? (slider12 = nv; sliderchange(slider12); slider_automate(slider12); u_calc(););
+
+sprintf(#ui_s1, "%.1f m", slider9);
+nv = ui_hslider(102, RC_X + 204, 231, 188, 17, slider9, 0.5, 60, "Wall Span", #ui_s1, 71, 85, 105);
+nv != slider9 ? (slider9 = nv; sliderchange(slider9); slider_automate(slider9); u_calc(););
+
+// ---------------------------------------------------------------------------
+// 3. DISTANCE ATTENUATION & AIR-LPF CURVE GRAPH (y = 260..408)
+// ---------------------------------------------------------------------------
+ui_card(RC_X, 260, RC_W, 148, 252, 251, 248, 196, 205, 218);
+ui_font(2, 10, 1);
+ui_rgb(71, 85, 105, 1);
+ui_txt(RC_X + 10, 266, "DISTANCE & AIR-LPF CURVE");
+
+// 4 Rolloff Curve Mode Tabs (Log | Lin | S-Crv | Exp)
+crv_cur = max(0, min(3, floor(slider13 + 0.5)));
+ci = 0;
+loop(4,
+  cx_c = RC_X + 206 + ci * 47;
+  cy_c = 264; cw_c = 44; ch_c = 17;
+  ui_hov = ui_in(cx_c, cy_c, cw_c, ch_c);
+  is_c = (crv_cur == ci);
+  is_c ? (
+    ui_rgb(219, 234, 254, 1); ui_box(cx_c, cy_c, cw_c, ch_c);
+    ui_rgb(37, 99, 235, 1);   ui_frame(cx_c, cy_c, cw_c, ch_c);
+    ui_rgb(29, 78, 216, 1);
+  ) : (
+    ui_rgb(ui_hov ? 236 : 244, 247, 251, 1); ui_box(cx_c, cy_c, cw_c, ch_c);
+    ui_rgb(196, 207, 220, 1); ui_frame(cx_c, cy_c, cw_c, ch_c);
+    ui_rgb(71, 85, 105, 1);
+  );
+  ci == 0 ? strcpy(#ui_s1, "Log") :
+  ci == 1 ? strcpy(#ui_s1, "Lin") :
+  ci == 2 ? strcpy(#ui_s1, "S-Crv") :
+            strcpy(#ui_s1, "Exp");
+  ui_font(1, 9, is_c ? 1 : 0);
+  ui_txt_c(cx_c, cy_c, cw_c, ch_c, #ui_s1);
+  (ui_mclick && ui_hov && ui_drag == 0) ? (
+    slider13 = ci;
+    sliderchange(slider13); slider_automate(slider13);
+    u_calc();
+  );
+  ci += 1;
+);
+
+// Graph canvas (x = 556..940, y = 285..381)
+GR_X = RC_X + 8; GR_Y = 285; GR_W = 384; GR_H = 96;
+ui_rgb(237, 243, 250, 1);
+ui_box(GR_X, GR_Y, GR_W, GR_H);
+
+gr_maxd = max(slider14 + 1, slider15);
+gr_mindb = -max(24, slider16 + 6);
+
+// Interactive scrub distance inside graph
+(ui_mclick && ui_drag == 0 && ui_in(GR_X, GR_Y, GR_W, GR_H)) ? ui_drag = 120;
+ui_drag == 120 ? (
+  ui_gt = max(0, min(1, (mouse_x - ui_px(GR_X)) / max(1, ui_ps(GR_W))));
+  slider2 = max(0.5, min(80, ui_gt * gr_maxd));
+  sliderchange(slider2); slider_automate(slider2);
+  u_calc();
+);
+
+// Graph dB horizontal grid lines
+gi = 1;
+loop(3,
+  gy_v = GR_Y + GR_H * (gi / 4);
+  ui_rgb(203, 215, 229, 0.85);
+  gfx_line(ui_px(GR_X), ui_py(gy_v), ui_px(GR_X + GR_W), ui_py(gy_v), 0);
+  gi += 1;
+);
+// MinDistance vertical marker
+mn_vx = GR_X + GR_W * min(1, slider14 / gr_maxd);
+ui_rgb(148, 169, 194, 0.8);
+gfx_line(ui_px(mn_vx), ui_py(GR_Y), ui_px(mn_vx), ui_py(GR_Y + GR_H), 0);
+
+// Plot Gain (dB) curve [cobalt] & Air-LPF (log Hz) curve [teal]
+gn_steps = 64;
+gi = 0;
+loop(gn_steps + 1,
+  ui_gd = max(0.5, (gi / gn_steps) * gr_maxd);
+  gdb = u_curve_db(ui_gd);
+  gfc = u_air_fc(ui_gd);
+  gx_p = ui_px(GR_X + (gi / gn_steps) * GR_W);
+  gy_db = ui_py(GR_Y + 6 + (GR_H - 12) * max(0, min(1, gdb / gr_mindb)));
+  gfc_n = (log(max(500, gfc)) - log(500)) / (log(20000) - log(500));
+  gy_fc = ui_py(GR_Y + 6 + (GR_H - 12) * (1 - max(0, min(1, gfc_n))));
+
+  // Subtle cobalt fill under Gain curve
+  ui_rgb(37, 99, 235, 0.08);
+  gfx_line(gx_p, gy_db, gx_p, ui_py(GR_Y + GR_H - 1), 0);
+
+  gi > 0 ? (
+    ui_rgb(13, 148, 136, 0.85);
+    ui_thick_px(prev_gx, prev_yfc, gx_p, gy_fc, 1.8 * ui_s);
+    ui_rgb(29, 78, 216, 0.96);
+    ui_thick_px(prev_gx, prev_ydb, gx_p, gy_db, 2.3 * ui_s);
+  );
+  prev_gx = gx_p; prev_ydb = gy_db; prev_yfc = gy_fc;
+  gi += 1;
+);
+
+// Moving Live Cursor Line & Dots at current Source Distance (u_d)
+cur_t = max(0, min(1, u_d / gr_maxd));
+cur_px = ui_px(GR_X + cur_t * GR_W);
+cur_ydb = ui_py(GR_Y + 6 + (GR_H - 12) * max(0, min(1, u_ddb / gr_mindb)));
+cur_fcn = (log(max(500, u_fcair)) - log(500)) / (log(20000) - log(500));
+cur_yfc = ui_py(GR_Y + 6 + (GR_H - 12) * (1 - max(0, min(1, cur_fcn))));
+
+ui_rgb(30, 41, 59, 0.45);
+gfx_line(cur_px, ui_py(GR_Y + 1), cur_px, ui_py(GR_Y + GR_H - 1), 0);
+ui_rgb(13, 148, 136, 1);
+gfx_circle(cur_px, cur_yfc, ui_ps(4), 1, 1);
+ui_rgb(255, 255, 255, 1);
+gfx_circle(cur_px, cur_ydb, ui_ps(5.2), 1, 1);
+ui_rgb(29, 78, 216, 1);
+gfx_circle(cur_px, cur_ydb, ui_ps(3.8), 1, 1);
+
+// Graph legend & frame
+ui_font(1, 9, 1);
+ui_rgb(29, 78, 216, 1);
+sprintf(#ui_s1, "Gain %.1fdB", u_ddb);
+ui_txt(GR_X + 6, GR_Y + GR_H - 15, #ui_s1);
+ui_rgb(13, 148, 136, 1);
+ui_fmt_hz(u_fcair, #ui_s2);
+sprintf(#ui_s1, "Air %s", #ui_s2);
+ui_txt_r(GR_X, GR_Y + 4, GR_W - 6, #ui_s1);
+ui_rgb(176, 192, 210, 1);
+ui_frame(GR_X, GR_Y, GR_W, GR_H);
+
+// 4 Micro-Sliders under Curve Graph (Min D, Max D, Max Att, Air Abs / Exp)
+sprintf(#ui_s1, "%.1fm", slider14);
+nv = ui_hslider(103, RC_X + 8, 385, 92, 17, slider14, 0.5, 20, "Min", #ui_s1, 37, 99, 235);
+nv != slider14 ? (slider14 = min(nv, slider15 - 0.5); sliderchange(slider14); slider_automate(slider14); u_calc(););
+
+sprintf(#ui_s1, "%.0fm", slider15);
+nv = ui_hslider(104, RC_X + 105, 385, 92, 17, slider15, 2, 80, "Max", #ui_s1, 37, 99, 235);
+nv != slider15 ? (slider15 = max(slider14 + 0.5, nv); sliderchange(slider15); slider_automate(slider15); u_calc(););
+
+sprintf(#ui_s1, "%.0fdB", slider16);
+nv = ui_hslider(105, RC_X + 202, 385, 92, 17, slider16, 6, 80, "Att", #ui_s1, 37, 99, 235);
+nv != slider16 ? (slider16 = nv; sliderchange(slider16); slider_automate(slider16); u_calc(););
+
+crv_cur == 3 ? (
+  sprintf(#ui_s1, "%.2f", slider17);
+  nv = ui_hslider(106, RC_X + 299, 385, 93, 17, slider17, 0.2, 5, "Exp", #ui_s1, 37, 99, 235);
+  nv != slider17 ? (slider17 = nv; sliderchange(slider17); slider_automate(slider17); u_calc(););
+) : (
+  sprintf(#ui_s1, "%d%%", floor(slider18 + 0.5));
+  nv = ui_hslider(107, RC_X + 299, 385, 93, 17, slider18, 0, 200, "Air", #ui_s1, 13, 148, 136);
+  nv != slider18 ? (slider18 = nv; sliderchange(slider18); slider_automate(slider18); u_calc(););
+);
+
+// ---------------------------------------------------------------------------
+// 4. ACOUSTIC SPACE, WORLDIZER & BINAURAL CARD (y = 414..542)
+// ---------------------------------------------------------------------------
+ui_card(RC_X, 414, RC_W, 128, 252, 251, 248, 196, 205, 218);
+
+// Left Column: ACOUSTIC SPACE & HEAD SHADOW
+ui_font(2, 10, 1);
+ui_rgb(71, 85, 105, 1);
+ui_txt(RC_X + 10, 420, "ACOUSTIC SPACE");
+
+sp_idx = max(0, min(7, floor(slider19 + 0.5)));
+// [<] Space Type [>] stepper
+ui_hov_l = ui_in(RC_X + 8, 437, 22, 22);
+ui_hov_m = ui_in(RC_X + 30, 437, 142, 22);
+ui_hov_r = ui_in(RC_X + 172, 437, 22, 22);
+ui_rgb(238, 243, 249, 1);
+ui_box(RC_X + 8, 437, 186, 22);
+ui_rgb(190, 203, 218, 1);
+ui_frame(RC_X + 8, 437, 186, 22);
+ui_space_name(sp_idx, #ui_s1);
+ui_font(2, 10, 1);
+ui_rgb(24, 34, 50, 1);
+ui_txt_c(RC_X + 30, 437, 142, 22, #ui_s1);
+ui_rgb(51, 65, 85, 1);
+ui_txt_c(RC_X + 8, 437, 22, 22, "<");
+ui_txt_c(RC_X + 172, 437, 22, 22, ">");
+(ui_mclick && ui_drag == 0) ? (
+  ui_hov_l ? (slider19 = (sp_idx + 7) % 8; sliderchange(slider19); slider_automate(slider19); u_calc();) :
+  (ui_hov_r || ui_hov_m) ? (slider19 = (sp_idx + 1) % 8; sliderchange(slider19); slider_automate(slider19); u_calc(););
+);
+
+sprintf(#ui_s1, "%d%%", floor(slider20 + 0.5));
+nv = ui_hslider(108, RC_X + 8, 467, 186, 20, slider20, 0, 200, "Space Send", #ui_s1, 37, 99, 235);
+nv != slider20 ? (slider20 = nv; sliderchange(slider20); slider_automate(slider20); u_calc(););
+
+sprintf(#ui_s1, "%d%%", floor(slider23 + 0.5));
+nv = ui_hslider(109, RC_X + 8, 494, 186, 20, slider23, 0, 100, "Head Shadow", #ui_s1, 71, 85, 105);
+nv != slider23 ? (slider23 = nv; sliderchange(slider23); slider_automate(slider23); u_calc(););
+
+// Pan / Binaural quick telemetry line
+sprintf(#ui_s1, "Az %+.0fd  |  Rel %+.0fd  |  RT %.1fs", u_az, u_rel, SPC_TAB[sp_idx * 8 + 1]);
+ui_font(1, 9, 0);
+ui_rgb(100, 116, 139, 1);
+ui_txt(RC_X + 10, 521, #ui_s1);
+
+// Center divider
+ui_rgb(218, 225, 234, 1);
+ui_box(RC_X + 200, 422, 1, 112);
+
+// Right Column: WORLDIZER & FAR-FIELD STEREO
+ui_font(2, 10, 1);
+ui_rgb(71, 85, 105, 1);
+ui_txt(RC_X + 208, 420, "WORLDIZER COLOR");
+
+wz_idx = max(0, min(7, floor(slider21 + 0.5)));
+ui_hov_l = ui_in(RC_X + 206, 437, 22, 22);
+ui_hov_m = ui_in(RC_X + 228, 437, 142, 22);
+ui_hov_r = ui_in(RC_X + 370, 437, 22, 22);
+wz_idx > 0 ? ui_rgb(232, 236, 255, 1) : ui_rgb(238, 243, 249, 1);
+ui_box(RC_X + 206, 437, 186, 22);
+wz_idx > 0 ? ui_rgb(99, 102, 241, 1) : ui_rgb(190, 203, 218, 1);
+ui_frame(RC_X + 206, 437, 186, 22);
+ui_wz_name(wz_idx, #ui_s1);
+ui_font(2, 10, 1);
+wz_idx > 0 ? ui_rgb(55, 48, 163, 1) : ui_rgb(24, 34, 50, 1);
+ui_txt_c(RC_X + 228, 437, 142, 22, #ui_s1);
+ui_rgb(51, 65, 85, 1);
+ui_txt_c(RC_X + 206, 437, 22, 22, "<");
+ui_txt_c(RC_X + 370, 437, 22, 22, ">");
+(ui_mclick && ui_drag == 0) ? (
+  ui_hov_l ? (slider21 = (wz_idx + 7) % 8; sliderchange(slider21); slider_automate(slider21);) :
+  (ui_hov_r || ui_hov_m) ? (slider21 = (wz_idx + 1) % 8; sliderchange(slider21); slider_automate(slider21););
+);
+
+sprintf(#ui_s1, "%d%%", floor(slider22 + 0.5));
+nv = ui_hslider(110, RC_X + 206, 467, 186, 20, slider22, 0, 100, "Worldizer Mix", #ui_s1, 79, 70, 229);
+nv != slider22 ? (slider22 = nv; sliderchange(slider22); slider_automate(slider22););
+
+sprintf(#ui_s1, "%d%%", floor(slider24 + 0.5));
+nv = ui_hslider(111, RC_X + 206, 494, 186, 20, slider24, 0, 100, "Far Narrowing", #ui_s1, 13, 148, 136);
+nv != slider24 ? (slider24 = nv; sliderchange(slider24); slider_automate(slider24); u_calc(););
+
+sprintf(#ui_s1, "Stereo Width %d%% at %.1fm", floor(u_width * 100 + 0.5), u_d);
+ui_font(1, 9, 0);
+ui_rgb(100, 116, 139, 1);
+ui_txt(RC_X + 208, 521, #ui_s1);
+
+
+// ===========================================================================
+// BOTTOM BAR: GAME STRESS-TEST & AUDITION CONSOLE (x=12..948, y=549..591)
+// ===========================================================================
+ui_card(12, 549, 936, 42, 232, 227, 217, 188, 180, 166);
+
+// 1. [TEST BURST] tactile trigger button
+ui_hov = ui_in(20, 556, 106, 28);
+ui_ts_on ? ui_rgb(5, 150, 105, 1) : ui_rgb(ui_hov ? 30 : 22, ui_hov ? 52 : 34, ui_hov ? 78 : 53, 1);
+ui_box(20, 556, 106, 28);
+ui_ts_on ? ui_rgb(52, 211, 153, 1) : ui_rgb(71, 92, 122, 1);
+ui_frame(20, 556, 106, 28);
+ui_font(2, 10.5, 1);
+ui_rgb(255, 255, 255, 1);
+ui_txt_c(20, 556, 106, 28, ui_ts_on ? "BURST LIVE" : "TEST BURST");
+(ui_mclick && ui_hov && ui_drag == 0) ? (
+  ui_trig += 1;
+);
+
+// 2. Test Signal Mode pills (Off | Voice | Click | Pink)
+ts_cur = max(0, min(3, floor(slider27 + 0.5)));
+ti = 0;
+loop(4,
+  tx_b = 132 + ti * 46;
+  ty_b = 556; tw_b = 44; th_b = 28;
+  ui_hov = ui_in(tx_b, ty_b, tw_b, th_b);
+  is_t = (ts_cur == ti);
+  is_t ? (
+    ui_rgb(219, 234, 254, 1); ui_box(tx_b, ty_b, tw_b, th_b);
+    ui_rgb(37, 99, 235, 1);   ui_frame(tx_b, ty_b, tw_b, th_b);
+    ui_rgb(29, 78, 216, 1);
+  ) : (
+    ui_rgb(ui_hov ? 245 : 250, 248, 244, 1); ui_box(tx_b, ty_b, tw_b, th_b);
+    ui_rgb(186, 194, 204, 1); ui_frame(tx_b, ty_b, tw_b, th_b);
+    ui_rgb(51, 65, 85, 1);
+  );
+  ti == 0 ? strcpy(#ui_s1, "Off") :
+  ti == 1 ? strcpy(#ui_s1, "Voice") :
+  ti == 2 ? strcpy(#ui_s1, "Click") :
+            strcpy(#ui_s1, "Pink");
+  ui_font(1, 9.5, is_t ? 1 : 0);
+  ui_txt_c(tx_b, ty_b, tw_b, th_b, #ui_s1);
+  (ui_mclick && ui_hov && ui_drag == 0) ? (
+    slider27 = ti;
+    sliderchange(slider27); slider_automate(slider27);
+    (ti == 1 || ti == 2) ? ui_trig += 1;
+  );
+  ti += 1;
+);
+
+// 3. [VOICE SPAM] rapid retrigger toggle
+sp_on = slider28 >= 0.5;
+ui_hov = ui_in(322, 556, 98, 28);
+sp_on ? (
+  ui_rgb(217, 119, 6, 1); ui_box(322, 556, 98, 28);
+  ui_rgb(251, 191, 36, 1); ui_frame(322, 556, 98, 28);
+  ui_rgb(255, 255, 255, 1);
+) : (
+  ui_rgb(ui_hov ? 245 : 250, 248, 244, 1); ui_box(322, 556, 98, 28);
+  ui_rgb(186, 194, 204, 1); ui_frame(322, 556, 98, 28);
+  ui_rgb(51, 65, 85, 1);
+);
+ui_font(2, 10, 1);
+ui_txt_c(322, 556, 98, 28, "VOICE SPAM");
+(ui_mclick && ui_hov && ui_drag == 0) ? (
+  slider28 = sp_on ? 0 : 1;
+  (slider28 >= 0.5 && (ts_cur == 0 || ts_cur == 3)) ? (
+    slider27 = 1;
+    sliderchange(slider27); slider_automate(slider27);
+  );
+  slider28 >= 0.5 ? ui_trig += 1;
+  sliderchange(slider28); slider_automate(slider28);
+);
+
+// 4. Background Mix Bed Selector (Bed: Off | Room | Battle | Crowd)
+bed_cur = max(0, min(3, floor(slider29 + 0.5)));
+bi = 0;
+loop(4,
+  bx_b = 430 + bi * 51;
+  by_b = 556; bw_b = 49; bh_b = 28;
+  ui_hov = ui_in(bx_b, by_b, bw_b, bh_b);
+  is_b = (bed_cur == bi);
+  is_b ? (
+    ui_rgb(45, 58, 78, 1); ui_box(bx_b, by_b, bw_b, bh_b);
+    ui_rgb(30, 41, 59, 1); ui_frame(bx_b, by_b, bw_b, bh_b);
+    ui_rgb(255, 255, 255, 1);
+  ) : (
+    ui_rgb(ui_hov ? 245 : 250, 248, 244, 1); ui_box(bx_b, by_b, bw_b, bh_b);
+    ui_rgb(186, 194, 204, 1); ui_frame(bx_b, by_b, bw_b, bh_b);
+    ui_rgb(51, 65, 85, 1);
+  );
+  bi == 0 ? strcpy(#ui_s1, "No Bed") :
+  bi == 1 ? strcpy(#ui_s1, "Room") :
+  bi == 2 ? strcpy(#ui_s1, "Battle") :
+            strcpy(#ui_s1, "Crowd");
+  ui_font(1, 9.5, is_b ? 1 : 0);
+  ui_txt_c(bx_b, by_b, bw_b, bh_b, #ui_s1);
+  (ui_mclick && ui_hov && ui_drag == 0) ? (
+    slider29 = bi;
+    sliderchange(slider29); slider_automate(slider29);
+  );
+  bi += 1;
+);
+
+// 5. Bed Level, Effect Mix, Output Gain sliders
+sprintf(#ui_s1, "%ddB", floor(slider30 + 0.5));
+nv = ui_hslider(112, 640, 556, 98, 28, slider30, -60, -12, "Bed", #ui_s1, 71, 85, 105);
+nv != slider30 ? (slider30 = nv; sliderchange(slider30); slider_automate(slider30););
+
+sprintf(#ui_s1, "%d%%", floor(slider25 + 0.5));
+nv = ui_hslider(113, 744, 556, 94, 28, slider25, 0, 100, "Mix", #ui_s1, 5, 150, 105);
+nv != slider25 ? (slider25 = nv; sliderchange(slider25); slider_automate(slider25););
+
+sprintf(#ui_s1, "%+.1fdB", slider26);
+nv = ui_hslider(114, 844, 556, 96, 28, slider26, -24, 12, "Out", #ui_s1, 37, 99, 235);
+nv != slider26 ? (slider26 = nv; sliderchange(slider26); slider_automate(slider26););
+
+ui_prev_mdown = ui_mdown;
