@@ -816,7 +816,7 @@ function rm_harp() local(px, py, pw, ph, wx, wy, ww, wh, bx0, cw, bw, top, bot, 
 
 // =========================== frame ===========================
 g_tables_ok != 1 ? rm_init_tables();
-UIS = max(1, gfx_ext_retina);
+u_scale(980, 620); // HiDPI factor x window zoom; layout stays in logical pixels
 u_fonts();
 rm_now = time_precise();
 UIA = 1;

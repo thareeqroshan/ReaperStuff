@@ -332,7 +332,7 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
     u_cursor(32649);
   );
   // knob
-  cx = x + CELL_W * 0.5; cy = y + 70;
+  cx = x + CELL_W * 0.5; cy = y + 64;
   v = mm_shown(m);
   sprintf(#mm_val, "%.0f%%", v * 100);
   nv = u_pp_knob(10 + m, cx, cy, 30, "", #mm_val, v, 0, col, -1);
@@ -358,7 +358,7 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
     u_colh(col, 0.35 + 0.5 * pulse); g_circ(cx, cy, 40, 0); g_circ(cx, cy, 41, 0);
   );
   // targets summary
-  lp = y + CELL_H - 22;
+  lp = y + CELL_H - 20;
   !mm_svc ? (
     sprintf(#mm_t, "Out %d", m + 1); u_text_c(x, lp, CELL_W, 14, #mm_t, 4, K_DIM, 1);
   ) : TGC[m] > 0 ? (
@@ -684,7 +684,7 @@ function mm_te_apply(id, v) (
 // =====================================================================================
 //  frame
 // =====================================================================================
-UIS = max(1, gfx_ext_retina);
+u_scale(980, 620); // HiDPI factor x window zoom; layout stays in logical pixels
 u_fonts();
 mm_now = time_precise();
 UIA = 1;

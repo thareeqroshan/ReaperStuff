@@ -1228,9 +1228,8 @@ SRC_COL[5] = K_GOLD;  // Macro 1
 SRC_COL[6] = K_ROSE;  // Macro 2
 
 // Palette, widgets and input live in phase_sampler_ui.jsfx-inc
-UIS = max(1, gfx_ext_retina); // 2 on Retina / 200% scaling; layout stays in logical pixels
+u_scale(980, 620); // HiDPI factor x window zoom; layout stays in logical pixels
 u_fonts();
-gfx_setfont(5, "DejaVu Sans", 20 * UIS, 'b');
 
 // ---------- edit engine (undo/redo, typed entry) — needs @init functions, so it lives here ----------
 function un_restore(src, sidx) local(s, k, want, i, mask, bit) (
@@ -1513,38 +1512,37 @@ sel = max(0, min(MAX_SLOTS - 1, floor(slider31 + 0.5)));
 tb_h = 40; tb_y = MG;
 u_fill_rr(MG, tb_y, W - 2 * MG, tb_h, 4, K_SURF);
 
-// Clean minimalist brand mark
+// Brand mark and name; the macro strip starts after the measured name
 u_colh(K_CYAN, 1);
-g_circ(MG + 16, tb_y + tb_h * 0.5, 4.0, 1);
-gfx_setfont(1);
+g_circ(MG + 16, tb_y + tb_h * 0.5, 4.5, 1);
+gfx_setfont(1); gfx_measurestr("VARIATION MAKER", _tw, _th); _tw /= UIS; _th /= UIS;
 u_colh(K_TXT, 1);
-gfx_x = MG + 27; gfx_y = tb_y + 13;
+gfx_x = MG + 29; gfx_y = floor(tb_y + (tb_h - _th) * 0.5 + 0.5);
 g_str("VARIATION MAKER");
 
 // Subtle vertical divider
 u_colh(K_LINE, 1);
-g_line(MG + 152, tb_y + 8, MG + 152, tb_y + tb_h - 8);
+g_rect(MG + 40 + _tw, tb_y + 10, 1, tb_h - 20);
 
-// Phase Plant Top Macro Bar: M1 & M2 inline with '+' route buttons!
+// Top macro bar: M1 & M2 inline with '+' route buttons
 // Macro 1
-m1x = MG + 182; m_cy = tb_y + tb_h * 0.5;
+m1x = MG + 72 + _tw; m_cy = tb_y + tb_h * 0.5;
 _n = u_pp_knob(60, m1x, m_cy, 12, "", "", slider27 / 100.0, 0.0, K_GOLD, -1);
 abs(_n - slider27 / 100.0) > 0.000001 ? (slider27 = _n * 100; slider_automate(slider27););
-gfx_setfont(4);
-u_colh(K_SUB, 1); gfx_x = m1x + 19; gfx_y = tb_y + 8; g_str("Macro 1");
+_lh = u_text_h(4);
+u_text(m1x + 20, floor(m_cy - _lh + 1.5), "Macro 1", 4, K_SUB, 1);
 sprintf(#m1s, "%.0f%%", slider27);
-u_colh(K_TXT, 0.9); gfx_x = m1x + 19; gfx_y = tb_y + 20; g_str(#m1s);
-u_mod_plus(m1x + 76, m_cy, 8, 5);
+u_text(m1x + 20, floor(m_cy - 0.5), #m1s, 4, K_TXT, 1);
+u_mod_plus(m1x + 86, m_cy, 8, 5);
 
 // Macro 2
-m2x = MG + 292;
+m2x = m1x + 122;
 _n = u_pp_knob(61, m2x, m_cy, 12, "", "", slider28 / 100.0, 0.0, K_ROSE, -1);
 abs(_n - slider28 / 100.0) > 0.000001 ? (slider28 = _n * 100; slider_automate(slider28););
-gfx_setfont(4);
-u_colh(K_SUB, 1); gfx_x = m2x + 19; gfx_y = tb_y + 8; g_str("Macro 2");
+u_text(m2x + 20, floor(m_cy - _lh + 1.5), "Macro 2", 4, K_SUB, 1);
 sprintf(#m2s, "%.0f%%", slider28);
-u_colh(K_TXT, 0.9); gfx_x = m2x + 19; gfx_y = tb_y + 20; g_str(#m2s);
-u_mod_plus(m2x + 76, m_cy, 8, 6);
+u_text(m2x + 20, floor(m_cy - 0.5), #m2s, 4, K_TXT, 1);
+u_mod_plus(m2x + 86, m_cy, 8, 6);
 
 // Right side: Humanize · Audition · Clean Stereo Meter
 rx = W - MG - 10;
@@ -2341,7 +2339,7 @@ g_str("MODULATORS");
 
 n_tiles = 5;
 tw_m = (W - 2 * MG - GP * (n_tiles - 1)) / n_tiles;
-val_h = 30;
+val_h = 36;
 val_y = dock_y + dock_h - val_h - 8;
 gr_y = dock_y + 28;
 gr_h = val_y - gr_y - 8;
