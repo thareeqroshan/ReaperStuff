@@ -2,7 +2,7 @@
 
 The shared look, input handling and widgets of the tRoshan Maker plugins. Every Maker that uses it gets the same flat, clean design, the same mouse and keyboard habits (double-click resets, Alt-click types a value, Shift is fine control, Ctrl+Z undoes), a hint line that explains the control under the mouse, and undo/redo with A/B compare. Each plugin keeps its own accent colour.
 
-Used by **Variation Maker** (`Effects/Phase Sampler`) and **Resonance Maker** (`Effects/Modal Forge`). Doppler, Distance and LFO Maker will move to it next.
+Used by **Variation Maker** (`Effects/Phase Sampler`), **Resonance Maker** (`Effects/Modal Forge`) and **Macro Maker** (`Effects/Macro Maker`, also the first Maker Bus client). Doppler, Distance and LFO Maker will move to it next.
 
 This folder is not a ReaPack package and installs nothing by itself.
 
@@ -12,6 +12,7 @@ This folder is not a ReaPack package and installs nothing by itself.
 | --- | --- |
 | `maker_kit.jsfx-inc` | Palette, fonts, HiDPI drawing (`g_*`), mouse/keyboard input (`u_input_frame`), knobs, value fields, sliders, segmented controls, toggles, buttons, menus, typed values (`te_*`), panels, header, meter, hint line, note names, layout cursor (`L_*`) |
 | `maker_undo.jsfx-inc` | Undo/redo and A/B snapshots for any plugin whose sound is a set of sliders plus memory ranges |
+| `maker_bus.jsfx-inc` | The Maker Bus: a shared gmem namespace where Makers claim a slot by instance id and talk to Maker services |
 
 ## How plugins get it (the sync rule)
 
@@ -110,6 +111,29 @@ The kit snapshots the registered sliders and memory ranges instead of asking eac
 - `mku_n` and `mku_rd` count undo and redo steps for buttons and tests. History is not saved with the project.
 
 Leave out anything that is not part of the sound: instance ids, edit counters, playback state. Auditions (a strike, a preview) should not start a gesture, so they never fill the undo list.
+
+## Maker Bus (`maker_bus.jsfx-inc`)
+
+A JSFX can attach to one gmem namespace, and each older Maker has its own, so they can't see each other. The bus is one shared namespace, `tRoshanMakers`, that Makers and their Lua services use instead:
+
+```
+options:gmem=tRoshanMakers
+import maker_bus.jsfx-inc
+
+@block
+mb_block(slider_id, KIND, PROTOCOL_VERSION);   // claims and beats this instance's slot (audio thread)
+
+@gfx
+a = mb_addr();                 // this instance's slot, or -1 before the first block
+mb_service_on() ? ...          // a service ticked in the last 1.5 s
+mb_cmd(type, a1, a2, a3, a4);  // queue a command for the service (ring of 16)
+mb_str(addr, #dst);            // read a (length, bytes) string the service wrote
+```
+
+- **Slots**: 64 slots of 8192 floats from address 8192, claimed by instance id; a slot is free again 3 s after its last audio block. The service gives a copied plugin (same id) a new id.
+- **Header**: 0 service heartbeat, 1 service version (0 = off), 2 owner (one service at a time), 3 layout version, 4 service time, 5 stop request. 8..127 are reserved for tests (the kit's mouse hook at 90..93 and telemetry at 40..63 live there).
+- **Slot layout, commands and the list format** are documented in the include's header and in `Effects/Macro Maker/dev/README.md`.
+- **Compatibility**: Makers with their own namespace keep it until they join the bus; when one joins, its old Lua protocol moves into its slot and its scripts read both for one release.
 
 ## Testing
 

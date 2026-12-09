@@ -35,6 +35,7 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | [Variation Maker](Effects/Phase%20Sampler/README.md) | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
 | [Doppler Maker](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition exciters, interactive vector flight-deck radar, and timeline apex/variation companion scripts |
 | [Resonance Maker](Effects/Modal%20Forge/README.md) | Makes any sound ring like wood, metal, glass or stone: 28 modes of twin resonators with smooth glides and real hit dynamics, Shimmer and Tension, a playable Strike & Rub surface, MIDI strikes with Key Track, 4-corner Material Morph, paintable Modal Harp, material capture from timeline items, and surface-variation scripts |
+| [Macro Maker](Effects/Macro%20Maker/README.md) | Eight macro knobs that each drive any parameters on the track: map by touch, a range per target, 8 variation slots, a 4-corner morph pad, Rand with locks and Glide, plus the link service action that maps from its window |
 | [Distance Maker](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a 2D architectural blueprint stage, real-time wall occlusion/diffraction rays, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
 
 ## Requirements
@@ -47,6 +48,7 @@ REAPER 7. Most scripts need nothing else — these are the exceptions:
 | [PySceneDetect](https://www.scenedetect.com/) ([CLI reference](https://www.scenedetect.com/cli/)) | Video Scene Detect |
 | js_ReaScriptAPI *(optional)* | Track Navigation (scroll-into-view), Variation Maker (loading directly from Media Explorer selection) |
 | LFO Maker - Link service *(installed with LFO Maker)* | LFO Maker, only to link parameters from its window and to save envelope presets |
+| Macro Maker - Link service *(installed with Macro Maker)* | Macro Maker, only to map parameters by touch and to list and edit them in its window |
 
 ReaImGui and js_ReaScriptAPI both install through ReaPack. For PySceneDetect, use the
 [Windows installer](https://www.scenedetect.com/download/) (no Python needed) or, if you already
@@ -231,6 +233,30 @@ creation in either mode. Names are used as-is, including file extensions and bla
 - Installing **Distance Maker** via ReaPack adds **JS: Distance Maker**, **Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua**, and **Script: tRoshan_Distance Maker - Export attenuation table.lua**.
 - Both companion scripts open clean ReaImGui dialogs when ReaImGui is installed and fall back automatically to direct apply / clipboard + console output otherwise.
 - Switch **Background Bed** back to **No Bed** before rendering final stems.
+
+</details>
+
+## Macro Maker
+
+**Eight macro knobs for the whole track:** map any plugin parameter by touch, give each target its own range (inverted if you like), store variations, morph between four of them on an XY pad, and roll Rand with per-macro locks. Mappings are REAPER parameter links, so they play in renders and work without the helper script.
+
+> **[Product README & Quick Start](Effects/Macro%20Maker/README.md)** · **[Tutorial & Sound Design Recipes](Effects/Macro%20Maker/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/Macro%20Maker/docs/REFERENCE.md)**
+
+<p align="center">
+  <a href="Effects/Macro%20Maker/README.md">
+    <img src="Effects/Macro%20Maker/docs/media/demo-hero.gif" alt="Turning a macro, rolling Rand, recalling a variation and circling the morph pad" width="100%">
+  </a>
+</p>
+
+1. Add **JS: Macro Maker** at the top of a track's FX chain.
+2. Run **Actions › `Macro Maker - Link service.lua`**, press **+ Map** in the window and move any knob of any plugin on the track.
+3. Drag each target's range, store variations, morph between them, or press **Rand**.
+
+<details>
+<summary>Installed actions notes</summary>
+
+- Installing **Macro Maker** via ReaPack adds **JS: Macro Maker** and **Script: tRoshan_Macro Maker - Link service.lua**.
+- Run the action again (or right-click **Link service on** in the window) to stop the service. Existing mappings keep working without it.
 
 </details>
 

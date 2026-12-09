@@ -1,0 +1,92 @@
+// Maker Bus: the shared gmem namespace that lets Makers and the Maker link service find each other.
+// @noindex
+//
+// SOURCE OF TRUTH: Effects/Maker Kit/maker_bus.jsfx-inc (copied into each plugin folder by
+// .agents/sync-maker-kit.sh). A plugin that imports it must declare  options:gmem=tRoshanMakers
+//
+// Layout of gmem in the namespace "tRoshanMakers" (the Lua side mirrors these numbers):
+//   0 service heartbeat counter      1 service version (0 = not running)   2 service owner id
+//   3 bus layout version             4 service time_precise() of its last tick
+//   5 stop request (a Maker sets 1; the service acknowledges by ending)
+//   8..127   reserved for tests: 39 telemetry on, 40..63 telemetry, 90..93 mouse hook, 96..100 fake touch
+//   8192 + s * 8192   slot s (64 slots), one per running Maker instance, claimed by instance id:
+//     +0 instance id (0 = free)        +1 time_precise() of the last audio block (stale after 3 s)
+//     +2 kind (1 = Macro Maker)        +3 client protocol version
+//     +4 found: the service sees this instance in the active project (1) or not (0)
+//     +5 learn: macro + 1 while the window waits for a touched parameter (0 = off)
+//     +6 learn count: bumped by the service after each parameter it mapped
+//     +7 learn message: 0 mapped, 1 other track, 2 Macro Maker itself, 3 take FX, 4 replaced another link
+//     +8 list sequence (bumped after the list below is rewritten)   +9 list count
+//     +10 commands written (client)    +11 commands read (service)
+//     +16 + k * 6   command ring, 16 entries: type, a1, a2, a3, a4, (spare)
+//     +128 the last mapped parameter's label: length, then bytes
+//     +192 + i * 96 list entry i (up to 64): +0 macro, +1 min, +2 max (0..1 of the parameter's range;
+//           min > max = inverted), +3 key, +4 the target is before this Maker in the chain,
+//           +5 label length, +6.. label bytes (48), +54 min text length, +55.. bytes (20),
+//           +75 max text length, +76.. bytes (20)
+//
+// Threads: mb_block() is for @block only (claims the slot and beats); every other mb_* function is
+// for @gfx only. EEL2 names are case-insensitive: never name a local or flag like an MB_* constant.
+
+@init
+
+MB_SVC_HB = 0; MB_SVC_VER = 1; MB_SVC_OWNER = 2; MB_LAYOUT_ADDR = 3; MB_SVC_T = 4; MB_STOP = 5;
+MB_LAYOUT_VER = 1;
+MBE_LBL = 5; MBE_MIN = 54; MBE_MAX = 75;
+MB_SLOT0 = 8192; MB_SLOTSZ = 8192; MB_NSLOT = 64;
+MBO_ID = 0; MBO_BEAT = 1; MBO_KIND = 2; MBO_PVER = 3; MBO_FOUND = 4;
+MBO_LRN = 5; MBO_LRNOK = 6; MBO_LRNMSG = 7; MBO_LSEQ = 8; MBO_LCNT = 9;
+MBO_CW = 10; MBO_CR = 11; MBO_RING = 16; MB_RING_N = 16; MB_RING_W = 6;
+MBO_LRNLBL = 128; MBO_ENT = 192; MB_ENT_W = 96; MB_MAXL = 64;
+mb_slot = -1;
+
+// ---------- audio thread ----------
+// Claim (or keep) this instance's slot and mark it alive. Returns the slot or -1 when the bus is full.
+function mb_block(iid, kind, pver) local(s, a, now, free_s, k) (
+  now = time_precise();
+  a = MB_SLOT0 + max(mb_slot, 0) * MB_SLOTSZ;
+  (mb_slot < 0 || gmem[a + MBO_ID] != iid) ? (
+    mb_slot = -1; free_s = -1; s = 0;
+    while (s < MB_NSLOT && mb_slot < 0) (
+      a = MB_SLOT0 + s * MB_SLOTSZ;
+      gmem[a + MBO_ID] == iid ? mb_slot = s
+      : (free_s < 0 && (gmem[a + MBO_ID] == 0 || now - gmem[a + MBO_BEAT] > 3)) ? free_s = s;
+      s += 1;
+    );
+    mb_slot < 0 && free_s >= 0 ? (
+      mb_slot = free_s; a = MB_SLOT0 + mb_slot * MB_SLOTSZ;
+      k = 1; loop(MBO_ENT - 1, gmem[a + k] = 0; k += 1; );
+      gmem[a + MBO_KIND] = kind;
+      gmem[a + MBO_ID] = iid;
+    );
+  );
+  mb_slot >= 0 ? (
+    a = MB_SLOT0 + mb_slot * MB_SLOTSZ;
+    gmem[a + MBO_BEAT] = now; gmem[a + MBO_PVER] = pver;
+  );
+  mb_slot;
+);
+
+// ---------- UI thread ----------
+// This instance's slot address, or -1 while it has none (before the first audio block).
+function mb_addr() ( mb_slot >= 0 ? MB_SLOT0 + mb_slot * MB_SLOTSZ : -1; );
+// The service is running and ticked in the last 1.5 s.
+function mb_service_on() ( gmem[MB_SVC_VER] > 0 && abs(time_precise() - gmem[MB_SVC_T]) < 1.5; );
+// Queue a command for the service. Returns 0 when there is no slot or the ring is full.
+function mb_cmd(typ, a1, a2, a3, a4) local(a, w, e) (
+  a = mb_addr();
+  a < 0 || gmem[a + MBO_CW] - gmem[a + MBO_CR] >= MB_RING_N ? 0 : (
+    w = gmem[a + MBO_CW];
+    e = a + MBO_RING + (w % MB_RING_N) * MB_RING_W;
+    gmem[e] = typ; gmem[e + 1] = a1; gmem[e + 2] = a2; gmem[e + 3] = a3; gmem[e + 4] = a4;
+    gmem[a + MBO_CW] = w + 1;
+    1;
+  );
+);
+// Read a string the service wrote as (length, bytes...) at addr into dst.
+function mb_str(addr, dst) local(n, k) (
+  n = max(0, min(255, floor(gmem[addr] + 0.5)));
+  strcpy(dst, "");
+  k = 0; loop(n, str_setchar(dst, k, gmem[addr + 1 + k]); k += 1; );
+  dst;
+);
