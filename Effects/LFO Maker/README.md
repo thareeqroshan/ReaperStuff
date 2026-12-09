@@ -3,7 +3,7 @@
 **An 8-lane visual modulator for REAPER — drive EQs, delays, synths, and other LFOs with exact timeline lock.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.3](https://img.shields.io/badge/version-1.3-72a4c4?style=flat-square)
+![Version 1.3.1](https://img.shields.io/badge/version-1.3.1-72a4c4?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
