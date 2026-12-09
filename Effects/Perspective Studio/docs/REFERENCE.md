@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Distance Maker v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
+Quick-lookup reference for **Distance Maker v1.2**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
 
 ---
 
@@ -10,15 +10,20 @@ Quick-lookup reference for **Distance Maker v1.0**. Shortcuts are shown up front
 
 | Where | Gesture | Action |
 | --- | --- | --- |
-| **2D Blueprint Stage** | Left-drag **Source** orb | Adjust Source Distance & Azimuth |
-| | Left-drag **Listener (`L`)** · `Shift` + drag | Move Listener (Source stays anchored) · Move Listener & Source together |
-| | Left-drag **Listener outer ring** | Rotate Listener head facing (`-180°..+180°`) |
-| | Left-drag **Wall body** · **Wall end handles** | Translate wall · Resize (`0.5–60 m`) & rotate wall |
-| | Mouse wheel or `[-]` / `[+]` buttons | Zoom `Stage View` (`6 m – 160 m`) |
-| **Distance Curve Graph** | Drag horizontally inside graph | Scrub Source Distance directly along the curve |
-| **Horizontal Sliders** | Drag left/right | Adjust slider value |
-| **Space / Worldizer Steppers** | Click `<` · `>` or center label | Step backward · Step forward through all 8 modes |
-| **Header & Audition Bar** | **`STORE CUSTOM`** · **`EXPLORE / DICE`** · **`TEST BURST`** | Save to `0: CUSTOM` · Randomize spatial setup · Fire audition burst |
+| **Anywhere** | `Ctrl+Z` · `Ctrl+Shift+Z` (or `Ctrl+Y`) | Undo · Redo (also the header buttons; the Audition panel is not recorded) |
+| | `Space` | Play the test sound |
+| | Hover anything | The hint bar at the bottom says what it does |
+| **Stage** | Drag the **source** | Set distance & direction |
+| | Drag the **listener (`L`)** · `Shift` + drag | Move the listener (the source stays put in the room) · Move both together |
+| | Drag the **ring** around `L` | Turn the listener's head (`-180°..+180°`) |
+| | Drag the **wall** · its **ends** | Move it · Stretch (`0.5–60 m`) and turn it |
+| | Mouse wheel or `-` / `+` | Zoom (`6 m – 160 m` across) |
+| **Distance graph** | Click or drag | Set the source's distance on the curve |
+| **Sliders** *(Block, Length, game bed Level)* | Drag · wheel · double-click · `Alt`+click | Adjust (`Shift` fine) · Step · Reset · Type a value |
+| **Pills** *(Min, Max, Drop, Air/Exp, Room, Shadow, Mix, Narrow, Wet, Out)* | Drag up/down · wheel · double-click · `Alt`+click | Adjust (`Shift` fine) · Step · Reset · Type a value |
+| **Room / Worldizer** | Click | Open the menu of all 8 |
+| **Header** | **`Dice`** · **A** / **B** · right-click **A/B** | Roll a new perspective · Switch perspectives · Copy this slot to the other |
+| **Scene** | Click a scene · **`Custom`** · **`Save`** | Recall it · Recall your saved one · Save the current one as Custom |
 
 ---
 
@@ -43,7 +48,7 @@ Quick-lookup reference for **Distance Maker v1.0**. Shortcuts are shown up front
 | 22–23 | **Head Shadow / Far Narrowing (%)** | `0%` – `100%` each | `70%, 60%` | Off-ear LPF + 0.62 ms ITD / far M/S collapse |
 | 24–25 | **Effect Mix (%) / Output Gain (dB)** | `0–100%` · `-24..+12 dB` | `100%, 0 dB` | Not overwritten by Perspective Scenes |
 | 26–29 | **Test Signal / Voice Spam / Bed / Bed dB** | `0..3`, `0..1`, `0..3`, `-60..-12 dB` | `0, 0, 0, -36 dB` | Audition controls (not overwritten by Scenes) |
-| 30 | **Stage View (m)** | `6.0` – `160.0 m` | `16.0 m` | Horizontal span of the 2D blueprint viewport |
+| 30 | **Stage View (m)** | `6.0` – `160.0 m` | `16.0 m` | Width of the stage view in metres |
 
 </details>
 
@@ -122,16 +127,23 @@ Explicit scene numbers (`scene: 3`, `[4]`, `2 - ...`) match first. Otherwise mar
 ## FAQ & Troubleshooting
 
 <details>
-<summary><strong>Does my <code>0: CUSTOM</code> snapshot save with the REAPER project?</strong></summary>
+<summary><strong>Does my <code>Custom</code> scene save with the REAPER project?</strong></summary>
 
-**Yes.** Clicking **`STORE CUSTOM`** (or rolling **`EXPLORE / DICE`**) stores all 24 scene parameters into slot `0: CUSTOM` inside the plugin's serialized project state (`@serialize`).
+**Yes.** Clicking **`Save`** (or rolling **`Dice`**) stores all 24 scene parameters as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
+
+</details>
+
+<details>
+<summary><strong>I changed something by mistake. How do I get it back?</strong></summary>
+
+Press `Ctrl+Z` (or click **Undo** in the header) as many times as you need, and `Ctrl+Shift+Z` to redo. Every drag, scene pick and Dice roll is one step, and undoing a scene pick puts your earlier tweaks back too. To compare two ideas without losing either, use **A/B**.
 
 </details>
 
 <details>
 <summary><strong>Will Background Bed audio end up in my rendered stems?</strong></summary>
 
-**Yes if left enabled** — the Background Bed is mixed at the plugin output so you can audition spatial assets in mix context. Switch **`Background Bed`** back to **`No Bed`** before rendering final stems.
+**Yes if left enabled** — the Background Bed is mixed at the plugin output so you can audition spatial assets in mix context. Switch the **game bed** back to **`Off`** before rendering final stems.
 
 </details>
 
@@ -145,7 +157,7 @@ Explicit scene numbers (`scene: 3`, `[4]`, `2 - ...`) match first. Otherwise mar
 <details>
 <summary><strong>Why did my manual tweaks reset when playing past a scene-cut envelope point?</strong></summary>
 
-Whenever the **`Perspective Scene`** parameter (`slider1`) changes via automation, Distance Maker recalls all 24 parameters of that scene (leaving `Effect Mix`, `Output Gain`, and the Audition bar untouched). To automate a custom setup alongside scenes, save it to **`0: CUSTOM`** (`STORE CUSTOM`) and select `0` at that cut.
+Whenever the **`Perspective Scene`** parameter (`slider1`) changes via automation, Distance Maker recalls all 24 parameters of that scene (leaving `Effect Mix`, `Output Gain`, and the Audition bar untouched). To automate a custom setup alongside scenes, save it as **`Custom`** (**`Save`**) and select `0` at that cut.
 
 </details>
 

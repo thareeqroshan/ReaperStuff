@@ -33,10 +33,10 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | Pan item 10 units to the left / right | Pans the selected items and shows the take pan envelope |
 | [LFO Maker](Effects/LFO%20Maker/README.md) | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
 | [Variation Maker](Effects/Phase%20Sampler/README.md) | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
-| [Doppler Maker](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition exciters, interactive vector flight-deck radar, and timeline apex/variation companion scripts |
+| [Doppler Maker](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition sources, a draggable flight-path stage with undo and A/B, and timeline apex/variation companion scripts |
 | [Resonance Maker](Effects/Modal%20Forge/README.md) | Makes any sound ring like wood, metal, glass or stone: 28 modes of twin resonators with smooth glides and real hit dynamics, Shimmer and Tension, a playable Strike & Rub surface, MIDI strikes with Key Track, 4-corner Material Morph, paintable Modal Harp, material capture from timeline items, and surface-variation scripts |
 | [Macro Maker](Effects/Macro%20Maker/README.md) | Eight macro knobs that each drive any parameters on the track: map by touch, a range per target, 8 variation slots, a 4-corner morph pad, Rand with locks and Glide, plus the link service action that maps from its window |
-| [Distance Maker](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a 2D architectural blueprint stage, real-time wall occlusion/diffraction rays, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
+| [Distance Maker](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a draggable top-down stage, real-time wall occlusion/diffraction paths, undo and A/B, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
 
 ## Requirements
 
@@ -163,7 +163,7 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## Doppler Maker
 
-**Apex-locked physical Doppler & 2D kinetic motion engine** (`Timeline Apex`, `Loop / Free`, `One-Shot`, `Live Fly`) with Hermite fractional-delay Doppler, inverse-square attenuation, air absorption, micro-ITD panning, ground bounce, and built-in audition exciters.
+**Apex-locked physical Doppler & 2D kinetic motion engine** (`Timeline`, `Loop`, `One-shot`, `Live`) with Hermite fractional-delay Doppler, inverse-square attenuation, air absorption, micro-ITD panning, ground bounce, and built-in audition sources.
 
 > **[Product README & Quick Start](Effects/Doppler%20Forge/README.md)** · **[Tutorial & Sound Design Recipes](Effects/Doppler%20Forge/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/Doppler%20Forge/docs/REFERENCE.md)**
 
@@ -173,16 +173,16 @@ creation in either mode. Names are used as-is, including file extensions and bla
   </a>
 </p>
 
-1. Add **JS: Doppler Maker** to your track (or an empty track with **Audition Exciter** set to `Jet Noise`, `Eng Saw`, or `Sci-Fi`) and click **LAUNCH FLYBY** to preview.
-2. Drag **`[S]`**, **`[C]`**, **`[E]`**, or the **Listener** on the vector radar, pick from 8 **Flight Presets**, or click **MUTATE** to generate fresh trajectories.
+1. Add **JS: Doppler Maker** to your track (or an empty track with the `Jet`, `Engine`, or `Sci-Fi` source) and click **Launch** (or press Space) to preview.
+2. Drag **`S`**, **`C`**, **`E`**, or the **Listener** on the stage, pick from 8 **flights**, or click **Mutate** to generate fresh trajectories. `Ctrl+Z` undoes anything, and **A/B** compares two flights.
 3. Run **Actions › `Doppler Maker - Pin apex to cursor.lua`** to lock **Apex Time** to an item's Snap Offset or Edit Cursor, or **`Create flyby variations.lua`** to spawn staggered L↔R variation tracks ready for batch rendering.
 
 <details>
 <summary>Installed actions & modes notes</summary>
 
 - Installing **Doppler Maker** via ReaPack adds **JS: Doppler Maker**, **Script: tRoshan_Doppler Maker - Pin apex to cursor.lua**, and **Script: tRoshan_Doppler Maker - Create flyby variations.lua**.
-- **Timeline Apex** (default) locks the Closest Point of Approach (CPA) to `Apex Time` on REAPER's timeline so playback from any bar and offline renders always match.
-- **One-Shot** also responds to MIDI Note-On (pitch & velocity drive built-in exciters; MIDI passes through). Custom handle positions save automatically with your project.
+- **Timeline** (default) locks the Closest Point of Approach (CPA) to `Apex Time` on REAPER's timeline so playback from any bar and offline renders always match.
+- **One-shot** also responds to MIDI Note-On (pitch & velocity drive built-in exciters; MIDI passes through). Custom handle positions save automatically with your project.
 
 </details>
 
@@ -213,18 +213,18 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## Distance Maker
 
-**Interactive 2D spatial-context, distance/occlusion simulator & post-production worldizer** with live Emerald/Amber/Coral acoustic rays, 4 rolloff curves, distance-driven FDN space, 8 one-click Perspective Scenes, and Wwise/FMOD export.
+**Interactive 2D spatial-context, distance/occlusion simulator & post-production worldizer** with live green / amber / rose sound paths, 4 rolloff curves, distance-driven FDN space, 8 one-click scenes, Dice, undo and A/B, and Wwise/FMOD export.
 
 > **[Product README & Quick Start](Effects/Perspective%20Studio/README.md)** · **[Tutorial & Sound Design Recipes](Effects/Perspective%20Studio/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/Perspective%20Studio/docs/REFERENCE.md)**
 
 <p align="center">
   <a href="Effects/Perspective%20Studio/README.md">
-    <img src="Effects/Perspective%20Studio/docs/media/hero-overview.gif" alt="Distance Maker sweeping a sound source from Clear LOS to Edge Diffraction and Concrete Wall Occlusion" width="100%">
+    <img src="Effects/Perspective%20Studio/docs/media/hero-overview.gif" alt="Distance Maker sweeping a sound source from a clear path, round a concrete wall's edge, to behind the wall" width="100%">
   </a>
 </p>
 
-1. Add **JS: Distance Maker** to a dialogue, SFX, or foley track and drag the **Source**, **Listener** (outer ring rotates head facing), and **Wall / Door** obstacle on the 2D blueprint stage.
-2. Pick from 8 **Perspective Scenes** (*Intimate* through *Underwater*), snapshot custom layouts with **STORE CUSTOM**, and audition against built-in **Test Burst**, **Voice Spam**, and non-spatialized **Background Beds** (*Room*, *Battle*, *Crowd*).
+1. Add **JS: Distance Maker** to a dialogue, SFX, or foley track and drag the **Source**, **Listener** (its ring turns the head), and **Wall / Door** obstacle on the stage.
+2. Pick from 8 **scenes** (*Intimate* through *Underwater*), keep your own with **Save**, roll new ones with **Dice** (`Ctrl+Z` undoes), and audition with **Play** / **Repeat** against non-spatialized game beds (*Room*, *Battle*, *Crowd*).
 3. Run **Actions › `Distance Maker - Snap perspective to scene cuts.lua`** to write square-step Scene automation from timeline markers/regions, or **`Export attenuation table.lua`** to copy/save Wwise & FMOD breakpoint tables (TSV/CSV/Markdown).
 
 <details>

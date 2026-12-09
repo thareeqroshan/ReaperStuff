@@ -2,26 +2,26 @@
 
 [← Overview](../README.md) · [Shortcuts & Reference →](REFERENCE.md)
 
-**Jump to:** [Blueprint & Occlusion Rays](#1-the-2d-blueprint-stage--ray-wall-acoustics) · [Distance Curves & Air Absorption](#2-distance-rolloff-curves--air-absorption) · [Scenes, Space & Worldizer](#3-perspective-scenes-space--worldizer) · [Companion Actions & Export](#4-companion-actions--wwisefmod-export) · [Auditioning in Mix Context](#5-auditioning-in-mix-context) · [Recipes](#6-sound-design-recipes)
+**Jump to:** [Stage & Occlusion](#1-the-stage--ray-wall-acoustics) · [Distance Curves & Air Absorption](#2-distance-rolloff-curves--air-absorption) · [Scenes, Space & Worldizer](#3-perspective-scenes-space--worldizer) · [Companion Actions & Export](#4-companion-actions--wwisefmod-export) · [Auditioning in Mix Context](#5-auditioning-in-mix-context) · [Recipes](#6-sound-design-recipes)
 
 ---
 
-## 1. The 2D Blueprint Stage & Ray-Wall Acoustics
+## 1. The Stage & Ray-Wall Acoustics
 
-Everything on the left blueprint updates audio continuously with zero clicks — drag any object to hear real physical cues respond immediately:
+Everything on the stage updates audio continuously with zero clicks — drag any object to hear real physical cues respond immediately:
 
 <p align="center">
-  <img src="media/hero-overview.gif" alt="Sweeping the Source behind a Concrete wall showing Emerald Clear LOS, Amber Diffracted, and Coral Occluded states" width="100%">
+  <img src="media/hero-overview.gif" alt="Sweeping the source behind a concrete wall: green clear path, amber round the edge, rose through the wall" width="100%">
 </p>
 
-- **Drag the Source orb:** Sets **Distance** (`0.5–80 m`) and **Azimuth** (`-180°..+180°`).
-- **Drag the Listener (`L`):** Moves the Listener while keeping the Source anchored in the room — hold **`Shift`** to drag Listener and Source rigidly together. Drag the **outer ring** around `L` to rotate **Listener Facing** and hear head shadow + binaural micro-ITD shift smoothly across ears.
+- **Drag the source:** Sets **Distance** (`0.5–80 m`) and **Azimuth** (`-180°..+180°`).
+- **Drag the Listener (`L`):** Moves the Listener while keeping the Source anchored in the room — hold **`Shift`** to drag Listener and Source rigidly together. Drag the **ring** around `L` (or its teal nose) to turn **Listener Facing** and hear head shadow + binaural micro-ITD shift smoothly across ears.
 - **Drag the Wall / Door:** Drag the **center body** to slide the wall, or drag either **end handle** to resize (`0.5–60 m`) and rotate it.
-- **Zoom (`Stage View`):** Scroll the mouse wheel over the stage or click **`[-]`** / **`[+]`** (`6 m` tight room to `160 m` exterior field).
+- **Zoom (`Stage View`):** Scroll the mouse wheel over the stage or click **`-`** / **`+`** in the Stage title bar (`6 m` tight room to `160 m` exterior field).
 
 ### Three Continuous Acoustic States
 
-| Clear LOS (Emerald) | Edge Diffraction (Amber) | Occluded Through Wall (Coral) |
+| Clear line of sight (green) | Around the wall's edge (amber) | Through the wall (rose) |
 | :-: | :-: | :-: |
 | Unobstructed direct path + distance rolloff + air absorption | Source grazing or just behind a wall edge — sound bends around the corner (`-6 dB` at grazing, progressive darkening) | Ray passes solidly through the wall — material transmission loss, occlusion LPF, and low-mid body resonance dominate |
 
@@ -29,37 +29,37 @@ Everything on the left blueprint updates audio continuously with zero clicks —
 <summary>Visual comparison: Clear LOS, Edge Diffraction & Solid Concrete Occlusion</summary>
 
 <p align="center">
-  <img src="media/state-clear-los.png" alt="Clear line-of-sight state in Mid Room (Emerald ray)" width="100%">
+  <img src="media/state-clear-los.png" alt="Clear line-of-sight state in Mid Room (green path)" width="100%">
 </p>
 <p align="center">
-  <img src="media/state-diffracted.png" alt="Edge diffraction state grazing a Drywall corner (Amber ray)" width="100%">
+  <img src="media/state-diffracted.png" alt="Sound bending round the edge of a concrete wall (amber path)" width="100%">
 </p>
 <p align="center">
-  <img src="media/state-occluded-wall.png" alt="Solid Concrete wall occlusion at 14m (Coral ray, low LPF, high reverb wet %)" width="100%">
+  <img src="media/state-occluded-wall.png" alt="Behind a 14 m concrete wall (rose path, low tone filter, lots of room)" width="100%">
 </p>
 
 </details>
 
-- **7 Wall Materials:** `Open`, `Glass` (`-14 dB`, 5 kHz), `Wood` (`-20 dB`, 1.5 kHz), `Drywall` (`-26 dB`, 950 Hz), `Concrete` (`-42 dB`, 380 Hz), `Steel` (`-48 dB`, 300 Hz, +8 dB metallic resonance), and `Submrg` (`-22 dB`, 650 Hz).
-- **`Occl Force` (`0–100%`):** Manually blends toward full material occlusion even if the ray isn't hitting the wall — handy when automating cover states directly.
+- **7 Wall Materials:** `Open`, `Glass` (`-14 dB`, 5 kHz), `Wood` (`-20 dB`, 1.5 kHz), `Drywall` (`-26 dB`, 950 Hz), `Concrete` (`-42 dB`, 380 Hz), `Steel` (`-48 dB`, 300 Hz, +8 dB metallic resonance), and `Water` (`-22 dB`, 650 Hz). The Wall title shows the picked material's loss and filter.
+- **`Block` (`0–100%`):** Manually blends toward full material occlusion even if the ray isn't hitting the wall — handy when automating cover states directly.
 
 ---
 
 ## 2. Distance Rolloff Curves & Air Absorption
 
-The **Distance & Air-LPF Curve** card lets you shape attenuation exactly like a game engine ShareSet and scrub the graph horizontally to audition any distance:
+The **Distance** panel lets you shape attenuation exactly like a game engine ShareSet; click or drag on the graph to audition any distance:
 
 - **`Log` (Logarithmic / Inverse):** Classic inverse-distance rolloff — fast drop-off up close, gradual tail at distance.
-- **`Lin` (Linear):** Amplitude-linear falloff reaching `Max Attenuation` at `Max Distance`.
-- **`S-Crv` (S-Curve):** Smooth Hermite plateau near `Min Distance` and soft landing at `Max Distance`.
-- **`Exp` (Custom Exponential):** Arbitrary power curve (`0.2` convex to `5.0` steep concave — the 4th micro-slider switches from `Air` to `Exp` when `Exp` is selected).
+- **`Linear`:** Amplitude-linear falloff reaching `Max Attenuation` at `Max Distance`.
+- **`S` (S-Curve):** Smooth Hermite plateau near `Min Distance` and soft landing at `Max Distance`.
+- **`Exp` (Custom Exponential):** Arbitrary power curve (`0.2` convex to `5.0` steep concave — the 4th pill switches from `Air` to `Exp` when `Exp` is selected).
 - **Air Absorption (`0–200%`):** Combines a Cytomic LPF (`20 kHz → 700 Hz`, plus rear-head darkening down to `385 Hz` behind the Listener) with a 5 kHz high-shelf air-damping filter (up to `-12 dB`).
 
 ---
 
 ## 3. Perspective Scenes, Space & Worldizer
 
-Click any of the **8 Perspective Scene** cards to recall a complete stage, wall, curve, space, and worldizer setup — or click **`STORE CUSTOM`** to snapshot your current settings into **`0: CUSTOM`** (saved with your project):
+Click any of the **8 scenes** to recall a complete stage, wall, curve, space, and worldizer setup — or click **`Save`** to keep your current settings as **`Custom`** (saved with your project). *edited* next to the Scene title means you've changed the picked scene since you clicked it:
 
 <p align="center">
   <img src="media/demo-scenes-walkthrough.gif" alt="Stepping through all 8 built-in Perspective Scenes" width="100%">
@@ -70,6 +70,12 @@ Click any of the **8 Perspective Scene** cards to recall a complete stage, wall,
 
 <p align="center">
   <img src="media/scene-helmet-comms.png" alt="Helmet / Comms scene with active Worldizer profile and live audition burst" width="100%">
+</p>
+
+- **Dice, Undo and A/B:** **`Dice`** rolls a whole new perspective (and keeps it as `Custom`). `Ctrl+Z` / **Undo** takes back any change, including a scene pick or a Dice roll. Click **B** to try another perspective while **A** keeps the current one; right-click **A/B** to copy one slot to the other.
+
+<p align="center">
+  <img src="media/demo-dice-undo.gif" alt="Rolling Dice, undoing it, and comparing two perspectives with A/B" width="100%">
 </p>
 
 - **One-lane automation:** Automating **`Perspective Scene` (`slider1`)** smoothly recalls all 24 scene parameters cleanly without creating 24 competing envelopes.
@@ -96,11 +102,11 @@ Run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`**:
 
 ## 5. Auditioning in Mix Context
 
-The bottom audition bar helps verify whether a distant, occluded, or worldized asset still reads in a real game mix:
+The **Audition** panel helps verify whether a distant, occluded, or worldized asset still reads in a real game mix:
 
-- **`TEST BURST` & `Test Signal`:** Injects a synthesized 4-syllable **Dialogue Burst**, a sharp **Transient Click**, or continuous **Pink Ambience** *before* spatialization so you can design perspectives on an empty track.
-- **`VOICE SPAM`:** Repeats the selected Dialogue Burst (`0.42 s`) or Click (`0.11 s`) continuously while you drag the Source and Wall hands-free.
-- **`Background Bed` (`Room` / `Battle` / `Crowd` + `Bed` dB):** Adds a non-spatialized mix bed *after* Output Gain so you can test intelligibility against room tone, explosions/crackles, or crowd walla without affecting the spatialized asset's own settings (set back to **`No Bed`** before rendering stems).
+- **`Play` (or `Space`) & the test sound:** Injects a synthesized 4-syllable **Dialogue Burst**, a sharp **Transient Click**, or continuous **Pink Ambience** *before* spatialization so you can design perspectives on an empty track.
+- **`Repeat`:** Repeats the selected Voice burst (`0.42 s`) or Click (`0.11 s`) continuously while you drag the Source and Wall hands-free.
+- **Game bed (`Room` / `Battle` / `Crowd` + `Level`):** Adds a non-spatialized mix bed *after* Output Gain so you can test intelligibility against room tone, explosions/crackles, or crowd walla without affecting the spatialized asset's own settings (set it back to **`Off`** before rendering stems).
 
 ---
 
@@ -120,9 +126,9 @@ The bottom audition bar helps verify whether a distant, occluded, or worldized a
 <summary><strong>Recipe 2:</strong> Designing & Exporting a Wwise Gunshot Attenuation Curve</summary>
 
 1. Put a dry gunshot transient on a track with **JS: Distance Maker** and click **`Exterior`** (`5`).
-2. Switch **Rolloff Curve** to **`S-Crv`** or **`Log`**, set **`Min = 2.0 m`**, **`Max = 80 m`**, **`Att = 48 dB`**, **`Air = 120%`**, **`Space = Exterior (100%)`**.
-3. Turn on **`Battle`** Background Bed at `-28 dB` and scrub the Distance Curve graph from `2 m` to `80 m` to verify the shot still cuts through at `40 m`.
-4. Switch Bed back to **`No Bed`** and run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`** to save the exact Wwise LPF % and gain breakpoints.
+2. Switch the curve to **`S`** or **`Log`**, set **`Min = 2.0 m`**, **`Max = 80 m`**, **`Drop = 48 dB`**, **`Air = 120%`**, **Room = `Exterior` (`Room 100%`)**.
+3. Turn on the **`Battle`** game bed at `-28 dB` and drag along the Distance graph from `2 m` to `80 m` to verify the shot still cuts through at `40 m`.
+4. Switch the bed back to **`Off`** and run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`** to save the exact Wwise LPF % and gain breakpoints.
 
 </details>
 
@@ -130,8 +136,8 @@ The bottom audition bar helps verify whether a distant, occluded, or worldized a
 <summary><strong>Recipe 3:</strong> Radio / Helmet Comms Shout with Live Occlusion</summary>
 
 1. Recall **`Helmet`** (`7`) — loads `Helmet Comms` worldizer (`280 Hz–4.2 kHz`, `+9 dB` nasal peak, `0.60` saturation) and tight `Car Cabin` early reflections.
-2. Pull **`Worldizer Mix`** to `75–90%` to keep natural voice weight alongside the comms crunch.
-3. Automate **`Mix`** (`slider25`) or **`Scene`** when the character removes their visor.
+2. Pull the worldizer **`Mix`** pill to `75–90%` to keep natural voice weight alongside the comms crunch.
+3. Automate **`Wet`** (`slider25`) or **`Scene`** when the character removes their visor.
 
 </details>
 
@@ -139,7 +145,7 @@ The bottom audition bar helps verify whether a distant, occluded, or worldized a
 <summary><strong>Recipe 4:</strong> Underwater Submersion Transition</summary>
 
 1. Recall **`Underwater`** (`8`) — engages `Submerged` occlusion wall, `Large Hall` diffuse wash, and the `Underwater` worldizer with a slow 0.7 Hz LPF wobble.
-2. Automate **`Occl Force`** (`slider12`) and **`Worldizer Mix`** (`slider22`) from `0% → 100%` over 0.4 s as the camera dips below the surface.
+2. Automate **`Block`** (`slider12`) and the worldizer **`Mix`** (`slider22`) from `0% → 100%` over 0.4 s as the camera dips below the surface.
 
 </details>
 

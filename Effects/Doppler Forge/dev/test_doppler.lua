@@ -179,7 +179,7 @@ local co = coroutine.create(function()
   reaper.TrackFX_SetParam(tr, fx, 4, 55)  -- Stage Radius = 55m (~42 m/s flyby speed)
   reaper.TrackFX_SetParam(tr, fx, 9, 0)   -- Ground Bounce = 0% for pure zero-crossing frequency measurement
   reaper.TrackFX_SetParam(tr, fx, 10, 0)  -- Exciter = Pass Input (pure 440 Hz WAV processing)
-  reaper.gmem_write(92, 1)                -- Reset peak latch
+  reaper.gmem_write(96, 1)                -- Reset peak latch
 
   reaper.SetEditCurPos(0.35, false, false)
   sleep(0.10)
@@ -285,9 +285,9 @@ local co = coroutine.create(function()
   reaper.TrackFX_SetParam(tr, fx, 11, 1)  -- Preset = Swoop-In (dramatic curved approach for active screenshot!)
   sleep(0.18)
 
-  reaper.gmem_write(92, 1) -- reset latched peak
+  reaper.gmem_write(96, 1) -- reset latched peak
   sleep(0.06)
-  reaper.gmem_write(91, 1) -- trigger One-Shot Launch!
+  reaper.gmem_write(95, 1) -- trigger One-Shot Launch!
   sleep(0.72)              -- ~33% along Swoop-In: approaching fast with compressed blue-shifted wavefronts!
 
   local aud_pk = reaper.gmem_read(12)
@@ -305,7 +305,7 @@ local co = coroutine.create(function()
   reaper.TrackFX_SetParam(tr, fx, 10, 3)  -- Exciter = Sci-Fi Pulse
   reaper.TrackFX_SetParam(tr, fx, 3, 125) -- Doppler Scale = 125%
   sleep(0.15)
-  reaper.gmem_write(91, 1) -- Launch orbital pass
+  reaper.gmem_write(95, 1) -- Launch orbital pass
   sleep(0.85)
 
   local ack3 = shot("doppler_orbit_preset", "Doppler Maker")

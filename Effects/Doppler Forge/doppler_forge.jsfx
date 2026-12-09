@@ -1,11 +1,16 @@
 desc:Doppler Maker
 //author: tRoshan
 //tags: doppler motion whoosh spatialization sound-design
-//version: 1.1
+//version: 1.2
 //changelog:
+//  New look on the shared Maker Kit: a bigger flight path stage with coming (blue) / going (amber) colouring, knobs, a pitch and level preview, and a hint bar that explains whatever is under the mouse
+//  Undo / Redo (Ctrl+Z, Ctrl+Shift+Z) and A/B compare for the whole flight; Space launches; Alt-click any knob or slider to type a value
+//  Script commands moved to gmem 95..98 (the old 91..94 still work)
 //  Renamed from Doppler Forge to Doppler Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Doppler Maker - ..." (reassign any shortcuts you had on the old ones)
 //  Initial v1.0: Apex-locked physical Doppler & 2D kinetic motion processor with Hermite fractional delay, inverse-square distance attenuation, air absorption LPF, ITD stereo panning, ground reflection, audition exciters, interactive vector flight-deck radar UI, and timeline apex/variation companion scripts
 //provides:
+//  maker_kit.jsfx-inc
+//  maker_undo.jsfx-inc
 //  [script main] tRoshan_Doppler Maker - Pin apex to cursor.lua
 //  [script main] tRoshan_Doppler Maker - Create flyby variations.lua
 //  [script nomain] Functions/Doppler Forge helper.lua
@@ -47,8 +52,12 @@ in_pin:right input
 out_pin:left output
 out_pin:right output
 
+import maker_kit.jsfx-inc
+import maker_undo.jsfx-inc
+
 @init
 ext_noinit = 1;
+gfx_ext_retina = 1;
 PI = 3.141592653589793;
 TWO_PI = 6.283185307179586;
 HALF_PI = 1.5707963267948966;
@@ -61,6 +70,12 @@ BUF_LEN = 262144;
 BUF_MASK = 262143;
 BUF_L = 65536;
 BUF_R = 327680;
+
+// Maker Kit: accent and undo/A-B over every slider that shapes the pass (not the instance id)
+K_ACC = K_CYAN;
+mk_un_init(600000, 32);
+k = 1; loop(22, mk_un_slider(k); k += 1; );
+mk_un_ready();
 
 // UI pitch-curve preview cache (65 floats each, strictly @gfx-owned)
 UI_SCOPE_ST = 1024;
@@ -353,25 +368,34 @@ srate_safe = max(8000.0, srate);
 inv_srate = 1.0 / srate_safe;
 a_rng <= 0 ? a_rng = 1357911;
 
-// Check gmem remote commands (from companion ReaScripts or test harness)
-gmem[94] >= 1.0 ? (
-  cmd_p = max(0, min(7, floor(gmem[94] - 1.0 + 0.5)));
-  gmem[94] = 0;
+// Check gmem remote commands (from companion ReaScripts or test harness): 95 launch, 96 reset peak,
+// 97 mutate, 98 preset + 1. The old addresses 91..94 still work while the Maker Kit mouse test hook
+// (gmem[90..93]) is off, so scripts written for 1.x keep working.
+c_leg = gmem[90] < 0.5;
+c_leg ? (
+  gmem[94] >= 1.0 ? ( gmem[98] = gmem[94]; gmem[94] = 0; );
+  gmem[93] >= 0.5 ? ( gmem[97] = 1; gmem[93] = 0; );
+  gmem[92] >= 0.5 ? ( gmem[96] = 1; gmem[92] = 0; );
+  gmem[91] >= 0.5 ? ( gmem[95] = 1; gmem[91] = 0; );
+);
+gmem[98] >= 1.0 ? (
+  cmd_p = max(0, min(7, floor(gmem[98] - 1.0 + 0.5)));
+  gmem[98] = 0;
   slider12 = cmd_p;
   apply_flight_preset(cmd_p);
   a_cpa_dirty = 1;
 );
-gmem[93] >= 0.5 ? (
-  gmem[93] = 0;
+gmem[97] >= 0.5 ? (
+  gmem[97] = 0;
   a_mutate_path();
 );
-gmem[92] >= 0.5 ? (
-  gmem[92] = 0;
+gmem[96] >= 0.5 ? (
+  gmem[96] = 0;
   max_peak_latch = 0.0;
   gmem[12] = 0.0;
 );
-(gmem[91] >= 0.5 || ui_launch_req >= 0.5) ? (
-  gmem[91] = 0;
+(gmem[95] >= 0.5 || ui_launch_req >= 0.5) ? (
+  gmem[95] = 0;
   ui_launch_req = 0;
   oneshot_active = 1;
   oneshot_u = 0.0;
@@ -823,78 +847,14 @@ wpos = (wpos + 1) & BUF_MASK;
 blk_sample_idx += 1;
 
 // =========================================================================
-// @gfx 940 600 — LUMINOUS AEROSPACE / VECTOR FLIGHT-DECK & SONAR TELEMETRY
-// Strictly separated ui_ helper functions & locals for 100% EEL2 thread safety
-// =========================================================================
-@gfx 940 600
 
-function ui_col(r, g, b, a) (
-  gfx_r = r / 255.0;
-  gfx_g = g / 255.0;
-  gfx_b = b / 255.0;
-  gfx_a = a;
-);
-
-function ui_panel(x, y, w, h, br, bg, bb) (
-  ui_col(11, 18, 32, 0.96);
-  gfx_rect(x, y, w, h, 1);
-  ui_col(22, 36, 60, 0.9);
-  gfx_rect(x, y, w, 1, 1);
-  ui_col(br, bg, bb, 0.85);
-  gfx_rect(x, y, w, h, 0);
-);
-
-function ui_in_rect(mx, my, x, y, w, h) (
-  mx >= x && mx <= (x + w) && my >= y && my <= (y + h)
-);
-
-function ui_thick_line(x1, y1, x2, y2, r, g, b, a, thick)
-  local(dx, dy, len, nx, ny)
-(
-  ui_col(r, g, b, a);
-  gfx_line(x1, y1, x2, y2, 1);
-  thick > 1.2 ? (
-    dx = x2 - x1; dy = y2 - y1;
-    len = sqrt(dx*dx + dy*dy + 0.001);
-    nx = -dy / len; ny = dx / len;
-    ui_col(r, g, b, a * 0.65);
-    gfx_line(x1 + nx * 0.8, y1 + ny * 0.8, x2 + nx * 0.8, y2 + ny * 0.8, 1);
-    gfx_line(x1 - nx * 0.8, y1 - ny * 0.8, x2 - nx * 0.8, y2 - ny * 0.8, 1);
-  );
-  thick > 2.4 ? (
-    ui_col(r, g, b, a * 0.25);
-    gfx_line(x1 + nx * 1.8, y1 + ny * 1.8, x2 + nx * 1.8, y2 + ny * 1.8, 1);
-    gfx_line(x1 - nx * 1.8, y1 - ny * 1.8, x2 - nx * 1.8, y2 - ny * 1.8, 1);
-  );
-);
-
-function ui_dashed_line(x1, y1, x2, y2, steps)
-  local(i, t0, t1)
-(
-  i = 0;
-  loop(steps,
-    t0 = i / steps;
-    t1 = (i + 0.52) / steps;
-    gfx_line(x1 + (x2 - x1) * t0, y1 + (y2 - y1) * t0,
-             x1 + (x2 - x1) * t1, y1 + (y2 - y1) * t1, 1);
-    i += 1;
-  );
-);
-
-function ui_arc(cx, cy, rad, a_start, a_end, segs)
-  local(i, a0, a1, step)
-(
-  segs = max(4, segs);
-  step = (a_end - a_start) / segs;
-  i = 0;
-  loop(segs,
-    a0 = a_start + i * step;
-    a1 = a0 + step;
-    gfx_line(cx + cos(a0) * rad, cy + sin(a0) * rad,
-             cx + cos(a1) * rad, cy + sin(a1) * rad, 1);
-    i += 1;
-  );
-);
+@gfx 980 620
+// =====================================================================================
+//  UI thread, drawn with the shared Maker Kit (maker_kit.jsfx-inc). Plugin helpers are dm_*.
+//  Talks to the audio thread through sliders and ui_launch_req / ui_mutate_req; reads tele_*,
+//  meter_pk_*, a_u_cpa and a_d_cpa_m (published by @block) for display.
+// =====================================================================================
+W = 980; H = 620; MG = 12;
 
 function ui_eval_path(u, preset, sx, sy, cx, cy, ex, ey, lx, ly, skew)
   local(uc, k, w, om, hx, hy, r0, rc, r2, rh, r_orb, a0, a1, a2, ah, ang, eps, norm_k, phi, bx, by, flt, tx, ty, tlen)
@@ -966,958 +926,477 @@ function ui_eval_path(u, preset, sx, sy, cx, cy, ex, ey, lx, ly, skew)
   0
 );
 
-function ui_button(x, y, w, h, label, active, ar, ag, ab)
-  local(hov, clicked, tw, th)
-(
-  hov = ui_in_rect(mouse_x, mouse_y, x, y, w, h) && (ui_drag_target == 0);
-  clicked = hov && ui_mclick;
-  active ? (
-    ui_col(ar * 0.24, ag * 0.24, ab * 0.24, 0.96);
-    gfx_rect(x, y, w, h, 1);
-    ui_col(ar, ag, ab, 0.95);
-    gfx_rect(x, y, w, h, 0);
-    ui_col(ar, ag, ab, 0.22);
-    gfx_rect(x + 1, y + 1, w - 2, 2, 1);
-  ) : (
-    hov ? ui_col(22, 35, 58, 0.95) : ui_col(14, 23, 40, 0.92);
-    gfx_rect(x, y, w, h, 1);
-    hov ? ui_col(ar * 0.7, ag * 0.7, ab * 0.7, 0.8) : ui_col(32, 50, 82, 0.85);
-    gfx_rect(x, y, w, h, 0);
-  );
-  gfx_setfont(3);
-  gfx_measurestr(label, tw, th);
-  active ? ui_col(238, 250, 255, 1.0) : hov ? ui_col(205, 226, 248, 0.95) : ui_col(145, 172, 206, 0.92);
-  gfx_x = floor(x + (w - tw) * 0.5);
-  gfx_y = floor(y + (h - th) * 0.5);
-  gfx_drawstr(label);
-  clicked
+// ---------- names and tables ----------
+function dm_preset_name(p) (
+  p == 0 ? "Flyby" : p == 1 ? "Swoop-In" : p == 2 ? "Orbit" : p == 3 ? "Whip-Pan" :
+  p == 4 ? "Dive-Bomb" : p == 5 ? "Ricochet" : p == 6 ? "Spiral" : "Hover-Dart";
+);
+function dm_preset_desc(p) (
+  p == 0 ? "Flyby: a straight pass in front of the listener" :
+  p == 1 ? "Swoop-In: arrives from far away and pulls up close" :
+  p == 2 ? "Orbit: circles around the listener" :
+  p == 3 ? "Whip-Pan: a fast pass that rushes through the middle" :
+  p == 4 ? "Dive-Bomb: dives in from above and pulls away" :
+  p == 5 ? "Ricochet: a hard bounce off a point near the listener" :
+  p == 6 ? "Spiral: winds in around the listener" :
+           "Hover-Dart: hovers, darts and wobbles across";
+);
+function dm_mode_name(m) ( m == 0 ? "Timeline" : m == 1 ? "Loop" : m == 2 ? "One-shot" : "Live"; );
+function dm_exc_name(e) ( e == 0 ? "Input" : e == 1 ? "Jet" : e == 2 ? "Engine" : "Sci-Fi"; );
+
+// knob table: 0 Apex, 1 Duration, 2 Doppler, 3 Radius, 4 Rolloff, 5 Air, 6 Height, 7 Bounce
+function dm_ksl(i) ( i == 0 ? 2 : i == 1 ? 3 : i == 2 ? 4 : i == 3 ? 5 : i == 4 ? 6 : i == 5 ? 7 : i == 6 ? 9 : 10; );
+function dm_klo(i) ( i == 0 ? 0 : i == 1 ? 0.2 : i == 2 ? 0 : i == 3 ? 8 : i == 4 ? 0 : i == 5 ? 0 : i == 6 ? 0.1 : 0; );
+function dm_khi(i) ( i == 0 ? 20 : i == 1 ? 16 : i == 2 ? 250 : i == 3 ? 120 : i == 4 ? 200 : i == 5 ? 200 : i == 6 ? 20 : 100; );
+function dm_kdef(i) ( i == 0 ? 2 : i == 1 ? 2.4 : i == 2 ? 100 : i == 3 ? 40 : i == 4 ? 100 : i == 5 ? 100 : i == 6 ? 1.8 : 35; );
+function dm_kname(i) (
+  i == 0 ? "Apex" : i == 1 ? "Duration" : i == 2 ? "Doppler" : i == 3 ? "Radius" :
+  i == 4 ? "Rolloff" : i == 5 ? "Air" : i == 6 ? "Height" : "Bounce";
+);
+function dm_kdesc(i) (
+  i == 0 ? "Apex: the project time (s) where the source is closest, in Timeline mode" :
+  i == 1 ? "Duration: how long one pass takes from Start to End" :
+  i == 2 ? "Doppler: how much the pitch bends (100% = physical)" :
+  i == 3 ? "Radius: the size of the stage in metres (the outer ring)" :
+  i == 4 ? "Rolloff: how much quieter it gets with distance (100% = physical)" :
+  i == 5 ? "Air: how much distance dulls the highs (100% = physical)" :
+  i == 6 ? "Height: how high the source flies above the listener" :
+           "Bounce: the ground reflection's level";
+);
+function dm_kval(i, dst) local(v) (
+  v = slider(dm_ksl(i));
+  i == 0 || i == 1 ? sprintf(dst, "%.2f s", v)
+  : i == 3 ? sprintf(dst, "%.0f m", v)
+  : i == 6 ? sprintf(dst, "%.1f m", v)
+  : sprintf(dst, "%.0f%%", v);
+  dst;
+);
+function dm_kset(i, v) local(si) (
+  si = dm_ksl(i);
+  v = max(dm_klo(i), min(i == 0 ? 3600 : dm_khi(i), v));
+  slider(si) = v; slider_automate(2 ^ (si - 1));
+  i == 3 || i == 6 ? a_cpa_dirty = 1;
+);
+function dm_set_preset(p) (
+  slider12 = p; apply_flight_preset(p); slider_automate(slider12);
+  slider_automate(slider14); slider_automate(slider15); slider_automate(slider16);
+  slider_automate(slider17); slider_automate(slider18); slider_automate(slider19);
+  a_cpa_dirty = 1;
 );
 
-function ui_knob(id, cx, cy, rad, val, vmin, vmax, defval, label, val_str, ar, ag, ab)
-  local(norm, hov, a0, a1, av, px, py, tw, th, fine, delta, new_v)
-(
-  norm = max(0.0, min(1.0, (val - vmin) / max(0.00001, vmax - vmin)));
-  hov = ui_in_rect(mouse_x, mouse_y, cx - rad - 8, cy - rad - 8, (rad + 8) * 2, (rad + 8) * 2);
-
-  // Right-click resets to default
-  (hov && ui_rclick && ui_drag_target == 0) ? (
-    val = defval;
-    norm = max(0.0, min(1.0, (val - vmin) / max(0.00001, vmax - vmin)));
-    ui_knob_changed = 1;
-  ) : (
-    ui_knob_changed = 0;
+// ---------- drawing helpers ----------
+function dm_arc(cx, cy, rad, a_start, a_end, segs) local(i, a0, a1, step) (
+  segs = max(4, segs);
+  step = (a_end - a_start) / segs;
+  i = 0;
+  loop(segs,
+    a0 = a_start + i * step; a1 = a0 + step;
+    g_line(cx + cos(a0) * rad, cy + sin(a0) * rad, cx + cos(a1) * rad, cy + sin(a1) * rad);
+    i += 1;
   );
-
-  (hov && ui_mclick && ui_drag_target == 0) ? (
-    ui_drag_target = id;
-    ui_drag_start_y = mouse_y;
-    ui_drag_start_val = norm;
+);
+function dm_dash(x1, y1, x2, y2, steps) local(i, t0, t1) (
+  i = 0;
+  loop(steps,
+    t0 = i / steps; t1 = (i + 0.52) / steps;
+    g_line(x1 + (x2 - x1) * t0, y1 + (y2 - y1) * t0, x1 + (x2 - x1) * t1, y1 + (y2 - y1) * t1);
+    i += 1;
   );
+);
+function dm_thick(x1, y1, x2, y2) local(dx, dy, len, nx, ny) (
+  dx = x2 - x1; dy = y2 - y1; len = sqrt(dx * dx + dy * dy + 0.001);
+  nx = -dy / len * 0.6; ny = dx / len * 0.6;
+  g_line(x1, y1, x2, y2);
+  g_line(x1 + nx, y1 + ny, x2 + nx, y2 + ny);
+  g_line(x1 - nx, y1 - ny, x2 - nx, y2 - ny);
+);
+function dm_node(x, y, lbl, col, hv) (
+  u_colh(K_WELL, 1); g_circ(x, y, hv ? 10 : 9, 1);
+  u_colh(col, 1); g_circ(x, y, hv ? 10 : 9, 0);
+  hv ? ( u_colh(col, 0.25); g_circ(x, y, 14, 0); );
+  u_text_c(x - 9, y - 9, 18, 18, lbl, 2, col, 1);
+);
 
-  ui_drag_target == id ? (
-    (mouse_cap & 1) ? (
-      fine = (mouse_cap & 8) ? 0.0012 : 0.0055;
-      delta = (ui_drag_start_y - mouse_y) * fine;
-      norm = max(0.0, min(1.0, ui_drag_start_val + delta));
-      new_v = vmin + norm * (vmax - vmin);
-      abs(new_v - val) > 0.00001 ? (
-        val = new_v;
-        ui_knob_changed = 1;
+// ---------- header ----------
+function dm_header() local(x, y, h, i, rx, lit) (
+  y = MG - 2; h = 40;
+  x = u_header(MG, y, W - 2 * MG, h, "DOPPLER MAKER", K_ACC);
+  dm_mode = floor(slider1 + 0.5);
+  u_seg_bg(x, y + 8, 4 * 78, 24);
+  i = 0;
+  loop(4,
+    u_seg_cell(x + i * 78, y + 8, 78, 24, dm_mode_name(i), dm_mode == i, K_ACC) ? (
+      slider1 = i; slider_automate(slider1);
+      i == 3 ? ( ui_mouse_wx = tele_sx_n; ui_mouse_wy = tele_sy_n; );
+    );
+    u_in(x + i * 78, y + 8, 78, 24) ? strcpy(#hint_str,
+      i == 0 ? "Timeline: the pass is locked to the project, closest at Apex time (render-safe)" :
+      i == 1 ? "Loop: the pass repeats on its own, for auditioning" :
+      i == 2 ? "One-shot: Launch (or a MIDI note) plays one pass" :
+               "Live: drag on the stage to fly the source by hand");
+    i += 1;
+  );
+  // right side, right to left: Launch, Mutate, A/B, Redo, Undo
+  rx = W - MG - 10 - 100;
+  lit = oneshot_active || dm_mode == 1;
+  u_flat_btn(rx, y + 8, 100, 24, oneshot_active ? "Flying..." : "Launch", lit, K_ACC) ? ui_launch_req = 1;
+  u_in(rx, y + 8, 100, 24) ? strcpy(#hint_str, "Launch: play one pass now (Space) · A MIDI note does the same, with its pitch for the built-in sources");
+  rx -= 10 + 76;
+  u_flat_btn(rx, y + 8, 76, 24, "Mutate", dm_now - dm_mut_t < 0.25, K_ACC) ? ( ui_mutate_req = 1; dm_mut_t = dm_now; );
+  u_in(rx, y + 8, 76, 24) ? strcpy(#hint_str, "Mutate: roll a new random flight path, radius, height and bounce · Ctrl+Z takes it back");
+  rx -= 12 + 52;
+  u_seg_bg(rx, y + 8, 52, 24);
+  u_seg_cell(rx, y + 8, 26, 24, "A", mk_ab == 0, K_ACC) ? ( mk_ab_select(0); a_cpa_dirty = 1; );
+  u_seg_cell(rx + 26, y + 8, 26, 24, "B", mk_ab == 1, K_ACC) ? ( mk_ab_select(1); a_cpa_dirty = 1; );
+  u_in(rx, y + 8, 52, 24) ? strcpy(#hint_str, "A/B: two flights to compare. Switching keeps both · Right-click copies this one to the other slot");
+  u_in(rx, y + 8, 52, 24) && m_rclick ? ( mk_ab_copy(); dm_ab_copy_t = dm_now; );
+  dm_now - dm_ab_copy_t < 1.2 ? sprintf(#hint_str, "Copied %s to %s", mk_ab ? "B" : "A", mk_ab ? "A" : "B");
+  rx -= 10 + 46;
+  UIA = mku_rd > 0 ? 1 : 0.4;
+  u_flat_btn(rx, y + 8, 46, 24, "Redo", 0, K_ACC) ? ( mk_redo(); a_cpa_dirty = 1; );
+  UIA = 1;
+  u_in(rx, y + 8, 46, 24) ? strcpy(#hint_str, "Redo (Ctrl+Shift+Z)");
+  rx -= 4 + 46;
+  UIA = mku_n > 0 ? 1 : 0.4;
+  u_flat_btn(rx, y + 8, 46, 24, "Undo", 0, K_ACC) ? ( mk_undo(); a_cpa_dirty = 1; );
+  UIA = 1;
+  u_in(rx, y + 8, 46, 24) ? strcpy(#hint_str, "Undo (Ctrl+Z)");
+);
+
+// ---------- the stage (hero view) ----------
+ST_X = MG; ST_Y = 58; ST_W = 600; ST_H = 446;
+SW_X = 20; SW_Y = 86; SW_W = 584; SW_H = 410;
+function dm_stage() local(x, rcx, rcy, rs, lxp, lyp, gi, gl, ri, rr, sxp, syp, cxp, cyp, ex_p, ey_p, wx, wy,
+  dS, dC, dE, dL, hit, N, si, us, px0, py0, px1, py1, bl, tdx, tdy, tl, ux, uy, ax, ay, dr, ox, oy,
+  vsx, vsy, vm, va, mach, vux, vuy, wi, wr, wcx, wcy, wa, hv_s, hv_c, hv_e, hv_l, near_t, lbl_y) (
+  x = u_panel(ST_X, ST_Y, ST_W, ST_H, "FLIGHT PATH", K_ACC);
+  u_text(x + 10, ST_Y + 9, dm_mode == 3 ? "Live" : dm_preset_name(floor(slider12 + 0.5)), 4, K_SUB, 1);
+  // legend
+  u_colh(K_CYAN, 1); g_circ(ST_X + ST_W - 168, ST_Y + 15, 3, 1);
+  u_text(ST_X + ST_W - 160, ST_Y + 9, "coming: pitch up", 4, K_SUB, 1);
+  u_colh(K_AMBER, 1); g_circ(ST_X + ST_W - 74, ST_Y + 15, 3, 1);
+  u_text(ST_X + ST_W - 66, ST_Y + 9, "going: down", 4, K_SUB, 1);
+  u_well(SW_X, SW_Y, SW_W, SW_H);
+
+  rcx = SW_X + SW_W * 0.5; rcy = SW_Y + SW_H * 0.505;
+  rs = 172;   // one normalised unit = Radius metres
+  lxp = rcx + slider20 * rs; lyp = rcy - slider21 * rs;
+
+  // grid
+  u_colh(K_LINE, 0.55);
+  gi = -6;
+  loop(13,
+    gl = rcx + gi * 0.25 * rs; gl > SW_X + 2 && gl < SW_X + SW_W - 2 ? g_rect(gl, SW_Y + 2, 1, SW_H - 4);
+    gl = rcy + gi * 0.25 * rs; gl > SW_Y + 2 && gl < SW_Y + SW_H - 2 ? g_rect(SW_X + 2, gl, SW_W - 4, 1);
+    gi += 1;
+  );
+  // range rings around the listener
+  ri = 1;
+  loop(4,
+    rr = ri * 0.25 * rs;
+    u_colh(ri == 4 ? 0x3a4050 : K_LINE, 1); g_circ(lxp, lyp, rr, 0);
+    lbl_y = lyp - rr + 3;
+    lbl_y > SW_Y + 6 && lbl_y < SW_Y + SW_H - 16 && lxp + 40 < SW_X + SW_W ? (
+      sprintf(#dm_t, "%.0f m", slider5 * ri * 0.25);
+      u_text(lxp + 5, lbl_y, #dm_t, 4, K_DIM, 1);
+    );
+    ri += 1;
+  );
+  // listener's facing cone
+  u_colh(K_TEAL, 0.06);
+  g_tri(lxp, lyp, lxp - 46, max(SW_Y + 4, lyp - 80), lxp + 46, max(SW_Y + 4, lyp - 80));
+
+  // handle hit tests and dragging
+  sxp = rcx + slider14 * rs; syp = rcy - slider15 * rs;
+  cxp = rcx + slider16 * rs; cyp = rcy - slider17 * rs;
+  ex_p = rcx + slider18 * rs; ey_p = rcy - slider19 * rs;
+  dS = (mx - sxp) ^ 2 + (my - syp) ^ 2; dC = (mx - cxp) ^ 2 + (my - cyp) ^ 2;
+  dE = (mx - ex_p) ^ 2 + (my - ey_p) ^ 2; dL = (mx - lxp) ^ 2 + (my - lyp) ^ 2;
+  hit = 14 * 14;
+  near_t = dm_mode == 3 ? (dL <= hit * 0.8 ? 14 : 15)
+         : (dC <= hit && dC <= dS && dC <= dE) ? 12 : (dS <= hit && dS <= dE) ? 11 : dE <= hit ? 13 : dL <= hit ? 14 : 0;
+  u_in(SW_X, SW_Y, SW_W, SW_H) && m_click && dm_drag == 0 ? (
+    dm_drag = near_t;
+    dm_drag == 0 && (m_cap & 8) && dm_mode != 3 ? dm_drag = 12;   // Shift-click: move the curve point here
+    dm_drag == 15 ? ui_mouse_fly_down = 1;
+    dm_drag ? m_click = 0;
+  );
+  dm_drag >= 11 && dm_drag <= 15 ? (
+    m_cap & 1 ? (
+      wx = max(-1.18, min(1.18, (mx - rcx) / rs));
+      wy = max(-0.96, min(0.96, (rcy - my) / rs));
+      dm_drag == 11 ? ( slider14 = wx; slider15 = wy; slider_automate(slider14); slider_automate(slider15); )
+      : dm_drag == 12 ? ( slider16 = wx; slider17 = wy; slider_automate(slider16); slider_automate(slider17); )
+      : dm_drag == 13 ? ( slider18 = wx; slider19 = wy; slider_automate(slider18); slider_automate(slider19); )
+      : dm_drag == 14 ? ( slider20 = max(-0.82, min(0.82, wx)); slider21 = max(-0.82, min(0.82, wy)); slider_automate(slider20); slider_automate(slider21); )
+      : ( ui_mouse_wx = wx; ui_mouse_wy = wy; ui_mouse_fly_down = 1; );
+      a_cpa_dirty = 1;
+    ) : ( dm_drag = 0; ui_mouse_fly_down = 0; );
+  ) : ui_mouse_fly_down = 0;
+  hv_s = (near_t == 11 && dm_drag == 0) || dm_drag == 11; hv_c = (near_t == 12 && dm_drag == 0) || dm_drag == 12;
+  hv_e = (near_t == 13 && dm_drag == 0) || dm_drag == 13; hv_l = (near_t == 14 && dm_drag == 0) || dm_drag == 14;
+  u_in(SW_X, SW_Y, SW_W, SW_H) || dm_drag ? (
+    hv_s ? strcpy(#hint_str, "Start: where the pass begins · Drag to move")
+    : hv_c ? strcpy(#hint_str, "Curve: bends the path (Orbit and Spiral use it as the distance) · Drag, or Shift-click anywhere")
+    : hv_e ? strcpy(#hint_str, "End: where the pass finishes · Drag to move")
+    : hv_l ? strcpy(#hint_str, "Listener: your head, facing up · Drag to move")
+    : dm_mode == 3 ? strcpy(#hint_str, "Live: press and drag anywhere to fly the source; let go and it glides to a stop")
+    : sprintf(#hint_str, "Drag S, C, E or the listener · Shift-click to move the curve point · Closest pass %.1f m", a_d_cpa_m);
+    (hv_s || hv_c || hv_e || hv_l || dm_drag || dm_mode == 3) ? u_cursor(32649);
+  );
+  sxp = rcx + slider14 * rs; syp = rcy - slider15 * rs;
+  cxp = rcx + slider16 * rs; cyp = rcy - slider17 * rs;
+  ex_p = rcx + slider18 * rs; ey_p = rcy - slider19 * rs;
+  lxp = rcx + slider20 * rs; lyp = rcy - slider21 * rs;
+
+  // flight path: blue while it comes, amber once it goes
+  dm_pr = floor(slider12 + 0.5);
+  dm_mode != 3 ? (
+    u_colh(K_SUB, 0.30);
+    dm_dash(sxp, syp, cxp, cyp, 9); dm_dash(cxp, cyp, ex_p, ey_p, 9);
+    N = 64;
+    ui_eval_path(0, dm_pr, slider14, slider15, slider16, slider17, slider18, slider19, slider20, slider21, slider22);
+    px0 = rcx + ui_px * rs; py0 = rcy - ui_py * rs;
+    si = 1;
+    loop(N,
+      us = si / N;
+      ui_eval_path(us, dm_pr, slider14, slider15, slider16, slider17, slider18, slider19, slider20, slider21, slider22);
+      px1 = rcx + ui_px * rs; py1 = rcy - ui_py * rs;
+      bl = max(0, min(1, (us - a_u_cpa) * 8 + 0.5));
+      u_colh(u_mixc(K_CYAN, K_AMBER, bl), 0.95);
+      dm_thick(px0, py0, px1, py1);
+      si % 8 == 4 ? (
+        tdx = px1 - px0; tdy = py1 - py0; tl = sqrt(tdx * tdx + tdy * tdy + 0.001);
+        tl > 1.5 ? (
+          ux = tdx / tl; uy = tdy / tl;
+          g_line(px1, py1, px1 - ux * 6 - uy * 4, py1 - uy * 6 + ux * 4);
+          g_line(px1, py1, px1 - ux * 6 + uy * 4, py1 - uy * 6 - ux * 4);
+        );
       );
-      ui_drag_start_y = mouse_y;
-      ui_drag_start_val = norm;
-    ) : (
-      ui_drag_target = 0;
+      px0 = px1; py0 = py1;
+      si += 1;
     );
+    // apex marker
+    ui_eval_path(a_u_cpa, dm_pr, slider14, slider15, slider16, slider17, slider18, slider19, slider20, slider21, slider22);
+    ax = rcx + ui_px * rs; ay = rcy - ui_py * rs;
+    u_colh(K_TEAL, 0.45); dm_dash(lxp, lyp, ax, ay, 7);
+    dr = 6; u_colh(K_TEAL, 1);
+    g_line(ax, ay - dr, ax + dr, ay); g_line(ax + dr, ay, ax, ay + dr);
+    g_line(ax, ay + dr, ax - dr, ay); g_line(ax - dr, ay, ax, ay - dr);
+    sprintf(#dm_t, "closest %.1f m", a_d_cpa_m);
+    u_text(min(SW_X + SW_W - 90, max(SW_X + 6, ax + 14)), min(SW_Y + SW_H - 16, max(SW_Y + 6, ay < lyp ? ay + 10 : ay - 22)), #dm_t, 4, K_TEAL, 1);  // toward the listener, away from C
   );
 
-  // Knob body & glowing aerospace arc
-  ui_col(8, 14, 26, 0.95);
-  gfx_circle(cx, cy, rad - 3, 1, 1);
-  (hov || ui_drag_target == id) ? ui_col(38, 60, 96, 0.9) : ui_col(24, 38, 64, 0.85);
-  gfx_circle(cx, cy, rad - 3, 0, 1);
+  // listener head
+  u_colh(K_SURF2, 1); g_circ(lxp, lyp, 9, 1);
+  u_colh(K_CYAN, 0.35 + min(0.65, meter_pk_L * 2)); g_rect(lxp - 12, lyp - 4, 3, 8);
+  u_colh(K_AMBER, 0.35 + min(0.65, meter_pk_R * 2)); g_rect(lxp + 10, lyp - 4, 3, 8);
+  u_colh(hv_l ? K_TXT : K_SUB, 1); g_tri(lxp, lyp - 14, lxp - 4, lyp - 8, lxp + 4, lyp - 8); g_circ(lxp, lyp, 9, 0);
 
-  a0 = PI * 0.75;
-  a1 = PI * 2.25;
-  av = a0 + norm * (a1 - a0);
-  ui_col(26, 42, 68, 0.9);
-  ui_arc(cx, cy, rad, a0, a1, 22);
-
-  norm > 0.005 ? (
-    ui_col(ar, ag, ab, 0.28);
-    ui_arc(cx, cy, rad + 1.2, a0, av, max(4, floor(22 * norm)));
-    ui_col(ar, ag, ab, 0.98);
-    ui_arc(cx, cy, rad, a0, av, max(4, floor(22 * norm)));
+  // S, C, E
+  dm_mode != 3 ? (
+    dm_node(sxp, syp, "S", K_CYAN, hv_s);
+    dm_node(cxp, cyp, "C", K_TEAL, hv_c);
+    dm_node(ex_p, ey_p, "E", K_AMBER, hv_e);
   );
 
-  // Indicator needle & glowing tip
-  px = cx + cos(av) * (rad - 5);
-  py = cy + sin(av) * (rad - 5);
-  ui_col(225, 245, 255, 0.95);
-  gfx_line(cx + cos(av) * 4, cy + sin(av) * 4, px, py, 1);
-  ui_col(ar, ag, ab, 1.0);
-  gfx_circle(px, py, 2.0, 1, 1);
-
-  // Value inside/under arc & label below
-  gfx_setfont(4);
-  gfx_measurestr(val_str, tw, th);
-  ui_col(228, 242, 255, 0.98);
-  gfx_x = floor(cx - tw * 0.5);
-  gfx_y = floor(cy + rad + 3);
-  gfx_drawstr(val_str);
-
-  gfx_setfont(5);
-  gfx_measurestr(label, tw, th);
-  ui_col(122, 152, 190, 0.92);
-  gfx_x = floor(cx - tw * 0.5);
-  gfx_y = floor(cy - rad - th - 2);
-  gfx_drawstr(label);
-
-  val
+  // the source and its wavefronts: bunched up ahead, stretched behind
+  ox = rcx + tele_sx_n * rs; oy = rcy - tele_sy_n * rs;
+  dm_mode == 3 ? ( vsx = tele_vx_ms; vsy = -tele_vy_ms; ) : (
+    ui_eval_path(max(0, tele_u - 0.015), dm_pr, slider14, slider15, slider16, slider17, slider18, slider19, slider20, slider21, slider22);
+    px0 = ui_px; py0 = ui_py;
+    ui_eval_path(min(1, tele_u + 0.015), dm_pr, slider14, slider15, slider16, slider17, slider18, slider19, slider20, slider21, slider22);
+    vsx = (ui_px - px0) * stage_rad_m / max(0.05, 0.03 * slider3);
+    vsy = -(ui_py - py0) * stage_rad_m / max(0.05, 0.03 * slider3);
+  );
+  vm = sqrt(vsx * vsx + vsy * vsy);
+  va = vm > 0.2 ? atan2(vsy, vsx) : 0;
+  mach = min(0.72, (tele_speed_ms > 0.5 ? tele_speed_ms : vm * 0.65) * (slider4 * 0.01) / 145);
+  vux = vm > 0.2 ? vsx / vm : 1; vuy = vm > 0.2 ? vsy / vm : 0;
+  wi = 1;
+  loop(5,
+    wr = 9 + wi * 9.5;
+    wcx = ox - vux * mach * wi * 8.2; wcy = oy - vuy * mach * wi * 8.2;
+    wa = 0.62 - wi * 0.1;
+    u_colh(K_CYAN, wa); dm_arc(wcx, wcy, wr, va - HALF_PI * 1.05, va + HALF_PI * 1.05, 14);
+    u_colh(K_AMBER, wa * 0.85); dm_arc(wcx, wcy, wr, va + HALF_PI * 0.95, va + PI * 1.52, 14);
+    wi += 1;
+  );
+  vm > 0.5 ? ( u_colh(K_TXT, 0.8); dm_thick(ox, oy, ox + vux * min(30, 12 + mach * 24), oy + vuy * min(30, 12 + mach * 24)); );
+  u_colh(tele_vrad_ms >= -0.5 ? K_CYAN : K_AMBER, 0.22); g_circ(ox, oy, 14, 1);
+  u_colh(tele_vrad_ms >= -0.5 ? K_CYAN : K_AMBER, 1); g_circ(ox, oy, 7, 1);
+  u_colh(K_TXT, 1); g_circ(ox, oy, 3, 1);
 );
 
-function ui_hbar(id, x, y, w, h, val, vmin, vmax, defval, bipolar, label, val_str, ar, ag, ab)
-  local(norm, hov, bx, bw, cx0, fx, fw, tw, th, new_v)
-(
-  ui_hbar_changed = 0;
-  bx = x + 94;
-  bw = w - 156;
-  norm = max(0.0, min(1.0, (val - vmin) / max(0.00001, vmax - vmin)));
-  hov = ui_in_rect(mouse_x, mouse_y, bx - 4, y, bw + 8, h);
+// ---------- presets ----------
+PR_X = 624; PR_Y = 58; PR_W = 344; PR_H = 96;
+function dm_presets() local(i, x, y, w, h) (
+  u_panel(PR_X, PR_Y, PR_W, PR_H, "FLIGHT", K_ACC);
+  w = 80; h = 26;
+  u_seg_bg(PR_X + 8, PR_Y + 30, 4 * (w + 2) + 2, h + 4);
+  u_seg_bg(PR_X + 8, PR_Y + 60, 4 * (w + 2) + 2, h + 4);
+  i = 0;
+  loop(8,
+    x = PR_X + 10 + (i % 4) * (w + 2); y = PR_Y + 32 + floor(i / 4) * (h + 4);
+    u_seg_cell(x, y, w, h, dm_preset_name(i), floor(slider12 + 0.5) == i && dm_mode != 3, K_ACC) ? dm_set_preset(i);
+    u_in(x, y, w, h) ? strcpy(#hint_str, dm_preset_desc(i));
+    i += 1;
+  );
+);
 
-  (hov && ui_rclick && ui_drag_target == 0) ? (
-    val = defval;
-    norm = max(0.0, min(1.0, (val - vmin) / max(0.00001, vmax - vmin)));
-    ui_hbar_changed = 1;
+// ---------- motion knobs ----------
+KN_X = 624; KN_Y = 162; KN_W = 344; KN_H = 186;
+function dm_knobs() local(i, cx, cy, lo, hi, v, n, nv) (
+  u_panel(KN_X, KN_Y, KN_W, KN_H, "MOTION", K_ACC);
+  i = 0;
+  loop(8,
+    cx = KN_X + 46 + (i % 4) * 84; cy = KN_Y + 68 + floor(i / 4) * 78;
+    lo = dm_klo(i); hi = dm_khi(i); v = slider(dm_ksl(i));
+    n = max(0, min(1, (v - lo) / (hi - lo)));
+    dm_kval(i, #dm_kv);
+    nv = u_pp_knob(100 + i, cx, cy, 19, dm_kname(i), #dm_kv, n, (dm_kdef(i) - lo) / (hi - lo), K_ACC, -1);
+    abs(nv - n) > 0.000001 ? dm_kset(i, lo + nv * (hi - lo));
+    u_in_circle(cx, cy, 28) ? sprintf(#hint_str, "%s · %s · Drag (Shift fine) · Double-click resets · Alt-click to type", dm_kdesc(i), #dm_kv);
+    i += 1;
   );
-  (hov && ui_mclick && ui_drag_target == 0) ? (
-    ui_drag_target = id;
+);
+
+// ---------- source & mix ----------
+MX_X = 624; MX_Y = 356; MX_W = 344; MX_H = 148;
+function dm_slider_row(id, y, label, si, lo, hi, def, fmt_v, desc) local(n, nn) (
+  u_text(MX_X + 12, y + 4, label, 3, K_SUB, 1);
+  n = (slider(si) - lo) / (hi - lo);
+  sprintf(#dm_sv, fmt_v, si == 22 ? slider22 * 100 : slider(si));
+  nn = u_hslider(id, MX_X + 86, y, 190, 20, n, (def - lo) / (hi - lo), K_ACC, #dm_sv);
+  u_text_r(MX_X + MX_W - 12, y + 4, #dm_sv, 3, K_TXT, 1);
+  abs(nn - n) > 0.000001 ? ( slider(si) = lo + nn * (hi - lo); slider_automate(2 ^ (si - 1)); si == 22 ? a_cpa_dirty = 1; );
+  u_in(MX_X + 8, y, MX_W - 16, 20) ? sprintf(#hint_str, "%s · %s · Drag, wheel, double-click resets, Alt-click to type", desc, #dm_sv);
+);
+function dm_mix() local(i, x, e) (
+  x = u_panel(MX_X, MX_Y, MX_W, MX_H, "SOURCE & MIX", K_ACC);
+  e = floor(slider11 + 0.5);
+  u_seg_bg(MX_X + 10, MX_Y + 32, 324, 24);
+  i = 0;
+  loop(4,
+    u_seg_cell(MX_X + 10 + i * 81, MX_Y + 32, 81, 24, dm_exc_name(i), e == i, K_ACC) ? ( slider11 = i; slider_automate(slider11); );
+    u_in(MX_X + 10 + i * 81, MX_Y + 32, 81, 24) ? strcpy(#hint_str,
+      i == 0 ? "Input: fly the track's own audio" : i == 1 ? "Jet: built-in jet / whoosh noise, to audition without audio"
+      : i == 2 ? "Engine: built-in engine saw (MIDI notes set its pitch)" : "Sci-Fi: built-in pulsing tone (MIDI notes set its pitch)");
+    i += 1;
   );
-  ui_drag_target == id ? (
-    (mouse_cap & 1) ? (
-      norm = max(0.0, min(1.0, (mouse_x - bx) / max(1.0, bw)));
-      new_v = vmin + norm * (vmax - vmin);
-      abs(new_v - val) > 0.00001 ? (
-        val = new_v;
-        ui_hbar_changed = 1;
-      );
-    ) : (
-      ui_drag_target = 0;
+  dm_slider_row(200, MX_Y + 66, "Width", 8, 0, 150, 100, "%.0f%%", "Width: stereo width of the pass");
+  dm_slider_row(201, MX_Y + 92, "Speed skew", 22, -1, 1, 0, "%+.0f%%", "Speed skew: the pass speeds up (+) or slows down (-) as it goes");
+  dm_slider_row(202, MX_Y + 118, "Output", 13, -24, 18, 0, "%+.1f dB", "Output: level after the pass");
+);
+
+// ---------- readouts and the pitch profile ----------
+RD_Y = 512; RD_H = 76;
+function dm_card(x, w, cap, val, sub, col) (
+  u_fill_rr(x, RD_Y, w, RD_H, 4, K_SURF);
+  u_text(x + 10, RD_Y + 9, cap, 4, K_SUB, 1);
+  u_text(x + 10, RD_Y + 28, val, 1, col, 1);
+  u_text(x + 10, RD_Y + 54, sub, 4, K_DIM, 1);
+);
+function dm_readouts() local(w, x, hitap) (
+  w = 116;
+  sprintf(#dm_v1, "%+.1f m/s", tele_vrad_ms); sprintf(#dm_s1, "speed %.0f km/h", tele_speed_ms * 3.6);
+  dm_card(MG, w, "TOWARD YOU", #dm_v1, #dm_s1, tele_vrad_ms >= 0 ? K_CYAN : K_AMBER);
+  sprintf(#dm_v2, "%+.2f st", tele_pitch_st); sprintf(#dm_s2, "rate x%.3f", tele_dop_ratio);
+  dm_card(MG + 121, w, "PITCH", #dm_v2, #dm_s2, abs(tele_pitch_st) < 0.08 ? K_TEAL : tele_pitch_st > 0 ? K_CYAN : K_AMBER);
+  sprintf(#dm_v3, "%.1f m", tele_dist_m); sprintf(#dm_s3, "level %+.1f dB", tele_gain_db);
+  dm_card(MG + 242, w, "DISTANCE", #dm_v3, #dm_s3, K_TXT);
+  tele_air_hz >= 1000 ? sprintf(#dm_v4, "%.1f kHz", tele_air_hz * 0.001) : sprintf(#dm_v4, "%.0f Hz", tele_air_hz);
+  abs(tele_pan) < 0.04 ? strcpy(#dm_s4, "pan centre") : tele_pan < 0 ? sprintf(#dm_s4, "pan L %.0f%%", -tele_pan * 100) : sprintf(#dm_s4, "pan R %.0f%%", tele_pan * 100);
+  dm_card(MG + 363, w, "AIR", #dm_v4, #dm_s4, K_TXT);
+  hitap = abs(tele_apex_frames) <= 1.2;
+  sprintf(#dm_v5, "%+.1f fr", max(-999, min(999, tele_apex_frames)));
+  hitap ? strcpy(#dm_s5, "at the apex") : sprintf(#dm_s5, "apex at %.2f s", slider2);
+  dm_card(MG + 484, w, "APEX (24 FPS)", #dm_v5, #dm_s5, hitap ? K_TEAL : K_TXT);
+  u_in(MG, RD_Y, 600, RD_H) ? strcpy(#hint_str, "Live readouts of the pass: speed toward you, pitch bend, distance and level, air filter and pan, frames to the apex");
+);
+function dm_profile() local(x, gx, gy, gw, gh, gm, i, su, su0, su1, d0, d1, vr, rat, st, dmid, gn, px, pst, pdb, ppx, ppst, ppdb, cgx, cgy) (
+  x = u_panel(624, RD_Y, 344, RD_H, "PITCH & LEVEL", K_ACC);
+  gx = 634; gy = RD_Y + 28; gw = 324; gh = 40; gm = gy + gh * 0.5;
+  u_well(gx, gy, gw, gh);
+  u_colh(K_LINE, 1); g_rect(gx + 2, gm, gw - 4, 1);
+  i = 0;
+  loop(41,
+    su = i / 40; su0 = max(0, su - 0.01); su1 = min(1, su + 0.01);
+    ui_eval_path(su0, dm_pr, slider14, slider15, slider16, slider17, slider18, slider19, slider20, slider21, slider22);
+    d0 = sqrt(((ui_px - slider20) * slider5) ^ 2 + ((ui_py - slider21) * slider5) ^ 2 + (slider9 - LISTENER_EAR_H) ^ 2);
+    ui_eval_path(su1, dm_pr, slider14, slider15, slider16, slider17, slider18, slider19, slider20, slider21, slider22);
+    d1 = sqrt(((ui_px - slider20) * slider5) ^ 2 + ((ui_py - slider21) * slider5) ^ 2 + (slider9 - LISTENER_EAR_H) ^ 2);
+    vr = -(d1 - d0) / max(0.01, (su1 - su0) * slider3);
+    rat = max(0.25, min(3, 1 + (slider4 * 0.01) * vr / SPEED_OF_SOUND));
+    st = 12 * log(rat) / LOG2;
+    dmid = 0.5 * (d0 + d1);
+    gn = min(1, (3.6 / max(2.2, dmid)) ^ (slider6 * 0.01));
+    px = gx + 2 + su * (gw - 4);
+    pst = gm - max(-1, min(1, st / 9)) * (gh * 0.42);
+    pdb = gy + gh - 2 - gn * (gh - 5);
+    i > 0 ? (
+      u_colh(K_TEAL, 0.35); g_line(ppx, ppdb, px, pdb);
+      u_colh(st >= 0 ? K_CYAN : K_AMBER, 0.95); g_line(ppx, ppst, px, pst);
     );
+    ppx = px; ppst = pst; ppdb = pdb;
+    i += 1;
   );
-
-  // Label left
-  gfx_setfont(5);
-  ui_col(136, 165, 202, 0.94);
-  gfx_x = x;
-  gfx_y = floor(y + (h - 11) * 0.5);
-  gfx_drawstr(label);
-
-  // Track slot
-  ui_col(7, 12, 22, 0.96);
-  gfx_rect(bx, y + 4, bw, h - 8, 1);
-  ui_col(28, 44, 72, 0.9);
-  gfx_rect(bx, y + 4, bw, h - 8, 0);
-
-  bipolar ? (
-    cx0 = bx + bw * 0.5;
-    fx = norm >= 0.5 ? cx0 : (bx + bw * norm);
-    fw = abs(norm - 0.5) * bw;
-    norm >= 0.5 ? ui_col(0, 229, 255, 0.82) : ui_col(255, 158, 44, 0.82);
-    gfx_rect(fx, y + 6, max(1.0, fw), h - 12, 1);
-    ui_col(90, 125, 170, 0.8);
-    gfx_line(cx0, y + 3, cx0, y + h - 4, 0);
-  ) : (
-    fw = bw * norm;
-    ui_col(ar, ag, ab, 0.28);
-    gfx_rect(bx + 1, y + 5, max(0.0, fw - 1), h - 10, 1);
-    ui_col(ar, ag, ab, 0.88);
-    gfx_rect(bx + 1, y + 6, max(0.0, fw - 1), h - 12, 1);
-  );
-
-  // Handle pip
-  ui_col(235, 248, 255, 0.98);
-  gfx_rect(bx + bw * norm - 1.5, y + 3, 3, h - 6, 1);
-
-  // Value right
-  gfx_setfont(4);
-  gfx_measurestr(val_str, tw, th);
-  ui_col(220, 238, 255, 0.96);
-  gfx_x = floor(x + w - tw);
-  gfx_y = floor(y + (h - th) * 0.5);
-  gfx_drawstr(val_str);
-
-  val
+  u_colh(K_TEAL, 0.5); g_rect(gx + 2 + a_u_cpa * (gw - 4), gy + 2, 1, gh - 4);
+  cgx = gx + 2 + max(0, min(1, tele_u)) * (gw - 4);
+  cgy = gm - max(-1, min(1, tele_pitch_st / 9)) * (gh * 0.42);
+  u_colh(K_TXT, 0.7); g_rect(cgx, gy + 2, 1, gh - 4);
+  u_colh(tele_pitch_st >= 0 ? K_CYAN : K_AMBER, 1); g_circ(cgx, cgy, 3, 1);
+  u_meter(624 + 344 - 70, RD_Y + 9, 58, 12, meter_pk_L, meter_pk_R);
+  u_in(624, RD_Y, 344, RD_H) ? strcpy(#hint_str, "The pass's pitch bend (blue up, amber down) and level (teal) from Start to End; the line is now, the teal tick the apex");
 );
 
-// ---------- Responsive Scaling & Fonts ----------
-sc = min(gfx_w / 940.0, gfx_h / 600.0);
-sc = max(0.65, sc);
-ox = floor((gfx_w - 940.0 * sc) * 0.5);
-oy = floor((gfx_h - 600.0 * sc) * 0.5);
-
-gfx_setfont(1, "DejaVu Sans", floor(16 * sc + 0.5), 'b');
-gfx_setfont(2, "DejaVu Sans Mono", floor(15 * sc + 0.5), 'b');
-gfx_setfont(3, "DejaVu Sans", floor(11 * sc + 0.5), 'b');
-gfx_setfont(4, "DejaVu Sans Mono", floor(11 * sc + 0.5), 0);
-gfx_setfont(5, "DejaVu Sans", floor(10 * sc + 0.5), 'b');
-
-ui_mdown = (mouse_cap & 1) ? 1 : 0;
-ui_rdown = (mouse_cap & 2) ? 1 : 0;
-ui_mclick = ui_mdown && !ui_prev_mdown;
-ui_rclick = ui_rdown && !ui_prev_rdown;
-ui_prev_mdown = ui_mdown;
-ui_prev_rdown = ui_rdown;
-
-// Backdrop clear: Deep Midnight Aerospace Indigo
-ui_col(6, 10, 19, 1.0);
-gfx_rect(0, 0, gfx_w, gfx_h, 1);
-
-// =========================================================================
-// 1. TOP FLIGHT-DECK HEADER BAR (y = 0..48)
-// =========================================================================
-hx0 = ox + floor(14 * sc);
-hy0 = oy + floor(8 * sc);
-hw0 = floor(912 * sc);
-hh0 = floor(42 * sc);
-ui_panel(hx0, hy0, hw0, hh0, 28, 46, 76);
-
-// Vector Doppler Wavefront Emblem
-em_x = hx0 + floor(22 * sc);
-em_y = hy0 + floor(21 * sc);
-ui_col(255, 158, 44, 0.45);
-ui_arc(em_x - 3 * sc, em_y, 12 * sc, PI * 0.58, PI * 1.42, 10);
-ui_col(0, 229, 255, 0.70);
-ui_arc(em_x + 1 * sc, em_y, 9 * sc, -PI * 0.45, PI * 0.45, 10);
-ui_col(0, 229, 255, 0.98);
-ui_arc(em_x + 4 * sc, em_y, 5.5 * sc, -PI * 0.45, PI * 0.45, 8);
-ui_col(240, 252, 255, 1.0);
-gfx_circle(em_x + 3 * sc, em_y, 2.5 * sc, 1, 1);
-
-gfx_setfont(1);
-ui_col(236, 248, 255, 1.0);
-gfx_x = hx0 + floor(42 * sc);
-gfx_y = hy0 + floor(6 * sc);
-gfx_drawstr("DOPPLER FORGE");
-
-gfx_setfont(5);
-ui_col(0, 212, 245, 0.85);
-gfx_x = hx0 + floor(43 * sc);
-gfx_y = hy0 + floor(25 * sc);
-gfx_drawstr("APEX-LOCKED KINETIC ENGINE");
-
-// 4 Motion Mode Segmented Buttons
-mb_x = hx0 + floor(238 * sc);
-mb_y = hy0 + floor(7 * sc);
-mb_w = floor(100 * sc);
-mb_h = floor(28 * sc);
-mb_gap = floor(5 * sc);
-ui_mode = floor(slider1 + 0.5);
-
-ui_button(mb_x, mb_y, mb_w, mb_h, "TIMELINE APEX", ui_mode == 0, 0, 229, 255) ? (
-  slider1 = 0; slider_automate(slider1);
-);
-ui_button(mb_x + (mb_w + mb_gap), mb_y, mb_w, mb_h, "LOOP / FREE", ui_mode == 1, 0, 229, 255) ? (
-  slider1 = 1; slider_automate(slider1);
-);
-ui_button(mb_x + (mb_w + mb_gap) * 2, mb_y, mb_w, mb_h, "ONE-SHOT", ui_mode == 2, 0, 229, 255) ? (
-  slider1 = 2; slider_automate(slider1);
-);
-ui_button(mb_x + (mb_w + mb_gap) * 3, mb_y, mb_w, mb_h, "LIVE FLY", ui_mode == 3, 255, 158, 44) ? (
-  slider1 = 3; slider_automate(slider1);
-  ui_mouse_wx = tele_sx_n; ui_mouse_wy = tele_sy_n;
+function dm_te_apply(id, v) (
+  id >= 100 && id < 108 ? dm_kset(id - 100, v);
+  id == 200 ? ( slider8 = max(0, min(150, v)); slider_automate(slider8); );
+  id == 201 ? ( slider22 = max(-1, min(1, v / 100)); slider_automate(slider22); a_cpa_dirty = 1; );
+  id == 202 ? ( slider13 = max(-24, min(18, v)); slider_automate(slider13); );
 );
 
-// MUTATE (Dice) & LAUNCH Trigger Buttons
-mut_x = hx0 + floor(666 * sc);
-mut_w = floor(86 * sc);
-ui_button(mut_x, mb_y, mut_w, mb_h, "MUTATE", 0, 255, 168, 52) ? (
-  ui_mutate_req = 1;
-);
-
-lnc_x = hx0 + floor(758 * sc);
-lnc_w = floor(144 * sc);
-lnc_hot = oneshot_active || (ui_mode == 1);
-ui_button(lnc_x, mb_y, lnc_w, mb_h, oneshot_active ? "FLYBY ACTIVE" : "LAUNCH FLYBY", lnc_hot, 72, 245, 188) ? (
-  slider11 == 0 && !(play_state & 1) ? (
-    // Keep user's exciter setting intact; trigger one-shot trajectory sweep immediately
-    ui_launch_req = 1;
-  ) : (
-    ui_launch_req = 1;
-  );
-);
-
-// =========================================================================
-// 2. LEFT VECTOR RADAR & FLIGHT-PATH STAGE (x = 14..594, y = 58..506)
-// =========================================================================
-rx0 = ox + floor(14 * sc);
-ry0 = oy + floor(58 * sc);
-rw0 = floor(580 * sc);
-rh0 = floor(448 * sc);
-
-// Deep sonar stage fill + crisp border
-ui_col(4, 8, 16, 1.0);
-gfx_rect(rx0, ry0, rw0, rh0, 1);
-
-rcx = rx0 + rw0 * 0.5;
-rcy = ry0 + rh0 * 0.505;
-rscale = 188.0 * sc; // 1.0 normalized unit = Stage Radius meters
-
-// Listener pixel coordinates
-ui_lx = slider20;
-ui_ly = slider21;
-lx_px = rcx + ui_lx * rscale;
-ly_px = rcy - ui_ly * rscale;
-
-// Subtle Cartesian tactical grid (every 0.25 normalized = 1/4 stage radius)
-ui_col(13, 24, 42, 0.72);
-gi = -6;
-loop(13,
-  gx_l = rcx + gi * 0.25 * rscale;
-  gx_l > rx0 + 2 && gx_l < rx0 + rw0 - 2 ? gfx_line(gx_l, ry0 + 2, gx_l, ry0 + rh0 - 2, 0);
-  gy_l = rcy + gi * 0.25 * rscale;
-  gy_l > ry0 + 2 && gy_l < ry0 + rh0 - 2 ? gfx_line(rx0 + 2, gy_l, rx0 + rw0 - 2, gy_l, 0);
-  gi += 1;
-);
-
-// Soft radial sonar glow around Listener
-ui_col(0, 195, 255, 0.035);
-gfx_circle(lx_px, ly_px, 0.75 * rscale, 1, 1);
-ui_col(0, 229, 255, 0.045);
-gfx_circle(lx_px, ly_px, 0.38 * rscale, 1, 1);
-
-// Concentric Polar Range Rings centered on Listener (25%, 50%, 75%, 100% of Stage Radius)
-gfx_setfont(4);
-ri = 1;
-loop(4,
-  rr = ri * 0.25 * rscale;
-  ri == 4 ? ui_col(28, 54, 88, 0.85) : ui_col(22, 42, 70, 0.75);
-  gfx_circle(lx_px, ly_px, rr, 0, 1);
-  // Distance callout label clipped inside radar
-  lbl_y = ly_px - rr + 3 * sc;
-  (lbl_y > ry0 + 22 * sc && lbl_y < ry0 + rh0 - 24 * sc && lx_px + 6 * sc < rx0 + rw0 - 44 * sc) ? (
-    sprintf(#ui_rstr, "%.0fm", slider5 * ri * 0.25);
-    ui_col(68, 106, 152, 0.85);
-    gfx_x = floor(lx_px + 5 * sc);
-    gfx_y = floor(lbl_y);
-    gfx_drawstr(#ui_rstr);
-  );
-  ri += 1;
-);
-
-// Crosshair axes through Listener
-ui_col(26, 48, 78, 0.75);
-gfx_line(max(rx0 + 2, lx_px - rscale * 1.25), ly_px, min(rx0 + rw0 - 2, lx_px + rscale * 1.25), ly_px, 0);
-gfx_line(lx_px, max(ry0 + 2, ly_px - rscale * 1.08), lx_px, min(ry0 + rh0 - 2, ly_px + rscale * 1.08), 0);
-
-// Listener Forward Acoustic Cone (+Y facing up) & Live Stereo Ear Direction Arcs
-ui_col(72, 245, 195, 0.055);
-gfx_triangle(lx_px, ly_px,
-             lx_px - 46 * sc, max(ry0 + 4, ly_px - 80 * sc),
-             lx_px + 46 * sc, max(ry0 + 4, ly_px - 80 * sc));
-
-ear_L_glow = min(1.0, 0.22 + meter_pk_L * 1.8);
-ear_R_glow = min(1.0, 0.22 + meter_pk_R * 1.8);
-ui_col(0, 229, 255, ear_L_glow * 0.85);
-ui_arc(lx_px, ly_px, 18 * sc, PI * 0.72, PI * 1.28, 10);
-ui_arc(lx_px, ly_px, 23 * sc, PI * 0.80, PI * 1.20, 8);
-ui_col(255, 166, 48, ear_R_glow * 0.85);
-ui_arc(lx_px, ly_px, 18 * sc, -PI * 0.28, PI * 0.28, 10);
-ui_arc(lx_px, ly_px, 23 * sc, -PI * 0.20, PI * 0.20, 8);
-
-// ---------- Radar Handle Dragging & Live Mouse Fly Interaction ----------
-ui_pr = floor(slider12 + 0.5);
-ui_sx = slider14; ui_sy = slider15;
-ui_cx = slider16; ui_cy = slider17;
-ui_ex = slider18; ui_ey = slider19;
-ui_sk = slider22;
-
-sx_px = rcx + ui_sx * rscale; sy_px = rcy - ui_sy * rscale;
-cx_px = rcx + ui_cx * rscale; cy_px = rcy - ui_cy * rscale;
-ex_px = rcx + ui_ex * rscale; ey_px = rcy - ui_ey * rscale;
-
-in_radar = ui_in_rect(mouse_x, mouse_y, rx0, ry0, rw0, rh0);
-hit_r2 = (14.0 * sc) * (14.0 * sc);
-
-(in_radar && ui_mclick && ui_drag_target == 0) ? (
-  ui_mode == 3 ? (
-    // Live Mouse Fly mode: check if grabbing Listener first, else fly the Sound Orb!
-    dL2 = (mouse_x - lx_px)*(mouse_x - lx_px) + (mouse_y - ly_px)*(mouse_y - ly_px);
-    dL2 <= hit_r2 * 0.8 ? (
-      ui_drag_target = 14;
-    ) : (
-      ui_drag_target = 15;
-      ui_mouse_fly_down = 1;
-    );
-  ) : (
-    dS2 = (mouse_x - sx_px)*(mouse_x - sx_px) + (mouse_y - sy_px)*(mouse_y - sy_px);
-    dC2 = (mouse_x - cx_px)*(mouse_x - cx_px) + (mouse_y - cy_px)*(mouse_y - cy_px);
-    dE2 = (mouse_x - ex_px)*(mouse_x - ex_px) + (mouse_y - ey_px)*(mouse_y - ey_px);
-    dL2 = (mouse_x - lx_px)*(mouse_x - lx_px) + (mouse_y - ly_px)*(mouse_y - ly_px);
-    (dC2 <= hit_r2 && dC2 <= dS2 && dC2 <= dE2) ? ui_drag_target = 12 :
-    (dS2 <= hit_r2 && dS2 <= dE2) ? ui_drag_target = 11 :
-    (dE2 <= hit_r2) ? ui_drag_target = 13 :
-    (dL2 <= hit_r2) ? ui_drag_target = 14 :
-    ((mouse_cap & 8) ? ( // Shift+Click anywhere on radar moves Curve/Apex focus there!
-      ui_drag_target = 12;
-    ));
-  );
-);
-
-(ui_drag_target >= 11 && ui_drag_target <= 15) ? (
-  ui_mdown ? (
-    wx = max(-1.18, min(1.18, (mouse_x - rcx) / rscale));
-    wy = max(-0.96, min(0.96, (rcy - mouse_y) / rscale));
-    ui_drag_target == 11 ? (
-      slider14 = wx; slider15 = wy;
-      slider_automate(slider14); slider_automate(slider15);
-      a_cpa_dirty = 1;
-    ) : ui_drag_target == 12 ? (
-      slider16 = wx; slider17 = wy;
-      slider_automate(slider16); slider_automate(slider17);
-      a_cpa_dirty = 1;
-    ) : ui_drag_target == 13 ? (
-      slider18 = wx; slider19 = wy;
-      slider_automate(slider18); slider_automate(slider19);
-      a_cpa_dirty = 1;
-    ) : ui_drag_target == 14 ? (
-      slider20 = max(-0.82, min(0.82, wx));
-      slider21 = max(-0.82, min(0.82, wy));
-      slider_automate(slider20); slider_automate(slider21);
-      a_cpa_dirty = 1;
-    ) : ui_drag_target == 15 ? (
-      ui_mouse_wx = wx;
-      ui_mouse_wy = wy;
-      ui_mouse_fly_down = 1;
-    );
-  ) : (
-    ui_drag_target = 0;
-    ui_mouse_fly_down = 0;
-  );
-) : (
-  ui_mouse_fly_down = 0;
-);
-
-// Refresh screen positions after potential handle drag
-ui_sx = slider14; ui_sy = slider15;
-ui_cx = slider16; ui_cy = slider17;
-ui_ex = slider18; ui_ey = slider19;
-ui_lx = slider20; ui_ly = slider21;
-sx_px = rcx + ui_sx * rscale; sy_px = rcy - ui_sy * rscale;
-cx_px = rcx + ui_cx * rscale; cy_px = rcy - ui_cy * rscale;
-ex_px = rcx + ui_ex * rscale; ey_px = rcy - ui_ey * rscale;
-lx_px = rcx + ui_lx * rscale; ly_px = rcy - ui_ly * rscale;
-
-// ---------- Draw Trajectory Curve (Cyan Approach -> Emerald Apex -> Amber Recede) ----------
-ui_cpa_u = a_u_cpa;
-ui_mode != 3 ? (
-  // Subtle vector control hull S -> C -> E
-  ui_col(52, 86, 134, 0.35);
-  ui_dashed_line(sx_px, sy_px, cx_px, cy_px, 9);
-  ui_dashed_line(cx_px, cy_px, ex_px, ey_px, 9);
-
-  N_SEG = 64;
-  ui_eval_path(0.0, ui_pr, ui_sx, ui_sy, ui_cx, ui_cy, ui_ex, ui_ey, ui_lx, ui_ly, ui_sk);
-  prev_x = rcx + ui_px * rscale;
-  prev_y = rcy - ui_py * rscale;
-
-  si = 1;
-  loop(N_SEG,
-    u_seg = si / N_SEG;
-    ui_eval_path(u_seg, ui_pr, ui_sx, ui_sy, ui_cx, ui_cy, ui_ex, ui_ey, ui_lx, ui_ly, ui_sk);
-    cur_x = rcx + ui_px * rscale;
-    cur_y = rcy - ui_py * rscale;
-
-    // Smooth color transition across CPA: Electric Cyan (approach) -> Solar Amber (recede)
-    blend = max(0.0, min(1.0, (u_seg - ui_cpa_u) * 8.0 + 0.5));
-    cr = (1.0 - blend) * 0.0   + blend * 255.0;
-    cg = (1.0 - blend) * 229.0 + blend * 152.0;
-    cb = (1.0 - blend) * 255.0 + blend * 42.0;
-
-    // Outer glow + bright vector core
-    ui_thick_line(prev_x, prev_y, cur_x, cur_y, cr, cg, cb, 0.92, 2.8 * sc);
-
-    // Directional Velocity Chevrons every 8 segments
-    (si % 8 == 4) ? (
-      tdx = cur_x - prev_x; tdy = cur_y - prev_y;
-      tlen = sqrt(tdx*tdx + tdy*tdy + 0.001);
-      tlen > 1.5 ? (
-        ux_v = tdx / tlen; uy_v = tdy / tlen;
-        nx_v = -uy_v;      ny_v = ux_v;
-        ch_sz = 5.5 * sc;
-        ui_col(min(255, cr + 45), min(255, cg + 45), min(255, cb + 45), 0.95);
-        gfx_line(cur_x, cur_y, cur_x - ux_v * ch_sz + nx_v * ch_sz * 0.72, cur_y - uy_v * ch_sz + ny_v * ch_sz * 0.72, 1);
-        gfx_line(cur_x, cur_y, cur_x - ux_v * ch_sz - nx_v * ch_sz * 0.72, cur_y - uy_v * ch_sz - ny_v * ch_sz * 0.72, 1);
-      );
-    );
-
-    prev_x = cur_x;
-    prev_y = cur_y;
-    si += 1;
-  );
-
-  // ---------- CPA (Apex) Lock Reticle & Range Callout ----------
-  ui_eval_path(ui_cpa_u, ui_pr, ui_sx, ui_sy, ui_cx, ui_cy, ui_ex, ui_ey, ui_lx, ui_ly, ui_sk);
-  apx_x = rcx + ui_px * rscale;
-  apx_y = rcy - ui_py * rscale;
-
-  ui_col(92, 255, 206, 0.45);
-  ui_dashed_line(lx_px, ly_px, apx_x, apx_y, 7);
-
-  ui_dr = 7.0 * sc;
-  ui_col(92, 255, 206, 0.95);
-  gfx_line(apx_x, apx_y - ui_dr, apx_x + ui_dr, apx_y, 1);
-  gfx_line(apx_x + ui_dr, apx_y, apx_x, apx_y + ui_dr, 1);
-  gfx_line(apx_x, apx_y + ui_dr, apx_x - ui_dr, apx_y, 1);
-  gfx_line(apx_x - ui_dr, apx_y, apx_x, apx_y - ui_dr, 1);
-
-  gfx_setfont(5);
-  ui_col(92, 255, 206, 0.92);
-  gfx_x = min(rx0 + rw0 - 52 * sc, max(rx0 + 8 * sc, floor(apx_x + 9 * sc)));
-  gfx_y = min(ry0 + rh0 - 26 * sc, max(ry0 + 22 * sc, floor(apx_y - 12 * sc)));
-  gfx_drawstr("APEX");
-);
-
-// ---------- Listener Head & Ears Vector Icon ----------
-ui_col(14, 28, 48, 0.98);
-gfx_circle(lx_px, ly_px, 9.5 * sc, 1, 1);
-// Left & Right ear capsules
-ui_col(0, 229, 255, 0.9);
-gfx_rect(lx_px - 12.5 * sc, ly_px - 4 * sc, 3 * sc, 8 * sc, 1);
-ui_col(255, 166, 48, 0.9);
-gfx_rect(lx_px + 10.0 * sc, ly_px - 4 * sc, 3 * sc, 8 * sc, 1);
-// Forward nose pointer (+Y)
-ui_col(224, 246, 255, 0.96);
-gfx_triangle(lx_px, ly_px - 14 * sc, lx_px - 4 * sc, ly_px - 8 * sc, lx_px + 4 * sc, ly_px - 8 * sc);
-gfx_circle(lx_px, ly_px, 9.5 * sc, 0, 1);
-
-// ---------- Draggable Path Control Nodes [S], [C], [E] ----------
-ui_mode != 3 ? (
-  gfx_setfont(5);
-  // Start [S] - Cyan
-  ui_col(8, 22, 38, 0.95); gfx_circle(sx_px, sy_px, 8.5 * sc, 1, 1);
-  ui_col(0, 229, 255, 1.0); gfx_circle(sx_px, sy_px, 8.5 * sc, 0, 1);
-  gfx_x = floor(sx_px - 3.5 * sc); gfx_y = floor(sy_px - 5.5 * sc); gfx_drawstr("S");
-
-  // Curve [C] - Luminous Emerald/White
-  ui_col(10, 26, 36, 0.95); gfx_circle(cx_px, cy_px, 8.5 * sc, 1, 1);
-  ui_col(130, 245, 220, 1.0); gfx_circle(cx_px, cy_px, 8.5 * sc, 0, 1);
-  gfx_x = floor(cx_px - 3.5 * sc); gfx_y = floor(cy_px - 5.5 * sc); gfx_drawstr("C");
-
-  // End [E] - Solar Amber
-  ui_col(28, 18, 10, 0.95); gfx_circle(ex_px, ey_px, 8.5 * sc, 1, 1);
-  ui_col(255, 158, 44, 1.0); gfx_circle(ex_px, ey_px, 8.5 * sc, 0, 1);
-  gfx_x = floor(ex_px - 3.5 * sc); gfx_y = floor(ey_px - 5.5 * sc); gfx_drawstr("E");
-);
-
-// ---------- Animated Sound Source Orb + Physical Doppler Wavefront Rings! ----------
-orb_x = rcx + tele_sx_n * rscale;
-orb_y = rcy - tele_sy_n * rscale;
-
-// Compute screen-space direction of travel for compressed leading / stretched trailing wavefronts
-ui_mode == 3 ? (
-  v_sx = tele_vx_ms;
-  v_sy = -tele_vy_ms;
-) : (
-  u_ahead = min(1.0, tele_u + 0.015);
-  u_behind = max(0.0, tele_u - 0.015);
-  ui_eval_path(u_behind, ui_pr, ui_sx, ui_sy, ui_cx, ui_cy, ui_ex, ui_ey, ui_lx, ui_ly, ui_sk);
-  bx0 = ui_px; by0 = ui_py;
-  ui_eval_path(u_ahead, ui_pr, ui_sx, ui_sy, ui_cx, ui_cy, ui_ex, ui_ey, ui_lx, ui_ly, ui_sk);
-  v_sx = (ui_px - bx0) * stage_rad_m / max(0.05, (u_ahead - u_behind) * slider3);
-  v_sy = -(ui_py - by0) * stage_rad_m / max(0.05, (u_ahead - u_behind) * slider3);
-);
-v_mag = sqrt(v_sx*v_sx + v_sy*v_sy);
-v_ang = v_mag > 0.2 ? atan2(v_sy, v_sx) : 0.0;
-// Mach visual shift factor (0..0.72 so rings bunch tightly ahead without inverting)
-mach_vis = min(0.72, (tele_speed_ms > 0.5 ? tele_speed_ms : v_mag * 0.65) * (slider4 * 0.01) / 145.0);
-v_ux = v_mag > 0.2 ? (v_sx / v_mag) : 1.0;
-v_uy = v_mag > 0.2 ? (v_sy / v_mag) : 0.0;
-
-// Emit 5 expanding wavefront rings: leading half Blue/Cyan-shifted, trailing half Solar-Amber-shifted!
-wi = 1;
-loop(5,
-  w_rad = (9.0 + wi * 9.5) * sc;
-  // Center lags behind the moving orb proportional to mach_vis * w_rad -> physical compression ahead!
-  w_cx = orb_x - v_ux * mach_vis * (wi * 8.2 * sc);
-  w_cy = orb_y - v_uy * mach_vis * (wi * 8.2 * sc);
-  w_alpha = (0.68 - wi * 0.11);
-  // Leading compressed wavefront arc (Electric Cyan-Blue)
-  ui_col(0, 232, 255, w_alpha);
-  ui_arc(w_cx, w_cy, w_rad, v_ang - HALF_PI * 1.05, v_ang + HALF_PI * 1.05, 14);
-  // Trailing stretched wavefront arc (Solar Amber-Gold)
-  ui_col(255, 152, 44, w_alpha * 0.88);
-  ui_arc(w_cx, w_cy, w_rad, v_ang + HALF_PI * 0.95, v_ang + PI * 1.52, 14);
-  wi += 1;
-);
-
-// Velocity vector nose spike
-v_mag > 0.5 ? (
-  sp_len = min(30.0 * sc, (12.0 + mach_vis * 24.0) * sc);
-  ui_thick_line(orb_x, orb_y, orb_x + v_ux * sp_len, orb_y + v_uy * sp_len, 140, 250, 255, 0.95, 2.2 * sc);
-);
-
-// Glowing Plasma Sound Source Orb
-ui_col(0, 229, 255, 0.20);
-gfx_circle(orb_x, orb_y, 15.0 * sc, 1, 1);
-tele_vrad_ms >= -0.5 ? ui_col(0, 232, 255, 0.92) : ui_col(255, 162, 48, 0.92);
-gfx_circle(orb_x, orb_y, 7.5 * sc, 1, 1);
-ui_col(245, 253, 255, 1.0);
-gfx_circle(orb_x, orb_y, 3.6 * sc, 1, 1);
-
-// Radar Stage Border & Corner Telemetry Overlays
-ui_col(30, 52, 86, 0.95);
-gfx_rect(rx0, ry0, rw0, rh0, 0);
-
-// Top-left Radar HUD badge
-ui_col(7, 13, 24, 0.84);
-gfx_rect(rx0 + 8 * sc, ry0 + 7 * sc, 242 * sc, 20 * sc, 1);
-gfx_setfont(5);
-ui_col(122, 168, 215, 0.95);
-gfx_x = rx0 + floor(14 * sc);
-gfx_y = ry0 + floor(11 * sc);
-ui_pr == 0 ? strcpy(#ui_pnam, "VECTOR STAGE // CLASSIC FLYBY") :
-ui_pr == 1 ? strcpy(#ui_pnam, "VECTOR STAGE // SWOOP-IN") :
-ui_pr == 2 ? strcpy(#ui_pnam, "VECTOR STAGE // ORBIT") :
-ui_pr == 3 ? strcpy(#ui_pnam, "VECTOR STAGE // WHIP-PAN") :
-ui_pr == 4 ? strcpy(#ui_pnam, "VECTOR STAGE // DIVE-BOMB") :
-ui_pr == 5 ? strcpy(#ui_pnam, "VECTOR STAGE // RICOCHET") :
-ui_pr == 6 ? strcpy(#ui_pnam, "VECTOR STAGE // SPIRAL") :
-             strcpy(#ui_pnam, "VECTOR STAGE // HOVER-DART");
-ui_mode == 3 ? strcpy(#ui_pnam, "VECTOR STAGE // LIVE MOUSE FLY");
-gfx_drawstr(#ui_pnam);
-
-// Top-right Doppler Legend
-ui_col(7, 13, 24, 0.84);
-gfx_rect(rx0 + rw0 - 208 * sc, ry0 + 7 * sc, 200 * sc, 20 * sc, 1);
-ui_col(0, 229, 255, 0.98);
-gfx_circle(rx0 + rw0 - 196 * sc, ry0 + 17 * sc, 3.5 * sc, 1, 1);
-gfx_x = rx0 + rw0 - floor(188 * sc); gfx_y = ry0 + floor(11 * sc);
-gfx_drawstr("+BLUE SHIFT");
-ui_col(255, 158, 44, 0.98);
-gfx_circle(rx0 + rw0 - 98 * sc, ry0 + 17 * sc, 3.5 * sc, 1, 1);
-gfx_x = rx0 + rw0 - floor(90 * sc); gfx_y = ry0 + floor(11 * sc);
-gfx_drawstr("-RED SHIFT");
-
-// Bottom-left Interactive Hint Bar
-ui_col(7, 13, 24, 0.84);
-gfx_rect(rx0 + 8 * sc, ry0 + rh0 - 25 * sc, 386 * sc, 18 * sc, 1);
-ui_col(108, 144, 186, 0.90);
-gfx_x = rx0 + floor(14 * sc);
-gfx_y = ry0 + rh0 - floor(21 * sc);
-ui_mode == 3 ? (
-  gfx_drawstr("CLICK & DRAG ANYWHERE ON RADAR TO FLY SOURCE ORB LIVE")
-) : (
-  gfx_drawstr("DRAG [S] START  [C] CURVE  [E] END  OR LISTENER  |  CPA: ");
-  sprintf(#ui_cpas, "%.1fm", a_d_cpa_m);
-  ui_col(92, 255, 206, 0.95);
-  gfx_drawstr(#ui_cpas);
-);
-
-// =========================================================================
-// 3. RIGHT TACTICAL CONTROL CONSOLE (x = 604..926, y = 58..506)
-// =========================================================================
-cx0 = ox + floor(604 * sc);
-cw0 = floor(322 * sc);
-
-// --- Card A: 8 Flight Trajectory Presets (y = 58..154, h = 96) ---
-cy_a = oy + floor(58 * sc);
-ch_a = floor(96 * sc);
-ui_panel(cx0, cy_a, cw0, ch_a, 28, 46, 76);
-
-gfx_setfont(5);
-ui_col(130, 170, 215, 0.95);
-gfx_x = cx0 + floor(10 * sc);
-gfx_y = cy_a + floor(7 * sc);
-gfx_drawstr("FLIGHT TRAJECTORY PRESETS");
-
-pb_w = floor(73 * sc);
-pb_h = floor(29 * sc);
-pb_g = floor(5 * sc);
-pb_x0 = cx0 + floor(8 * sc);
-pb_y1 = cy_a + floor(25 * sc);
-pb_y2 = pb_y1 + pb_h + floor(5 * sc);
-
-ui_button(pb_x0 + (pb_w + pb_g)*0, pb_y1, pb_w, pb_h, "Flyby",      ui_pr == 0, 0, 229, 255) ? ( slider12 = 0; apply_flight_preset(0); slider_automate(slider12); a_cpa_dirty = 1; );
-ui_button(pb_x0 + (pb_w + pb_g)*1, pb_y1, pb_w, pb_h, "Swoop-In",   ui_pr == 1, 0, 229, 255) ? ( slider12 = 1; apply_flight_preset(1); slider_automate(slider12); a_cpa_dirty = 1; );
-ui_button(pb_x0 + (pb_w + pb_g)*2, pb_y1, pb_w, pb_h, "Orbit",      ui_pr == 2, 0, 229, 255) ? ( slider12 = 2; apply_flight_preset(2); slider_automate(slider12); a_cpa_dirty = 1; );
-ui_button(pb_x0 + (pb_w + pb_g)*3, pb_y1, pb_w, pb_h, "Whip-Pan",   ui_pr == 3, 0, 229, 255) ? ( slider12 = 3; apply_flight_preset(3); slider_automate(slider12); a_cpa_dirty = 1; );
-
-ui_button(pb_x0 + (pb_w + pb_g)*0, pb_y2, pb_w, pb_h, "Dive-Bomb",  ui_pr == 4, 0, 229, 255) ? ( slider12 = 4; apply_flight_preset(4); slider_automate(slider12); a_cpa_dirty = 1; );
-ui_button(pb_x0 + (pb_w + pb_g)*1, pb_y2, pb_w, pb_h, "Ricochet",   ui_pr == 5, 0, 229, 255) ? ( slider12 = 5; apply_flight_preset(5); slider_automate(slider12); a_cpa_dirty = 1; );
-ui_button(pb_x0 + (pb_w + pb_g)*2, pb_y2, pb_w, pb_h, "Spiral",     ui_pr == 6, 0, 229, 255) ? ( slider12 = 6; apply_flight_preset(6); slider_automate(slider12); a_cpa_dirty = 1; );
-ui_button(pb_x0 + (pb_w + pb_g)*3, pb_y2, pb_w, pb_h, "Hover-Dart", ui_pr == 7, 0, 229, 255) ? ( slider12 = 7; apply_flight_preset(7); slider_automate(slider12); a_cpa_dirty = 1; );
-
-// --- Card B: Apex Timing & Doppler Physics Knobs (y = 162..346, h = 184) ---
-cy_b = oy + floor(162 * sc);
-ch_b = floor(184 * sc);
-ui_panel(cx0, cy_b, cw0, ch_b, 28, 46, 76);
-
-gfx_setfont(5);
-ui_col(130, 170, 215, 0.95);
-gfx_x = cx0 + floor(10 * sc);
-gfx_y = cy_b + floor(7 * sc);
-gfx_drawstr("APEX TIMING & DOPPLER PHYSICS");
-
-kr = floor(19 * sc);
-ky1 = cy_b + floor(58 * sc);
-ky2 = cy_b + floor(138 * sc);
-kx1 = cx0 + floor(42 * sc);
-kx_step = floor(79 * sc);
-
-sprintf(#ui_kv, "%.2fs", slider2);
-slider2 = ui_knob(21, kx1 + kx_step*0, ky1, kr, slider2, 0.0, max(20.0, slider2 + 5.0), 2.0, "APEX TIME", #ui_kv, 92, 255, 206);
-ui_knob_changed ? slider_automate(slider2);
-
-sprintf(#ui_kv, "%.2fs", slider3);
-slider3 = ui_knob(22, kx1 + kx_step*1, ky1, kr, slider3, 0.2, 16.0, 2.4, "DURATION", #ui_kv, 0, 229, 255);
-ui_knob_changed ? slider_automate(slider3);
-
-sprintf(#ui_kv, "%.0f%%", slider4);
-slider4 = ui_knob(23, kx1 + kx_step*2, ky1, kr, slider4, 0.0, 250.0, 100.0, "DOPPLER", #ui_kv, 0, 229, 255);
-ui_knob_changed ? slider_automate(slider4);
-
-sprintf(#ui_kv, "%.0fm", slider5);
-slider5 = ui_knob(24, kx1 + kx_step*3, ky1, kr, slider5, 8.0, 120.0, 40.0, "SPAN RAD", #ui_kv, 0, 229, 255);
-ui_knob_changed ? ( slider_automate(slider5); a_cpa_dirty = 1; );
-
-sprintf(#ui_kv, "%.0f%%", slider6);
-slider6 = ui_knob(25, kx1 + kx_step*0, ky2, kr, slider6, 0.0, 200.0, 100.0, "ROLLOFF", #ui_kv, 255, 168, 52);
-ui_knob_changed ? slider_automate(slider6);
-
-sprintf(#ui_kv, "%.0f%%", slider7);
-slider7 = ui_knob(26, kx1 + kx_step*1, ky2, kr, slider7, 0.0, 200.0, 100.0, "AIR LPF", #ui_kv, 255, 168, 52);
-ui_knob_changed ? slider_automate(slider7);
-
-sprintf(#ui_kv, "%.1fm", slider9);
-slider9 = ui_knob(27, kx1 + kx_step*2, ky2, kr, slider9, 0.1, 20.0, 1.8, "HEIGHT", #ui_kv, 130, 215, 255);
-ui_knob_changed ? ( slider_automate(slider9); a_cpa_dirty = 1; );
-
-sprintf(#ui_kv, "%.0f%%", slider10);
-slider10 = ui_knob(28, kx1 + kx_step*3, ky2, kr, slider10, 0.0, 100.0, 35.0, "BOUNCE", #ui_kv, 130, 215, 255);
-ui_knob_changed ? slider_automate(slider10);
-
-// --- Card C: Audition Exciter & Spatial Mix (y = 354..506, h = 152) ---
-cy_c = oy + floor(354 * sc);
-ch_c = floor(152 * sc);
-ui_panel(cx0, cy_c, cw0, ch_c, 28, 46, 76);
-
-gfx_setfont(5);
-ui_col(130, 170, 215, 0.95);
-gfx_x = cx0 + floor(10 * sc);
-gfx_y = cy_c + floor(7 * sc);
-gfx_drawstr("AUDITION EXCITER & SPATIAL MIX");
-
-ui_exc = floor(slider11 + 0.5);
-ey1 = cy_c + floor(24 * sc);
-eh1 = floor(25 * sc);
-ui_button(pb_x0 + (pb_w + pb_g)*0, ey1, pb_w, eh1, "Pass In",   ui_exc == 0, 0, 229, 255)  ? ( slider11 = 0; slider_automate(slider11); );
-ui_button(pb_x0 + (pb_w + pb_g)*1, ey1, pb_w, eh1, "Jet Noise", ui_exc == 1, 255, 162, 48) ? ( slider11 = 1; slider_automate(slider11); );
-ui_button(pb_x0 + (pb_w + pb_g)*2, ey1, pb_w, eh1, "Eng Saw",   ui_exc == 2, 255, 162, 48) ? ( slider11 = 2; slider_automate(slider11); );
-ui_button(pb_x0 + (pb_w + pb_g)*3, ey1, pb_w, eh1, "Sci-Fi",    ui_exc == 3, 255, 162, 48) ? ( slider11 = 3; slider_automate(slider11); );
-
-// 3 Horizontal Sliders + Stereo Output Meter
-sl_x = cx0 + floor(10 * sc);
-sl_w = cw0 - floor(20 * sc);
-sl_h = floor(22 * sc);
-
-sprintf(#ui_sv, "%.0f%%", slider8);
-slider8 = ui_hbar(31, sl_x, cy_c + floor(57 * sc), sl_w, sl_h, slider8, 0.0, 150.0, 100.0, 0, "STEREO WIDTH", #ui_sv, 0, 229, 255);
-ui_hbar_changed ? slider_automate(slider8);
-
-sprintf(#ui_sv, "%+.0f%%", slider22 * 100.0);
-slider22 = ui_hbar(32, sl_x, cy_c + floor(83 * sc), sl_w, sl_h, slider22, -1.0, 1.0, 0.0, 1, "SPEED SKEW", #ui_sv, 0, 229, 255);
-ui_hbar_changed ? ( slider_automate(slider22); a_cpa_dirty = 1; );
-
-sprintf(#ui_sv, "%+.1fdB", slider13);
-slider13 = ui_hbar(33, sl_x, cy_c + floor(109 * sc), sl_w, sl_h, slider13, -24.0, 18.0, 0.0, 1, "OUTPUT GAIN", #ui_sv, 92, 255, 206);
-ui_hbar_changed ? slider_automate(slider13);
-
-// Live Stereo L/R Output Mini-Meter Strip at bottom of Card C
-mt_y = cy_c + floor(136 * sc);
-mt_x = sl_x + floor(94 * sc);
-mt_w = sl_w - floor(156 * sc);
-gfx_setfont(5);
-ui_col(105, 138, 178, 0.85);
-gfx_x = sl_x; gfx_y = mt_y - 2;
-gfx_drawstr("OUT LEVEL L/R");
-ui_col(7, 12, 22, 0.95);
-gfx_rect(mt_x, mt_y, mt_w, 4 * sc, 1);
-gfx_rect(mt_x, mt_y + 5 * sc, mt_w, 4 * sc, 1);
-mLw = min(1.0, sqrt(max(0.0, meter_pk_L))) * mt_w;
-mRw = min(1.0, sqrt(max(0.0, meter_pk_R))) * mt_w;
-ui_col(0, 229, 255, 0.92);
-gfx_rect(mt_x, mt_y, mLw, 3.5 * sc, 1);
-ui_col(255, 162, 48, 0.92);
-gfx_rect(mt_x, mt_y + 5 * sc, mRw, 3.5 * sc, 1);
-
-// =========================================================================
-// 4. BOTTOM LIVE SONAR TELEMETRY & DOPPLER PITCH CURVE DECK (y = 514..590)
-// =========================================================================
-ty0 = oy + floor(514 * sc);
-th0 = floor(76 * sc);
-
-// 5 Digital Telemetry Readout Cards (x = 14..614, width = 116 each, gap = 5)
-tc_w = floor(116 * sc);
-tc_g = floor(5 * sc);
-
-// Cell 1: Radial Speed (m/s & km/h)
-tx_c = rx0;
-ui_panel(tx_c, ty0, tc_w, th0, 28, 46, 76);
-gfx_setfont(5); ui_col(118, 154, 196, 0.92);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(7 * sc);
-gfx_drawstr("RADIAL VELOCITY");
-gfx_setfont(2);
-tele_vrad_ms >= 0.0 ? ui_col(0, 234, 255, 1.0) : ui_col(255, 164, 52, 1.0);
-sprintf(#ui_tv, "%+.1f m/s", tele_vrad_ms);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(26 * sc);
-gfx_drawstr(#ui_tv);
-gfx_setfont(4); ui_col(135, 168, 206, 0.85);
-sprintf(#ui_ts, "SPD %.0f km/h", tele_speed_ms * 3.6);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(52 * sc);
-gfx_drawstr(#ui_ts);
-
-// Cell 2: Doppler Pitch Shift (semitones & frequency ratio)
-tx_c = rx0 + (tc_w + tc_g) * 1;
-ui_panel(tx_c, ty0, tc_w, th0, 28, 46, 76);
-gfx_setfont(5); ui_col(118, 154, 196, 0.92);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(7 * sc);
-gfx_drawstr("DOPPLER SHIFT");
-gfx_setfont(2);
-abs(tele_pitch_st) < 0.08 ? ui_col(120, 255, 212, 1.0) :
-tele_pitch_st > 0.0 ? ui_col(0, 234, 255, 1.0) : ui_col(255, 164, 52, 1.0);
-sprintf(#ui_tv, "%+.2f st", tele_pitch_st);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(26 * sc);
-gfx_drawstr(#ui_tv);
-gfx_setfont(4); ui_col(135, 168, 206, 0.85);
-sprintf(#ui_ts, "RATE x%.3f", tele_dop_ratio);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(52 * sc);
-gfx_drawstr(#ui_ts);
-
-// Cell 3: 3D Distance & Attenuation
-tx_c = rx0 + (tc_w + tc_g) * 2;
-ui_panel(tx_c, ty0, tc_w, th0, 28, 46, 76);
-gfx_setfont(5); ui_col(118, 154, 196, 0.92);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(7 * sc);
-gfx_drawstr("3D RANGE");
-gfx_setfont(2); ui_col(232, 246, 255, 1.0);
-sprintf(#ui_tv, "%.1f m", tele_dist_m);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(26 * sc);
-gfx_drawstr(#ui_tv);
-gfx_setfont(4); ui_col(135, 168, 206, 0.85);
-sprintf(#ui_ts, "GAIN %+.1f dB", tele_gain_db);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(52 * sc);
-gfx_drawstr(#ui_ts);
-
-// Cell 4: Air Cutoff & Azimuth Pan
-tx_c = rx0 + (tc_w + tc_g) * 3;
-ui_panel(tx_c, ty0, tc_w, th0, 28, 46, 76);
-gfx_setfont(5); ui_col(118, 154, 196, 0.92);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(7 * sc);
-gfx_drawstr("AIR LPF & AZIMUTH");
-gfx_setfont(2); ui_col(232, 246, 255, 1.0);
-tele_air_hz >= 1000.0 ? sprintf(#ui_tv, "%.1f kHz", tele_air_hz * 0.001) : sprintf(#ui_tv, "%.0f Hz", tele_air_hz);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(26 * sc);
-gfx_drawstr(#ui_tv);
-gfx_setfont(4); ui_col(135, 168, 206, 0.85);
-abs(tele_pan) < 0.04 ? strcpy(#ui_ts, "PAN CENTER") :
-tele_pan < 0.0 ? sprintf(#ui_ts, "PAN L %.0f%%", -tele_pan * 100.0) :
-                 sprintf(#ui_ts, "PAN R %.0f%%",  tele_pan * 100.0);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(52 * sc);
-gfx_drawstr(#ui_ts);
-
-// Cell 5: Apex Frame Offset
-tx_c = rx0 + (tc_w + tc_g) * 4;
-at_apex_hit = abs(tele_apex_frames) <= 1.2;
-ui_panel(tx_c, ty0, tc_w, th0, at_apex_hit ? 72 : 28, at_apex_hit ? 225 : 46, at_apex_hit ? 175 : 76);
-gfx_setfont(5); ui_col(118, 154, 196, 0.92);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(7 * sc);
-gfx_drawstr("APEX SYNC @24F");
-gfx_setfont(2);
-at_apex_hit ? ui_col(92, 255, 206, 1.0) : ui_col(232, 246, 255, 1.0);
-sprintf(#ui_tv, "%+.1f fr", max(-999.0, min(999.0, tele_apex_frames)));
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(26 * sc);
-gfx_drawstr(#ui_tv);
-gfx_setfont(4);
-at_apex_hit ? (
-  ui_col(92, 255, 206, 0.96);
-  strcpy(#ui_ts, "APEX LOCKED");
-) : (
-  ui_col(135, 168, 206, 0.85);
-  sprintf(#ui_ts, "T=%0.2fs", slider2);
-);
-gfx_x = tx_c + floor(9 * sc); gfx_y = ty0 + floor(52 * sc);
-gfx_drawstr(#ui_ts);
-
-// --- Right Bottom Card: Live Predicted Doppler Pitch & Gain Envelope Scope (x = 622..926) ---
-sx_sc = ox + floor(622 * sc);
-sw_sc = floor(304 * sc);
-ui_panel(sx_sc, ty0, sw_sc, th0, 28, 46, 76);
-
-gfx_setfont(5);
-ui_col(118, 154, 196, 0.92);
-gfx_x = sx_sc + floor(9 * sc);
-gfx_y = ty0 + floor(6 * sc);
-gfx_drawstr("DOPPLER PITCH & LEVEL PROFILE");
-
-gx0 = sx_sc + floor(10 * sc);
-gy0 = ty0 + floor(22 * sc);
-gw0 = sw_sc - floor(20 * sc);
-gh0 = th0 - floor(29 * sc);
-gmid_y = gy0 + gh0 * 0.5;
-
-ui_col(6, 11, 20, 0.96);
-gfx_rect(gx0, gy0, gw0, gh0, 1);
-ui_col(24, 40, 66, 0.85);
-gfx_rect(gx0, gy0, gw0, gh0, 0);
-gfx_line(gx0 + 1, gmid_y, gx0 + gw0 - 1, gmid_y, 0);
-
-// Sample 40 points along trajectory to plot predicted Doppler S-curve & distance gain envelope
-SC_N = 40;
-sci = 0;
-prev_gx = gx0;
-prev_gy_st = gmid_y;
-prev_gy_db = gy0 + gh0 - 2;
-loop(SC_N + 1,
-  su = sci / SC_N;
-  su0 = max(0.0, su - 0.01);
-  su1 = min(1.0, su + 0.01);
-  ui_eval_path(su0, ui_pr, ui_sx, ui_sy, ui_cx, ui_cy, ui_ex, ui_ey, ui_lx, ui_ly, ui_sk);
-  d0 = sqrt(((ui_px - ui_lx)*slider5)*((ui_px - ui_lx)*slider5) + ((ui_py - ui_ly)*slider5)*((ui_py - ui_ly)*slider5) + (slider9 - LISTENER_EAR_H)*(slider9 - LISTENER_EAR_H));
-  ui_eval_path(su1, ui_pr, ui_sx, ui_sy, ui_cx, ui_cy, ui_ex, ui_ey, ui_lx, ui_ly, ui_sk);
-  d1 = sqrt(((ui_px - ui_lx)*slider5)*((ui_px - ui_lx)*slider5) + ((ui_py - ui_ly)*slider5)*((ui_py - ui_ly)*slider5) + (slider9 - LISTENER_EAR_H)*(slider9 - LISTENER_EAR_H));
-  vr_est = -(d1 - d0) / max(0.01, (su1 - su0) * slider3);
-  rat_est = max(0.25, min(3.0, 1.0 + (slider4 * 0.01) * vr_est / SPEED_OF_SOUND));
-  st_est = 12.0 * log(rat_est) / LOG2;
-  d_mid = 0.5 * (d0 + d1);
-  gn_est = min(1.0, (3.6 / max(2.2, d_mid)) ^ (slider6 * 0.01));
-
-  px_s = gx0 + su * gw0;
-  py_st = gmid_y - max(-1.0, min(1.0, st_est / 9.0)) * (gh0 * 0.43);
-  py_db = gy0 + gh0 - 2 - gn_est * (gh0 - 5);
-
-  sci > 0 ? (
-    // Gain envelope under-curve
-    ui_col(92, 255, 206, 0.32);
-    gfx_line(prev_gx, prev_gy_db, px_s, py_db, 1);
-    // Doppler pitch S-curve (Cyan above 0st, Amber below 0st)
-    st_est >= 0.0 ? ui_col(0, 229, 255, 0.95) : ui_col(255, 158, 44, 0.95);
-    gfx_line(prev_gx, prev_gy_st, px_s, py_st, 1);
-  );
-  prev_gx = px_s;
-  prev_gy_st = py_st;
-  prev_gy_db = py_db;
-  sci += 1;
-);
-
-// CPA vertical reticle & live playhead cursor on scope
-apx_gx = gx0 + ui_cpa_u * gw0;
-ui_col(92, 255, 206, 0.55);
-gfx_line(apx_gx, gy0 + 1, apx_gx, gy0 + gh0 - 1, 0);
-
-cur_gx = gx0 + max(0.0, min(1.0, tele_u)) * gw0;
-cur_gy = gmid_y - max(-1.0, min(1.0, tele_pitch_st / 9.0)) * (gh0 * 0.43);
-ui_col(235, 248, 255, 0.88);
-gfx_line(cur_gx, gy0 + 1, cur_gx, gy0 + gh0 - 1, 0);
-tele_pitch_st >= 0.0 ? ui_col(0, 234, 255, 1.0) : ui_col(255, 164, 52, 1.0);
-gfx_circle(cur_gx, cur_gy, 3.0 * sc, 1, 1);
+// =====================================================================================
+//  frame
+// =====================================================================================
+UIS = max(1, gfx_ext_retina);
+u_fonts();
+dm_now = time_precise();
+UIA = 1;
+strcpy(#hint_str, "");
+dm_mode = floor(slider1 + 0.5);
+
+u_input_frame();
+mk_te_key(k_ch) ? k_ch = 0;
+te_done ? dm_te_apply(te_done_id, te_val);
+mk_te_click_outside();
+te_done ? dm_te_apply(te_done_id, te_val);
+m_wheel != 0 ? dm_wheel_t = dm_now;
+
+// a gesture starts on a click, wheel or key; flying the source by hand is an audition, not an edit
+mk_un_frame_begin(((m_click || m_rclick) && !(dm_mode == 3 && u_in(SW_X, SW_Y, SW_W, SW_H))) || m_wheel != 0 || (k_ch > 0 && k_ch != 26 && k_ch != 25 && k_ch != 32));
+k_ch == 26 ? ((m_cap & 8) ? mk_redo() : mk_undo(); a_cpa_dirty = 1; k_ch = 0;);
+k_ch == 25 ? (mk_redo(); a_cpa_dirty = 1; k_ch = 0;);
+k_ch == 32 ? ( ui_launch_req = 1; k_ch = 0; );
+k_ch == 27 ? dd_open = 0;
+
+u_colh(K_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
+dm_header();
+dm_stage();
+dm_presets();
+dm_knobs();
+dm_mix();
+dm_readouts();
+dm_profile();
+
+mk_te_draw();
+dm_now - mk_un_msg_t < 1.2 ? sprintf(#hint_str, "%s · %d undo / %d redo step%s left", #mk_un_msg, mku_n, mku_rd, mku_rd == 1 ? "" : "s");
+strlen(#hint_str) == 0 ? strcpy(#hint_str, "Pick a flight, press Launch (or Space) to hear it · Drag S, C, E and the listener to shape the pass");
+sprintf(#dm_status, "%s · %.1f m closest · %.2f s pass", dm_mode_name(dm_mode), a_d_cpa_m, slider3);
+u_hintbar(MG, H - 24, W - 2 * MG, 20, #dm_status);
+u_cursor_apply();
+// test telemetry (read by dev/ui_test.lua): 40..45 like the other Makers
+tele_on = gmem[39] >= 0.5;
+tele_on ? ( gmem[40] = mku_n; gmem[41] = mku_rd; gmem[42] = mk_ab; gmem[43] = dm_drag; gmem[44] = time_precise() - dm_now; gmem[45] = max(gmem[45], gmem[44]); );
+mk_un_frame_end((m_cap & 3) || te_id >= 0 || dm_now - dm_wheel_t < 0.45 || ui_mutate_req >= 0.5);

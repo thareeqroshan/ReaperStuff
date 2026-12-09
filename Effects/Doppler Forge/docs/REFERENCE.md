@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Doppler Maker v1.0**. Shortcuts are shown up front; expand any section below for parameter ranges, preset coordinates, scripting hooks, and troubleshooting.
+Quick-lookup reference for **Doppler Maker v1.2**. Shortcuts are shown up front; expand any section below for parameter ranges, preset coordinates, scripting hooks, and troubleshooting.
 
 ---
 
@@ -10,15 +10,19 @@ Quick-lookup reference for **Doppler Maker v1.0**. Shortcuts are shown up front;
 
 | Where | Gesture | Action |
 | --- | --- | --- |
-| **Vector Radar** | Left-drag `[S]`, `[C]`, `[E]`, or Listener | Move Start, Curve, End, or Listener handle |
-| | `Shift` + Click anywhere on radar *(Modes 0–2)* | Immediately grab and drag Curve handle `[C]` |
-| | Left-drag anywhere *(Live Fly mode)* | Perform real-time orb flight around the Listener |
-| | Left-drag Listener icon *(Live Fly mode)* | Reposition Listener without leaving Live Fly |
-| **Rotary Knobs** *(Card B)* | Drag up/down · `Shift` + drag | Adjust value · Fine adjustment |
-| | Right-click | Reset knob to default value |
-| **Horizontal Bars** *(Width, Skew, Gain)* | Drag left/right · Right-click | Adjust value · Reset to default |
-| **Top Bar** | Click **`MUTATE`** · **`LAUNCH FLYBY`** | Randomize trajectory & physics · Trigger preview / one-shot pass |
-| **MIDI Input** *(One-Shot mode)* | Note-On | Trigger pass, scale exciter velocity, tune `Eng Saw` / `Sci-Fi` pitch |
+| **Anywhere** | `Ctrl+Z` · `Ctrl+Shift+Z` (or `Ctrl+Y`) | Undo · Redo (the Undo and Redo buttons do the same; flying in Live mode is not recorded) |
+| | `Space` | Launch one pass |
+| | Hover anything | The hint bar at the bottom says what it does |
+| **Stage** | Drag `S`, `C`, `E`, or the Listener | Move Start, Curve, End, or the Listener |
+| | `Shift` + click anywhere *(Timeline, Loop, One-shot)* | Grab the Curve point `C` right there |
+| | Drag anywhere *(Live)* | Fly the source by hand; let go and it glides to a stop |
+| | Drag the Listener *(Live)* | Move the Listener without leaving Live |
+| **Knobs** *(Motion)* | Drag up/down · `Shift` + drag | Adjust · Fine adjust |
+| | Double-click · `Alt`+click | Reset to default · Type a value (Enter applies, Esc cancels) |
+| **Sliders** *(Width, Speed skew, Output)* | Drag · wheel · double-click · `Alt`+click | Adjust · Step · Reset · Type a value |
+| **Header** | **`Mutate`** · **`Launch`** | Roll a new flight · Play one pass |
+| | **A** / **B** · right-click **A/B** | Switch between two flights · Copy this slot to the other |
+| **MIDI Input** *(One-shot)* | Note-On | Launch a pass, set the built-in source's level from velocity, tune `Engine` / `Sci-Fi` to the note |
 
 ---
 
@@ -93,16 +97,16 @@ Quick-lookup reference for **Doppler Maker v1.0**. Shortcuts are shown up front;
 ## FAQ & Troubleshooting
 
 <details>
-<summary><strong>Why is there no sound when I click <code>LAUNCH FLYBY</code> on an empty track?</strong></summary>
+<summary><strong>Why is there no sound when I click <code>Launch</code> on an empty track?</strong></summary>
 
-By default **Audition Exciter** is set to **`Pass In`** (processes incoming track audio only). Switch it to **`Jet Noise`**, **`Eng Saw`**, or **`Sci-Fi`** in Card C to audition passes on an empty track — then switch back to **`Pass In`** once you add your own audio item.
+By default the source is **`Input`** (the track's own audio only). Pick **`Jet`**, **`Engine`**, or **`Sci-Fi`** under **Source & Mix** to audition passes on an empty track, then switch back to **`Input`** once you add your own audio item.
 
 </details>
 
 <details>
 <summary><strong>Why does my pass sound quiet or already finished when I press Play?</strong></summary>
 
-In **`Timeline Apex`** mode, the orb crosses the apex at **`Apex Time`** (default `2.00 s`). If your audio item sits later on the timeline (for example at `0:45`), select the item, place the Edit Cursor or item Snap Offset on your apex frame, and run **`Script: tRoshan_Doppler Maker - Pin apex to cursor.lua`** — or switch to **`Loop / Free`** while designing.
+In **`Timeline`** mode, the source crosses the apex at **`Apex Time`** (default `2.00 s`). If your audio item sits later on the timeline (for example at `0:45`), select the item, place the Edit Cursor or item Snap Offset on your apex frame, and run **`Script: tRoshan_Doppler Maker - Pin apex to cursor.lua`** — or switch to **`Loop`** while designing.
 
 </details>
 
@@ -114,9 +118,16 @@ Yes. Doppler Maker uses 4-point cubic Hermite interpolation, clamps per-sample d
 </details>
 
 <details>
-<summary><strong>How do I keep custom radar handles when reloading a REAPER project?</strong></summary>
+<summary><strong>How do I keep custom stage handles when reloading a REAPER project?</strong></summary>
 
-Custom `[S]`, `[C]`, `[E]`, and Listener positions are saved automatically with the project without being overwritten by the selected Flight Preset on reload.
+Custom `S`, `C`, `E`, and Listener positions are saved automatically with the project without being overwritten by the selected Flight Preset on reload.
+
+</details>
+
+<details>
+<summary><strong>I changed something by mistake. How do I get it back?</strong></summary>
+
+Press `Ctrl+Z` (or click **Undo** in the header) as many times as you need, and `Ctrl+Shift+Z` to redo. Every knob drag, handle drag, flight pick and Mutate is one step. To compare two ideas without losing either, use **A/B**.
 
 </details>
 
