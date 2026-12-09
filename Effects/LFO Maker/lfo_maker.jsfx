@@ -1,11 +1,10 @@
 desc:LFO Maker
 //author: tRoshan
 //tags: modulation LFO envelope random generator
-//version: 1.3
+//version: 1.3.1
 //changelog:
-//  One Maker Service for every Maker: the new action "tRoshan_Maker Service" runs the LFO Maker and Macro Maker link services together, asks once to start with REAPER, then works quietly in the background. Stop in an LFO Maker window stops all of it
-//  "LFO Maker - Link service" still works: it now starts the Maker Service. "Maker Service - Start with REAPER" starts everything with REAPER (it replaces the startup entry of "LFO Maker - Start link service with REAPER")
-//  After updating, if the link service is running, stop it (Stop in the window), then run "tRoshan_Maker Service"
+//  Dragging or resizing a window (LFO Maker's or any other) no longer disturbs the display on Windows: the playhead and live graphs stay in step with what you hear, and the window no longer flashes "link service stopped" while REAPER holds background scripts during the drag
+//  The modulation itself was never affected: the lanes run in the audio thread and drive parameters through REAPER's own links, now covered by a test
 //provides:
 //  [script main] tRoshan_LFO Maker - Link service.lua
 //  [script main] tRoshan_LFO Maker - Start link service with REAPER.lua
@@ -2805,7 +2804,9 @@ click = mdown && !last_md; rclick = rdown && !last_rd;
 last_md = mdown; last_rd = rdown;
 mxl = mouse_x / sc; myl = mouse_y / sc;
 shift = (mouse_cap & 8) > 0; ctrl = (mouse_cap & 4) > 0;
-now = time_precise(); fdt = min(max(now - last_now, 0), 0.2); last_now = now;
+// fdt (capped) paces animations; cdt is the real time since the last frame, for the clocks: a frame held up by the system
+// (Windows holds REAPER's windows while one is dragged) must not leave the playhead behind
+now = time_precise(); cdt = max(now - last_now, 0); fdt = min(cdt, 0.2); last_now = now;
 dclick = 0;
 click ? (
   dclick = (now - lc_t < 0.32 && abs(mxl - lc_x) < 5 && abs(myl - lc_y) < 5);
@@ -2958,7 +2959,10 @@ lk_inact = 0;
   f_ ? ( lk_seen = now; ) : ( (now - lk_seen > 1) ? ( lk_inact = 1; ); );
 ) : ( lk_seen = now; );
 gmem[0] != lk_hb ? ( lk_hb = gmem[0]; lk_hbn += 1; lk_hbt = now; );
-lk_alive = (lk_hbn >= 2 && now - lk_hbt < 1.5);
+// a heartbeat in the last 1.5 s, or (service v7+) one in the last 30 s while the service still holds its owner id: it
+// clears that when it ends, so a quiet heartbeat with an owner is a service held up (Windows holds deferred scripts
+// while a window is dragged), and the window keeps its links and buttons instead of flashing "service stopped"
+lk_alive = (lk_hbn >= 2 && (now - lk_hbt < 1.5 || (gmem[1] >= 7 && gmem[2] > 0 && now - lk_hbt < 30)));
 lk_old = lk_alive && gmem[1] < 2;
 lk_tok = 0; lk_tl = -1; lk_ti = -1;
 lk_alive ? (
@@ -3002,22 +3006,29 @@ lk_qp ? ( (gmem[27] == gmem[20] || now - lk_qt > 0.5) ? ( lk_xmit(); ); );
 // ---------- display clock: the audio thread renders ahead of the playback position, in bursts, so the playhead
 // follows a clock that runs on wall time and is pulled gently towards the audible position (reported by the link
 // service while playing) or, without the service, towards the newest audio time
-ui_tg = gt;
-(playing && lk_alive && gmem[1] >= 4 && now - gmem[45] < 0.3) ? (
+// The service's reading is extrapolated on wall time, so it stays right while the service is held up (Windows holds
+// deferred scripts while any window is dragged); it is used while it is under 5 s old and fits the audio time (a seek or
+// a loop wrap meanwhile makes it not fit). While it fits and is fresh, the window learns how far the audio renders ahead
+// of what is heard (ui_lead); without a usable reading the target is the audio time minus that lead, not the raw audio
+// time, so a held-up service doesn't pull the playhead ahead of the sound.
+ui_tg = gt; ui_cg = ct_a; ui_ok = 0;
+(playing && lk_alive && gmem[1] >= 4 && now - gmem[45] < 5) ? (
   aud = b_gt0 + (gmem[44] + (now - gmem[45]) - b_pp0);
-  (aud <= gt + 0.02 && aud > gt - 1.5) ? ( ui_tg = aud; );
+  audc = b_ct0 + (gmem[44] + (now - gmem[45]) - b_pp0);
+  (aud <= gt + 0.02 && aud > gt - 1.5) ? (
+    ui_tg = aud; ui_cg = audc; ui_ok = 1;
+    now - gmem[45] < 0.3 ? ( ui_lead = (ui_lok ? ui_lead + (gt - aud - ui_lead) * min(1, fdt * 2) : gt - aud); ui_lok = 1; );
+  );
 );
+(playing && !ui_ok && ui_lok) ? ( ui_tg = gt - ui_lead; ui_cg = ct_a - ui_lead; );
 !lv_on ? ( ui_t = 0; ) : (
-  abs(ui_tg - ui_t) > 0.3 ? ( ui_t = ui_tg; ) : ( ui_t += fdt; ui_t += (ui_tg - ui_t) * min(1, fdt * 4); );
+  abs(ui_tg - ui_t) > 0.3 ? ( ui_t = ui_tg; ) : ( ui_t += cdt; ui_t += (ui_tg - ui_t) * min(1, fdt * 4); );
 );
 lag = max(0, gt - ui_t);
 // the same on the continuous clock (ct_a, which restarts don't reset): what the live graphs scroll with
-ui_cg = ct_a;
-(playing && lk_alive && gmem[1] >= 4 && now - gmem[45] < 0.3) ? (
-  audc = b_ct0 + (gmem[44] + (now - gmem[45]) - b_pp0);
-  (audc <= ct_a + 0.02 && audc > ct_a - 1.5) ? ( ui_cg = audc; );
-);
-abs(ui_cg - ui_c) > 0.3 ? ( ui_c = ui_cg; ) : ( ui_c += fdt; ui_c += (ui_cg - ui_c) * min(1, fdt * 4); );
+abs(ui_cg - ui_c) > 0.3 ? ( ui_c = ui_cg; ) : ( ui_c += cdt; ui_c += (ui_cg - ui_c) * min(1, fdt * 4); );
+// test only (window test hook on): the display clock, whether the service counts as running, the LFO time, the frame's time, frames
+gmem[90] == 1 ? ( gmem[70] = ui_t; gmem[71] = lk_alive; gmem[72] = gt; gmem[74] = now; gmem[73] += 1; );
 // the clock, left of the trigger buttons: the LFO time while the lanes run (a grey dot while they wait for play)
 gfx_setfont(4);
 lv_on ? (
