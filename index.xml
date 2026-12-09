@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="70aaa058baa00cbf0e5e94c4beb28eb45610d84d">
+<index version="1" name="tRoshan Scripts" commit="50fe70e454199ed99c885c2dc8e769d8e41783d6">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -16,6 +16,19 @@ Initial v1.0: Apex-locked physical Doppler & 2D kinetic motion processor with He
         <source main="main" type="script" file="tRoshan_Doppler Maker - Pin apex to cursor.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Doppler%20Forge/tRoshan_Doppler%20Maker%20-%20Pin%20apex%20to%20cursor.lua</source>
         <source main="main" type="script" file="tRoshan_Doppler Maker - Create flyby variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Doppler%20Forge/tRoshan_Doppler%20Maker%20-%20Create%20flyby%20variations.lua</source>
         <source type="script" file="Functions/Doppler Forge helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Doppler%20Forge/Functions/Doppler%20Forge%20helper.lua</source>
+      </version>
+      <version name="1.2" author="tRoshan" time="2026-12-09T05:52:20Z">
+        <changelog><![CDATA[New look on the shared Maker Kit: a bigger flight path stage with coming (blue) / going (amber) colouring, knobs, a pitch and level preview, and a hint bar that explains whatever is under the mouse
+Undo / Redo (Ctrl+Z, Ctrl+Shift+Z) and A/B compare for the whole flight; Space launches; Alt-click any knob or slider to type a value
+Script commands moved to gmem 95..98 (the old 91..94 still work)
+Renamed from Doppler Forge to Doppler Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Doppler Maker - ..." (reassign any shortcuts you had on the old ones)
+Initial v1.0: Apex-locked physical Doppler & 2D kinetic motion processor with Hermite fractional delay, inverse-square distance attenuation, air absorption LPF, ITD stereo panning, ground reflection, audition exciters, interactive vector flight-deck radar UI, and timeline apex/variation companion scripts]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Doppler%20Forge/doppler_forge.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Doppler%20Forge/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Doppler%20Forge/maker_undo.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Doppler Maker - Pin apex to cursor.lua">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Doppler%20Forge/tRoshan_Doppler%20Maker%20-%20Pin%20apex%20to%20cursor.lua</source>
+        <source main="main" type="script" file="tRoshan_Doppler Maker - Create flyby variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Doppler%20Forge/tRoshan_Doppler%20Maker%20-%20Create%20flyby%20variations.lua</source>
+        <source type="script" file="Functions/Doppler Forge helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Doppler%20Forge/Functions/Doppler%20Forge%20helper.lua</source>
       </version>
     </reapack>
   </category>
@@ -186,6 +199,24 @@ Companion scripts: snap perspective automation to scene-cut markers, export Wwis
         <source main="main" type="script" file="tRoshan_Distance Maker - Snap perspective to scene cuts.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Perspective%20Studio/tRoshan_Distance%20Maker%20-%20Snap%20perspective%20to%20scene%20cuts.lua</source>
         <source main="main" type="script" file="tRoshan_Distance Maker - Export attenuation table.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Perspective%20Studio/tRoshan_Distance%20Maker%20-%20Export%20attenuation%20table.lua</source>
         <source type="script" file="Functions/Perspective Studio helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/f27e3b5503db85a7cd6178373ce6d0a2944095ff/Effects/Perspective%20Studio/Functions/Perspective%20Studio%20helper.lua</source>
+      </version>
+      <version name="1.2" author="tRoshan" time="2026-12-09T05:52:20Z">
+        <changelog><![CDATA[New look on the shared Maker Kit: a dark stage with green / amber / rose sound paths, the ray state in words in the header, menus for room and worldizer, value pills, and a hint bar that explains whatever is under the mouse
+Undo / Redo (Ctrl+Z, Ctrl+Shift+Z) and A/B compare for the whole perspective (undoing a scene pick restores your tweaks); Space plays the test sound; Alt-click any slider or pill to type a value
+The Scene panel shows when you've edited the picked scene; Store Custom is now Save, Explore / Dice is Dice, Test Burst is Play and Voice Spam is Repeat
+Renamed from Perspective Studio to Distance Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Distance Maker - ..." (reassign any shortcuts you had on the old ones)
+Initial v1.0: interactive architectural blueprint stage with draggable Source, Listener (drag the ring to turn the head) and Wall/Door obstacle (drag ends to resize and rotate)
+Distance attenuation with Logarithmic / Linear / S-Curve / Custom Exponential rolloff, Max Attenuation and air absorption LPF + high-shelf damping
+Real-time occlusion, obstruction and edge diffraction (emerald / amber / coral rays) across 7 wall materials with body resonance
+Distance-driven early reflections + FDN late tail (8 spaces), 8 worldizer color profiles, head shadow + ITD and far-field narrowing
+8 one-click perspective scene cards, Dice randomizer, Test Burst / Voice Spam / Background Bed audition bar
+Companion scripts: snap perspective automation to scene-cut markers, export Wwise/FMOD attenuation table]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Perspective%20Studio/perspective_studio.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Perspective%20Studio/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Perspective%20Studio/maker_undo.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Distance Maker - Snap perspective to scene cuts.lua">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Perspective%20Studio/tRoshan_Distance%20Maker%20-%20Snap%20perspective%20to%20scene%20cuts.lua</source>
+        <source main="main" type="script" file="tRoshan_Distance Maker - Export attenuation table.lua">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Perspective%20Studio/tRoshan_Distance%20Maker%20-%20Export%20attenuation%20table.lua</source>
+        <source type="script" file="Functions/Perspective Studio helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/50fe70e454199ed99c885c2dc8e769d8e41783d6/Effects/Perspective%20Studio/Functions/Perspective%20Studio%20helper.lua</source>
       </version>
     </reapack>
   </category>
