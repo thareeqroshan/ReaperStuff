@@ -91,7 +91,7 @@ local co = coroutine.create(function()
   local MAP = { 922, 75 }
 
   -- 0. guide: opens by itself the first time; the amber pill reopens it; step 1 ticks off when the service starts
-  local GOT = { 766, 471 }
+  local GOT = { 766, 503 }
   mouse(-50, -50, 0); frame("guide", 14)
   glide("guide", 500, 360, GOT[1], GOT[2], 0, 5)
   tap("guide", GOT[1], GOT[2], 6)

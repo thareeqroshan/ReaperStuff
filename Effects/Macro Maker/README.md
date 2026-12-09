@@ -3,7 +3,7 @@
 **Eight big knobs that each drive any number of parameters on the track. Map by touch, set a range per parameter, store variations, morph between them and randomize without fear.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.0](https://img.shields.io/badge/version-1.2-e8c14d?style=flat-square)
+![Version 1.2](https://img.shields.io/badge/version-1.2-e8c14d?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">

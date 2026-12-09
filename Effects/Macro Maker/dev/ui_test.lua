@@ -83,7 +83,7 @@ local co = coroutine.create(function()
   -- first run: the guide opens by itself; Got it closes it and it stays closed
   check("The guide opens by itself the first time", wait(function() return gm(53) == 1 end, 2), "guide=" .. gm(53))
   shot("00_guide_first_run")
-  click(766, 471)
+  click(766, 503)
   check("Got it closes the guide", gm(53) == 0, "guide=" .. gm(53))
   shot("01_service_off")
   click(539, 30)
