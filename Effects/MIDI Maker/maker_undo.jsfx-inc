@@ -1,0 +1,127 @@
+// Maker Kit undo/redo and A/B compare, for any plugin whose state is sliders plus memory ranges.
+// @noindex
+//
+// SOURCE OF TRUTH: Effects/Maker Kit/maker_undo.jsfx-inc (copied into each plugin folder by
+// .agents/sync-maker-kit.sh). UI-thread (@gfx) only.
+//
+// Setup, once in @init:
+//   mk_un_init(BASE, 32);          // BASE = free memory for config + snapshots (needs ~(36 + 2*N + 2) * SZ floats)
+//   mk_un_slider(1); ...           // sliders that are part of the sound (never an instance id or edit counter)
+//   mk_un_mem(SC_A, 28); ...       // memory ranges that are part of the sound
+//   mk_un_ready();
+// Per @gfx frame:
+//   mk_un_frame_begin(gesture_started);   ... widgets ...;   mk_un_frame_end(gesture_busy);
+// EEL2 names are case-insensitive: the MKU_* addresses must never share a name with a flag (mku_open).
+// A snapshot is pushed only when a gesture ends AND it changed something, so every widget is
+// covered without per-widget code. After mk_undo/mk_redo/mk_ab_select restores a state,
+// mk_un_restored is 1 for the rest of that frame (hosts can re-sync derived state).
+
+@init
+
+function mk_un_init(base, nmax) (
+  MKU_CFG = base;               // [0..63] slider indices, [64..79] mem addrs, [80..95] mem lengths
+  MKU_MAX = nmax;
+  mku_nsl = 0; mku_nmem = 0;
+  mku_head = 0; mku_n = 0; mku_rd = 0; mku_open = 0;
+  mk_ab = 0; mk_ab_has_b = 0; mk_un_restored = 0;
+);
+function mk_un_slider(i) ( mku_nsl < 64 ? ( MKU_CFG[mku_nsl] = i; mku_nsl += 1; ); );
+function mk_un_mem(addr, n) (
+  mku_nmem < 16 ? ( MKU_CFG[64 + mku_nmem] = addr; MKU_CFG[80 + mku_nmem] = n; mku_nmem += 1; );
+);
+function mk_un_ready() local(k) (
+  MKU_SZ = mku_nsl; k = 0; loop(mku_nmem, MKU_SZ += MKU_CFG[80 + k]; k += 1; );
+  MKU_RING = MKU_CFG + 128;
+  MKU_REDO = MKU_RING + MKU_MAX * MKU_SZ;
+  MKU_PEND = MKU_REDO + MKU_MAX * MKU_SZ;
+  MKU_CUR  = MKU_PEND + MKU_SZ;
+  MKU_AB   = MKU_CUR + MKU_SZ;   // two slots: A, B
+);
+
+function mk_un_save(dst) local(k, p) (
+  k = 0; loop(mku_nsl, dst[k] = slider(MKU_CFG[k]); k += 1; );
+  p = dst + mku_nsl; k = 0;
+  loop(mku_nmem, memcpy(p, MKU_CFG[64 + k], MKU_CFG[80 + k]); p += MKU_CFG[80 + k]; k += 1; );
+);
+function mk_un_differs(snap) local(i, d) (
+  mk_un_save(MKU_CUR);
+  d = 0; i = 0;
+  while (!d && i < MKU_SZ) ( abs(MKU_CUR[i] - snap[i]) > 0.0000001 ? d = 1; i += 1; );
+  d;
+);
+function mk_un_restore(src) local(k, p, si, mask) (
+  mask = 0; k = 0;
+  loop(mku_nsl,
+    si = MKU_CFG[k];
+    slider(si) != src[k] ? (
+      slider(si) = src[k];
+      si <= 32 ? mask |= 2 ^ (si - 1) : slider_automate(2 ^ (si - 1));
+    );
+    k += 1;
+  );
+  mask > 0 ? slider_automate(mask);
+  p = src + mku_nsl; k = 0;
+  loop(mku_nmem, memcpy(MKU_CFG[64 + k], p, MKU_CFG[80 + k]); p += MKU_CFG[80 + k]; k += 1; );
+  mk_un_restored = 1;
+);
+
+function mk_un_push(src) (
+  memcpy(MKU_RING + mku_head * MKU_SZ, src, MKU_SZ);
+  mku_head = (mku_head + 1) % MKU_MAX;
+  mku_n = min(MKU_MAX, mku_n + 1);
+  mku_rd = 0;
+);
+
+// Call once per frame BEFORE the widgets run. starting = a gesture began this frame.
+function mk_un_frame_begin(starting) (
+  mk_un_restored = 0;
+  starting && !mku_open ? ( mk_un_save(MKU_PEND); mku_open = 1; );
+);
+// Call once per frame AFTER the widgets ran. busy = the gesture is still going.
+function mk_un_frame_end(busy) (
+  mku_open && !busy ? (
+    mk_un_differs(MKU_PEND) ? mk_un_push(MKU_PEND);
+    mku_open = 0;
+  );
+);
+
+function mk_undo() (
+  mku_n > 0 ? (
+    mku_rd < MKU_MAX ? ( mk_un_save(MKU_REDO + mku_rd * MKU_SZ); mku_rd += 1; );
+    mku_head = (mku_head + MKU_MAX - 1) % MKU_MAX;
+    mku_n -= 1;
+    mk_un_restore(MKU_RING + mku_head * MKU_SZ);
+    mku_open = 0;
+    mk_un_msg_t = time_precise(); strcpy(#mk_un_msg, "Undo");
+  );
+);
+function mk_redo() (
+  mku_rd > 0 ? (
+    mk_un_save(MKU_RING + mku_head * MKU_SZ);
+    mku_head = (mku_head + 1) % MKU_MAX;
+    mku_n = min(MKU_MAX, mku_n + 1);
+    mku_rd -= 1;
+    mk_un_restore(MKU_REDO + mku_rd * MKU_SZ);
+    mku_open = 0;
+    mk_un_msg_t = time_precise(); strcpy(#mk_un_msg, "Redo");
+  );
+);
+
+// ---------- A/B compare ----------
+// Two working states. Selecting the other one stores the current sound in this slot and recalls
+// the other; the first switch to B starts B as a copy of A. Each switch is one undo step.
+function mk_ab_select(w) (
+  w != mk_ab ? (
+    mk_un_save(MKU_AB + mk_ab * MKU_SZ);
+    (w == 1 && !mk_ab_has_b) ? (
+      memcpy(MKU_AB + MKU_SZ, MKU_AB, MKU_SZ); mk_ab_has_b = 1;
+    ) : (
+      mk_un_restore(MKU_AB + w * MKU_SZ);
+    );
+    mk_ab = w;
+  );
+);
+// Copy the current sound into the other slot (so A and B start equal again).
+function mk_ab_copy() (
+  mk_un_save(MKU_AB + (1 - mk_ab) * MKU_SZ); mk_ab_has_b = 1;
+);

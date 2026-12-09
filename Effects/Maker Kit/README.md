@@ -2,7 +2,7 @@
 
 The shared look, input handling and widgets of the tRoshan Maker plugins. Every Maker that uses it gets the same flat, clean design, the same mouse and keyboard habits (double-click resets, Alt-click types a value, Shift is fine control, Ctrl+Z undoes), a hint line that explains the control under the mouse, and undo/redo with A/B compare. Each plugin keeps its own accent colour.
 
-Used by **Variation Maker** (`Effects/Phase Sampler`), **Resonance Maker** (`Effects/Modal Forge`), **Macro Maker** (`Effects/Macro Maker`, also the first Maker Bus client), **Doppler Maker** (`Effects/Doppler Forge`) and **Distance Maker** (`Effects/Perspective Studio`). LFO Maker will move to it next.
+Used by **Variation Maker** (`Effects/Phase Sampler`), **Resonance Maker** (`Effects/Modal Forge`), **Macro Maker** (`Effects/Macro Maker`, also the first Maker Bus client), **Doppler Maker** (`Effects/Doppler Forge`), **Distance Maker** (`Effects/Perspective Studio`) and **MIDI Maker** (`Effects/MIDI Maker`). LFO Maker will move to it next.
 
 This folder is not a ReaPack package and installs nothing by itself.
 
