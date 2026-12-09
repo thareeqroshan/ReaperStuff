@@ -1,8 +1,10 @@
 desc:Resonance Maker
 //author: tRoshan
 //tags: modal resonator foley physical-modeling material sound-design
-//version: 2.3
+//version: 2.3.1
 //changelog:
+//  Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+//  A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
 //  Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
 //  Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
 //  Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
@@ -881,5 +883,6 @@ sprintf(#rm_status, "%.1f Hz  ·  rings %.2f s", 220 * pow(2, (slider1 - 24 * sl
 u_hintbar(MG, H - 24, W - 2 * MG, 20, #rm_status);
 u_cursor_apply();
 // test telemetry (read by dev/ui_test.lua)
-tele ? ( gmem[40] = mku_n; gmem[41] = mku_rd; gmem[42] = mk_ab; gmem[43] = dd_open; gmem[44] = time_precise() - rm_now; gmem[45] = max(gmem[45], gmem[44]); );
+tele ? ( gmem[40] = mku_n; gmem[41] = mku_rd; gmem[42] = mk_ab; gmem[43] = dd_open; gmem[44] = time_precise() - rm_now; gmem[45] = max(gmem[45], gmem[44]);
+  gmem[46] = u_menu_y; gmem[47] = u_menu_h; gmem[48] = gfx_h / UIS; gmem[49] = UIS; );
 mk_un_frame_end((m_cap & 3) || te_id >= 0 || rm_now - rm_wheel_t < 0.45 || rm_now - rm_ins_t < 0.3 || ui_seed_req != a_seed_seen);

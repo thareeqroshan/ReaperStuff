@@ -94,7 +94,7 @@ Every widget that has a hover state writes a sentence into `#hint_str`; the host
 | `u_toggle(x, y, w, h, label, on, acc)` | 1 on press | Chip with an LED |
 | `u_flat_btn(x, y, w, h, label, active, acc)` | 1 on press | Flat button |
 | `u_confirm_btn(id, x, y, w, h, label, confirm_label, acc)` | 1 on confirm | Two-click button for destructive actions |
-| `u_dropdown(id, x, y, w, h, label, acc)` + `u_menu_begin(n)`, `u_menu_item(i, label, active)`, `u_menu_end()` | 1 on pick | In-window menus that never block audio or animation |
+| `u_dropdown(id, x, y, w, h, label, acc)` + `u_menu_begin(n)`, `u_menu_item(i, label, active)`, `u_menu_end()` | 1 on pick | In-window menus that never block audio or animation; always placed fully inside the window (below, above, or pinned to the edge; rows squeeze if the window is shorter than the menu) |
 | `u_meter(x, y, w, h, l, r)` | | Stereo level meter |
 | `u_hintbar(x, y, w, h, status)` | | Bottom line: `#hint_str` on the left, a status string on the right |
 | `te_open(id, x, y, w, init_str)`, `mk_te_key`, `mk_te_click_outside`, `mk_te_draw`, `te_parse` | `te_done`, `te_done_id`, `te_val` | Typed values. `te_parse` accepts `+3.5`, `-12 dB`, `1.5k`, `250ms`, `30L`/`30R` |
@@ -123,7 +123,7 @@ Readability comes first: every Maker has to be easy to read on a 100% Windows di
   For another size use `gfx_setfont(n, #mk_face, em * mk_fcell * UIS)` with n from 7 to 15 (16 is the kit's scratch slot).
 - **Contrast.** `K_TXT` is for values and anything the user reads often, `K_SUB` for labels, `K_DIM` only for disabled controls or metadata. All three stay readable on `K_SURF` and `K_CTRL`.
 - **Sharp text.** The kit rounds text positions to whole pixels. Do the same in plugin code (`floor(x + 0.5)`) so text never lands between pixels and blurs.
-- **Window zoom.** `u_scale(design_w, design_h)` sets `UIS` to the HiDPI factor (`gfx_ext_retina`, which the kit opts into in `@init`) times a zoom that fits the design size into the window. Drag the window bigger and every control and line of text is redrawn bigger, never stretched. The zoom never goes below 1, keeps the backing store within 2048 px (the `gfx_setimgdim` limit), and moves in 1/16 steps. Code that sizes offscreen images must use `W * UIS` / `H * UIS` and re-create them when `UIS` changes.
+- **Window zoom.** `u_scale(design_w, design_h)` sets `UIS` to the HiDPI factor (`gfx_ext_retina`, which the kit opts into in `@init`) times a zoom that fits the design size into the window. Drag the window bigger and every control and line of text is redrawn bigger, never stretched. A window smaller than the design zooms out (down to 0.75) so nothing is clipped; the zoom keeps the backing store within 2048 px (the `gfx_setimgdim` limit), and moves in 1/16 steps. Code that sizes offscreen images must use `W * UIS` / `H * UIS` and re-create them when `UIS` changes.
 - **GPU.** JSFX drawing is REAPER's software renderer (LICE); a JSFX can't draw with the GPU. It's fast enough for these UIs (the UI tests check a frame-time budget), so keep drawing cheap: no per-pixel loops over big areas each frame; cache heavy backgrounds in an offscreen image (`gfx_dest`, `gfx_blit`) and redraw them only when they change.
 
 ## Undo and A/B (`maker_undo.jsfx-inc`)

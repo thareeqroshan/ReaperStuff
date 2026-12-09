@@ -128,6 +128,35 @@ local co = coroutine.create(function()
   check("Menu item sets corner A to Bronze Bell", math.floor(G(13) + 0.5) == 9, string.format("A=%.0f", G(13)))
   check("Menu closes after a pick", gm(43) == 0, "dd=" .. gm(43))
 
+  -- Material morph pad (well 384,118 248x182; puck travel 396..620 x 130..288): both axes follow the mouse
+  drag(508, 209, 600, 280, 1, 10)
+  check("Morph drag moves the puck right", near(G(11), (600 - 396) / 224, 0.03), string.format("x=%.3f", G(11)))
+  check("Morph drag moves the puck down", near(G(12), (280 - 130) / 158, 0.03), string.format("y=%.3f", G(12)))
+  drag(600, 280, 450, 150, 1, 10)
+  check("Morph drag moves the puck up", near(G(12), (150 - 130) / 158, 0.03), string.format("y=%.3f", G(12)))
+  check("Morph drag moves the puck left", near(G(11), (450 - 396) / 224, 0.03), string.format("x=%.3f", G(11)))
+  mouse(500, 150, 0); sleep(0.15) -- double-click centres
+  mouse(500, 150, 1); sleep(0.06); mouse(500, 150, 0); sleep(0.06); mouse(500, 150, 1); sleep(0.06); mouse(500, 150, 0); sleep(0.3)
+  check("Double-click centres the puck", near(G(11), 0.5) and near(G(12), 0.5), string.format("x=%.3f y=%.3f", G(11), G(12)))
+
+  -- Bottom corner (D) menu: it must open fully inside the window, so its first item is reachable
+  local function menu_fits(tag)
+    local my0, mh, vh = gm(46), gm(47), gm(48)
+    check(tag .. " menu fits in the window", my0 >= 0 and my0 + mh <= vh + 0.5, string.format("menu %.0f..%.0f of %.0f", my0, my0 + mh, vh))
+    return my0
+  end
+  click(572, 318)
+  check("Corner D chip opens its menu", gm(43) == 13, "dd=" .. gm(43))
+  local d_y = menu_fits("Corner D")
+  mouse(560, d_y + 15, 0); sleep(0.3)
+  shot("03b_corner_d_menu")
+  click(560, d_y + 15)
+  check("First item (Hollow Wood) sets corner D", math.floor(G(16) + 0.5) == 0, string.format("D=%.0f", G(16)))
+  click(286, 318)
+  menu_fits("Corner C")
+  click(286, gm(46) + 15 + 24 * 2)
+  check("Corner C pick works", math.floor(G(15) + 0.5) == 2, string.format("C=%.0f", G(15)))
+
   -- Sculpt the partials, then Flat
   drag(41, 440, 300, 540, 1, 14)
   mouse(200, 500, 0); sleep(0.3)
@@ -168,6 +197,30 @@ local co = coroutine.create(function()
   for _ = 1, 6 do reaper.gmem_write(21, 0.5); reaper.gmem_write(20, 1); sleep(0.25) end
   local worst = gm(45) * 1000
   check("UI frame stays cheap while ringing (< 12 ms worst case, software renderer)", worst < 12, string.format("worst %.1f ms", worst))
+
+  -- Short window (REAPER FX chain size): the UI zooms out instead of clipping, and menus still fit
+  local hwnd = reaper.TrackFX_GetFloatingWindow(tr, fx)
+  if hwnd and reaper.JS_Window_Resize then
+    local _, l, t, r, b = reaper.JS_Window_GetRect(hwnd)
+    local _, cl, ct, cr, cb = reaper.JS_Window_GetClientRect(hwnd)
+    local gfx_h0 = gm(48) * gm(49)
+    -- shrink the window so the gfx area is ~500 px tall (design is 620)
+    reaper.JS_Window_Resize(hwnd, r - l, math.floor((b - t) - (gfx_h0 - 500)))
+    sleep(0.8)
+    log(string.format("short window: gfx %.0f px, UIS %.3f", gm(48) * gm(49), gm(49)))
+    check("Short window zooms out so the whole UI fits", gm(49) < 1 and gm(48) >= 620 - 0.5, string.format("UIS=%.3f view=%.0f", gm(49), gm(48)))
+    mouse(-50, -50, 0); sleep(0.3)
+    shot("09_short_window")
+    click(444, 100)
+    menu_fits("Short window corner A")
+    click(444, gm(46) + 15 + 24 * 1)
+    check("Short window corner A pick works", math.floor(G(13) + 0.5) == 1, string.format("A=%.0f", G(13)))
+    drag(508, 209, 508, 280, 1, 8)
+    check("Short window morph drag moves the puck down", near(G(12), (280 - 130) / 158, 0.03), string.format("y=%.3f", G(12)))
+    reaper.gmem_write(90, 0)
+  else
+    check("js_ReaScriptAPI available for the short-window check", false, "")
+  end
   finish()
 end)
 
