@@ -40,7 +40,7 @@ return function(T)
   local np = reaper.TrackFX_GetNumParams(tr, 1)
   local vn = T.ser(tr, 1)
   local envsame = true; for i = 3, 514 do if vn[i] ~= vo[i] then envsame = false end end
-  T.check("loads into this version: 214 params, envelopes kept, now saved as v4", np == 214 and envsame and vn[1] == 4 and #vn == 1418, ("%d params, v%s"):format(np, tostring(vn[1])))
+  T.check("loads into this version: 214 params, envelopes kept, now saved as v5", np == 214 and envsame and vn[1] == 5 and #vn == 1546, ("%d params, v%s"):format(np, tostring(vn[1])))
   T.check("old settings kept, new ones default", reaper.TrackFX_GetParam(tr, 1, 10) == 2 and reaper.TrackFX_GetParam(tr, 1, 27) == 33
     and reaper.TrackFX_GetParam(tr, 1, 28) == 66 and reaper.TrackFX_GetParam(tr, 1, 138) == 0 and reaper.TrackFX_GetParam(tr, 1, 146) == 0
     and T.near(T.seq(vn, 0)[0], 0.9) and reaper.TrackFX_GetParam(tr, 1, 154) == 1 and reaper.TrackFX_GetParam(tr, 1, 161) == 1)

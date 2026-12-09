@@ -3,7 +3,7 @@
 **An 8-lane visual modulator for REAPER — drive EQs, delays, synths, and other LFOs with exact timeline lock.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.3.1](https://img.shields.io/badge/version-1.3.1-72a4c4?style=flat-square)
+![Version 1.4](https://img.shields.io/badge/version-1.4-72a4c4?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 ## Why LFO Maker?
 
-- **5 Modes per Lane** — `Whoosh`, `Random`, `Envelope` (with shared presets), `Wave`, and `Steps` (1–32 steps).
+- **6 Modes per Lane** — `Whoosh`, `Random`, `Envelope` (with shared presets), `Wave`, `Steps` (1–32 steps), and `Follow` (moves with the level of the track or a sidechain).
 - **1-Click FX Linking** — Touch any plugin knob on the track, click **Add**, and dial in **Depth** & **Base** in real plugin units (`Hz`, `dB`, `ms`).
 - **Exact Timeline Lock** — Playback from any bar, seeks, loops, and offline renders always match — even with cross-LFO rate modulation.
 - **Cross-LFO Modulation** — Modulate another LFO's **Rate**, **Depth**, or **Offset** directly inside the plugin (no helper script needed).
@@ -119,6 +119,7 @@ Switching modes automatically **stashes** each mode's settings per lane, so you 
 | **Envelope** | Custom 20-point curved shapes, one-shots, shared cross-project presets | [Envelope guide](docs/TUTORIAL.md#envelope--presets) |
 | **Wave** | Sine, Triangle, Saw, Square with `Phase`, `Width`, and `Bend` morphing | [Wave guide](docs/TUTORIAL.md#wave) |
 | **Steps** | Paintable 1–32 step modulation sequences with `Glide`, `Swing`, and `Skip` | [Steps guide](docs/TUTORIAL.md#steps) |
+| **Follow** | Ducking, filters that open with the drums, anything that should move with a sound (track or sidechain level) | [Follow guide](docs/TUTORIAL.md#follow) |
 
 ---
 

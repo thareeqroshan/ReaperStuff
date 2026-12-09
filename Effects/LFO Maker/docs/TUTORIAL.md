@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [Shortcuts & Reference →](REFERENCE.md)
 
-**Jump to:** [Linking & Controlling FX](#1-linking--controlling-fx) · [The 5 Modes](#2-the-five-modes) · [Cross-LFO Modulation](#3-cross-lfo-modulation) · [Clock, Sync & Views](#4-clock-sync--views) · [Recipes](#5-sound-design-recipes)
+**Jump to:** [Linking & Controlling FX](#1-linking--controlling-fx) · [The 6 Modes](#2-the-six-modes) · [Cross-LFO Modulation](#3-cross-lfo-modulation) · [Clock, Sync & Views](#4-clock-sync--views) · [Recipes](#5-sound-design-recipes)
 
 ---
 
@@ -50,9 +50,9 @@ LFO Maker flags common REAPER modulation issues in amber and fixes them in one c
 
 ---
 
-## 2. The Five Modes
+## 2. The Six Modes
 
-Every lane switches freely between five modes and **stashes** each mode's settings automatically when you switch away.
+Every lane switches freely between six modes and **stashes** each mode's settings automatically when you switch away.
 
 ### Whoosh
 Built for pass-bys, swells, risers, and organic non-repeating sweeps.
@@ -165,6 +165,36 @@ Paintable **1–32 step** rhythmic modulation sequencer with `Glide`, `Swing`, `
 
 </details>
 
+### Follow
+The lane follows the **level of a sound** instead of drawing a shape: the louder the sound, the higher the lane (or the lower, with **Duck**). Use it for ducking, a filter that opens with the drums, or anything that should "follow the engine".
+
+<p align="center">
+  <img src="media/demo-follow.gif" alt="A Follow lane tracking drum hits, then switched to Duck and given a longer release" width="100%">
+</p>
+
+- **Listen to `Track`** follows the audio coming into LFO Maker on inputs **1/2** (the track itself). Put LFO Maker **after** the sound you want to follow.
+- **Listen to `Sidechain`** follows inputs **3/4**. Give the track 4 channels, then send another track to channels 3/4 (track **Routing › Add new send**, audio `1/2 → 3/4`). LFO Maker's window header shows **4 in 2 out**; its pins map inputs 3/4 to track channels 3/4 by default.
+- The audio **passes through untouched**: LFO Maker never changes the sound on the track.
+- The graph shows what the lane did, up to now (there is no future to draw). In the one-lane view the playhead sits near the right edge, so most of the graph is history.
+
+<details>
+<summary>Follow controls (Attack, Release, Gain, Floor, Rise / Duck)</summary>
+
+<p align="center">
+  <img src="media/mode-follow.png" alt="Follow mode: the level of drum hits as a live graph, with the Follow controls below" width="100%">
+</p>
+
+- **Attack (`0.1–500 ms`):** How fast the lane rises when the sound gets louder. Short values catch every transient; `20–50 ms` feels smoother.
+- **Release (`5–5000 ms`):** How fast it falls when the sound gets quieter. `100–300 ms` pumps with a beat; `1–2 s` gives slow, breathing ducking.
+- **Gain (`−24…+24 dB`):** Boosts or cuts the level before it is measured. Raise it for quiet sources so the lane reaches **High**.
+- **Floor (`−72…−6 dB`):** The level that counts as silence. The lane maps **Floor → 0 dB** onto **Low → High** (in dB, so it moves the way you hear it). A higher floor ignores quiet tails and noise.
+- **Rise / Duck:** **Rise** goes up with the level; **Duck** goes down (silence = **High**, loud = **Low**).
+- **Slew** and **Low / High** work as in every mode. Follow has no randomness, so there is no **Seed**, and **Sync** has no effect.
+
+</details>
+
+> **Timing:** a Follow lane is one audio block behind the sound (about 10–20 ms at usual buffer sizes), because REAPER moves linked parameters once per block. Follow lanes also can't be computed ahead, so a lane whose **Rate** follows a Follow lane runs freely rather than locked to the timeline, and offline renders follow the sound as it plays in the render.
+
 ---
 
 ## 3. Cross-LFO Modulation
@@ -240,6 +270,16 @@ Expand any recipe to build it in under a minute:
    - Link **LFO 1** to **`ReaEQ › Freq-Band 2`** (`Base` ~200 Hz, `Depth +65%`) *and* **`ReaDelay › 1: Lowpass`** (`Depth +55%`).
 3. **LFO 2 (`Random`):** `Rate = 2 Hz`, `Smooth = 65%` → link to **`ReaEQ › BW-Band 2`** (`Depth +30%`).
 4. Click the **Seed** die until you love the passes — **Timeline** locks them identically for renders.
+
+</details>
+
+<details>
+<summary><strong>Recipe:</strong> Sidechain Ducking Without a Compressor (<code>Follow</code> + <code>ReaEQ</code> or <code>Volume</code>)</summary>
+
+1. On the pad track, set **4 channels**, then send the kick track to channels **3/4**.
+2. Put **JS: LFO Maker** on the pad track, followed by **ReaEQ** (or **JS: Volume Adjustment**).
+3. **LFO 1 (`Follow`):** `Listen to = Sidechain`, `Move = Duck`, `Attack = 5 ms`, `Release = 250 ms`, `Floor = −40 dB`, `Low = 20%`, `High = 100%`.
+4. Link **LFO 1** to the volume (or to a low-shelf gain): the pad dips on every kick and breathes back in.
 
 </details>
 
