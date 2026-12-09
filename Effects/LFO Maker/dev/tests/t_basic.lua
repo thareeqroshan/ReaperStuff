@@ -14,7 +14,7 @@ return function(T)
       ("changes %d, %.3f..%.3f"):format(s.changes, s.min, s.max))
   end
   local v = T.ser(tr, fx)
-  T.check("serialize v4 (1418 values)", v[1] == 4 and #v == 1418, ("ser_v %s, %d values"):format(tostring(v[1]), #v))
+  T.check("serialize v5 (1546 values)", v[1] == 5 and #v == 1546, ("ser_v %s, %d values"):format(tostring(v[1]), #v))
   T.check("default step pattern", T.near(T.seq(v, 0)[0], 0.9) and T.near(T.seq(v, 7)[7], 0.25))
   local hwnd = T.open_ui(tr, fx)
   T.check("window opens", hwnd ~= nil)

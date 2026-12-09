@@ -35,7 +35,7 @@ Quick-lookup reference for **LFO Maker v1.2**. Shortcuts are shown up front; exp
 ## Detailed Reference
 
 <details>
-<summary><strong>Parameter Ranges & Defaults</strong> (Range + all 5 modes)</summary>
+<summary><strong>Parameter Ranges & Defaults</strong> (Range + all 6 modes)</summary>
 
 ### Range (All Modes)
 | Control | Range | Default | Note |
@@ -87,6 +87,18 @@ Quick-lookup reference for **LFO Maker v1.2**. Shortcuts are shown up front; exp
 | **Glide** | `0%` – `100%` | `0%` | — |
 | **Swing** | `0%` – `75%` | `0%` | — |
 | **Variation** | `Level` `0%` · `Time` `0%` · `Skip` `0%` (`0–100%`) · `Seed` `1–999` | | |
+
+### Follow
+| Control | Range | Default |
+| --- | --- | --- |
+| **Listen to** | `Track` (inputs 1/2) · `Sidechain` (inputs 3/4) | `Track` |
+| **Attack** | `0.1 ms` – `500 ms` | `10 ms` |
+| **Release** | `5 ms` – `5000 ms` | `200 ms` |
+| **Gain** | `−24 dB` – `+24 dB` | `0 dB` |
+| **Floor** | `−72 dB` – `−6 dB` | `−48 dB` |
+| **Move** | `Rise` · `Duck` | `Rise` |
+
+Peak follower on the louder channel of the pair; output = `Low + (High − Low) × (level dB + Gain − Floor) / −Floor`, clamped (turned over for Duck). One audio block of latency. No seed, no variation; Sync has no effect.
 
 ### Cross-LFO Modulation Defaults
 | Target | Range | Default | Effect |
@@ -147,6 +159,13 @@ Quick-lookup reference for **LFO Maker v1.2**. Shortcuts are shown up front; exp
 <summary><strong><code>+ Add parameter</code> is greyed out — why?</strong></summary>
 
 The Link service isn't running yet. Open **Actions › Show action list**, search **`LFO Maker - Link service.lua`** (or `maker service`), and click **Run**. It starts the Maker Service, which runs LFO Maker's and Macro Maker's link services together and asks once whether to start with REAPER.
+
+</details>
+
+<details>
+<summary><strong>My Follow lane stays at Low (or High with Duck) — why?</strong></summary>
+
+It hears silence. With **Listen to = Track**, LFO Maker must come **after** the sound on the track (a synth or sampler before it, or audio items). With **Sidechain**, the track needs **4 channels** and a send into channels **3/4**; check the pins (**4 in 2 out** button in the FX window) map inputs 3/4 to track channels 3/4. If the sound is quiet, raise **Gain** or the **Floor**.
 
 </details>
 

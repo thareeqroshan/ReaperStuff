@@ -6,7 +6,7 @@ service.
 
 ## What it is
 - **JS: LFO Maker**: a JSFX modulation source with 8 lanes (Out 1–8).
-- Each lane has its own mode (Whoosh / Random / Envelope / Wave / Steps), its own range, slew, tempo sync, seed, settings, envelope and step levels.
+- Each lane has its own mode (Whoosh / Random / Envelope / Wave / Steps / Follow), its own range, slew, tempo sync, seed, settings, envelope and step levels.
 - Plugin parameters on the same track follow a lane through REAPER parameter-modulation links (plink).
 - LFOs can modulate each other inside the plugin: an LFO's Rate, Depth or Offset can follow another LFO ("Modulate LFO" in the Destinations panel). This needs no link service. On the timeline a rate-modulated LFO is exact too: the same position gives the same value from any play position.
 - One clock for every lane: values are computed for the **end** of each audio block (REAPER's link reaches the new value at the block's last sample, so there is no block of delay). With Trigger = Timeline (the default) every lane follows the project position, so the same moment sounds the same from any play position and in renders.
@@ -76,8 +76,9 @@ Maker - Link service.lua"), `tRoshan_LFO Maker - Start link service with REAPER.
 | Envelope | length s, gap s, loop(0)/one-shot(1), level var %, time var % |
 | Wave | wave (sine/tri/saw up/saw down/square), rate Hz, phase °, width %, bend, rate var %, depth var % |
 | Steps | steps (1..32), step length s, glide %, swing % (0..75), level var %, time var %, skip % |
+| Follow (mode 5) | source (0 track 1/2, 1 sidechain 3/4), attack ms (0.1..500), release ms (5..5000), gain dB (−24..24), floor dB (−72..−6), rise(0)/duck(1); seed unused |
 
-Switching mode in the window stashes P0..P11 per lane per mode (modes 0–3: STASH + L·64 + m·16; Steps: STASH4 + L·16; slot 15 = valid flag) and restores the stash or the defaults. **Setting only the Mode param (automation, API) keeps the old mode's P values**; set all 12 when scripting.
+Switching mode in the window stashes P0..P11 per lane per mode (modes 0–3: STASH + L·64 + m·16; Steps: STASH4 + L·16; Follow: STASH5 + L·16; slot 15 = valid flag) and restores the stash or the defaults. **Setting only the Mode param (automation, API) keeps the old mode's P values**; set all 12 when scripting.
 
 ### Tempo sync
 - With Sync on, lengths/gaps are read as beats (quarter notes) and rates as cycles per beat, snapped to the note-value table DIV (1/64 … 8/1, incl. triplets and dotted; labels are strings 800 + i). The raw slider values are kept, so turning Sync off restores the seconds/Hz.
@@ -86,6 +87,14 @@ Switching mode in the window stashes P0..P11 per lane per mode (modes 0–3: STA
 
 ### Slew
 One-pole smoothing per block in @block (`SLA[L]`, time constant = Slew ms). The timeline preview applies the same smoothing from the page snapshot `SNS`.
+
+### Follow (mode 5)
+- `@sample` runs a peak follower per Follow lane (`FLE`, one-pole: attack coefficient when the input is above the envelope, release below) on max(|L|, |R|) of inputs 1/2 or 3/4. Only lanes in the `FLS` list (built in `@block`, `fl_n` of them) run, so a project without Follow lanes pays one comparison per sample. Audio is never written.
+- `@block` turns the envelope into `FLU[L]` = clamp((dB + gain − floor) / −floor, 0..1), turned over for Duck, before the lane loop; `a_g_val` returns it for mode 5 (then range, depth / offset modulation and slew as usual). So the level is the one measured during the previous block: one block of latency.
+- The timing functions give mode 5 a nominal 1 s cycle with no gap or variation (`a_cyc_b` / `a_cyc_a`), so stepping and aligning stay harmless. `a_g_var` is 0.
+- Not deterministic on the timeline: a lane whose Rate follows a Follow lane is left out of the exact rate sims (`a_xdesc`, `b_xo`) and runs as in Free mode at the measured rate.
+- Window: a Follow lane's live history is recorded up to now only (`hs_ext` eases from `FLP[L]` to the new value over the samples added each frame; `HN1` stops at now in the modulation branch). `PF` is 0.9 instead of 0.25 in the one-lane view of a Follow lane, so the graph shows mostly the past. The stopped Timeline preview is a flat line at the current level.
+- Pins: `in_pin` Track L/R + Sidechain L/R, `out_pin` Track L/R (the header's "4 in 2 out").
 
 ### The clock (one clock for every lane)
 - @block computes each lane for the **end** of the block (`b_pe` = where the timeline will be then). REAPER ramps a JSFX / VST3 / CLAP target to the new value across the block, reaching it at the last sample, so a target after the LFO Maker has no block of delay (measured: error 0.00000 vs block end). A target **before** the LFO Maker in the chain follows one block late; the window says so ("1 block late · Move LFO up").
@@ -135,7 +144,7 @@ One-pole smoothing per block in @block (`SLA[L]`, time constant = Slew ms). The 
 - Lane, envelope, step-pattern (`seq_set`) and clipboard ops, knob setup (`setup_knobs`, `k_norm`/`k_from_norm`/`k_nudge` with note values), drawing helpers (colh, drect, drrect, dtext, button, fitstr, after_sep…), the **plot layer** (`pl_*`, `b_*`, `pbx`/`pby`, `pv_at`, `bubble`, `vtxt`, `tgt_str`, `playhead`), `drawknob`.
 - Start state: envelope and step reset is guarded by `st_ok`, because `ext_noinit = 1`.
 - **@block**: instance id, MIDI retrigger at the note's sample (with MIDI pass-through), the clock (Timeline / Free / MIDI, see "The clock"), on the timeline each exact-rate sim's play cursor to the block's end (`x_upd`, `x_at`; audio-only functions at the end of @init: `x_ck`, `x_thin`, `x_pass`, `x_fill`, `x_at`, `x_upd`), per lane: rate modulation → `a_g_step` or `a_g_align` to where the timeline is at the block's end (a rate-modulated lane on the timeline: to where its sim puts it, `b_xo`) → `a_g_val` → depth / offset modulation → slew → on / off → `slider(1+L)` and LV, then the sims' background fill (`x_fill`). `b_pp0`/`b_gt0`/`b_ct0` (play position, LFO time and continuous time at the block start) for the window's clocks. `ct_a` is a continuous clock that restarts don't reset. A snapshot of every lane into SN/SNS/SNX (with `pg_t0` = LFO time, `pg_b0` = beats, `pg_c0` = `ct_a`, `pg_id` += 1) is taken only when the window asks (`pg_new`) or on an event: restart, MIDI retrigger, playback start or seek, a lane aligned once its sim was ready (`b_rt || b_al || b_xj`); `ev_n` counts those events and is bumped after the snapshot.
-- **@serialize**: ser_v = 4: sel, ENV (512), STASH (512), LU (8), then (v4) SEQ (256), STASH4 (128). A v3 state loads (steps get the default pattern); tested (`t_lanes`).
+- **@serialize**: ser_v = 5: sel, ENV (512), STASH (512), LU (8), then (v4) SEQ (256), STASH4 (128), then (v5) STASH5 (128). A v3 or v4 state loads (steps get the default pattern, Follow its defaults); tested (`t_lanes`).
 - **@gfx**, in order:
   - test input, input / dclick
   - layout (see "Window layout")
@@ -338,6 +347,7 @@ check passed.
 - `t_basic`: compiles (the outputs move), 214 parameters, Timeline by default, state v4, the window opens and the test input reaches it.
 - `t_undo`, `t_undo2`: undo / redo of envelope and step edits (click, drag, menu shape, step painting) and of a knob nudge with the wheel.
 - `t_knob`: knob drags: a vertical drag turns a knob (up = more, 220 px for the whole range; down = less), Shift makes it fine (900 px), a slow drag works too, a double-click restores the default, and undo / redo take each drag or reset back and bring it back.
+- `t_follow`: Follow mode with a test tone plugin it writes into the sandbox (`Effects/LfoTest`): range mapping in dB, gain, floor, release, duck, sidechain on 3/4, audio pass-through, stash. `g_follow` (not in `--all`) records the frames for `docs/media/demo-follow.gif` and `mode-follow.png`; `dev/make_follow_gif.py` builds them.
 - `t_steps`, `t_slew`, `t_sync`, `t_presets`, `t_links`, `t_lanes` (copy / paste / reset and the upgrade from state v3).
 - `t_stall` (probe): a blocked main thread leaves every block's linked value exact; with a stand-in service that goes quiet (0.8 s, 2.5 s, 7 s, as during a window drag on Windows) the playhead stays on the audible position and the window keeps counting the service as running.
 - `t_timing` (probe): stopped hold at the cursor, no stale first block, values at the block's end (error 0), the same value from different play positions and after a far seek, no jump on a rate change, MIDI restart at the note's sample.

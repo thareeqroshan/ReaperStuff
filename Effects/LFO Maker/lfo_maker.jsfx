@@ -1,10 +1,10 @@
 desc:LFO Maker
 //author: tRoshan
 //tags: modulation LFO envelope random generator
-//version: 1.3.1
+//version: 1.4
 //changelog:
-//  Dragging or resizing a window (LFO Maker's or any other) no longer disturbs the display on Windows: the playhead and live graphs stay in step with what you hear, and the window no longer flashes "link service stopped" while REAPER holds background scripts during the drag
-//  The modulation itself was never affected: the lanes run in the audio thread and drive parameters through REAPER's own links, now covered by a test
+//  New lane mode, Follow: the lane follows the level of the track (inputs 1/2) or of a sidechain (inputs 3/4), with attack, release, gain and floor, and Rise or Duck. Use it for ducking, filters that open with the drums, or anything that should move with a sound
+//  The audio passes through untouched; a Follow lane is one audio block behind the sound it follows
 //provides:
 //  [script main] tRoshan_LFO Maker - Link service.lua
 //  [script main] tRoshan_LFO Maker - Start link service with REAPER.lua
@@ -14,11 +14,19 @@ desc:LFO Maker
 //  [script nomain] Functions/Maker Service autostart.lua
 
 // Eight modulation lanes, one per linked plugin parameter (outputs "Out 1" .. "Out 8").
-// Every lane has its own mode (Whoosh, Random, Envelope, Wave, Steps), range, slew, tempo sync, settings and variation.
+// Every lane has its own mode (Whoosh, Random, Envelope, Wave, Steps, Follow), range, slew, tempo sync, settings and variation.
 // Link parameters from the window (Destinations panel; needs the "LFO Maker - Link service" action running)
 // or with REAPER's Parameter modulation > Link from MIDI or FX parameter > Out N.
 
 options:gmem=WhooshLFOLink
+
+// audio passes through; Follow lanes listen to the track (1/2) or a sidechain (3/4)
+in_pin:Track L
+in_pin:Track R
+in_pin:Sidechain L
+in_pin:Sidechain R
+out_pin:Track L
+out_pin:Track R
 
 slider1:0<0,1,0.0001>-Out 1
 slider2:0<0,1,0.0001>-Out 2
@@ -30,7 +38,7 @@ slider7:0<0,1,0.0001>-Out 7
 slider8:0<0,1,0.0001>-Out 8
 slider9:1<0,2,1{Free running,Timeline,Retrigger on MIDI note}>-Trigger
 slider10:0<0,1000000,1>-Edit count
-slider11:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L1 Mode
+slider11:0<0,5,1{Whoosh,Random,Envelope,Wave,Steps,Follow}>-L1 Mode
 slider12:10<0,100,0.1>-L1 Low
 slider13:80<0,100,0.1>-L1 High
 slider14:285<1,999,1>-L1 Seed
@@ -46,7 +54,7 @@ slider23:50<-1000,1000,0.001>-L1 P9
 slider24:25<-1000,1000,0.001>-L1 P10
 slider25:0<-1000,1000,0.001>-L1 P11
 slider26:0<-1000,1000,0.001>-L1 P12
-slider27:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L2 Mode
+slider27:0<0,5,1{Whoosh,Random,Envelope,Wave,Steps,Follow}>-L2 Mode
 slider28:10<0,100,0.1>-L2 Low
 slider29:80<0,100,0.1>-L2 High
 slider30:512<1,999,1>-L2 Seed
@@ -62,7 +70,7 @@ slider39:50<-1000,1000,0.001>-L2 P9
 slider40:25<-1000,1000,0.001>-L2 P10
 slider41:0<-1000,1000,0.001>-L2 P11
 slider42:0<-1000,1000,0.001>-L2 P12
-slider43:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L3 Mode
+slider43:0<0,5,1{Whoosh,Random,Envelope,Wave,Steps,Follow}>-L3 Mode
 slider44:10<0,100,0.1>-L3 Low
 slider45:80<0,100,0.1>-L3 High
 slider46:733<1,999,1>-L3 Seed
@@ -78,7 +86,7 @@ slider55:50<-1000,1000,0.001>-L3 P9
 slider56:25<-1000,1000,0.001>-L3 P10
 slider57:0<-1000,1000,0.001>-L3 P11
 slider58:0<-1000,1000,0.001>-L3 P12
-slider59:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L4 Mode
+slider59:0<0,5,1{Whoosh,Random,Envelope,Wave,Steps,Follow}>-L4 Mode
 slider60:10<0,100,0.1>-L4 Low
 slider61:80<0,100,0.1>-L4 High
 slider62:101<1,999,1>-L4 Seed
@@ -94,7 +102,7 @@ slider71:50<-1000,1000,0.001>-L4 P9
 slider72:25<-1000,1000,0.001>-L4 P10
 slider73:0<-1000,1000,0.001>-L4 P11
 slider74:0<-1000,1000,0.001>-L4 P12
-slider75:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L5 Mode
+slider75:0<0,5,1{Whoosh,Random,Envelope,Wave,Steps,Follow}>-L5 Mode
 slider76:10<0,100,0.1>-L5 Low
 slider77:80<0,100,0.1>-L5 High
 slider78:877<1,999,1>-L5 Seed
@@ -110,7 +118,7 @@ slider87:50<-1000,1000,0.001>-L5 P9
 slider88:25<-1000,1000,0.001>-L5 P10
 slider89:0<-1000,1000,0.001>-L5 P11
 slider90:0<-1000,1000,0.001>-L5 P12
-slider91:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L6 Mode
+slider91:0<0,5,1{Whoosh,Random,Envelope,Wave,Steps,Follow}>-L6 Mode
 slider92:10<0,100,0.1>-L6 Low
 slider93:80<0,100,0.1>-L6 High
 slider94:344<1,999,1>-L6 Seed
@@ -126,7 +134,7 @@ slider103:50<-1000,1000,0.001>-L6 P9
 slider104:25<-1000,1000,0.001>-L6 P10
 slider105:0<-1000,1000,0.001>-L6 P11
 slider106:0<-1000,1000,0.001>-L6 P12
-slider107:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L7 Mode
+slider107:0<0,5,1{Whoosh,Random,Envelope,Wave,Steps,Follow}>-L7 Mode
 slider108:10<0,100,0.1>-L7 Low
 slider109:80<0,100,0.1>-L7 High
 slider110:619<1,999,1>-L7 Seed
@@ -142,7 +150,7 @@ slider119:50<-1000,1000,0.001>-L7 P9
 slider120:25<-1000,1000,0.001>-L7 P10
 slider121:0<-1000,1000,0.001>-L7 P11
 slider122:0<-1000,1000,0.001>-L7 P12
-slider123:0<0,4,1{Whoosh,Random,Envelope,Wave,Steps}>-L8 Mode
+slider123:0<0,5,1{Whoosh,Random,Envelope,Wave,Steps,Follow}>-L8 Mode
 slider124:10<0,100,0.1>-L8 Low
 slider125:80<0,100,0.1>-L8 High
 slider126:452<1,999,1>-L8 Seed
@@ -241,7 +249,7 @@ K_SL = 0; K_MIN = 20; K_MAX = 40; K_DEF = 60; K_STEP = 80; K_SKEW = 100; K_FMT =
 K_X = 140; K_Y = 160; K_GRP = 180; K_CH = 200; STEPS = 240;
 LC = 260; LV = 280; LT = 300; LTN = 320; LU = 340; PKH = 360; PKT = 380;
 LK_FX = 12000; LK_PR = 12100; LK_AMT = 12200; LK_LN = 12300;
-ENV = 32000; STASH = 34000; CLIP = 36000; CLIPE = 36100; CLIPS = 36200; CLIPQ = 36300; CLIPS4 = 36340; TMP = 36400;
+ENV = 32000; STASH = 34000; CLIP = 36000; CLIPE = 36100; CLIPS = 36200; CLIPQ = 36300; CLIPS4 = 36340; CLIPS5 = 36360; TMP = 36400;
 SXP = 36500; SQS = 36600; SEQ = 37000; STASH4 = 37300; DIV = 37500; DIVM = 37530;
 ST = 40000; SLA = 40140; SNS = 40150; BSY = 40170; SN = 40200; PS = 40400; LS = 40420; BTK = 40500;
 PV = 41000; CB = 49000; PCK = 50000; EPV = 51000; PT0 = 55600; PWN = 55610; PNC = 55620; PNP = 55630;
@@ -261,7 +269,7 @@ HSM = 320000; HSL = 320200; HSN = 320210; HSO = 320220; HST = 320230; HSK = 3202
 TRV = 321000; TRT = 325200; TRC = 329400; SCV = 334000;
 S_K = 343000; S_B = 343010; S_H = 343020; S_W = 343030; S_N = 343040; S_T = 343050; S_P = 343060; S_QH = 343070;
 S_D = 343080; S_G = 343090; S_WD = 343100;
-PF = 0.25; // the part of a live graph left of the playhead (the past)
+PF = 0.25; // the part of a live graph left of the playhead (the past; 0.9 in the one-lane view of a Follow lane)
 // RPV + L*1000: each lane's output over the rail window (RPN[L] + 1 samples, picture in image 10 + L, cache key RPK[L]);
 // RT/RY/RH: rail row tall?/top/height; LS2: scratch generator state; K_S[k]: knob k's slot width
 // PV: two preview pages (PV + s*4000, cycle starts CB + s*400, page start/length/cycles/samples PT0/PWN/PNC/PNP[s]);
@@ -297,6 +305,12 @@ XR_F = 402600; XR_C = 402610; XR_G = 402620; XR_K = 402630; XR_V = 402640; XR_T 
 XR_E = 402670; XR_A = 402680; XR_P = 402690; XR_L = 402700; XR_WV = 402710;
 SNX = 402720; HSX = 402730; HPP = 402740; HSB = 402750; HSB0 = 402760; HSR = 402770; JX = 402780; JP = 402790; JC0 = 402800;
 XWQ = 402810; pv_rq = 0;
+// Follow lanes (mode 5): the audio thread's level follower per lane, envelope FLE (linear peak), attack / release
+// coefficients FLA / FLR, source FLC (0 track, 1 sidechain), the lane's value FLU (0..1, before its range); FLS the
+// Follow lanes' numbers (fl_n of them) for @sample; STASH5 + L*16 the stashed Follow settings; FLP the window's last
+// raw value per lane (its live graph eases from it to the new one)
+FLE = 403000; FLA = 403010; FLR = 403020; FLC = 403030; FLU = 403040; FLS = 403050; FLP = 403060; STASH5 = 403100;
+fl_n = 0;
 XR_CK = 500000;
 // lane colours: muted, equal weight, so no lane shouts; VARC marks the per-cycle variation settings
 LC[0] = 0x72a4c4; LC[1] = 0xc4a072; LC[2] = 0x7fb095; LC[3] = 0xc08a9c;
@@ -317,11 +331,13 @@ i = 0; loop(NDIV - 1, DIVM[i] = sqrt(DIV[i] * DIV[i + 1]); i += 1; );
 //  Envelope P0 length s, P1 gap s, P2 loop/one-shot, P3 level var %, P4 time var %
 //  Wave     P0 wave, P1 rate Hz, P2 phase deg, P3 width %, P4 bend, P5 rate var %, P6 depth var %
 //  Steps    P0 steps (1..32), P1 step length s, P2 glide %, P3 swing %, P4 level var %, P5 time var %, P6 skip %
+//  Follow   P0 source (track / sidechain), P1 attack ms, P2 release ms, P3 gain dB, P4 floor dB, P5 rise / duck
 // lane-wide: slider SY + L = sync (lengths in beats, rates in cycles per beat, snapped to note values), SW + L = slew ms
 // generator state (16 per lane): 0 cycle, 1 time in cycle (seconds, or beats when synced), 2 v0, 3 v1,
 //  4 one-shot done, 5 cached cycle, 6 cached seed, 7..14 random numbers of this cycle, 15 the cycle's shape length
 //  the time was measured against (a new length keeps the position in the shape: no jump when the rate changes)
-// memory: SEQ + L*32 step levels, STASH + L*64 + m*16 (modes 0..3) / STASH4 + L*16 (Steps) stashed P0..P11 (+15 valid),
+// memory: SEQ + L*32 step levels, STASH + L*64 + m*16 (modes 0..3) / STASH4 + L*16 (Steps) / STASH5 + L*16 (Follow)
+//  stashed P0..P11 (+15 valid),
 //  SLA audio slew state, SNS its page snapshot
 // gmem 89..97 + 18000..: test input for the sandbox harness only (90 = 1: mouse from 91..94 in logical px, menu choice 95,
 // 89 = 27: Esc)
@@ -385,7 +401,8 @@ function a_g_cache(st, sd) local(k) (
 // length never drops below its minimum. w = 0: the shape (length), w = 1: the gap after it.
 function a_cyc_b(lb, w) local(m, L) (
   m = slider(lb); L = (lb - 11) / 16;
-  w == 0 ? (
+  // Follow has no cycles: a nominal 1 s shape with no gap keeps the timing code happy
+  m >= 4.5 ? ( w == 0 ? 1 : 0; ) : w == 0 ? (
     m < 0.5 ? max(0.05, a_tl(L, slider(lb + 5))) : (
       m < 1.5 ? 1 / max(a_tr(L, slider(lb + 4)), 0.01) : (
         m < 2.5 ? max(0.02, a_tl(L, slider(lb + 4))) : (
@@ -399,7 +416,7 @@ function a_cyc_b(lb, w) local(m, L) (
 );
 function a_cyc_a(lb, w) local(m, b, v, mn) (
   m = slider(lb); b = a_cyc_b(lb, w);
-  w == 0 ? (
+  m >= 4.5 ? ( v = 0; mn = 0; ) : w == 0 ? (
     m < 0.5 ? ( v = b * slider(lb + 10) / 100; mn = 0.05; ) : (
       m < 1.5 ? ( v = b * slider(lb + 6) / 100 * 0.9; mn = 0.004; ) : (
         m < 2.5 ? ( v = b * slider(lb + 8) / 100; mn = 0.02; ) : (
@@ -541,7 +558,8 @@ function a_g_val(L, st) local(lb, m, ln, t, u, a, b) (
   a_g_cache(st, slider(lb + 3));
   a_g_resc(lb, st);
   ln = st[15]; t = st[1];
-  m < 0.5 ? ( u = a_w_val(lb, st, t, ln); ) : (
+  // Follow: the level the audio thread measured (FLU), not a function of time
+  m >= 4.5 ? ( u = FLU[L]; ) : m < 0.5 ? ( u = a_w_val(lb, st, t, ln); ) : (
     m < 1.5 ? ( u = a_r_val(lb, st, min(t, ln), ln); ) : (
       m < 2.5 ? ( u = a_e_eval(L, (st[4] ? 1 : t / ln), slider(lb + 7) / 200, slider(lb + 3), st[0]); ) : (
         m < 3.5 ? ( u = a_wv_val(lb, st, t, ln); ) : ( u = a_s_val(L, lb, st, min(t, ln), ln); );
@@ -556,7 +574,7 @@ function a_g_val(L, st) local(lb, m, ln, t, u, a, b) (
 // is a function of the cycle number. A one-shot envelope starts over wherever playback starts.
 function a_g_var(lb) local(m) (
   m = slider(lb);
-  m < 0.5 ? ( slider(lb + 10) != 0 || slider(lb + 12) != 0; ) : (
+  m >= 4.5 ? 0 : m < 0.5 ? ( slider(lb + 10) != 0 || slider(lb + 12) != 0; ) : (
     m < 1.5 ? ( slider(lb + 6) != 0; ) : ( m < 2.5 ? ( slider(lb + 8) != 0; ) : ( slider(lb + 9) != 0; ); );
   );
 );
@@ -606,7 +624,8 @@ function a_xdesc(u, xd) local(l, k, s, ch, n, kk, b, h, hs, wsl, mx) (
   n = 0; l = 0;
   loop(NL,
     k = 0; loop(3, xd[8 + l * 3 + k] = a_md(l, k); k += 1; );
-    (xd[8 + l * 3] >= 0 && (slider(SY + l) >= 0.5) == u) ? ( xd[l] = 1; n += 1; );
+    // (a lane whose rate follows a Follow lane can't be computed ahead: it runs as in Free mode, at the measured rate)
+    (xd[8 + l * 3] >= 0 && slider(11 + xd[8 + l * 3] * 16) < 4.5 && (slider(SY + l) >= 0.5) == u) ? ( xd[l] = 1; n += 1; );
     l += 1;
   );
   // a position needs the rate modulator's value; a value needs the position and the depth / offset modulators' values
@@ -757,7 +776,8 @@ function u_g_cache(st, sd) local(k) (
 // length never drops below its minimum. w = 0: the shape (length), w = 1: the gap after it.
 function u_cyc_b(lb, w) local(m, L) (
   m = slider(lb); L = (lb - 11) / 16;
-  w == 0 ? (
+  // Follow has no cycles: a nominal 1 s shape with no gap keeps the timing code happy
+  m >= 4.5 ? ( w == 0 ? 1 : 0; ) : w == 0 ? (
     m < 0.5 ? max(0.05, u_tl(L, slider(lb + 5))) : (
       m < 1.5 ? 1 / max(u_tr(L, slider(lb + 4)), 0.01) : (
         m < 2.5 ? max(0.02, u_tl(L, slider(lb + 4))) : (
@@ -771,7 +791,7 @@ function u_cyc_b(lb, w) local(m, L) (
 );
 function u_cyc_a(lb, w) local(m, b, v, mn) (
   m = slider(lb); b = u_cyc_b(lb, w);
-  w == 0 ? (
+  m >= 4.5 ? ( v = 0; mn = 0; ) : w == 0 ? (
     m < 0.5 ? ( v = b * slider(lb + 10) / 100; mn = 0.05; ) : (
       m < 1.5 ? ( v = b * slider(lb + 6) / 100 * 0.9; mn = 0.004; ) : (
         m < 2.5 ? ( v = b * slider(lb + 8) / 100; mn = 0.02; ) : (
@@ -913,7 +933,8 @@ function u_g_val(L, st) local(lb, m, ln, t, u, a, b) (
   u_g_cache(st, slider(lb + 3));
   u_g_resc(lb, st);
   ln = st[15]; t = st[1];
-  m < 0.5 ? ( u = u_w_val(lb, st, t, ln); ) : (
+  // Follow: the level the audio thread measured (FLU), not a function of time
+  m >= 4.5 ? ( u = FLU[L]; ) : m < 0.5 ? ( u = u_w_val(lb, st, t, ln); ) : (
     m < 1.5 ? ( u = u_r_val(lb, st, min(t, ln), ln); ) : (
       m < 2.5 ? ( u = u_e_eval(L, (st[4] ? 1 : t / ln), slider(lb + 7) / 200, slider(lb + 3), st[0]); ) : (
         m < 3.5 ? ( u = u_wv_val(lb, st, t, ln); ) : ( u = u_s_val(L, lb, st, min(t, ln), ln); );
@@ -928,7 +949,7 @@ function u_g_val(L, st) local(lb, m, ln, t, u, a, b) (
 // is a function of the cycle number. A one-shot envelope starts over wherever playback starts.
 function u_g_var(lb) local(m) (
   m = slider(lb);
-  m < 0.5 ? ( slider(lb + 10) != 0 || slider(lb + 12) != 0; ) : (
+  m >= 4.5 ? 0 : m < 0.5 ? ( slider(lb + 10) != 0 || slider(lb + 12) != 0; ) : (
     m < 1.5 ? ( slider(lb + 6) != 0; ) : ( m < 2.5 ? ( slider(lb + 8) != 0; ) : ( slider(lb + 9) != 0; ); );
   );
 );
@@ -978,7 +999,8 @@ function u_xdesc(u, xd) local(l, k, s, ch, n, kk, b, h, hs, wsl, mx) (
   n = 0; l = 0;
   loop(NL,
     k = 0; loop(3, xd[8 + l * 3 + k] = u_md(l, k); k += 1; );
-    (xd[8 + l * 3] >= 0 && (slider(SY + l) >= 0.5) == u) ? ( xd[l] = 1; n += 1; );
+    // (a lane whose rate follows a Follow lane can't be computed ahead: it runs as in Free mode, at the measured rate)
+    (xd[8 + l * 3] >= 0 && slider(11 + xd[8 + l * 3] * 16) < 4.5 && (slider(SY + l) >= 0.5) == u) ? ( xd[l] = 1; n += 1; );
     l += 1;
   );
   // a position needs the rate modulator's value; a value needs the position and the depth / offset modulators' values
@@ -1084,14 +1106,16 @@ function mode_def(b, m) (
   m < 0.5 ? ( pdef(b, 0, 3, 0.5, 60, 40, 30, 30, 30, 50, 25); ) : (
     m < 1.5 ? ( pdef(b, 2, 60, 20, 60, 0, 0, 0, 0, 0, 0); ) : (
       m < 2.5 ? ( pdef(b, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0); ) : (
-        m < 3.5 ? ( pdef(b, 0, 1, 0, 50, 0, 0, 0, 0, 0, 0); ) : ( pdef(b, 8, 0.25, 0, 0, 0, 0, 0, 0, 0, 0); );
+        m < 3.5 ? ( pdef(b, 0, 1, 0, 50, 0, 0, 0, 0, 0, 0); ) : (
+          m < 4.5 ? ( pdef(b, 8, 0.25, 0, 0, 0, 0, 0, 0, 0, 0); ) : ( pdef(b, 0, 10, 200, 0, -48, 0, 0, 0, 0, 0); );
+        );
       );
     );
   );
 );
-function stash_at(L, m) ( m < 3.5 ? STASH + L * 64 + m * 16 : STASH4 + L * 16; );
+function stash_at(L, m) ( m < 3.5 ? STASH + L * 64 + m * 16 : (m < 4.5 ? STASH4 + L * 16 : STASH5 + L * 16); );
 function mode_switch(L, nm) local(b, om, s, i) (
-  b = 11 + L * 16; om = min(max(floor(slider(b) + 0.5), 0), 4);
+  b = 11 + L * 16; om = min(max(floor(slider(b) + 0.5), 0), 5);
   nm != om ? (
     s = stash_at(L, om); i = 0; loop(12, s[i] = slider(b + 4 + i); i += 1; ); s[15] = 1;
     s = stash_at(L, nm);
@@ -1174,13 +1198,14 @@ function lane_copy(s, d) local(i, bs, bd) (
   memcpy(ENV + d * 64, ENV + s * 64, 64);
   memcpy(STASH + d * 64, STASH + s * 64, 64);
   memcpy(STASH4 + d * 16, STASH4 + s * 16, 16);
+  memcpy(STASH5 + d * 16, STASH5 + s * 16, 16);
   memcpy(SEQ + d * 32, SEQ + s * 32, 32);
 );
 function lane_to_clip(L) local(i, b) (
   b = 11 + L * 16; i = 0; loop(16, CLIP[i] = slider(b + i); i += 1; );
   CLIP[16] = slider(SY + L); CLIP[17] = slider(SW + L);
   memcpy(CLIPE, ENV + L * 64, 64); memcpy(CLIPS, STASH + L * 64, 64);
-  memcpy(CLIPS4, STASH4 + L * 16, 16); memcpy(CLIPQ, SEQ + L * 32, 32);
+  memcpy(CLIPS4, STASH4 + L * 16, 16); memcpy(CLIPS5, STASH5 + L * 16, 16); memcpy(CLIPQ, SEQ + L * 32, 32);
   i = 0; loop(3, CLIP[18 + i] = slider(MSB + L * 3 + i); CLIP[21 + i] = slider(MAB + L * 3 + i); i += 1; );
 );
 function clip_to_lane(L) local(i, b) (
@@ -1188,7 +1213,7 @@ function clip_to_lane(L) local(i, b) (
   slider(SY + L) = CLIP[16]; sliderchange(slider(SY + L));
   slider(SW + L) = CLIP[17]; sliderchange(slider(SW + L));
   memcpy(ENV + L * 64, CLIPE, 64); memcpy(STASH + L * 64, CLIPS, 64);
-  memcpy(STASH4 + L * 16, CLIPS4, 16); memcpy(SEQ + L * 32, CLIPQ, 32);
+  memcpy(STASH4 + L * 16, CLIPS4, 16); memcpy(STASH5 + L * 16, CLIPS5, 16); memcpy(SEQ + L * 32, CLIPQ, 32);
   // what modulates it comes along (not itself)
   i = 0;
   loop(3,
@@ -1203,7 +1228,7 @@ function lane_reset(L) local(b, i) (
   mode_def(b, 0);
   i = 0; loop(4, sliderchange(slider(b + i)); i += 1; );
   slider(SY + L) = 0; sliderchange(slider(SY + L)); slider(SW + L) = 0; sliderchange(slider(SW + L));
-  env_set(L, 0); memset(STASH + L * 64, 0, 64); memset(STASH4 + L * 16, 0, 16); seq_set(L, 0, 32);
+  env_set(L, 0); memset(STASH + L * 64, 0, 64); memset(STASH4 + L * 16, 0, 16); memset(STASH5 + L * 16, 0, 16); seq_set(L, 0, 32);
   slider(SON + L) = 1; sliderchange(slider(SON + L));
   i = 0; loop(3, slider(MSB + L * 3 + i) = 0; sliderchange(slider(MSB + L * 3 + i)); slider(MAB + L * 3 + i) = 0; sliderchange(slider(MAB + L * 3 + i)); i += 1; );
 );
@@ -1221,7 +1246,12 @@ function md_drop(ld) local(l, k) (
 strcpy(340, "Single"); strcpy(341, "Double"); strcpy(342, "Mixed");
 strcpy(343, "Loop"); strcpy(344, "One-shot");
 strcpy(345, "Sine"); strcpy(346, "Triangle"); strcpy(347, "Saw up"); strcpy(348, "Saw down"); strcpy(349, "Square");
+strcpy(350, "Track"); strcpy(351, "Sidechain"); strcpy(352, "Rise"); strcpy(353, "Duck");
 strcpy(360, "Whoosh"); strcpy(361, "Random"); strcpy(362, "Envelope"); strcpy(363, "Wave"); strcpy(364, "Steps");
+strcpy(365, "Follow");
+NMODE = 6;
+// a mode's icon: 5..9 for the first five, 28 for Follow
+function mode_ic(m) ( m > 4.5 ? 28 : 5 + m; );
 K_SYN = 220;
 function defk(off, mn, mx, df, st, sk, fm, grp, lab) (
   K_SL[NK] = off; K_MIN[NK] = mn; K_MAX[NK] = mx; K_DEF[NK] = df;
@@ -1265,7 +1295,7 @@ function setup_knobs(m) (
     defk(8, -100, 100, 0, 1, 0, 2, 1, "Bend");
     defk(9, 0, 100, 0, 1, 0, 0, 2, "Rate");
     defk(10, 0, 100, 0, 1, 0, 0, 2, "Depth");
-  ) : (
+  ) : ( m == 4 ? (
     defk(4, 1, 32, 8, 1, 0, 5, 1, "Steps");
     defk(5, 0.02, 5, 0.25, 0.01, 1, 1, 1, "Step length"); K_SYN[NK - 1] = 1;
     defk(6, 0, 100, 0, 1, 0, 0, 1, "Glide");
@@ -1273,8 +1303,16 @@ function setup_knobs(m) (
     defk(8, 0, 100, 0, 1, 0, 0, 2, "Level");
     defk(9, 0, 100, 0, 1, 0, 0, 2, "Time");
     defk(10, 0, 100, 0, 1, 0, 0, 2, "Skip");
-  ); ); ); );
-  defk(3, 1, 999, 1, 1, 0, 5, 2, "Seed");
+  ) : (
+    defk(4, 0, 1, 0, 1, 0, 4, 1, "Listen to"); K_CH[NK - 1] = 350;
+    defk(5, 0.1, 500, 10, 0.1, 1, 7, 1, "Attack");
+    defk(6, 5, 5000, 200, 1, 1, 7, 1, "Release");
+    defk(7, -24, 24, 0, 0.5, 0, 8, 1, "Gain");
+    defk(8, -72, -6, -48, 1, 0, 8, 1, "Floor");
+    defk(9, 0, 1, 0, 1, 0, 4, 1, "Move"); K_CH[NK - 1] = 352;
+  ); ); ); ); );
+  // (Follow has no randomness: no seed)
+  m != 5 ? ( defk(3, 1, 999, 1, 1, 0, 5, 2, "Seed"); );
 );
 // note-value index of a synced time knob's value (gap: 0 = no gap, 1.. = DIV[idx - 1])
 function div_i(v) local(j) ( j = 0; while ( (j < NDIV - 1 && v > DIVM[j]) ? ( j += 1; 1; ) : 0; ); j; );
@@ -1452,7 +1490,16 @@ function ic_cap(x1, y1, x2, y2, r, w) local(dx, dy, l, nx, ny, th, xa, ya, xb, y
 // 0 one lane, 1 all lanes, 2 free run, 3 restart on play, 4 MIDI, 5..9 modes (whoosh, random, envelope, wave, steps),
 // 10 tempo sync, 11 link, 12 dice, 13..15 single / double / mixed peaks, 16 loop, 17 one-shot,
 // 18..22 sine / triangle / saw up / saw down / square, 23 check, 24 peaks that vary, 25 plus, 26 power (on / off),
-// 27 modulate (a wave and an arrow)
+// 27 modulate (a wave and an arrow), 28 Follow (a level curve over a sound), 29 track (a sound), 30 sidechain (an
+// arrow into a sound), 31 rise / 32 duck (arrows)
+function ic_bars(x0, dx, n, h0) local(k, h) (
+  k = 0;
+  loop(n,
+    h = h0 * (0.35 + 0.65 * abs(sin(k * 2.1 + 0.6)));
+    ic_go(x0 + k * dx, -h); ic_p(x0 + k * dx, h); ic_str(1.4 * max(ic_s, 0.8));
+    k += 1;
+  );
+);
 function icon(id, cx, cy, s) local(w, k, t, d, u, x, h, r, te, ex, ey, tx, ty, nx, ny) (
   ic_x = cx; ic_y = cy; ic_s = s; w = 1.6 * max(s, 0.8);
   id == 0 ? ( ic_wave(-7.5, 7.5, 0, 4.5, 1); ic_str(w); );
@@ -1522,6 +1569,19 @@ function icon(id, cx, cy, s) local(w, k, t, d, u, x, h, r, te, ex, ey, tx, ty, n
     ic_wave(-8, 0.5, 0, 3.6, 1); ic_str(w);
     ic_go(2, 0); ic_p(7.8, 0); ic_str(w); ic_go(4.8, -3); ic_p(7.8, 0); ic_p(4.8, 3); ic_str(w);
   );
+  id == 28 ? (
+    // bars (the sound) under the curve the lane follows
+    k = 0;
+    loop(6, x = -6.5 + k * 2.6; h = (6 - (5 - 10 * exp(-abs(x + 3) * 0.3))) * (0.45 + 0.3 * abs(sin(k * 1.9))); ic_go(x, 6 - h); ic_p(x, 6); ic_str(w * 0.7); k += 1; );
+    ic_n = 0; k = 0; loop(17, x = -8 + k; ic_p(x, 5 - 10 * exp(-abs(x + 3) * 0.3)); k += 1; ); ic_str(w);
+  );
+  id == 29 ? ( ic_bars(-7, 2.8, 6, 5.5); );
+  id == 30 ? (
+    ic_go(-8, 0); ic_p(-1.5, 0); ic_str(w); ic_go(-4.3, -2.8); ic_p(-1.5, 0); ic_p(-4.3, 2.8); ic_str(w);
+    ic_bars(1.5, 2.8, 3, 5.5);
+  );
+  id == 31 ? ( ic_go(0, 6); ic_p(0, -5.5); ic_str(w); ic_go(-4, -1.5); ic_p(0, -5.5); ic_p(4, -1.5); ic_str(w); );
+  id == 32 ? ( ic_go(0, -6); ic_p(0, 5.5); ic_str(w); ic_go(-4, 1.5); ic_p(0, 5.5); ic_p(4, 1.5); ic_str(w); );
 );
 // the name of what the pointer rests on, shown after a moment (drawn last)
 function tip(x, y, s) ( tip_k = floor(x) * 4096 + floor(y); tip_x = x; tip_y = y; strcpy(#tip, s); );
@@ -1756,8 +1816,8 @@ function stp_for(w, px) local(k, r) (
 );
 // lane L's window: a few of its cycles (seconds)
 function lane_win(L) local(b, m, bs) (
-  b = 11 + L * 16; m = min(max(floor(slider(b) + 0.5), 0), 4); bs = (slider(SY + L) >= 0.5 ? 60 / max(tempo, 1) : 1);
-  m == 0 ? max(4, 4 * (u_tl(L, slider(b + 5)) + u_tl(L, slider(b + 6))) * bs) : (
+  b = 11 + L * 16; m = min(max(floor(slider(b) + 0.5), 0), 5); bs = (slider(SY + L) >= 0.5 ? 60 / max(tempo, 1) : 1);
+  m == 5 ? 6 : m == 0 ? max(4, 4 * (u_tl(L, slider(b + 5)) + u_tl(L, slider(b + 6))) * bs) : (
     m == 1 ? min(60, max(2, 10 / max(u_tr(L, slider(b + 4)), 0.01) * bs)) : (
       m == 2 ? max(1, 3 * (u_tl(L, slider(b + 4)) + u_tl(L, slider(b + 5))) * bs) : (
         m == 3 ? min(60, max(1, 4 / max(u_tr(L, slider(b + 5)), 0.01) * bs)) : (
@@ -1870,17 +1930,22 @@ function hs_seed(L) local(id, st, n0, d, i, ok) (
   ) : 0;
 );
 // compute lane L up to sample n1, at most bud samples; returns how many
-function hs_ext(L, n1, bud) local(st, bs, hsw, sm, v, i, k, mrs, mds, mos) (
+// (a Follow lane can't be computed ahead: it is recorded up to now, easing from its last value to the level the audio
+// thread measured, so the graph shows the past only)
+function hs_ext(L, n1, bud) local(st, bs, hsw, sm, v, i, k, mrs, mds, mos, fl, fv, fk) (
   st = HSM + L * 16; bs = hs_bs(L); hsw = slider(SW + L); sm = (hsw >= 0.5 ? 1 - exp(-HDT[L] * 1000 / hsw) : 1);
   mrs = u_md(L, 0); mds = u_md(L, 1); mos = u_md(L, 2);
+  fl = slider(11 + L * 16) >= 4.5;
+  fl ? ( n1 = min(n1, floor(ui_c / HDT[L])); fv = u_g_val(L, st); fk = max(n1 - HSN[L] + 1, 1); );
   k = 0;
   while ( (HSN[L] <= n1 && k < bud) ? (
-    v = u_g_val(L, st);
+    v = (fl ? FLP[L] + (fv - FLP[L]) * min((k + 1) / fk, 1) : u_g_val(L, st));
     (mds >= 0 || mos >= 0) ? ( v = u_mv(L, v, (mds >= 0 ? hs_sv(L, mds, HSN[L]) : -1), (mos >= 0 ? hs_sv(L, mos, HSN[L]) : -1)); );
     HSL[L] += (v - HSL[L]) * sm;
     i = hs_ix(L, HSN[L]); HRV[i] = HSL[L]; HRT[i] = HST[L]; HRC[i] = st[0];
     hs_go(L, st, HDT[L], (mrs >= 0 ? u_mw(L, hs_sv(L, mrs, HSN[L])) : 1)); HSN[L] += 1; k += 1;
     1; ) : 0; );
+  (fl && k > 0) ? ( FLP[L] = FLP[L] + (fv - FLP[L]) * min(k / fk, 1); );
   HSO[L] = max(HSO[L], HSN[L] - RGN + 2);
   k;
 );
@@ -1978,7 +2043,7 @@ function sc_upd(s, L, x0, y0, x1, y1, wid, w) local(qw, qh, pk, wc, dtc, key, hh
   qw = max(x1 - x0, 8); qh = max(y1 - y0, 4);
   pk = min(sc * SS, 3000 / qw); wc = max(8, floor(qw * pk)); dtc = w / wc; S_WN[s] = w;
   hh = floor((qh + 2 * PM) * pk); img = sc_img(s);
-  key = L * 1.37 + qw * 7.13 + qh * 3.31 + pk * 11.7 + w * 13.97 + LC[L] * 0.000013 + wid * 5.53 + hs_gen * 17.3 + HGN[L] * 0.731;
+  key = L * 1.37 + qw * 7.13 + qh * 3.31 + pk * 11.7 + w * 13.97 + LC[L] * 0.000013 + wid * 5.53 + hs_gen * 17.3 + HGN[L] * 0.731 + PF * 19.1;
   key != S_K[s] ? (
     S_K[s] = key; S_P[s] = pk; S_N[s] = wc; S_T[s] = dtc; S_QH[s] = qh; S_W[s] = 2 * wc + 16; S_WD[s] = wid;
     gfx_setimgdim(img, S_W[s], hh); gfx_dest = img; colh(BG, 1); gfx_rect(0, 0, S_W[s], hh); gfx_dest = -1;
@@ -2069,9 +2134,10 @@ function drawknob(i) local(cx, cy, r, n, a0, a1, av, b0, k, hv, fm, v, ac, ca, s
   fm == 3 ? ( v < 1 ? sprintf(#kv, "%.2f Hz", v) : sprintf(#kv, "%.1f Hz", v); ) : (
   fm == 4 ? ( strcpy(#kv, K_CH[i] + min(max(floor(v + 0.5), 0), K_MAX[i])); ) : (
   fm == 5 ? ( sprintf(#kv, "%d", floor(v + 0.5)); ) : (
-  fm == 7 ? ( v < 0.5 ? strcpy(#kv, "off") : (v < 1000 ? sprintf(#kv, "%d ms", floor(v + 0.5)) : sprintf(#kv, "%.2f s", v / 1000)); ) : (
+  fm == 7 ? ( (v < 0.5 && K_MIN[i] <= 0) ? strcpy(#kv, "off") : ((v < 10 && K_STEP[i] < 1) ? sprintf(#kv, "%.1f ms", v) : (v < 1000 ? sprintf(#kv, "%d ms", floor(v + 0.5)) : sprintf(#kv, "%.2f s", v / 1000))); ) : (
+  fm == 8 ? ( v > 0.05 ? sprintf(#kv, "+%.1f dB", v) : sprintf(#kv, "%.1f dB", v); ) : (
     sprintf(#kv, "%d°", floor(v + 0.5)); );
-  ); ); ); ); ); ); );
+  ); ); ); ); ); ); ); );
   gfx_setfont(1);
   colh((hv ? 0xffffff : 0xd0d4da), 1);
   dtext(K_X[i], K_Y[i] + KR + 2, #kv, 1);
@@ -2081,7 +2147,7 @@ function drawchoice(i) local(n, x0, k, hv, ac, v, act, bx, ohv, ic0, bg) (
   n = K_MAX[i] + 1; x0 = K_X[i] - n * 13;
   hv = (i == hover);
   ac = (K_GRP[i] == 2 ? VARC : acc);
-  ic0 = (K_CH[i] == 340 ? 13 : (K_CH[i] == 343 ? 16 : 18));
+  ic0 = (K_CH[i] == 340 ? 13 : (K_CH[i] == 343 ? 16 : (K_CH[i] == 350 ? 29 : (K_CH[i] == 352 ? 31 : 18))));
   v = min(max(floor(slider(lb + K_SL[i]) + 0.5), 0), K_MAX[i]);
   gfx_setfont(3); colh((hv ? 0xe6e8ec : 0x8a909b), 1);
   dtext(K_X[i], K_Y[i] - KR - 15, 300 + i, 1);
@@ -2273,7 +2339,7 @@ function md_row(j, vi, ry) local(rx, rw, rh, t, k, ms, mu, a, ma, hvr, yc, hm, x
   (mu || !lon_s) ? ( strcpy(#mdn, (mu ? "Muted" : "Off")); ) : ( md_fx(#mdn, k, a, dv_now); );
   gfx_setfont(4); gfx_measurestr(#mdn, tw, th);
   colh(((mu || !lon_s) ? 0x6a707b : acc), 1); dtextv(xc - 14 - tw / sc, ry + 1, 20, #mdn);
-  colh((mu ? mixc(0x1a1c20, LC[t], 0.5) : LC[t]), 1); icon(5 + min(max(floor(slider(11 + t * 16) + 0.5), 0), 4), rx + 36, yc, 0.62);
+  colh((mu ? mixc(0x1a1c20, LC[t], 0.5) : LC[t]), 1); icon(mode_ic(min(max(floor(slider(11 + t * 16) + 0.5), 0), 5)), rx + 36, yc, 0.62);
   sprintf(#mdl, "LFO %d  ›  %s", t + 1, md_name(k));
   gfx_setfont(1); colh((mu ? 0x80868f : (hvr ? 0xffffff : 0xd0d4da)), 1); dtextv(rx + 49, ry + 1, 20, #mdl);
   // line 2
@@ -2533,9 +2599,9 @@ function pm_mod() local(n, l, x, y, w, h, gx, cw, rw, i, k, ry, t, m, cur, act, 
       ry = y + 36 + i * rw; t = MPL[i];
       colh(0x26292e, 1); drect(x + 8, ry, w - 16, 1);
       t >= 0 ? (
-        m = min(max(floor(slider(11 + t * 16) + 0.5), 0), 4);
+        m = min(max(floor(slider(11 + t * 16) + 0.5), 0), 5);
         gfx_setfont(4); colh(LC[t], 1); sprintf(#mpt, "%d", t + 1); dtextv(x + 12, ry, rw, #mpt);
-        icon(5 + m, x + 32, ry + rw / 2, 0.62);
+        icon(mode_ic(m), x + 32, ry + rw / 2, 0.62);
         gfx_setfont(1);
         strlen(700 + t) > 0 ? ( fitstr(#mpn, 700 + t, gx - x - 56); ) : ( strcpy(#mpn, 360 + m); );
         colh(0xc8ccd3, 1); dtextv(x + 46, ry, rw, #mpn);
@@ -2692,6 +2758,22 @@ loop(2,
   );
   b_xu += 1;
 );
+// Follow lanes: their level (measured by @sample during the last block) as 0..1 between Floor and 0 dB (after Gain),
+// turned over for Duck; the attack / release coefficients and the source for the next block
+fl_n = 0; b_l = 0;
+loop(NL,
+  b_lb = 11 + b_l * 16;
+  slider(b_lb) >= 4.5 ? (
+    FLS[fl_n] = b_l; fl_n += 1;
+    FLC[b_l] = slider(b_lb + 4) >= 0.5;
+    FLA[b_l] = 1 - exp(-1000 / (srate * max(slider(b_lb + 5), 0.1)));
+    FLR[b_l] = 1 - exp(-1000 / (srate * max(slider(b_lb + 6), 1)));
+    b_fd = min(slider(b_lb + 8), -1);
+    b_fu = min(max((20 * log10(max(FLE[b_l], 0.0000001)) + slider(b_lb + 7) - b_fd) / -b_fd, 0), 1);
+    FLU[b_l] = (slider(b_lb + 9) >= 0.5 ? 1 - b_fu : b_fu);
+  ) : ( FLE[b_l] = 0; FLU[b_l] = 0; );
+  b_l += 1;
+);
 b_xj = 0;
 b_l = 0;
 loop(NL,
@@ -2710,7 +2792,7 @@ loop(NL,
   // after a change, far ahead) it is aligned as if unmodulated and stepped as in Free mode, then aligned once it is
   // ready (XR_A); after a change while playing it keeps its continuity until the next jump (XR_E = 0), like a_g_resc.
   b_mrs = a_md(b_l, 0); b_mrf = (b_mrs >= 0 ? a_mw(b_l, LV[b_mrs]) : 1);
-  b_xo = b_tl && b_mrs >= 0;
+  b_xo = b_tl && b_mrs >= 0 && slider(11 + b_mrs * 16) < 4.5;
   b_lk ? (
     // where the timeline will be at the end of this block
     b_pe = (b_sy ? beat_position + (b_play ? b_dt * b_bps : 0) : play_position + (b_play ? b_dt : 0));
@@ -2772,8 +2854,21 @@ gmem[80] == 1 ? (
   gmem[82] = b_xn; gmem[79] = b_xt;
 );
 
+@sample
+// Follow lanes: a peak follower per lane (attack when the level rises, release when it falls) on the louder channel
+// of the track (inputs 1/2) or the sidechain (3/4). The audio passes through untouched.
+fl_n > 0 ? (
+  fs_t = max(abs(spl0), abs(spl1)); fs_c = max(abs(spl2), abs(spl3));
+  fs_i = 0;
+  loop(fl_n,
+    fs_l = FLS[fs_i]; fs_x = (FLC[fs_l] ? fs_c : fs_t); fs_e = FLE[fs_l];
+    FLE[fs_l] = fs_e + (fs_x - fs_e) * (fs_x > fs_e ? FLA[fs_l] : FLR[fs_l]);
+    fs_i += 1;
+  );
+);
+
 @serialize
-ser_v = 4;
+ser_v = 5;
 file_var(0, ser_v);
 ser_v >= 3 ? (
   file_var(0, sel);
@@ -2784,6 +2879,9 @@ ser_v >= 3 ? (
 ser_v >= 4 ? (
   file_mem(0, SEQ, 256);
   file_mem(0, STASH4, 128);
+);
+ser_v >= 5 ? (
+  file_mem(0, STASH5, 128);
 );
 
 
@@ -2814,7 +2912,9 @@ click ? (
 );
 sel = min(max(floor(sel + 0.5), 0), NL - 1);
 lb = 11 + sel * 16;
-mode = min(max(floor(slider(lb) + 0.5), 0), 4);
+mode = min(max(floor(slider(lb) + 0.5), 0), 5);
+// a Follow lane has no future to show: in the one-lane view its graphs show mostly the past
+PF = ((!view && mode == 5) ? 0.9 : 0.25);
 syn = slider(SY + sel) >= 0.5; bsec = (syn ? 60 / max(tempo, 1) : 1);
 acc = LC[sel];
 lo = slider(lb + 1) / 100; hi = slider(lb + 2) / 100;
@@ -2902,13 +3002,13 @@ colh(WBG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
 // the width, else icons that name themselves on hover
 seg_lab = 1;
 vw_ = segw("One lane") + segw("All lanes") + 2;
-mw_ = 2; m = 0; loop(5, mw_ += segw(360 + m); m += 1; );
+mw_ = 2; m = 0; loop(NMODE, mw_ += segw(360 + m); m += 1; );
 sw_ = segw("Sync") + 2; ow_ = segw("Off") + 2;
 tw_ = segw("Free") + segw("Timeline") + segw("MIDI") + 2;
 mx0 = max(MG + vw_ + 8, (view ? rail_x + info_w + GP : stx));
 (mx0 + ow_ + GP + mw_ + GP + sw_ + 70 + tw_ > ww - MG) ? (
   seg_lab = 0;
-  vw_ = 66; mw_ = 162; sw_ = 34; tw_ = 98; ow_ = 34;
+  vw_ = 66; mw_ = 2 + 32 * NMODE; sw_ = 34; tw_ = 98; ow_ = 34;
   mx0 = max(MG + vw_ + 8, (view ? rail_x + info_w + GP : stx));
 );
 yc_ = tb_y + tb_h / 2;
@@ -2928,10 +3028,10 @@ tpos(25, x + bw_ / 2, yc_);
 hit(x, tb_y, bw_, tb_h) ? ( hint = 16; );
 mx0 += ow_ + GP;
 x = mx0; bbox(x, tb_y, mw_, tb_h, 6, BRD, PBG); x += 1; m = 0;
-loop(5,
+loop(NMODE,
   bw_ = segw(360 + m);
-  sbtn(x, tb_y, bw_, tb_h, 5 + m, 360 + m, mode == m, acc, 360 + m) ? ( mode_switch(sel, m); mode = m; setup_knobs(mode); pg_new = 1; );
-  tpos(10 + m, x + bw_ / 2, yc_);
+  sbtn(x, tb_y, bw_, tb_h, mode_ic(m), 360 + m, mode == m, acc, 360 + m) ? ( mode_switch(sel, m); mode = m; setup_knobs(mode); pg_new = 1; );
+  tpos((m > 4.5 ? 28 : 10 + m), x + bw_ / 2, yc_);
   x += bw_; m += 1;
 );
 x = mx0 + mw_ + GP; bbox(x, tb_y, sw_, tb_h, 6, BRD, PBG); x += 1;
@@ -3128,7 +3228,8 @@ lv_on ? (
     // LFOs that modulate one another are computed together, sample by sample in LFO order, as the audio thread does
     l = 0; loop(NL, (RT[l] && (HSD[l] == 1 || (HSD[l] == 2 && pg_id > HSQ[l]))) ? ( hs_seed(l) ? ( HSD[l] = 0; ); ); l += 1; );
     // (each lane up to its group's longest window, so a modulated lane always finds its modulator's values)
-    l = 0; loop(NL, HN1[l] = ceil((ui_c + (1.1 - PF) * HTL[l]) / HDT[l]); l += 1; );
+    // (a Follow lane only up to now)
+    l = 0; loop(NL, HN1[l] = (slider(11 + l * 16) >= 4.5 ? floor(ui_c / HDT[l]) : ceil((ui_c + (1.1 - PF) * HTL[l]) / HDT[l])); l += 1; );
     while ( (hs_bud > 0) ? (
       nm_ = -1; l = 0; loop(NL, (RT[l] && HSD[l] == 0 && HSN[l] <= HN1[l] && (nm_ < 0 || HSN[l] < nm_)) ? ( nm_ = HSN[l]; ); l += 1; );
       nm_ >= 0 ? (
@@ -3207,7 +3308,7 @@ loop(NL,
     gfx_setfont(4); colh(c, (lon ? 1 : 0.5));
     sprintf(#tn, "%d", l + 1); dtextv(ro_x + 7, ly0, lh, #tn);
     colh((lon ? c : mixc(PBG, c, 0.5)), 1);
-    icon(5 + min(max(floor(slider(11 + l * 16) + 0.5), 0), 4), ro_x + 26, ly0 + lh / 2, 0.68);
+    icon(mode_ic(min(max(floor(slider(11 + l * 16) + 0.5), 0), 5)), ro_x + 26, ly0 + lh / 2, 0.68);
     nx_ = ro_x + 38;
     slider(SY + l) >= 0.5 ? ( icon(10, ro_x + 40, ly0 + lh / 2, 0.6); nx_ += 11; );
     pwx = ro_x + ro_w - 13; pwy = ly0 + lh / 2;
