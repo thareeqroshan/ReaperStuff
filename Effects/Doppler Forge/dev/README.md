@@ -7,7 +7,7 @@ How Doppler Maker works inside, how to change it and how to test it: the path ge
 - **Four motion modes** (`slider1`):
   - **Timeline Apex** (default): locks the trajectory's Closest Point of Approach (CPA) to `Apex Time` on the project timeline (`play_position`), so playback from any starting point and offline renders hit the exact same frame.
   - **Loop / Free**: cycles continuously from `u = 0` to `1` over `Pass Duration`, with an 18 ms dual-tap crossfade on wrap so there is no pitch chirp.
-  - **One-Shot Trigger**: fires a single pass on UI **LAUNCH FLYBY**, `gmem[91]`, or MIDI Note-On (velocity scales exciter level, note pitch sets exciter frequency; all MIDI passes through).
+  - **One-Shot Trigger**: fires a single pass on UI **Launch** (or Space), `gmem[95]`, or MIDI Note-On (velocity scales exciter level, note pitch sets exciter frequency; all MIDI passes through).
   - **Live Mouse Fly**: drag the orb directly around the listener on the radar to perform velocity-derived Doppler in real time.
 - **DSP chain**: optional built-in Audition Exciter (`Pass Input`, `Jet / Whoosh`, `Engine Saw`, `Sci-Fi Pulse`) summed with track input → distance-dependent M/S stereo width collapse → stereo circular delay buffer with 4-point cubic Hermite fractional-delay Doppler + Mach clamp + 18 ms jump crossfade → optional height-based ground bounce reflection through a 3.2 kHz LPF → 2-pole distance + rear-head air absorption LPF → equal-power azimuth panning + binaural micro-ITD + inverse-square distance rolloff → master gain, soft-knee ceiling and finite guard.
 - **Two companion ReaScripts** bundled via `//provides:`:
@@ -23,7 +23,8 @@ This repository is the only source: edit the files here, test them in the headle
 | `Effects/Doppler Forge/tRoshan_Doppler Maker - Pin apex to cursor.lua` | `[script main]`, `-- @noindex` (48 lines). Inserts or reuses Doppler Maker, matches `Pass Duration`, and pins `Apex Time` to item Snap Offset (if `> 0.5 ms`) or Edit Cursor. |
 | `Effects/Doppler Forge/tRoshan_Doppler Maker - Create flyby variations.lua` | `[script main]`, `-- @noindex` (80 lines). Spawns randomized alternating-direction flyby variation tracks for selected item(s) and selects the spawned items for batch rendering. |
 | `Effects/Doppler Forge/Functions/Doppler Forge helper.lua` | `[script nomain]`, `-- @noindex` (332 lines). Shared FX lookup/insertion, apex context resolution, item/take cloning, deterministic 6-archetype variation generator, and headless-safe error reporting. |
-| `Effects/Doppler Forge/dev/` | Ignored by `.reapack-index.conf` (never installed by ReaPack). Contains these notes, `.gitignore` (ignores `shots/` and `*.wav`), and `test_doppler.lua` (362 lines). |
+| `Effects/Doppler Forge/dev/` | Ignored by `.reapack-index.conf` (never installed by ReaPack). Contains these notes, `.gitignore` (ignores `shots/` and `*.wav`), `test_doppler.lua` (DSP + scripts suite), `ui_test.lua` (UI regression), `gif_scenario.lua` and `make_gifs.py` (docs media). |
+| `Effects/Doppler Forge/maker_kit.jsfx-inc`, `maker_undo.jsfx-inc` | Byte-identical copies of the shared Maker Kit (`Effects/Maker Kit/`), listed in `//provides:`. Never edit here; run `bash .agents/sync-maker-kit.sh`. |
 
 ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx` and the scripts under `Scripts/tRoshan Scripts/Effects/Doppler Forge/` (`tRoshan_Doppler Maker - Pin apex to cursor.lua`, `tRoshan_Doppler Maker - Create flyby variations.lua`, and `Functions/Doppler Forge helper.lua`), all inside REAPER's resource folder. The headless sandbox installs them at the same paths.
 
@@ -46,7 +47,7 @@ ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Doppler Forge/dopp
    This spins up a throw-away portable REAPER inside Xvfb + openbox with Dummy Audio, installs this repo's JSFX and scripts at their ReaPack paths, runs all 18 checks, and captures `doppler_default.png`, `doppler_active_flyby.png`, and `doppler_orbit_preset.png` (git-ignored).
 4. To try a change in a desktop REAPER install, copy `doppler_forge.jsfx` over `Effects/tRoshan Scripts/Effects/Doppler Forge/doppler_forge.jsfx` in your resource folder, then recompile: open the FX window, click **Edit…**, and press `Ctrl+S` in the JSFX IDE (compile errors show there), or toggle the FX offline and back online. Quick sanity checks in REAPER:
    - **26 parameters** exposed (23 hidden sliders + REAPER's Bypass, Wet, Delta).
-   - Switch **Audition Exciter** to `Jet / Whoosh` and click **LAUNCH FLYBY**: the orb crosses the radar, wavefront rings trail behind it, `DOPPLER SHIFT` swings positive → negative, and the `OUT LEVEL` meters move.
+   - Pick the `Jet` source and click **Launch** (or press Space): the source crosses the stage, wavefront arcs trail behind it, the `PITCH` readout swings positive → negative, and the meter in Pitch & Level moves.
    - If telemetry stays frozen at 0, either the JSFX failed to compile or REAPER's audio device is closed while inactive (`Preferences > Audio > Close audio device when stopped and application is inactive`, `audiocloseinactive`).
 5. Release: bump `//version:` and update `//changelog:` in `doppler_forge.jsfx`, run `reaper-check` (Lua syntax, regressions, `reapack-index --check`), commit, push, and open a PR to `master`. Never hand-edit `index.xml` — the `deploy` GitHub Action regenerates it on merge.
 
@@ -113,9 +114,9 @@ All 23 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` 
 
 ### Motion clock & sub-block kinematics
 - Kinematics update every **8 samples** (`dt_sub = 8 / srate`, ~5.51 kHz at 44.1 kHz, `< 0.18 ms` control jitter) and are forced on sample 0 of every block (`sub_cnt = 0` in `@block`).
-- **Timeline Apex (Mode 0):** `cur_proj_t = blk_play_pos + blk_sample_idx / srate`, `raw_u = a_u_cpa + (cur_proj_t - apex_time_s) / pass_dur_s`, `cur_u = clamp(raw_u, 0, 1)`. The exciter gate opens while playing and `raw_u ∈ [-0.08, 1.08]`. Clicking **LAUNCH FLYBY** while stopped runs a local preview pass (`oneshot_active = 1`); starting REAPER transport immediately clears `oneshot_active = 0` so timeline lock takes over.
+- **Timeline Apex (Mode 0):** `cur_proj_t = blk_play_pos + blk_sample_idx / srate`, `raw_u = a_u_cpa + (cur_proj_t - apex_time_s) / pass_dur_s`, `cur_u = clamp(raw_u, 0, 1)`. The exciter gate opens while playing and `raw_u ∈ [-0.08, 1.08]`. Clicking **Launch** while stopped runs a local preview pass (`oneshot_active = 1`); starting REAPER transport immediately clears `oneshot_active = 0` so timeline lock takes over.
 - **Loop / Free (Mode 1):** integrates `loop_phase += dt_sub / pass_dur_s`; wrapping past `1.0` sets `need_xfade_snap = 1`.
-- **One-Shot Trigger (Mode 2):** advances `oneshot_u` from `0` to `1` on UI Launch, `gmem[91]`, or MIDI Note-On (`0x90`, vel > 0; sets `midi_note_hz` and `midi_vel_gain = 0.35 + 0.65*(vel/127)`).
+- **One-Shot Trigger (Mode 2):** advances `oneshot_u` from `0` to `1` on UI Launch, `gmem[95]`, or MIDI Note-On (`0x90`, vel > 0; sets `midi_note_hz` and `midi_vel_gain = 0.35 + 0.65*(vel/127)`).
 - **Live Mouse Fly (Mode 3):** smooths `(ui_mouse_wx, ui_mouse_wy)` with `alpha = 1 - exp(-dt_sub * 14.0)` (~71 ms TC) and derives `(fly_vx, fly_vy)` directly from `(nx - fly_x) / dt_sub`. `motion_gate` is `1.0` while dragging or previewing, `0.25` when idle so exciters stay gently audible.
 - **Transport seek/jump detection:** `@block` flags `transport_jumped = 1` on play/stop transitions or when `abs(play_position - expected_play_pos) > 0.06 s`.
 - **Trajectory velocity (Modes 0–2):** central finite difference around `cur_u` with `du_eps = 0.002` whenever motion is active (`u_active`).
@@ -160,7 +161,7 @@ Summed with track input (`spl0 + exc_L`, `spl1 + exc_R`). `exc_env` tracks `moti
 | 6 | Spiral | `(-0.82, 0.48)` | `(0.14, 0.09)` | `(0.76, -0.44)` | `0.00` | `2.2` | Polar Bézier (`2.6 rad`) |
 | 7 | Hover-Dart | `(-0.94, -0.28)` | `(0.02, 0.11)` | `(0.94, 0.34)` | `0.00` | `1.9` | Quad Bézier + hover flutter |
 
-All 8 presets reset Listener to `(0, 0)` except `Swoop-In` (`(0, 0.02)`). `a_mutate_path()` runs in `@block` (triggered by `ui_mutate_req` or `gmem[93]`): picks a random preset `0..7` and direction `±1`, randomizes `S/C/E`, `slider22` (`±0.55`), `slider5` (`28..76 m`, 0.5 m steps), `slider9` (`1.2..6.7 m`, 0.1 m steps), and `slider10` (`20..70%`), leaves the Listener untouched, and sets `a_cpa_dirty = 1`.
+All 8 presets reset Listener to `(0, 0)` except `Swoop-In` (`(0, 0.02)`). `a_mutate_path()` runs in `@block` (triggered by `ui_mutate_req` or `gmem[97]`): picks a random preset `0..7` and direction `±1`, randomizes `S/C/E`, `slider22` (`±0.55`), `slider5` (`28..76 m`, 0.5 m steps), `slider9` (`1.2..6.7 m`, 0.1 m steps), and `slider10` (`20..70%`), leaves the Listener untouched, and sets `a_cpa_dirty = 1`.
 
 ## Code structure & memory map
 
@@ -176,19 +177,22 @@ All 8 presets reset Listener to `(0, 0)` except `Swoop-In` (`(0, 0.02)`). `a_mut
 - **`@init` (lines 49–338):** constants, memory bases, `ext_noinit = 1`, first-boot guard (`!df_booted`) generating `slider23` instance ID, `apply_flight_preset()`, audio helpers `a_rand`, `a_eval_path`, `a_recompute_cpa`, `a_hermite_L/R`, `a_polyblep`, `a_mutate_path`.
 - **`@serialize` (lines 339–341):** persists `prev_preset` and `slider23` (`file_var`). Saving `prev_preset` prevents `@slider` from clobbering custom coordinates on project reload.
 - **`@slider` (lines 343–348):** detects `slider12` changes against `prev_preset`, calls `apply_flight_preset()`, and sets `a_cpa_dirty = 1`.
-- **`@block` (lines 350–477):** processes `gmem[91..94]` and UI request flags (`ui_launch_req`, `ui_mutate_req`), drains MIDI Note-On triggers (passing all MIDI through), recomputes CPA when dirty, detects transport play/stop/seek jumps, computes per-block smoothing constants, publishes `gmem[0..17]`, and decays `meter_pk_L/R`.
+- **`@block` (lines 350–477):** processes `gmem[95..98]` (plus the legacy `91..94` forwarder) and UI request flags (`ui_launch_req`, `ui_mutate_req`), drains MIDI Note-On triggers (passing all MIDI through), recomputes CPA when dirty, detects transport play/stop/seek jumps, computes per-block smoothing constants, publishes `gmem[0..17]`, and decays `meter_pk_L/R`.
 - **`@sample` (lines 478–822):** 8-sample sub-block kinematics → exciter synthesis → M/S near-width write to `BUF_L`/`BUF_R` → 2-stage Mach-clamped delay smoothing → Hermite reads + 18 ms jump crossfade → ground bounce tap + 3.2 kHz LPF → 2-pole air absorption LPF → equal-power pan + master gain + soft-knee ceiling + finite guard → peak meters + zero-crossing pitch tracker.
-- **`@gfx 940 600` (lines 828–1922):** uniform responsive scale `sc = max(0.65, min(gfx_w/940, gfx_h/600))` centered at `(ox, oy)`, UI-only `ui_eval_path` and drawing widgets (`ui_rrect`, `ui_button`, `ui_knob`, `ui_hbar`), four layout regions:
-  1. **Top header bar** (`14..926, 8..50`): 4 Motion Mode buttons, `MUTATE`, `LAUNCH FLYBY` / `FLYBY ACTIVE`.
-  2. **Left Vector Radar** (`14..594, 58..506`, `rscale = 188*sc`): Cartesian/polar grid with live meter rings, listener cone + L/R ear arcs, dashed `S–C–E` control hull, 64-segment cyan→amber trajectory with directional chevrons, emerald diamond CPA reticle, draggable `[S]/[C]/[E]` + Listener handles, animated orb + 5 Doppler wavefront rings (offset by `mach_vis <= 0.72`), and CPA distance readout.
-  3. **Right Tactical Console** (`604..926, 58..506`): Card A (2×4 Flight Presets), Card B (2×4 rotary knobs: `APEX TIME` [dynamic `vmax = max(20, slider2 + 5)`], `DURATION`, `DOPPLER`, `SPAN RAD`, `ROLLOFF`, `AIR LPF`, `HEIGHT`, `BOUNCE`), Card C (4 Exciter buttons, 3 horizontal bars `STEREO WIDTH` / `SPEED SKEW` / `OUTPUT GAIN`, and L/R `OUT LEVEL` meters).
-  4. **Bottom Telemetry & S-Curve Deck** (`14..926, 514..590`): 5 telemetry cards (`RADIAL VELOCITY`, `DOPPLER SHIFT`, `3D RANGE`, `AIR LPF & AZIMUTH`, `APEX SYNC @24F`) and a 40-segment live Doppler pitch (±9 st) + distance gain envelope scope with CPA line and playhead dot.
+- **`@gfx 980 620`:** drawn with the shared **Maker Kit** (`maker_kit.jsfx-inc` + `maker_undo.jsfx-inc`, byte-identical copies of `Effects/Maker Kit/`; edit only the source there and run `bash .agents/sync-maker-kit.sh`). Accent `K_ACC = K_CYAN`. Plugin helpers are `dm_*`; `ui_eval_path` is the UI copy of the path kernel. Fixed logical layout, scaled by `UIS = gfx_ext_retina` on HiDPI:
+  1. **Header** (`12, 10, 956×40`, `dm_header`): mode segment (`Timeline`, `Loop`, `One-shot`, `Live`), Undo / Redo, A/B, `Mutate`, `Launch` / `Flying...`.
+  2. **Flight Path stage** (`12, 58, 600×446`, well `20, 86, 584×410`, one normalised unit = 172 px, centre `(312, 293.05)`, `dm_stage`): grid, range rings in metres, facing cone, dashed `S–C–E` hull, 64-segment path blended blue → amber at the CPA with chevrons, teal CPA diamond + "closest" label (placed toward the listener so it never covers `C`), `S` / `C` / `E` nodes, listener with L/R level ears, the source with 5 wavefront arcs offset by the visual Mach number.
+  3. **Flight** (`624, 58, 344×96`, `dm_presets`): 8 preset cells.
+  4. **Motion** (`624, 162, 344×186`, `dm_knobs`): 8 `u_pp_knob`s, ids `100..107` (`slider2..7, 9, 10`, table `dm_ksl / klo / khi / kdef`).
+  5. **Source & Mix** (`624, 356, 344×148`, `dm_mix`): exciter segment and 3 slider rows, ids `200..202` (`slider8, 22, 13`).
+  6. **Readouts** (`12, 512, 600×76`, `dm_readouts`) and **Pitch & Level** (`624, 512, 344×76`, `dm_profile`): 41-point pitch/level preview, CPA tick, playhead, `u_meter`.
+  7. **Hint bar** (`u_hintbar`): `#hint_str` set by whatever is hovered, status on the right.
 
-### UI drag capture IDs & gestures
-- `ui_drag_target`: `0` idle; `11` Start `[S]`, `12` Curve `[C]`, `13` End `[E]` (`x ∈ [-1.18, 1.18]`, `y ∈ [-0.96, 0.96]`); `14` Listener (`±0.82`); `15` Live Mouse Fly orb; `21..28` Card B knobs (`slider2..7, 9, 10`); `31..33` Card C horizontal bars (`slider8, 22, 13`).
-- **Radar:** left-drag handles within `14*sc` px (priority `[C]` → `[S]` → `[E]` → Listener); **Shift+Click** anywhere grabs `[C]`; in `LIVE FLY`, dragging anywhere moves the orb unless clicking the Listener within `sqrt(0.8) * 14 * sc` px.
-- **Knobs:** vertical drag (`0.0055/px`, **Shift+Drag** fine `0.0012/px`), **Right-click** resets to default. (No wheel or double-click reset.)
-- **Horizontal bars:** horizontal drag, **Right-click** resets to default.
+### UI gestures, undo and typed values
+- `dm_drag`: `0` idle; `11` Start, `12` Curve, `13` End (`x ∈ [-1.18, 1.18]`, `y ∈ [-0.96, 0.96]`); `14` Listener (`±0.82`); `15` Live fly. Hit radius 14 px (priority `C` → `S` → `E` → Listener); **Shift+click** anywhere grabs `C`; in Live, dragging anywhere flies the source unless the click is on the Listener.
+- Knobs and sliders are kit widgets: drag (Shift fine), wheel, double-click resets, **Alt+click** opens the typed field (`te_*`, applied by `dm_te_apply`).
+- **Undo / A/B:** `mk_un_init(600000, 32)` over sliders `1..22` (not the instance id). A gesture (click, wheel, key) opens a step and `mk_un_frame_end` pushes it only if something changed, so every widget is covered. Live-mode flying and Space are not gestures. `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`, and the header buttons. After a restore `a_cpa_dirty = 1`.
+- **Keys:** `Space` launches, `Esc` closes a menu.
 
 ## `gmem` protocol (`options:gmem=tRoshanDopplerForge`)
 
@@ -210,12 +214,14 @@ All 8 presets reset Listener to `(0, 0)` except `Swoop-In` (`(0, 0.02)`). `a_mut
 ### External / test → audio commands (auto-cleared to `0` on consumption)
 | Address | Trigger | Action |
 |---:|---|---|
-| `91` | `>= 0.5` | Trigger One-Shot launch (`oneshot_active = 1`, `oneshot_u = 0`, `launch_snap_req = 1`) |
-| `92` | `>= 0.5` | Reset `max_peak_latch` and `gmem[12]` to `0` |
-| `93` | `>= 0.5` | Run `a_mutate_path()` |
-| `94` | `>= 1.0` | Load Flight Preset `clamp(floor(val - 1 + 0.5), 0, 7)` and set `a_cpa_dirty = 1` |
+| `95` | `>= 0.5` | Trigger One-Shot launch (`oneshot_active = 1`, `oneshot_u = 0`, `launch_snap_req = 1`) |
+| `96` | `>= 0.5` | Reset `max_peak_latch` and `gmem[12]` to `0` |
+| `97` | `>= 0.5` | Run `a_mutate_path()` |
+| `98` | `>= 1.0` | Load Flight Preset `clamp(floor(val - 1 + 0.5), 0, 7)` and set `a_cpa_dirty = 1` |
 
-Note: `gmem` slots are shared across instances; when multiple Doppler Maker instances exist on a project, the last instance running `@block` writes `gmem[0..17]`, and commands `91..94` are consumed by whichever instance runs `@block` first.
+Version 1.2 moved the commands from `91..94` to `95..98` because `90..93` is the Maker Kit mouse test hook. While the hook is off (`gmem[90] < 0.5`), `@block` still forwards the old `91..94` to the new addresses, so 1.x scripts keep working. Tests that use the hook must zero `91..93` before setting `gmem[90] = 0`, or the forwarder reads the last mouse position as commands. `39` turns on UI telemetry at `40..45` (undo depth, redo depth, A/B slot, `dm_drag`, frame time, worst frame time).
+
+Note: `gmem` slots are shared across instances; when multiple Doppler Maker instances exist on a project, the last instance running `@block` writes `gmem[0..17]`, and commands are consumed by whichever instance runs `@block` first.
 
 ## Companion scripts & `ExtState` hooks
 Both companion scripts load `Functions/Doppler Forge helper.lua` via `dofile`, wrap mutations in `Undo_BeginBlock` / `PreventUIRefresh` / `pcall` / `Undo_EndBlock`, and route errors to `ExtState` instead of `ShowMessageBox` when `REAPER_SANDBOX_OUT` is set or `ExtState("tRoshan_DopplerForge", "silent") == "1"`.
@@ -241,8 +247,21 @@ Both companion scripts load `Functions/Doppler Forge helper.lua` via `dofile`, w
 
 ## Undo & serialization
 - `@serialize` saves `prev_preset` and `slider23` (`file_var`).
-- `@gfx` calls `slider_automate` on Mode buttons, radar handle drags, Preset buttons (`slider12` only), Card B knobs, Exciter buttons, and Card C horizontal bars.
-- `a_mutate_path()` (audio thread) and `gmem[94]` do **not** call `slider_automate`; REAPER saves the mutated slider state on project save, and clicking/adjusting any control creates normal undo points.
+- `@gfx` calls `slider_automate` for every slider it writes (modes, handle drags, presets, knobs, exciter, slider rows), so REAPER records undo points too. The plugin's own Undo / Redo / A/B (`maker_undo`) works inside the window and is independent of REAPER's undo.
+- `a_mutate_path()` (audio thread) and `gmem[98]` do **not** call `slider_automate`; REAPER saves the mutated slider state on project save, and clicking/adjusting any control creates normal undo points.
+
+## UI regression and docs media
+- **`dev/ui_test.lua`** (19 checks): drives the Maker Kit `@gfx` through the mouse hook (`gmem[90..93]`, logical 980×620 px; screenshot y − 29) and reads the telemetry at `40..45`: presets, undo/redo, a knob, dragging `S`, Live and One-shot modes, Launch, Mutate as one undo step, the exciter, A/B, a typed value, the frame-time budget, and the legacy `gmem[91]` launch.
+  ```bash
+  reaper-sandbox --script "Effects/Doppler Forge/dev/ui_test.lua" --shots-dir /tmp/dmui --sheet sheet
+  ```
+- **`dev/gif_scenario.lua` + `dev/make_gifs.py`** record and assemble `docs/media` (`hero-overview.gif`, `demo-presets-mutate.gif`, `demo-shape-live.gif`, the four preset PNGs and `ui-anatomy-labeled.png`, whose numbered boxes are listed in `ANATOMY` at the top of `make_gifs.py`). About 4 minutes:
+  ```bash
+  mkdir -p /tmp/dmgif
+  reaper-sandbox --script "Effects/Doppler Forge/dev/gif_scenario.lua" \
+    --env DM_GIF_MANIFEST=/tmp/dmgif/manifest.txt --shots-dir /tmp/dmgif/frames --timeout 1200
+  python3 "Effects/Doppler Forge/dev/make_gifs.py" /tmp/dmgif/manifest.txt /tmp/dmgif/frames "Effects/Doppler Forge/docs/media"
+  ```
 
 ## Sandbox test suite (`dev/test_doppler.lua`)
 Runs inside `reaper-sandbox` (`Effects/LFO Maker/dev/sandbox.py`), which launches portable Linux REAPER 7 in Xvfb + openbox with Dummy Audio (`audiocloseinactive=0`, `verchk=0`). The suite synthesizes a 2.6 s stereo 440 Hz sine WAV (`RefTone_440Hz.wav`) on Track 1 (`0.30..2.90 s`), runs companion scripts in-process by temporarily overriding `reaper.get_action_context`, and asserts **18 checks + 3 screenshots**:
@@ -255,12 +274,12 @@ Runs inside `reaper-sandbox` (`Effects/LFO Maker/dev/sandbox.py`), which launche
    - Verified pitch shift on the 440 Hz tone: approach `> 465 Hz` (`> +1.0 st`), recession `250..418 Hz` (`< -1.0 st`), total swing `> 60 Hz`.
    - Inverse-square apex loudness peak: apex level `> 1.8×` both approach and recession, minimum 3D distance `< 5.5 m`.
    - L→R azimuth pan: `mean(pkL - pkR) > 0.005` on approach and `mean(pkR - pkL) > 0.005` on recession.
-6. **Built-in Audition Exciter & One-Shot** (item muted, `Mode = One-Shot`, `Jet / Whoosh`, `Swoop-In`, `gmem[91] = 1`): produces finite non-zero audio (`gmem[12] > 0.05`), advances `gmem[1] > 0.15`, and captures **Screenshot 2 (`doppler_active_flyby.png`)**.
+6. **Built-in Audition Exciter & One-Shot** (item muted, `Mode = One-Shot`, `Jet / Whoosh`, `Swoop-In`, `gmem[95] = 1`): produces finite non-zero audio (`gmem[12] > 0.05`), advances `gmem[1] > 0.15`, and captures **Screenshot 2 (`doppler_active_flyby.png`)**.
 7. Switches to `Orbit` + `Sci-Fi Pulse` (`Doppler Scale = 125%`), launches, and captures **Screenshot 3 (`doppler_orbit_preset.png`)**.
 8. `Create flyby variations.lua` (`variation_count = 4`, `variation_seed = 202612`): spawns 4 tracks (`CountTracks == 5`), every track has Doppler Maker at FX 0, includes both L→R and R→L directions, and `>= 2` distinct source heights.
 
 ## EEL2 / JSFX & REAPER pitfalls learned
-- **Variable names are case-insensitive:** `dR` in `@sample` (right-channel delay) is identical to `dr`. `@gfx` uses `ui_dr` for the apex reticle radius to avoid corrupting `@sample`'s right-channel delay. Always prefix new `@gfx` scratch globals with `ui_` and search case-insensitively before adding top-level names.
+- **Variable names are case-insensitive:** `dR` in `@sample` (right-channel delay) is identical to `dr`. `@gfx` keeps the apex reticle radius in a function local for the same reason. Keep new `@gfx` scratch globals prefixed (`dm_` / `ui_`) and search case-insensitively before adding top-level names.
 - **Audio vs. `@gfx` thread isolation:** EEL2 function `local()`s are static, not reentrant. Audio helpers use `a_*` and UI helpers use `ui_*`; never call `a_*` functions from `@gfx`. Note that `apply_flight_preset()` is currently called from both `@slider`/`@block` and `@gfx` preset buttons — keep it restricted to writing sliders + `prev_preset` (never touch filter or delay-line state inside it).
 - **REAPER anticipative FX lookahead in tests:** `reaper.GetPlayPosition()` lags behind the audio block REAPER is actually rendering. Classify approach / apex / recession windows against audio-thread `gmem[1]` (`tele_u`) and `gmem[13]` (`a_u_cpa`), never `GetPlayPosition()`.
 - **Preset override order:** `@slider` applies preset defaults whenever `slider12 != prev_preset`. External scripts must write `slider12` before writing custom coordinates, and `@serialize` must save `prev_preset` so project reload does not overwrite custom paths.
@@ -271,13 +290,13 @@ Runs inside `reaper-sandbox` (`Effects/LFO Maker/dev/sandbox.py`), which launche
 ## Design principles (keep them)
 - **Apex-first determinism:** `Timeline Apex` is the default mode; hitting a picture frame should never require eyeballing pass start times or guessing playback lead-in.
 - **Physical clarity over gimmick controls:** every parameter maps to a real acoustic cue (speed of sound, stage radius, height-derived ground reflection, air absorption, rear-head shadow, micro-ITD).
-- **Immediate auditionability:** built-in exciters + `LAUNCH FLYBY` let sound designers sculpt a pass on an empty track before dropping in source material.
+- **Immediate auditionability:** built-in exciters + `Launch` let sound designers sculpt a pass on an empty track before dropping in source material.
 - **Zero-chirp transport & looping:** seeks, loop wraps, and one-shot retriggers crossfade cleanly without delay-line glitches.
 - **Scriptable batch workflow:** variation generation is deterministic when seeded and leaves spawned items selected for one-step batch rendering.
 
 ## Open items / ideas
 - Add mouse-wheel nudging and double-click-to-default on knobs and horizontal bars (currently drag + right-click reset).
 - Call `slider_automate` on `MUTATE` and on all coordinate sliders updated by `apply_flight_preset()` so REAPER creates an immediate undo step for preset/mutate changes.
-- Partition or instance-filter `gmem` commands (`91..94`) by `slider23` if multi-instance scripted control is needed.
+- Partition or instance-filter `gmem` commands (`95..98`) by `slider23` if multi-instance scripted control is needed.
 - Optional `sync_shared` script if `a_eval_path` / `ui_eval_path` grows more trajectory kernels.
 - Optional elevation automation curve (varying `Source Height` along `u` for true 3D dive-bombs).

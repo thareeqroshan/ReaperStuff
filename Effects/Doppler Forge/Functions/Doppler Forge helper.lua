@@ -302,7 +302,7 @@ end
 
 function M.trigger_launch()
   reaper.gmem_attach(M.GMEM_NAME)
-  reaper.gmem_write(91, 1)
+  reaper.gmem_write(95, 1)
 end
 
 function M.read_telemetry()

@@ -3,14 +3,14 @@
 **An interactive 2D spatial-context, distance/occlusion simulator and post-production worldizer for REAPER — drag sources behind walls, audition in mix context, and export curves to Wwise & FMOD.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.0](https://img.shields.io/badge/version-1.0-2563eb?style=flat-square)
+![Version 1.2](https://img.shields.io/badge/version-1.2-3ec6b8?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/hero-overview.gif" alt="Dragging a sound source from Clear LOS to Edge Diffraction and Solid Concrete Wall Occlusion in Distance Maker" width="100%">
+  <img src="docs/media/hero-overview.gif" alt="Dragging a sound source from a clear line of sight, round a concrete wall's edge, to behind the wall in Distance Maker" width="100%">
 </p>
 
-**JS: Distance Maker** puts an architectural acoustic stage directly in REAPER. Drag the **Sound Source**, rotate the **Listener**, and position a **Wall / Door** obstacle while distance rolloff, air absorption, edge diffraction, material occlusion, distance-driven FDN space, head shadow/ITD, and 8 worldizer color profiles respond smoothly in real time.
+**JS: Distance Maker** puts an acoustic stage directly in REAPER. Drag the **Sound Source**, rotate the **Listener**, and position a **Wall / Door** obstacle while distance rolloff, air absorption, edge diffraction, material occlusion, distance-driven FDN space, head shadow/ITD, and 8 worldizer color profiles respond smoothly in real time.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
@@ -18,9 +18,10 @@
 
 ## Why Distance Maker?
 
-- **Real-Time Ray-Wall Occlusion & Diffraction** — Acoustic rays transition continuously across **Emerald** (Clear LOS), **Amber** (Edge Diffraction / Grazing), and **Coral** (Occluded Through Wall) across 7 wall materials with body resonance.
+- **Real-Time Ray-Wall Occlusion & Diffraction** — The sound's path turns **green** (clear line of sight), **amber** (bending round the wall's edge) or **rose** (through the wall) as you drag, across 7 wall materials with body resonance. The header says the same in words.
 - **4 Distance Rolloff Curves + Distance-Driven Space** — Switch between `Logarithmic`, `Linear`, `S-Curve`, and `Custom Exponential` curves while early reflections + 4-line Hadamard FDN wet/dry balance grows naturally with distance.
-- **8 One-Click Perspective Scenes + Audition Bar** — Jump between *Intimate*, *Mid Room*, *Next Room*, *Hallway*, *Exterior*, *Car Cabin*, *Helmet*, and *Underwater*, and stress-test assets against built-in **Test Burst**, **Voice Spam**, and non-spatialized **Background Beds** (*Room Tone*, *Battle Rumble*, *Crowd Walla*).
+- **8 One-Click Perspective Scenes + Audition Bar** — Jump between *Intimate*, *Mid Room*, *Next Room*, *Hallway*, *Exterior*, *Car Cabin*, *Helmet*, and *Underwater*, and stress-test assets against built-in test sounds (**Play**, with **Repeat**) and non-spatialized **game beds** (*Room Tone*, *Battle Rumble*, *Crowd Walla*).
+- **Try Things Freely** — **Dice** rolls a new perspective, every change is undoable (`Ctrl+Z` / `Ctrl+Shift+Z`, or Undo and Redo), and **A/B** keeps two whole perspectives side by side.
 - **Picture-Cut Automation & Middleware Export** — Snap square-step Scene automation straight to timeline markers/regions, or export Wwise/FMOD-ready attenuation breakpoint tables (TSV, CSV, Markdown).
 
 ---
@@ -46,11 +47,15 @@ Then open **Browse packages**, install **`Distance Maker`**, and click **Apply**
 </details>
 
 ### 2. Explore Scenes & Drag the Stage
-1. Add **JS: Distance Maker** to a dialogue, SFX, or foley track — or click **`TEST BURST`** (bottom-left) to audition built-in speech/click signals immediately.
-2. Click any of the **8 Perspective Scene** cards to recall a complete room/wall/space/worldizer setup, or click **`EXPLORE / DICE`** (top-right) to audition randomized setups:
+1. Add **JS: Distance Maker** to a dialogue, SFX, or foley track — or click **`Play`** in the Audition panel (or press **`Space`**) to hear a built-in voice through it straight away.
+2. Click any of the **8 scenes** to recall a complete room/wall/space/worldizer setup, or click **`Dice`** (top-right) to roll random ones. `Ctrl+Z` takes any of it back:
 
 <p align="center">
   <img src="docs/media/demo-scenes-walkthrough.gif" alt="Stepping through all 8 Perspective Scenes from Intimate to Underwater" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/media/demo-dice-undo.gif" alt="Rolling Dice, undoing it, and comparing two perspectives with A/B" width="100%">
 </p>
 
 ### 3. Automate Picture Cuts or Export to Wwise / FMOD
@@ -67,14 +72,16 @@ Then open **Browse packages**, install **`Distance Maker`**, and click **Apply**
 
 | # | Section | Role |
 | :-: | --- | --- |
-| **1** | **Header Bar** | Live `OUT` dB meter, **`STORE CUSTOM`** snapshot button (saves to `0: CUSTOM`), and **`EXPLORE / DICE`** randomizer. |
-| **2** | **Acoustic Telemetry Ribbon** | Live ray state badge (`CLEAR LOS`, `DIFFRACTED`, `OCCLUDED`), `Distance`, `Direct Gain`, `Air / Occ LPF`, and `Occl / Wet %`. |
-| **3** | **2D Blueprint Stage** | Top-down interactive stage: drag **Source**, **Listener** (outer ring rotates facing), and **Wall / Door** (ends resize/rotate); scroll wheel or `[-]`/`[+]` zooms `Stage View`. |
-| **4** | **Perspective Scenes** | `0: CUSTOM` snapshot pill + 8 one-click scene cards (`Intimate` through `Underwater`). |
-| **5** | **Obstacle & Wall Material** | 7 wall materials (`Open` to `Submerged`), manual `Occl Force` override, and `Wall Span` length slider. |
-| **6** | **Distance & Air-LPF Curve** | 4 rolloff tabs (`Log`, `Lin`, `S-Crv`, `Exp`), scrubbable distance/LPF graph, and `Min` / `Max` / `Att` / `Air` (or `Exp`) sliders. |
-| **7** | **Acoustic Space & Worldizer** | 8 Space types (`Space Send`, `Head Shadow`) and 8 Worldizer color profiles (`Worldizer Mix`, `Far Narrowing`). |
-| **8** | **Bottom Audition Console** | `TEST BURST` trigger, `Test Signal` (`Off` / `Voice` / `Click` / `Pink`), `VOICE SPAM`, non-spatialized `Background Bed` (`Room` / `Battle` / `Crowd` + `Bed` level), `Mix`, and `Out`. |
+| **1** | **Header** | What the sound is doing right now (*Clear line of sight*, *Around the wall's edge*, *Through the wall*) and how far away it is, **`Dice`**, **Undo / Redo**, **A/B**, and the output meter. |
+| **2** | **Stage** | Top-down view: drag the **source**, the **listener** (drag its ring to turn the head) and the **wall** (drag its ends to stretch and turn it). The path shows green, amber or rose; the wheel or `-` / `+` zooms. |
+| **3** | **Readouts** | Distance, direct level, the tone filter from air and walls, how much the wall blocks, how much room you hear. |
+| **4** | **Audition** | **`Play`** a test sound (`Voice`, `Click`, `Pink`), **`Repeat`** it while you drag, and a non-spatialized **game bed** (`Room`, `Battle`, `Crowd`) with its level. |
+| **5** | **Scene** | 8 one-click scenes (`Intimate` through `Underwater`), **`Custom`** and **`Save`**; *edited* shows when you've changed the picked scene. |
+| **6** | **Wall** | 7 materials (`Open` to `Water`), **Block** (force the wall to block) and **Length**. |
+| **7** | **Distance** | 4 curves (`Log`, `Linear`, `S`, `Exp`), a level / air-tone graph you can click to set the distance, and `Min`, `Max`, `Drop`, `Air` (or `Exp`) pills. |
+| **8** | **Space** | **Room** and **Worldizer** menus, and `Room`, `Shadow`, `Mix`, `Narrow`, `Wet`, `Out` pills. |
+
+The hint bar along the bottom always says what the control under the mouse does.
 
 ---
 
@@ -82,7 +89,7 @@ Then open **Browse packages**, install **`Distance Maker`**, and click **Apply**
 
 | Feature | What It Does | Deep Dive |
 | --- | --- | --- |
-| **Clear / Diffracted / Occluded Rays** | Smooth physical transition across line-of-sight, wall-edge grazing diffraction, and material transmission | [Blueprint & Occlusion guide](docs/TUTORIAL.md#1-the-2d-blueprint-stage--ray-wall-acoustics) |
+| **Clear / Diffracted / Occluded Rays** | Smooth physical transition across line-of-sight, wall-edge grazing diffraction, and material transmission | [Stage & Occlusion guide](docs/TUTORIAL.md#1-the-stage--ray-wall-acoustics) |
 | **8 Scenes & Worldizer** | Instant recalls (`Intimate` to `Underwater`) plus 8 color profiles (`Small Speaker`, `Phone/Radio`, `Helmet Comms`, `Megaphone`, `Underwater`…) | [Scenes & Worldizer guide](docs/TUTORIAL.md#3-perspective-scenes-space--worldizer) |
 | **Snap to Scene Cuts** | Maps timeline markers/regions to scenes `0..8` and writes square-step automation on `Perspective Scene` | [Scene-Cut Automation guide](docs/TUTORIAL.md#4-companion-actions--wwisefmod-export) |
 | **Export Attenuation Table** | Exports exact `Distance`, `Gain dB`, `Air LPF Hz`, `Wwise LPF %`, `Reverb Wet %`, and `FMOD Linear Gain` | [Middleware Export guide](docs/TUTORIAL.md#4-companion-actions--wwisefmod-export) |
@@ -93,7 +100,7 @@ Then open **Browse packages**, install **`Distance Maker`**, and click **Apply**
 
 | Guide | What's Inside |
 | --- | --- |
-| **[Tutorial & Recipes](docs/TUTORIAL.md)** | Visual walkthroughs of the 2D blueprint stage, occlusion/diffraction states, distance curves, scenes & worldizer, audition beds, companion scripts, and recipes |
+| **[Tutorial & Recipes](docs/TUTORIAL.md)** | Visual walkthroughs of the stage, occlusion/diffraction states, distance curves, scenes & worldizer, audition beds, companion scripts, and recipes |
 | **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** | Mouse/modifier cheat sheet, full parameter ranges & defaults, all 7 wall materials, 8 spaces, 8 worldizers, 8 scenes, keyword-matching rules, and troubleshooting |
 | **[Developer Notes](dev/README.md)** | Geometry & ray-wall math, rolloff & ER/FDN equations, `sync_shared.py` workflow, memory map, `gmem` protocol, Lua parity notes, and sandbox tests |
 

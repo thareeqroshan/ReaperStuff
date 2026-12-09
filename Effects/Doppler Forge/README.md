@@ -3,14 +3,14 @@
 **An apex-locked physical Doppler & 2D kinetic motion processor for REAPER — draw flyby paths, hear physical wavefronts, and lock every pass to an exact frame.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.0](https://img.shields.io/badge/version-1.0-38bdf8?style=flat-square)
+![Version 1.2](https://img.shields.io/badge/version-1.2-38bdf8?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
   <img src="docs/media/hero-overview.gif" alt="Doppler Maker live flyby pass with wavefront rings, telemetry, and S-curve pitch scope" width="100%">
 </p>
 
-**JS: Doppler Maker** turns static sound effects, engines, whooshes, or its own built-in audition exciters into realistic 2D/3D pass-bys. Drag **Start `[S]`**, **Curve `[C]`**, **End `[E]`**, or the **Listener** on the vector radar while Hermite fractional-delay Doppler, inverse-square distance attenuation, air absorption, micro-ITD panning, and height-based ground bounce respond in real time.
+**JS: Doppler Maker** turns static sound effects, engines, whooshes, or its own built-in audition sources into realistic 2D/3D pass-bys. Drag **Start `S`**, **Curve `C`**, **End `E`**, or the **Listener** on the stage while Hermite fractional-delay Doppler, inverse-square distance attenuation, air absorption, micro-ITD panning, and height-based ground bounce respond in real time.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
@@ -20,7 +20,8 @@
 
 - **Exact Timeline Apex Lock** — Locks the trajectory's Closest Point of Approach (CPA) to `Apex Time`, so playback from any bar and offline renders always hit the exact picture frame.
 - **Physical Acoustics, Not Just Pitch Bend** — Combines 4-point cubic Hermite fractional-delay Doppler (`c = 343 m/s`), inverse-square distance rolloff, distance + rear-head air absorption, binaural micro-ITD, and height-derived ground reflection bounce.
-- **4 Motion Modes + Built-In Exciters** — Switch between `Timeline Apex`, `Loop / Free`, `One-Shot` (UI Launch or MIDI), and `Live Fly` (perform with your mouse), with built-in `Jet Noise`, `Eng Saw`, and `Sci-Fi` audition sources.
+- **4 Motion Modes + Built-In Sources** — Switch between `Timeline`, `Loop`, `One-shot` (Launch, Space or MIDI), and `Live` (fly it with your mouse), with built-in `Jet`, `Engine`, and `Sci-Fi` audition sources.
+- **Try Things Freely** — Every change is undoable (`Ctrl+Z` / `Ctrl+Shift+Z`, or the Undo and Redo buttons), and **A/B** keeps two whole flights side by side so you can compare before you commit.
 - **One-Click Timeline & Batch Companion Actions** — Pin `Apex Time` to an item's Snap Offset or Edit Cursor, or spawn staggered L↔R flyby variation tracks ready for batch rendering.
 
 ---
@@ -45,12 +46,16 @@ Then open **Browse packages**, install **`Doppler Maker`**, and click **Apply**.
 </details>
 
 ### 2. Audition a Pass on Any Track
-1. Add **JS: Doppler Maker** to a track with your source audio — or to an empty track and switch **Audition Exciter** to **`Jet Noise`**, **`Eng Saw`**, or **`Sci-Fi`**.
-2. Click **`LAUNCH FLYBY`** (top-right) to preview the pass immediately, even while REAPER's transport is stopped.
-3. Drag **`[S]`**, **`[C]`**, **`[E]`**, or the **Listener** on the radar, click any of the **8 Flight Presets**, or hit **`MUTATE`** to roll fresh trajectories:
+1. Add **JS: Doppler Maker** to a track with your source audio — or to an empty track and pick **`Jet`**, **`Engine`**, or **`Sci-Fi`** under **Source & Mix**.
+2. Click **`Launch`** (top-right) or press **`Space`** to preview the pass immediately, even while REAPER's transport is stopped.
+3. Drag **`S`**, **`C`**, **`E`**, or the **Listener** on the stage, click any of the **8 flights**, or hit **`Mutate`** to roll fresh trajectories. `Ctrl+Z` takes any of it back:
 
 <p align="center">
-  <img src="docs/media/demo-presets-mutate.gif" alt="Cycling through Doppler Maker's 8 Flight Presets and rolling MUTATE trajectories" width="100%">
+  <img src="docs/media/demo-presets-mutate.gif" alt="Cycling through Doppler Maker's 8 flights and rolling Mutate trajectories" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/media/demo-shape-live.gif" alt="Dragging the Start, Curve and listener handles, then flying the source by hand in Live mode" width="100%">
 </p>
 
 ### 3. Frame-Lock to Picture or Spawn Variations
@@ -67,13 +72,15 @@ Then open **Browse packages**, install **`Doppler Maker`**, and click **Apply**.
 
 | # | Section | Role |
 | :-: | --- | --- |
-| **1** | **Top Mode & Launch Bar** | 4 **Motion Modes** (`Timeline Apex`, `Loop / Free`, `One-Shot`, `Live Fly`), **`MUTATE`** randomizer, and **`LAUNCH FLYBY`** preview/trigger button. |
-| **2** | **2D Vector Radar** | Interactive top-down stage showing range rings (meters), listener FOV cone, draggable **`[S]`** / **`[C]`** / **`[E]`** / **Listener** handles, emerald **`APEX`** CPA reticle, and animated Doppler wavefront rings (`+Blue` approach / `-Red` recession). |
-| **3** | **Flight Trajectory Presets** | 8 one-click trajectory shapes (`Flyby`, `Swoop-In`, `Orbit`, `Whip-Pan`, `Dive-Bomb`, `Ricochet`, `Spiral`, `Hover-Dart`). |
-| **4** | **Apex Timing & Doppler Physics** | 8 rotary knobs: `Apex Time`, `Duration`, `Doppler`, `Span Rad`, `Rolloff`, `Air LPF`, `Height`, and `Bounce`. |
-| **5** | **Audition Exciter & Spatial Mix** | Built-in exciter selector (`Pass In`, `Jet Noise`, `Eng Saw`, `Sci-Fi`), `Stereo Width`, `Speed Skew`, `Output Gain`, and L/R output meters. |
-| **6** | **Live Telemetry Deck** | Real-time readouts for `Radial Velocity` (+ km/h), `Doppler Shift` (semitones & rate), `3D Range` (+ gain dB), `Air LPF & Azimuth`, and `Apex Sync @24F`. |
-| **7** | **Doppler Pitch & Level Scope** | Full-pass preview of Doppler pitch (±9 st, cyan→amber), distance gain envelope (green), emerald CPA line, and white live playhead. |
+| **1** | **Header** | The 4 **motion modes** (`Timeline`, `Loop`, `One-shot`, `Live`), **Undo / Redo**, **A/B** compare, **`Mutate`** and **`Launch`**. |
+| **2** | **Flight Path stage** | Top-down view with range rings in metres, the listener's facing cone, draggable **`S`** / **`C`** / **`E`** / **Listener** handles, the path coloured blue while the source comes and amber once it goes, the teal *closest* marker, and live wavefront rings (bunched up ahead of the source, stretched out behind). |
+| **3** | **Flight** | 8 one-click trajectories (`Flyby`, `Swoop-In`, `Orbit`, `Whip-Pan`, `Dive-Bomb`, `Ricochet`, `Spiral`, `Hover-Dart`). |
+| **4** | **Motion** | 8 knobs: `Apex`, `Duration`, `Doppler`, `Radius`, `Rolloff`, `Air`, `Height`, and `Bounce`. |
+| **5** | **Source & Mix** | Built-in source (`Input`, `Jet`, `Engine`, `Sci-Fi`), `Width`, `Speed skew` and `Output`. |
+| **6** | **Readouts** | Live speed toward you, pitch bend, distance and level, air filter and pan, and frames to the apex at 24 fps. |
+| **7** | **Pitch & Level** | The whole pass's pitch bend (blue up, amber down) and level (teal), the apex tick, the playhead, and the output meter. |
+
+The hint bar along the bottom always says what the control under the mouse does, and the status on the right sums up the pass.
 
 ---
 
@@ -81,10 +88,10 @@ Then open **Browse packages**, install **`Doppler Maker`**, and click **Apply**.
 
 | Mode | Behavior | Best For | Deep Dive |
 | --- | --- | --- | --- |
-| **Timeline Apex** *(default)* | Locks the path's Closest Point of Approach to `Apex Time` on REAPER's timeline; deterministic from any playhead position or render. | Picture sync, vehicle pass-bys, guaranteed matching renders. | [Timeline Apex guide](docs/TUTORIAL.md#1-timeline-apex--frame-accurate-sync) |
-| **Loop / Free** | Cycles continuously from Start to End over `Pass Duration` with a glitch-free 18 ms wrap crossfade. | Live sculpting, dialing in physics and trajectories without transport. | [Motion Modes guide](docs/TUTORIAL.md#2-motion-modes--live-mouse-fly) |
-| **One-Shot** | Fires one pass on **`LAUNCH FLYBY`** or incoming MIDI Note-On (pitch & velocity control built-in exciters). | Triggered whooshes, weapon swings, MIDI-performed passes. | [Motion Modes guide](docs/TUTORIAL.md#2-motion-modes--live-mouse-fly) |
-| **Live Fly** | Drag the orb directly around the listener on the radar to generate real-time velocity-derived Doppler. | Performing organic flybys, erratic insect/drone motion, improvisation. | [Motion Modes guide](docs/TUTORIAL.md#2-motion-modes--live-mouse-fly) |
+| **Timeline** *(default)* | Locks the path's Closest Point of Approach to `Apex Time` on REAPER's timeline; deterministic from any playhead position or render. | Picture sync, vehicle pass-bys, guaranteed matching renders. | [Timeline Apex guide](docs/TUTORIAL.md#1-timeline-apex--frame-accurate-sync) |
+| **Loop** | Cycles continuously from Start to End over `Pass Duration` with a glitch-free 18 ms wrap crossfade. | Live sculpting, dialing in physics and trajectories without transport. | [Motion Modes guide](docs/TUTORIAL.md#2-motion-modes--live-mouse-fly) |
+| **One-shot** | Fires one pass on **`Launch`**, `Space`, or incoming MIDI Note-On (pitch & velocity control built-in exciters). | Triggered whooshes, weapon swings, MIDI-performed passes. | [Motion Modes guide](docs/TUTORIAL.md#2-motion-modes--live-mouse-fly) |
+| **Live** | Drag the source directly around the listener on the stage to generate real-time velocity-derived Doppler. | Performing organic flybys, erratic insect/drone motion, improvisation. | [Motion Modes guide](docs/TUTORIAL.md#2-motion-modes--live-mouse-fly) |
 
 ---
 
