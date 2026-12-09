@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="535dc22f2f0cce7494a7a925f75dbf251c09bd63">
+<index version="1" name="tRoshan Scripts" commit="8db282ab1be516a8f313e5e5856c1f93035b7c64">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -41,6 +41,20 @@ The coming / going legend no longer overlaps itself]]></changelog>
         <source main="main" type="script" file="tRoshan_Doppler Maker - Pin apex to cursor.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Doppler%20Forge/tRoshan_Doppler%20Maker%20-%20Pin%20apex%20to%20cursor.lua</source>
         <source main="main" type="script" file="tRoshan_Doppler Maker - Create flyby variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Doppler%20Forge/tRoshan_Doppler%20Maker%20-%20Create%20flyby%20variations.lua</source>
         <source type="script" file="Functions/Doppler Forge helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Doppler%20Forge/Functions/Doppler%20Forge%20helper.lua</source>
+      </version>
+      <version name="1.3.1" author="tRoshan" time="2026-12-09T06:34:40Z">
+        <changelog><![CDATA[Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
+Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
+Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
+The coming / going legend no longer overlaps itself]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Doppler%20Forge/doppler_forge.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Doppler%20Forge/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Doppler%20Forge/maker_undo.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Doppler Maker - Pin apex to cursor.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Doppler%20Forge/tRoshan_Doppler%20Maker%20-%20Pin%20apex%20to%20cursor.lua</source>
+        <source main="main" type="script" file="tRoshan_Doppler Maker - Create flyby variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Doppler%20Forge/tRoshan_Doppler%20Maker%20-%20Create%20flyby%20variations.lua</source>
+        <source type="script" file="Functions/Doppler Forge helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Doppler%20Forge/Functions/Doppler%20Forge%20helper.lua</source>
       </version>
     </reapack>
   </category>
@@ -176,6 +190,59 @@ First plugin on the Maker Bus: the Macro Maker link service maps parameters by t
         <source main="main" type="script" file="tRoshan_Maker Service - Start with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/535dc22f2f0cce7494a7a925f75dbf251c09bd63/Effects/Macro%20Maker/tRoshan_Maker%20Service%20-%20Start%20with%20REAPER.lua</source>
         <source type="script" file="Functions/Maker Service autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/535dc22f2f0cce7494a7a925f75dbf251c09bd63/Effects/Macro%20Maker/Functions/Maker%20Service%20autostart.lua</source>
       </version>
+      <version name="1.2.1" author="tRoshan" time="2026-12-09T06:34:40Z">
+        <changelog><![CDATA[Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
+v1.2: Macro Maker shows you how it works. A 3-step guide opens the first time (and from the ? button): start the link service, map a knob, turn the macro; each step ticks itself off as you do it
+When the link service isn't running, the header says so in amber and opens the guide; the link service now offers to start with REAPER the first time you run it, and the new action "Macro Maker - Start link service with REAPER" turns that on and off
+Clear mapping feedback: while mapping, the macro and its target list are outlined in its colour; every knob you link pops up as "Linked" and its row flashes
+v1.1: Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
+Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
+The value and target count under each macro knob no longer crowd each other
+Initial v1.0: 8 big macro knobs that each drive any number of parameters of any plugin on the track. Press Map, move a knob in any plugin, done: the macro picks it up without the parameter jumping and names itself after it
+Every target has a range bar: drag either end to set where the macro starts and stops (drag past each other to invert, drag the middle to move the range, double-click for the full range), shown in the parameter's own units
+8 variation slots: click an empty slot to store the macros, click a stored one to recall it. Glide makes every recall, randomize and morph move smoothly
+Morph pad: put a variation on each corner and drag between them; the macros blend live and Morph X / Y can be automated
+Rand rolls every unlocked macro (Nudge, Vary or Wild). Lock any macro so randomize never touches what you set by ear
+Undo/redo for every edit (Ctrl+Z, Ctrl+Shift+Z), A/B compare, Alt-click to type a value, rename macros by double-clicking their name
+First plugin on the Maker Bus: the Macro Maker link service maps parameters by touch through REAPER's own parameter links, so mappings keep working in renders and without the service]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Macro%20Maker/macro_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Macro%20Maker/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Macro%20Maker/maker_undo.jsfx-inc</source>
+        <source file="maker_bus.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Macro%20Maker/maker_bus.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Macro Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Macro%20Maker/tRoshan_Macro%20Maker%20-%20Link%20service.lua</source>
+        <source main="main" type="script" file="tRoshan_Macro Maker - Start link service with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Macro%20Maker/tRoshan_Macro%20Maker%20-%20Start%20link%20service%20with%20REAPER.lua</source>
+        <source type="script" file="Functions/Macro Maker autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Macro%20Maker/Functions/Macro%20Maker%20autostart.lua</source>
+      </version>
+      <version name="1.3.1" author="tRoshan" time="2026-12-09T06:37:51Z">
+        <changelog><![CDATA[v1.3.1: Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
+v1.3: One Maker Service for every Maker: the new action "tRoshan_Maker Service" runs the Macro Maker and LFO Maker link services together, asks once to start with REAPER, then works quietly. Stopping it from any Maker window stops all of it
+The old "Macro Maker - Link service" action now just starts the Maker Service; "Maker Service - Start with REAPER" replaces "Macro Maker - Start link service with REAPER" (a startup entry made by the old one still works and is replaced when you turn the new one on)
+v1.2: Macro Maker shows you how it works. A 3-step guide opens the first time (and from the ? button): start the link service, map a knob, turn the macro; each step ticks itself off as you do it
+When the link service isn't running, the header says so in amber and opens the guide; the link service now offers to start with REAPER the first time you run it, and the new action "Macro Maker - Start link service with REAPER" turns that on and off
+Clear mapping feedback: while mapping, the macro and its target list are outlined in its colour; every knob you link pops up as "Linked" and its row flashes
+v1.1: Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
+Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
+The value and target count under each macro knob no longer crowd each other
+Initial v1.0: 8 big macro knobs that each drive any number of parameters of any plugin on the track. Press Map, move a knob in any plugin, done: the macro picks it up without the parameter jumping and names itself after it
+Every target has a range bar: drag either end to set where the macro starts and stops (drag past each other to invert, drag the middle to move the range, double-click for the full range), shown in the parameter's own units
+8 variation slots: click an empty slot to store the macros, click a stored one to recall it. Glide makes every recall, randomize and morph move smoothly
+Morph pad: put a variation on each corner and drag between them; the macros blend live and Morph X / Y can be automated
+Rand rolls every unlocked macro (Nudge, Vary or Wild). Lock any macro so randomize never touches what you set by ear
+Undo/redo for every edit (Ctrl+Z, Ctrl+Shift+Z), A/B compare, Alt-click to type a value, rename macros by double-clicking their name
+First plugin on the Maker Bus: the Macro Maker link service maps parameters by touch through REAPER's own parameter links, so mappings keep working in renders and without the service]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/macro_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/maker_undo.jsfx-inc</source>
+        <source file="maker_bus.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/maker_bus.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Macro Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/tRoshan_Macro%20Maker%20-%20Link%20service.lua</source>
+        <source main="main" type="script" file="tRoshan_Maker Service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/tRoshan_Maker%20Service.lua</source>
+        <source main="main" type="script" file="tRoshan_Maker Service - Start with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/tRoshan_Maker%20Service%20-%20Start%20with%20REAPER.lua</source>
+        <source type="script" file="Functions/Maker Service autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/Functions/Maker%20Service%20autostart.lua</source>
+      </version>
     </reapack>
   </category>
   <category name="Effects/Modal Forge">
@@ -267,6 +334,20 @@ Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a th
         <source main="main" type="script" file="tRoshan_Resonance Maker - Create surface variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Modal%20Forge/tRoshan_Resonance%20Maker%20-%20Create%20surface%20variations.lua</source>
         <source type="script" file="Functions/Modal Forge analyzer.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Modal%20Forge/Functions/Modal%20Forge%20analyzer.lua</source>
       </version>
+      <version name="2.3.1" author="tRoshan" time="2026-12-09T06:34:40Z">
+        <changelog><![CDATA[Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
+Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
+Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Modal%20Forge/modal_forge.jsfx</source>
+        <source file="modal_forge_engine.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Modal%20Forge/modal_forge_engine.jsfx-inc</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Modal%20Forge/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Modal%20Forge/maker_undo.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Resonance Maker - Capture material from selected item.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Modal%20Forge/tRoshan_Resonance%20Maker%20-%20Capture%20material%20from%20selected%20item.lua</source>
+        <source main="main" type="script" file="tRoshan_Resonance Maker - Create surface variations.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Modal%20Forge/tRoshan_Resonance%20Maker%20-%20Create%20surface%20variations.lua</source>
+        <source type="script" file="Functions/Modal Forge analyzer.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Modal%20Forge/Functions/Modal%20Forge%20analyzer.lua</source>
+      </version>
     </reapack>
   </category>
   <category name="Effects/Perspective Studio">
@@ -325,6 +406,20 @@ Wall material buttons are sized to their names, so Drywall and Concrete no longe
         <source main="main" type="script" file="tRoshan_Distance Maker - Snap perspective to scene cuts.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Perspective%20Studio/tRoshan_Distance%20Maker%20-%20Snap%20perspective%20to%20scene%20cuts.lua</source>
         <source main="main" type="script" file="tRoshan_Distance Maker - Export attenuation table.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Perspective%20Studio/tRoshan_Distance%20Maker%20-%20Export%20attenuation%20table.lua</source>
         <source type="script" file="Functions/Perspective Studio helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Perspective%20Studio/Functions/Perspective%20Studio%20helper.lua</source>
+      </version>
+      <version name="1.3.1" author="tRoshan" time="2026-12-09T06:34:40Z">
+        <changelog><![CDATA[Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
+Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
+Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
+Wall material buttons are sized to their names, so Drywall and Concrete no longer run together]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Perspective%20Studio/perspective_studio.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Perspective%20Studio/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Perspective%20Studio/maker_undo.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Distance Maker - Snap perspective to scene cuts.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Perspective%20Studio/tRoshan_Distance%20Maker%20-%20Snap%20perspective%20to%20scene%20cuts.lua</source>
+        <source main="main" type="script" file="tRoshan_Distance Maker - Export attenuation table.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Perspective%20Studio/tRoshan_Distance%20Maker%20-%20Export%20attenuation%20table.lua</source>
+        <source type="script" file="Functions/Perspective Studio helper.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Perspective%20Studio/Functions/Perspective%20Studio%20helper.lua</source>
       </version>
     </reapack>
   </category>
@@ -410,6 +505,21 @@ Envelope and LFO value fields show the label above the value again with the larg
         <source main="main" type="script" file="tRoshan_Variation Maker - Create from selection.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Phase%20Sampler/tRoshan_Variation%20Maker%20-%20Create%20from%20selection.lua</source>
         <source main="main" type="script" file="tRoshan_Variation Maker - Load selection into sampler.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Phase%20Sampler/tRoshan_Variation%20Maker%20-%20Load%20selection%20into%20sampler.lua</source>
         <source type="script" file="Functions/Variation Maker loader.lua">https://github.com/thareeqroshan/ReaperStuff/raw/af9547b2e5ecf257dbd2d515f4be78f48d3308f1/Effects/Phase%20Sampler/Functions/Variation%20Maker%20loader.lua</source>
+      </version>
+      <version name="1.6.1" author="tRoshan" time="2026-12-09T06:34:40Z">
+        <changelog><![CDATA[Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
+Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
+Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
+Envelope and LFO value fields show the label above the value again with the larger text; the top bar lays out from the measured name]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Phase%20Sampler/phase_sampler.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Phase%20Sampler/maker_kit.jsfx-inc</source>
+        <source file="phase_sampler_edit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Phase%20Sampler/phase_sampler_edit.jsfx-inc</source>
+        <source file="phase_sampler_ui.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Phase%20Sampler/phase_sampler_ui.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_Variation Maker - Create from selection.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Phase%20Sampler/tRoshan_Variation%20Maker%20-%20Create%20from%20selection.lua</source>
+        <source main="main" type="script" file="tRoshan_Variation Maker - Load selection into sampler.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Phase%20Sampler/tRoshan_Variation%20Maker%20-%20Load%20selection%20into%20sampler.lua</source>
+        <source type="script" file="Functions/Variation Maker loader.lua">https://github.com/thareeqroshan/ReaperStuff/raw/30a3fd1b20edb6a7ac9792546b869fc52dc4b653/Effects/Phase%20Sampler/Functions/Variation%20Maker%20loader.lua</source>
       </version>
     </reapack>
   </category>
