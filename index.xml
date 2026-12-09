@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="d462f8e77a9f9370c27e8bd9ee51b89f227c6187">
+<index version="1" name="tRoshan Scripts" commit="b7ff28a932a1b19d68989c092f4ed8b774a0cc52">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -264,6 +264,22 @@ First plugin on the Maker Bus: the Macro Maker link service maps parameters by t
         <source main="main" type="script" file="tRoshan_Maker Service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/tRoshan_Maker%20Service.lua</source>
         <source main="main" type="script" file="tRoshan_Maker Service - Start with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/tRoshan_Maker%20Service%20-%20Start%20with%20REAPER.lua</source>
         <source type="script" file="Functions/Maker Service autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4e8e86de602c2134678cb8fcd20921cebb9edda6/Effects/Macro%20Maker/Functions/Maker%20Service%20autostart.lua</source>
+      </version>
+    </reapack>
+  </category>
+  <category name="Effects/MIDI Maker">
+    <reapack name="midi_maker.jsfx" type="effect" desc="MIDI Maker">
+      <version name="1.0" author="tRoshan" time="2026-12-09T12:53:37Z">
+        <changelog><![CDATA[Initial v1.0: four MIDI tools in one device, chained Key > Chord > Arp > Feel, all sharing one key and scale so nothing you play lands on a wrong note
+Key: 15 scales on any root; out-of-key notes go to the nearest, upper or lower scale note, or are dropped
+Chord: turns one note into a chord built from the scale itself (triad, 7th, 9th, 6th, sus2, sus4, 4ths, power) with voicing, inversion, an added bass note and strum
+Arp: 8 modes, 9 rates synced to the project, gate, swing, octaves, latch, and a 16-step pattern with Rhythm (notes, rests, ties), Velocity and Pitch lanes; Pitch moves in scale steps, so a drawn melody stays in key. Every lane has Roll for a new pattern while it plays
+Feel: velocity range, timing and velocity humanize, note chance, and Wander, which nudges notes up or down the scale
+A live keyboard shows the scale, the notes you play and the notes that come out; click it to play without a MIDI keyboard
+Recipes to start from, undo/redo for every edit (Ctrl+Z, Ctrl+Shift+Z), A/B compare, Panic]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/b7ff28a932a1b19d68989c092f4ed8b774a0cc52/Effects/MIDI%20Maker/midi_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/b7ff28a932a1b19d68989c092f4ed8b774a0cc52/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/b7ff28a932a1b19d68989c092f4ed8b774a0cc52/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
       </version>
     </reapack>
   </category>
