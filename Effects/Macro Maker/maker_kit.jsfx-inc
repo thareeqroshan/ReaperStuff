@@ -777,10 +777,10 @@ function mk_te_draw() local(tw, th, bl) (
 function u_panel(x, y, w, h, title, acc) local(tw, th) (
   u_fill_rr(x, y, w, h, R_PANEL, K_SURF);
   strlen(title) > 0 ? (
-    u_fill_rr(x + 9, y + 10, 3, 11, 1, acc);
+    u_colh(acc, 1); g_rect(x, y + 9, 3, 12);
     gfx_setfont(2); gfx_measurestr(title, tw, th); tw /= UIS; th /= UIS;
-    u_colh(K_TXT, 1); gfx_x = x + 18; gfx_y = floor(y + 15.5 - th * 0.5 + 0.5); g_str(title);
-    x + 18 + tw;
+    u_colh(K_TXT, 1); gfx_x = x + 11; gfx_y = floor(y + 15 - th * 0.5 + 0.5); g_str(title);
+    x + 11 + tw;
   ) : x;
 );
 // Recessed display well (graphs, pads)
@@ -794,7 +794,7 @@ function u_seg_cell(x, y, w, h, label, active, acc) local(hv) (
   hv = u_in(x, y, w, h);
   active ? u_fill_rr(x + 2, y + 2, w - 4, h - 4, R_CTRL - 1, u_mixc(K_CTRL, acc, 0.42))
          : hv ? u_fill_rr(x + 2, y + 2, w - 4, h - 4, R_CTRL - 1, K_SURF2);
-  u_text_c(x, y, w, h, label, active ? 2 : 3, active || hv ? K_TXT : K_SUB, 1);
+  u_text_c(x, y, w, h, label, 3, active || hv ? K_TXT : K_SUB, 1);
   hv ? u_cursor(32649);
   hv && m_click;
 );
@@ -836,7 +836,7 @@ function u_hslider(id, x, y, w, h, norm, def_norm, acc, val_str) local(hv, nn, s
   fx = x + 4 + nn * (w - 8);
   u_colh(0x3a3f4a, 1); g_rect(x + 4, y + h * 0.5 - 1, w - 8, 3);
   u_colh(acc, 0.9); g_rect(x + 4, y + h * 0.5 - 1, fx - x - 4, 3);
-  u_fill_rr(fx - 2, y + 3, 4, h - 6, 1, K_TXT);
+  u_colh(K_TXT, 1); g_rect(fx - 2, y + 3, 4, h - 6);
   nn;
 );
 
