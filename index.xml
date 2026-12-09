@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="8db282ab1be516a8f313e5e5856c1f93035b7c64">
+<index version="1" name="tRoshan Scripts" commit="ea28fd9ae2a7bfc67a752736db8ce9e982eb04c9">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -111,6 +111,17 @@ After updating, if the link service is running, stop it (Stop in the window), th
         <source main="main" type="script" file="tRoshan_Maker Service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/535dc22f2f0cce7494a7a925f75dbf251c09bd63/Effects/LFO%20Maker/tRoshan_Maker%20Service.lua</source>
         <source main="main" type="script" file="tRoshan_Maker Service - Start with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/535dc22f2f0cce7494a7a925f75dbf251c09bd63/Effects/LFO%20Maker/tRoshan_Maker%20Service%20-%20Start%20with%20REAPER.lua</source>
         <source type="script" file="Functions/Maker Service autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/535dc22f2f0cce7494a7a925f75dbf251c09bd63/Effects/LFO%20Maker/Functions/Maker%20Service%20autostart.lua</source>
+      </version>
+      <version name="1.3.1" author="tRoshan" time="2026-12-09T09:32:10Z">
+        <changelog><![CDATA[Dragging or resizing a window (LFO Maker's or any other) no longer disturbs the display on Windows: the playhead and live graphs stay in step with what you hear, and the window no longer flashes "link service stopped" while REAPER holds background scripts during the drag
+The modulation itself was never affected: the lanes run in the audio thread and drive parameters through REAPER's own links, now covered by a test]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/6bd282337e16ef9a86319beefd12da0cec852aaf/Effects/LFO%20Maker/lfo_maker.jsfx</source>
+        <source main="main" type="script" file="tRoshan_LFO Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/6bd282337e16ef9a86319beefd12da0cec852aaf/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Link%20service.lua</source>
+        <source main="main" type="script" file="tRoshan_LFO Maker - Start link service with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/6bd282337e16ef9a86319beefd12da0cec852aaf/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Start%20link%20service%20with%20REAPER.lua</source>
+        <source type="script" file="Functions/LFO Maker autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/6bd282337e16ef9a86319beefd12da0cec852aaf/Effects/LFO%20Maker/Functions/LFO%20Maker%20autostart.lua</source>
+        <source main="main" type="script" file="tRoshan_Maker Service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/6bd282337e16ef9a86319beefd12da0cec852aaf/Effects/LFO%20Maker/tRoshan_Maker%20Service.lua</source>
+        <source main="main" type="script" file="tRoshan_Maker Service - Start with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/6bd282337e16ef9a86319beefd12da0cec852aaf/Effects/LFO%20Maker/tRoshan_Maker%20Service%20-%20Start%20with%20REAPER.lua</source>
+        <source type="script" file="Functions/Maker Service autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/6bd282337e16ef9a86319beefd12da0cec852aaf/Effects/LFO%20Maker/Functions/Maker%20Service%20autostart.lua</source>
       </version>
     </reapack>
   </category>
