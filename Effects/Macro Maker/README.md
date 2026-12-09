@@ -3,7 +3,7 @@
 **Eight big knobs that each drive any number of parameters on the track. Map by touch, set a range per parameter, store variations, morph between them and randomize without fear.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.0](https://img.shields.io/badge/version-1.0-e8c14d?style=flat-square)
+![Version 1.0](https://img.shields.io/badge/version-1.1-e8c14d?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -18,6 +18,7 @@
 
 ## Why Macro Maker?
 
+- **Shows you how** — The first time you open it, a 3-step guide walks you through starting the link service, mapping a knob and turning the macro, and ticks each step off as you do it. Open it again any time with **?**.
 - **Map by touch** — Press **+ Map**, move any knob of any plugin on the track, done. Keep touching knobs to add more; press **Done** (or **Esc**) when finished. A new mapping never makes the parameter jump, and an unnamed macro names itself after the first parameter it drives.
 - **A range per target** — Every mapped parameter has a range bar in its own units (`1.8 s – 14 s`, `-12 dB – +3 dB`). Drag an end to set where the macro starts and stops, drag past the other end to invert, drag the middle to move the whole range, double-click for the full range.
 - **Variations** — Eight slots. Click an empty slot to store the macros, click a stored one to recall it. Each slot shows its eight values as coloured bars, so you can see what changed at a glance.
@@ -42,14 +43,21 @@ Then open **Browse packages**, install **`Macro Maker`**, and click **Apply**.
 <summary>What gets installed</summary>
 
 - **JS: Macro Maker** — the plugin, in REAPER's FX Browser, with the shared Maker Kit files `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc` and `maker_bus.jsfx-inc`.
-- **Script: tRoshan_Macro Maker - Link service.lua** — the background helper that maps parameters by touch and lists them in the window. Run it from the Actions list; run it again (or right-click **Link service on** in the window) to stop it.
+- **Script: tRoshan_Macro Maker - Link service.lua** — the background helper that maps parameters by touch and lists them in the window. Run it from the Actions list; run it again (or right-click **Link service on** in the window) to stop it. The first time, it offers to start with REAPER from then on.
+- **Script: tRoshan_Macro Maker - Start link service with REAPER.lua** — turns starting the link service with REAPER on or off (and starts it now when you turn it on).
 
 </details>
 
 ### 2. Map
-1. Add **JS: Macro Maker** to a track, **at the top of the FX chain** (a plugin above it follows one block late).
-2. Run **Actions › `tRoshan_Macro Maker - Link service`**. The header says **Link service on**.
+1. Add **JS: Macro Maker** to a track, **at the top of the FX chain** (a plugin above it follows one block late). The guide opens; it ticks off each step below as you do it.
+2. Start the link service: in REAPER press **?** (Show action list), type `macro link` and run **`tRoshan_Macro Maker - Link service`**. Say **Yes** when it asks to start with REAPER, and you never have to do this again. The amber **Start the link service** pill in the header turns into a green **Link service on**.
 3. Press **+ Map**, then move a knob in any plugin on the track. It appears under the macro's name. Move another knob to add it too, then press **Done**.
+
+<p align="center">
+  <img src="docs/media/demo-guide.gif" alt="The first-run guide: closing it, reopening it from the amber Start the link service pill, and step 1 ticking off when the service starts" width="100%">
+</p>
+
+Each knob you link pops up as **Linked** at the bottom of the target list, and its row flashes green. While mapping, the macro and its target list are outlined in the macro's colour.
 
 <p align="center">
   <img src="docs/media/demo-map.gif" alt="Pressing Map and touching three parameters, then mapping two more to Macro 2 and turning it" width="100%">

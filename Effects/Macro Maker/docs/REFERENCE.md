@@ -35,8 +35,11 @@
 | **Nudge / Vary / Wild** | Click | Rand amount |
 | **A/B** | Click / right-click | Switch state / copy this state to the other slot |
 | **Link service on** | Right-click | Stop the link service |
+| **Start the link service · How?** (amber) | Click | Open the guide (shown while the service isn't running) |
+| **?** | Click | Open / close the 3-step guide |
+| Guide | **Got it**, **×**, Esc or a click outside | Close it |
 | Keyboard | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo |
-| | Esc | Close a menu, else stop mapping |
+| | Esc | Close the guide, else a menu, else stop mapping |
 
 ---
 
@@ -59,7 +62,7 @@ All parameters are hidden from REAPER's default slider view (Macro Maker has its
 
 ### What is saved with the project
 - The parameters above (REAPER saves them with the FX).
-- In the plugin's state: the 8 variation slots, the locks, the macro names and the selected macro.
+- In the plugin's state: the 8 variation slots, the locks, the macro names, the selected macro, and whether the guide was closed (so it opens by itself only once).
 - The mappings are REAPER parameter links on the *target* parameters (Parameter modulation › Link from **Macro Maker › Out n**, base value and scale), so they are saved with the target plugins.
 
 Undo history and A/B are not saved with the project.
@@ -76,6 +79,7 @@ With the puck at (X, Y), the corner weights are A = (1 − X)·Y, B = X·Y, C = 
 - Run it to start, run it again to stop (or right-click **Link service on** in any Macro Maker window). Only one copy runs at a time.
 - It maps the parameter you touch while a window is in Map mode, lists every link from each Macro Maker's Out 1–8 on its track (also links you made by hand), applies range edits and unlinks, and makes a REAPER undo point for each change.
 - It watches the active project only. It finds each Macro Maker by its Instance ID; a copied Macro Maker gets a new ID automatically.
+- The first time you run it by hand, it asks once whether to start with REAPER. **Yes** adds a marked block to `Scripts/__startup.lua` in REAPER's resource folder that runs the service when REAPER starts (the rest of that file is kept as it is). **Script: tRoshan_Macro Maker - Start link service with REAPER.lua** turns this on and off later; its toggle state shows whether it is on.
 - It talks to the plugins through the **Maker Bus** (shared memory `tRoshanMakers`); see the [developer notes](../dev/README.md).
 
 ### Installed files
@@ -84,15 +88,23 @@ With the puck at (X, Y), the corner weights are A = (1 − X)·Y, B = X·Y, C = 
 | `macro_maker.jsfx` | `Effects/tRoshan Scripts/Effects/Macro Maker/` |
 | `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc`, `maker_bus.jsfx-inc` | same folder (shared Maker Kit copies) |
 | `tRoshan_Macro Maker - Link service.lua` | `Scripts/tRoshan Scripts/Effects/Macro Maker/` (in the Actions list) |
+| `tRoshan_Macro Maker - Start link service with REAPER.lua` | same folder (in the Actions list) |
+| `Functions/Macro Maker autostart.lua` | same folder (used by the two actions above) |
 
 ---
 
 ## FAQ & Troubleshooting
 
-**The header says "Link service off".**
-Run **Actions › tRoshan_Macro Maker - Link service**. Without it, the window can't map by touch or list targets, but existing mappings still work.
+**The header says "Start the link service".**
+Press **?** in REAPER (Show action list), type `macro link` and run **tRoshan_Macro Maker - Link service**. Say **Yes** when it asks to start with REAPER. Without it, the window can't map by touch or list targets, but existing mappings still work.
 
-**The header says "Link service: not found".**
+**I don't want to run the service by hand every time.**
+Run **tRoshan_Macro Maker - Start link service with REAPER** once. It starts the service now and whenever REAPER starts. Run it again to turn that off.
+
+**How do I see the guide again?**
+Click **?** in the header.
+
+**The header says "Link service can't see this".**
 The service runs, but this Macro Maker's project tab isn't the active one. Switch to its tab.
 
 **I touched a knob and nothing happened.**
