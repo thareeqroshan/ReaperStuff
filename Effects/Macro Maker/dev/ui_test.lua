@@ -80,12 +80,26 @@ local co = coroutine.create(function()
   mouse(-50, -50, 0); sleep(0.3)
   log("slot " .. gm(49))
   check("Instance claimed a Maker Bus slot", gm(49) >= 0, "slot=" .. gm(49))
+  -- first run: the guide opens by itself; Got it closes it and it stays closed
+  check("The guide opens by itself the first time", wait(function() return gm(53) == 1 end, 2), "guide=" .. gm(53))
+  shot("00_guide_first_run")
+  click(766, 503)
+  check("Got it closes the guide", gm(53) == 0, "guide=" .. gm(53))
   shot("01_service_off")
+  click(539, 30)
+  check("? opens the guide", gm(53) == 1, "guide=" .. gm(53))
+  local s0 = G(0)
+  click(84, 164)
+  check("A click outside the guide closes it without touching the macros", gm(53) == 0 and near(G(0), s0, 0.001), string.format("guide=%d m1 %.2f -> %.2f", gm(53), s0, G(0)))
 
   -- start the link service in this REAPER
   dofile(SVC)
   check("Link service starts and reports itself on the bus", wait(function() return gm(1) >= 1 end, 3), "ver=" .. gm(1))
   sleep(0.6)
+  click(539, 30)
+  shot("02a_guide_service_on")
+  click(400, 604)
+  check("Guide closes again", gm(53) == 0, "guide=" .. gm(53))
   shot("02_empty")
 
   -- Map: arm learning, touch two parameters of the target
@@ -97,6 +111,7 @@ local co = coroutine.create(function()
     string.format("active=%s effect=%s param=%s", cfg(rfx, 2, "plink.active"), cfg(rfx, 2, "plink.effect"), cfg(rfx, 2, "plink.param")))
   check("Target list shows it", wait(function() return gm(48) == 1 end, 2), "n=" .. gm(48))
   touch(rfx, 0)      -- Pitch
+  shot("03a_linked_toast")
   check("A second touch adds a second target", wait(function() return gm(48) == 2 end, 2), "n=" .. gm(48))
   touch(mfx, 3)      -- Macro Maker itself: refused
   check("Touching Macro Maker itself maps nothing", gm(48) == 2, "n=" .. gm(48))

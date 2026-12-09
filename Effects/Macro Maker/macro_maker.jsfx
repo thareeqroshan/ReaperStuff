@@ -1,17 +1,29 @@
 desc:Macro Maker
 //author: tRoshan
 //tags: macro modulation controller variations morph randomize utility sound-design
-//version: 1.1
+//version: 1.2
 //changelog:
-//  Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+//  v1.2: Macro Maker shows you how it works. A 3-step guide opens the first time (and from the ? button): start the link service, map a knob, turn the macro; each step ticks itself off as you do it
+//  When the link service isn't running, the header says so in amber and opens the guide; the link service now offers to start with REAPER the first time you run it, and the new action "Macro Maker - Start link service with REAPER" turns that on and off
+//  Clear mapping feedback: while mapping, the macro and its target list are outlined in its colour; every knob you link pops up as "Linked" and its row flashes
+//  v1.1: Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
 //  Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
 //  Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
 //  The value and target count under each macro knob no longer crowd each other
+//  Initial v1.0: 8 big macro knobs that each drive any number of parameters of any plugin on the track. Press Map, move a knob in any plugin, done: the macro picks it up without the parameter jumping and names itself after it
+//  Every target has a range bar: drag either end to set where the macro starts and stops (drag past each other to invert, drag the middle to move the range, double-click for the full range), shown in the parameter's own units
+//  8 variation slots: click an empty slot to store the macros, click a stored one to recall it. Glide makes every recall, randomize and morph move smoothly
+//  Morph pad: put a variation on each corner and drag between them; the macros blend live and Morph X / Y can be automated
+//  Rand rolls every unlocked macro (Nudge, Vary or Wild). Lock any macro so randomize never touches what you set by ear
+//  Undo/redo for every edit (Ctrl+Z, Ctrl+Shift+Z), A/B compare, Alt-click to type a value, rename macros by double-clicking their name
+//  First plugin on the Maker Bus: the Macro Maker link service maps parameters by touch through REAPER's own parameter links, so mappings keep working in renders and without the service
 //provides:
 //  maker_kit.jsfx-inc
 //  maker_undo.jsfx-inc
 //  maker_bus.jsfx-inc
 //  [script main] tRoshan_Macro Maker - Link service.lua
+//  [script main] tRoshan_Macro Maker - Start link service with REAPER.lua
+//  [script nomain] Functions/Macro Maker autostart.lua
 
 // Macro Maker - 8 macros, each driving any parameters on the track, with variations, a morph pad and
 // randomize. The audio thread only turns the macro knobs (or the morph) into the 8 Out parameters;
@@ -114,7 +126,7 @@ function u_morph(dst) local(c, w, v, tw, k, x, y) (
 );
 
 @serialize
-ser_v = 1;
+ser_v = 2;
 file_var(0, ser_v);
 file_mem(0, LOCK, 8);
 file_mem(0, VUSED, 8);
@@ -122,6 +134,7 @@ file_mem(0, VAR, 64);
 file_mem(0, NAMES, 256);
 file_var(0, sel);
 sel = max(0, min(7, floor(sel + 0.5)));
+ser_v >= 2 ? file_var(0, mm_guide_seen);   // v1.1: the first-run guide was closed
 
 @block
 slider26 < 0.5 ? ( slider26 = 1 + floor(rand(16777215)); );
@@ -259,12 +272,25 @@ function mm_header() local(x, y, h, rx, i, on, hv) (
   x = u_header(MG, y, W - 2 * MG, h, "MACRO MAKER", K_ACC);
   // link service state
   on = mm_svc;
-  hv = u_in(x, y + 8, 150, 24);
-  u_colh(on ? (mm_found ? K_GRN : K_AMBER) : K_DIM, 1); g_circ(x + 6, y + 20, 3, 1);
-  u_text(x + 16, y + 14, on ? (mm_found ? "Link service on" : "Link service: not found") : "Link service off", 3, hv ? K_TXT : K_SUB, 1);
-  hv ? strcpy(#hint_str, on ? (mm_found ? "The link service maps parameters by touch and lists them here · Right-click to stop it"
-                                        : "The link service can't see this Macro Maker: is its project tab the active one?")
-                            : "Map by touch needs the link service: run the action \"tRoshan_Macro Maker - Link service\" (Actions list)");
+  on && mm_found ? (
+    hv = u_in(x, y + 8, 150, 24);
+    u_colh(K_GRN, 1); g_circ(x + 6, y + 20, 3, 1);
+    u_text(x + 16, y + 14, "Link service on", 3, hv ? K_TXT : K_SUB, 1);
+    hv ? strcpy(#hint_str, "The link service maps parameters by touch and lists them here · Right-click to stop it");
+  ) : (
+    // not running (or can't see this plugin): an amber pill that opens the guide
+    strcpy(#mm_pl, on ? "Link service can't see this" : "Start the link service");
+    rx = 24 + u_text_w(#mm_pl, 3) + 10 + u_text_w("How?", 3) + 12;
+    hv = u_in(x, y + 8, rx, 24);
+    u_fill_rr(x, y + 8, rx, 24, 12, u_mixc(K_SURF, K_AMBER, hv ? 0.34 : 0.2));
+    u_colh(K_AMBER, 0.75 + 0.25 * sin(mm_now * 4)); g_circ(x + 13, y + 20, 3, 1);
+    u_text(x + 24, y + 14, #mm_pl, 3, K_TXT, 1);
+    u_text_r(x + rx - 12, y + 14, "How?", 3, K_AMBER, 1);
+    hv ? strcpy(#hint_str, on ? "The link service can't see this Macro Maker: make its project tab the active one · Click for the guide"
+                              : "Map by touch needs the link service, a REAPER action · Click to see how to start it");
+    hv && m_click ? ( mm_guide = 1; m_click = 0; );
+    u_cursor(32649);
+  );
   hv && m_rclick && on ? ( dd_open = 50; dd_x = x; dd_y = y + 34; dd_w = 160; m_rclick = 0; );
   // right side, right to left: Rand amount, Rand, A/B, Redo, Undo
   rx = W - MG - 10 - 156;
@@ -297,6 +323,9 @@ function mm_header() local(x, y, h, rx, i, on, hv) (
   u_flat_btn(rx, y + 8, 46, 24, "Undo", 0, K_ACC) ? mk_undo();
   UIA = 1;
   u_in(rx, y + 8, 46, 24) ? strcpy(#hint_str, "Undo (Ctrl+Z) · Mapping changes are undone with REAPER's own undo");
+  rx -= 10 + 26;
+  u_flat_btn(rx, y + 8, 26, 24, "?", mm_guide, K_ACC) ? ( mm_guide = !mm_guide; m_click = 0; );
+  u_in(rx, y + 8, 26, 24) ? strcpy(#hint_str, "How Macro Maker works: the 3-step guide");
 );
 
 // ---------- macro cells ----------
@@ -336,6 +365,7 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
   ui_drag_id == 10 + m ? sel = m;
   abs(nv - v) > 0.000001 ? (
     sel = m;
+    TGC[m] > 0 ? mm_g_turn = 1;
     mm_mo ? mm_morph_off();
     mm_set(m, nv);
   );
@@ -349,8 +379,9 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
     ga = a0 + slider(9 + m) * (a1 - a0);
     u_colh(K_TXT, 0.75); g_circ(cx + sin(ga) * 36, cy - cos(ga) * 36, 2, 1);
   );
-  // learning this macro: a pulsing ring
+  // learning this macro: a pulsing ring and an outline
   lrn == m + 1 ? (
+    u_colh(col, 1); g_rrect(x, y, CELL_W - 1, CELL_H - 1, 4); g_rrect(x + 1, y + 1, CELL_W - 3, CELL_H - 3, 3);
     pulse = 0.5 + 0.5 * sin(mm_now * 7);
     u_colh(col, 0.35 + 0.5 * pulse); g_circ(cx, cy, 40, 0); g_circ(cx, cy, 41, 0);
   );
@@ -379,6 +410,10 @@ function mm_row(r, i, x, y, w) local(col, hv, bx, bw, lo, hi, xl, xh, xv, v, hvb
   col = MC[sel];
   hv = u_in(x, y, w, ROW_H - 2);
   hv ? u_fill_rr(x, y, w, ROW_H - 2, 3, u_mixc(K_SURF, K_SURF2, 0.6));
+  // just linked: the row flashes green
+  d = mm_now - mm_lrn_msg_t;
+  d < 1.6 && (mm_lrn_msg == 0 || mm_lrn_msg == 4) && strncmp(300 + i, #mm_lrn_lbl, 40) == 0 ?
+    u_fill_rr(x, y, w, ROW_H - 2, 3, u_mixc(K_SURF, K_GRN, 0.32 * (1 - d / 1.6)));
   // label left, the range in the parameter's units right
   rg_i == i ? sprintf(#mm_rt, "%.0f%% - %.0f%%", TGLO[i] * 100, TGHI[i] * 100)
             : sprintf(#mm_rt, "%s - %s", 400 + i, 500 + i);
@@ -447,23 +482,29 @@ function mm_targets() local(x, y, w, n, i, r, hv, ry, cap, col, bw) (
       u_flat_btn(TG_X + TG_W - bw - 8, TG_Y + 6, bw, 22, "Done", 1, col) ? ( lrn = 0; );
       u_in(TG_X + TG_W - bw - 8, TG_Y + 6, bw, 22) ? strcpy(#hint_str, "Stop mapping (Esc)");
     ) : (
-      u_flat_btn(TG_X + TG_W - bw - 8, TG_Y + 6, bw, 22, "+ Map", 0, col) ? ( lrn = sel + 1; mm_lrn_t = mm_now; );
+      u_flat_btn(TG_X + TG_W - bw - 8, TG_Y + 6, bw, 22, "+ Map", TGC[sel] == 0, col) ? ( lrn = sel + 1; mm_lrn_t = mm_now; );
       u_in(TG_X + TG_W - bw - 8, TG_Y + 6, bw, 22) ? sprintf(#hint_str, "Map: then move any knob of any plugin on this track and it follows %s", #mm_nm);
     );
   );
+  lrn == sel + 1 ? ( u_colh(col, 1); g_rrect(TG_X, TG_Y, TG_W - 1, TG_H - 1, 4); g_rrect(TG_X + 1, TG_Y + 1, TG_W - 3, TG_H - 3, 3); );
   y = TG_Y + 36;
   // rows of this macro
   n = 0; i = 0;
   loop(tg_n, TGM[i] == sel ? ( ROWS[n] = i; n += 1; ); i += 1; );
   tg_scroll = max(0, min(max(0, n - ROW_N), tg_scroll));
   !mm_svc ? (
-    u_well(TG_X + 10, y, TG_W - 20, 120);
-    u_text(TG_X + 22, y + 14, "Map by touch needs the link service", 2, K_TXT, 1);
-    u_text(TG_X + 22, y + 36, "Run this action from REAPER's Actions list:", 3, K_SUB, 1);
-    u_text(TG_X + 22, y + 54, "tRoshan_Macro Maker - Link service", 3, col, 1);
-    u_text(TG_X + 22, y + 78, "Without it, link any parameter to", 3, K_SUB, 1);
-    sprintf(#mm_t, "Out %d in REAPER's Parameter Modulation.", sel + 1);
-    u_text(TG_X + 22, y + 94, #mm_t, 3, K_SUB, 1);
+    u_well(TG_X + 10, y, TG_W - 20, 168);
+    u_colh(K_AMBER, 1); g_circ(TG_X + 26, y + 21, 3, 1);
+    u_text(TG_X + 36, y + 14, "Start the link service to map by touch", 2, K_TXT, 1);
+    u_text(TG_X + 22, y + 38, "In REAPER press ? (Actions list), type", 3, K_SUB, 1);
+    u_text(TG_X + 22, y + 56, "macro link and run this action:", 3, K_SUB, 1);
+    u_text(TG_X + 22, y + 76, "tRoshan_Macro Maker - Link service", 3, col, 1);
+    u_text(TG_X + 22, y + 98, "Say Yes when it offers to start with REAPER.", 3, K_SUB, 1);
+    u_flat_btn(TG_X + 22, y + 126, 120, 26, "Show me how", 1, K_AMBER) ? ( mm_guide = 1; m_click = 0; );
+    u_in(TG_X + 22, y + 126, 120, 26) ? strcpy(#hint_str, "Open the 3-step guide");
+    sprintf(#mm_t, "Or link a parameter to Out %d in REAPER's", sel + 1);
+    u_text(TG_X + 22, y + 182, #mm_t, 4, K_DIM, 1);
+    u_text(TG_X + 22, y + 196, "Parameter Modulation: it follows this macro.", 4, K_DIM, 1);
   ) : !mm_found ? (
     u_well(TG_X + 10, y, TG_W - 20, 80);
     u_text(TG_X + 22, y + 14, "The link service can't see this plugin", 2, K_TXT, 1);
@@ -491,7 +532,8 @@ function mm_targets() local(x, y, w, n, i, r, hv, ry, cap, col, bw) (
       u_text_r(TG_X + TG_W - 10, TG_Y + TG_H - 16, #mm_t, 4, K_DIM, 1);
       u_in(TG_X, TG_Y, TG_W, TG_H) && m_wheel != 0 ? ( tg_scroll -= m_wheel > 0 ? 1 : -1; m_wheel = 0; );
     );
-    lrn == sel + 1 ? u_text(TG_X + 12, TG_Y + TG_H - 16, "Move any knob on this track to add it", 4, col, 1);
+    lrn == sel + 1 && !(mm_now - mm_lrn_msg_t < 3 && (mm_lrn_msg == 0 || mm_lrn_msg == 4)) ?
+      u_text(TG_X + 12, TG_Y + TG_H - 16, "Move any knob on this track to add it", 4, col, 1);
   );
 );
 
@@ -673,6 +715,89 @@ function mm_menus() local(c, k, v) (
   );
 );
 
+// ---------- first-run guide: 3 steps that tick themselves off ----------
+GD_W = 680; GD_H = 446; GD_X = (980 - GD_W) / 2; GD_Y = 86;
+function mm_check(x, y, col) (
+  u_colh(col, 1);
+  g_line(x - 5, y, x - 2, y + 4); g_line(x - 5, y + 1, x - 2, y + 5);
+  g_line(x - 2, y + 4, x + 5, y - 4); g_line(x - 2, y + 5, x + 5, y - 3);
+);
+// one step: number (a tick when done), title, up to 3 lines; the first step not done is highlighted
+function mm_gstep(n, y, done, cur, title, l1, l2, l3) local(x, cx, lh) (
+  x = GD_X + 16; lh = u_text_h(3) + 5;
+  cur ? u_fill_rr(x, y - 8, GD_W - 32, 30 + 3 * lh, 4, u_mixc(K_SURF2, K_ACC, 0.08));
+  cx = x + 22;
+  done ? ( u_colh(K_GRN, 1); g_circ(cx, y + 9, 12, 1); mm_check(cx, y + 9, K_BG); )
+  : (
+    u_colh(cur ? K_ACC : K_DIM, 1); g_circ(cx, y + 9, 12, 0); g_circ(cx, y + 9, 11, 0);
+    sprintf(#mm_gn, "%d", n); u_text_c(cx - 12, y - 3, 24, 24, #mm_gn, 2, cur ? K_ACC : K_SUB, 1);
+  );
+  u_text(x + 46, y + 2, title, 2, done ? K_SUB : K_TXT, 1);
+  done ? u_text(x + 50 + u_text_w(title, 2), y + 2, "done", 2, K_GRN, 1);
+  u_text(x + 46, y + 2 + lh + 4, l1, 3, cur ? K_TXT : K_SUB, 1);
+  u_text(x + 46, y + 2 + 2 * lh + 4, l2, 3, cur ? K_TXT : K_SUB, 1);
+  u_text(x + 46, y + 2 + 3 * lh + 4, l3, 3, cur ? K_TXT : K_SUB, 1);
+);
+function mm_guide_draw() local(d1, d2, d3, y, hv, sh, bx) (
+  d1 = mm_svc && mm_found; d2 = d1 && mm_tot > 0; d3 = d2 && mm_g_turn;
+  u_colh(0x000000, 0.6); gfx_rect(0, 0, gfx_w, gfx_h);
+  u_rrect(GD_X, GD_Y, GD_W, GD_H, 6, K_SURF, K_SURF2);
+  u_colh(K_ACC, 1); g_rect(GD_X, GD_Y + 18, 3, 16);
+  u_text(GD_X + 20, GD_Y + 18, "Map any knob to a macro in 3 steps", 1, K_TXT, 1);
+  u_text(GD_X + 20, GD_Y + 22 + u_text_h(1), "Each step ticks itself off as you do it. Open this again with ? at the top.", 3, K_SUB, 1);
+  // close x
+  hv = u_in(GD_X + GD_W - 34, GD_Y + 12, 24, 24);
+  hv ? u_fill_rr(GD_X + GD_W - 34, GD_Y + 12, 24, 24, 3, K_SURF2);
+  mm_x_icon(GD_X + GD_W - 26, GD_Y + 20, hv);
+  hv && m_click ? ( mm_guide_close = 1; m_click = 0; );
+  sh = 30 + 3 * (u_text_h(3) + 5) + 6;
+  y = GD_Y + 78;
+  !mm_svc ? mm_gstep(1, y, 0, 1, "Start the link service",
+      "In REAPER press ? to open the Actions list, type  macro link  and run",
+      "\"tRoshan_Macro Maker - Link service\". It's a small background helper.",
+      "Say Yes when it offers to start with REAPER, so it's always ready.")
+  : !mm_found ? mm_gstep(1, y, 0, 1, "Start the link service",
+      "It's running, but it can't see this Macro Maker.",
+      "Make this project's tab the active one in REAPER.", "")
+  : mm_gstep(1, y, 1, 0, "Start the link service",
+      "It's running. It starts with REAPER if you said Yes; to change that, run",
+      "\"Macro Maker - Start link service with REAPER\" from the Actions list.", "");
+  y += sh;
+  mm_gstep(2, y, d2, d1 && !d2, "Map a knob",
+    "Pick a macro and press + Map (top right of its target list). Then move any",
+    "knob of any plugin on this track: it joins the macro and its row lights up.",
+    "Move more knobs to add them too. Press Done or Esc when finished.");
+  y += sh;
+  mm_gstep(3, y, d3, d2 && !d3, "Turn the macro",
+    "Drag the macro's big knob: everything it drives follows.",
+    "Each target has a range bar: drag its ends to set where it starts and stops,",
+    "drag one end past the other to invert it.");
+  // footer
+  u_text(GD_X + 20, GD_Y + GD_H - 38, "No link service? Link any parameter to Out 1-8 in REAPER's", 4, K_DIM, 1);
+  u_text(GD_X + 20, GD_Y + GD_H - 38 + u_text_h(4) + 2, "Parameter Modulation: it follows that macro just the same.", 4, K_DIM, 1);
+  bx = GD_X + GD_W - 16 - 96;
+  u_flat_btn(bx, GD_Y + GD_H - 44, 96, 30, d3 ? "Done" : "Got it", 1, K_ACC) ? ( mm_guide_close = 1; m_click = 0; );
+  // a click outside closes it
+  m_click && !u_in(GD_X, GD_Y, GD_W, GD_H) ? ( mm_guide_close = 1; m_click = 0; );
+  m_click ? m_click = 0;   // the panels below never see it
+);
+// "Linked" toast over the bottom of the targets list
+function mm_toast() local(d, a, w, x, y) (
+  d = mm_now - mm_lrn_msg_t;
+  d < 3 && (mm_lrn_msg == 0 || mm_lrn_msg == 4) ? (
+    a = d < 2.6 ? 1 : (3 - d) / 0.4;
+    x = TG_X + 10; w = TG_W - 20; y = TG_Y + TG_H - 40;
+    UIA = a;
+    u_fill_rr(x, y, w, 30, 4, K_GRN);
+    mm_check(x + 16, y + 15, K_BG);
+    mm_name(max(0, lrn - 1), #mm_tn);
+    u_text(x + 30, y + 8, "Linked", 2, K_BG, 1);
+    gfx_setfont(3); u_fit_name(#mm_tl, #mm_lrn_lbl, w - 52 - u_text_w("Linked", 2));
+    u_text(x + 38 + u_text_w("Linked", 2), y + 8, #mm_tl, 3, K_BG, 1);
+    UIA = 1;
+  );
+);
+
 function mm_te_apply(id, v) (
   id >= 10 && id < 18 ? ( mm_morph_off(); mm_set(id - 10, v / 100); );
   id == 700 ? ( slider24 = max(0, min(2000, floor(v + 0.5))); slider_automate(slider24); );
@@ -704,7 +829,7 @@ m_wheel != 0 ? mm_wheel_t = mm_now;
 mk_un_frame_begin(m_click || m_rclick || m_wheel != 0 || (k_ch > 0 && k_ch != 26 && k_ch != 25 && k_ch != 27));
 k_ch == 26 ? ((m_cap & 8) ? mk_redo() : mk_undo(); k_ch = 0;);
 k_ch == 25 ? (mk_redo(); k_ch = 0;);
-k_ch == 27 ? ( dd_open ? dd_open = 0 : lrn = 0; k_ch = 0; );
+k_ch == 27 ? ( mm_guide ? mm_guide_close = 1 : dd_open ? dd_open = 0 : lrn = 0; k_ch = 0; );
 
 // bus: service state, learning, target list
 mm_svc = mb_service_on();
@@ -731,8 +856,9 @@ mm_mo = slider17 >= 0.5 && u_morph(MVU);
 mm_vused_any = 0; k = 0; loop(8, VUSED[k] ? mm_vused_any = 1; k += 1; );
 
 // an open menu hides the mouse from the panels
-mm_mx = mx; mm_my = my;
-dd_open ? ( mx = -10000; my = -10000; );
+mm_mx = mx; mm_my = my; mm_click = m_click; mm_g_was = mm_guide;   // a click that opens the guide doesn't also close it
+(dd_open || mm_guide) ? ( mx = -10000; my = -10000; );
+mm_guide ? m_click = 0;
 
 u_colh(K_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
 mm_header();
@@ -742,9 +868,15 @@ mm_variations();
 mm_morph();
 
 mx = mm_mx; my = mm_my;
+mm_toast();
 mm_menus();
 lrn ? lrn = sel + 1;   // map mode follows the selected macro
 mk_te_draw();
+// the guide: opens by itself the first time (never while a test drives the window), and from ? or the amber pill
+mm_frames += 1;
+mm_frames == 20 && !mm_guide_seen && mm_tot == 0 ? mm_guide = 1;
+mm_guide && !dd_open ? ( m_click = mm_g_was ? mm_click : 0; mm_guide_draw(); );
+mm_guide_close ? ( mm_guide = 0; mm_guide_close = 0; mm_guide_seen = 1; );
 te_id >= 2000 && te_id < 2008 ? strcpy(#hint_str, "Type a name · Enter to apply · Esc to cancel");
 
 mm_now - mk_un_msg_t < 1.2 ? sprintf(#hint_str, "%s · %d undo / %d redo step%s left", #mk_un_msg, mku_n, mku_rd, mku_rd == 1 ? "" : "s");
@@ -767,6 +899,6 @@ tele ? (
   gmem[44] = time_precise() - mm_now; gmem[45] = max(gmem[45], gmem[44]);
   gmem[46] = sel; gmem[47] = lrn; gmem[48] = tg_n; gmem[49] = mm_slot_dbg = mb_slot;
   gmem[50] = VUSED[0] + 2 * VUSED[1] + 4 * VUSED[2] + 8 * VUSED[3];
-  gmem[51] = LOCK[0] + 2 * LOCK[1]; gmem[52] = te_id;
+  gmem[51] = LOCK[0] + 2 * LOCK[1]; gmem[52] = te_id; gmem[53] = mm_guide;
 );
 mk_un_frame_end((m_cap & 3) || te_id >= 0 || mm_now - mm_wheel_t < 0.45);

@@ -19,7 +19,9 @@ changing the JSFX, the link service or `maker_bus.jsfx-inc`.
 | `macro_maker.jsfx` | The plugin and the ReaPack package (version, changelog, `provides:`) |
 | `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc`, `maker_bus.jsfx-inc` | Byte-identical copies of `Effects/Maker Kit/` (`.agents/sync-maker-kit.sh`; never edit here) |
 | `tRoshan_Macro Maker - Link service.lua` | The link service, VER 1, `[script main]`, `@noindex` header (ships with the JSFX package) |
-| `dev/ui_test.lua` | UI + service regression (31 checks) |
+| `tRoshan_Macro Maker - Start link service with REAPER.lua` | Toggle: adds/removes the `__startup.lua` block and starts the service when turned on |
+| `Functions/Macro Maker autostart.lua` | `__startup.lua` block helpers (`on`, `add`, `remove`, `command`, `show`); same pattern as LFO Maker's |
+| `dev/ui_test.lua` | UI + service regression (36 checks) |
 | `dev/gif_scenario.lua`, `dev/make_gifs.py` | Records and assembles the docs GIFs |
 
 ## Development workflow
@@ -73,6 +75,14 @@ Helpers are `mm_*`; layout constants `MAC_*`, `TG_*`, `VR_*`, `MO_*`, `PAD_*`, `
   range sends `CMD_RANGE` (final = 0); release sends it with final = 1 (the service makes the undo point then).
 - **Names** live in memory (`NAMES`, 8 × 32: length + bytes) so `@serialize` stores them; typed with the kit field
   (`te_id` 2000 + m) but committed by the host (Enter, Esc, click outside) because the kit's commit parses numbers.
+- **Guide** (`mm_guide_draw`, `mm_gstep`): opens by itself on frame 20 when `mm_guide_seen` is 0 and nothing is mapped;
+  `?` and the amber service pill toggle `mm_guide`. While open, the panels get the mouse at −10000 and no click
+  (`mm_click` keeps the real one for the guide, but not on the frame that opened it). Closing sets `mm_guide_seen`
+  (serialized). Step ticks: 1 = `mm_svc && mm_found`, 2 = `mm_tot > 0`, 3 = `mm_g_turn` (a macro with targets was
+  turned this session).
+- **Mapping feedback** (`mm_toast`): on learn message 0 or 4 a green **Linked** bar over the bottom of the target list for
+  3 s, and the row whose label matches (`strncmp` 40 chars, labels 300 + i vs `#mm_lrn_lbl`) flashes for 1.6 s. Map mode
+  outlines the macro cell and the target panel.
 - **Menus** (`dd_open`): 20 macro cell, 30 target row, 40 variation slot, 50 service, 100–103 corner chips. All
   in-window; an open menu hides the mouse from the panels.
 - **Undo**: sliders 1–8 and 17–25, plus `LOCK`, `VUSED`, `VAR` (`mk_un_init(60000, 32)`). Names and mappings are not in
@@ -93,7 +103,7 @@ Helpers are `mm_*`; layout constants `MAC_*`, `TG_*`, `VR_*`, `MO_*`, `PAD_*`, `
 | 60000.. | ~24k | Maker Kit undo ring, redo ring and A/B |
 
 ### `@serialize`
-`ser_v = 1`, then `LOCK` (8), `VUSED` (8), `VAR` (64), `NAMES` (256), `sel`. Append only; bump `ser_v` and guard new
+`ser_v = 2`, then `LOCK` (8), `VUSED` (8), `VAR` (64), `NAMES` (256), `sel`, and (v ≥ 2) `mm_guide_seen`. Append only; bump `ser_v` and guard new
 reads with it.
 
 ## The Maker Bus (`options:gmem=tRoshanMakers`)
@@ -153,11 +163,14 @@ time, so a reordered chain can't redirect a command.
 - `mod.baseline` is in the parameter's own units (a JSFX slider's real range), `plink.scale` in fractions of the range;
   the bus carries 0..1.
 - Undo: `Undo_OnStateChangeEx2(0, "Macro Maker: …", 2, -1)` after map, unlink, clear and the final range command.
+- **Start with REAPER**: two defers after the first tick, `autostart()` asks once (ExtState `tRoshanMacroMaker/asked_autostart`,
+  persisted) unless the block is already there or `REAPER_SANDBOX_OUT` is set; Yes adds the block. It then shows the
+  toggle action's state.
 
 ## Tests
 `dev/ui_test.lua` puts Macro Maker and Resonance Maker on a track, starts the service with `dofile`, and drives the
 window through the mouse hook. It fakes touches through the service's test hook (`gmem[96..100]`: enable, track index,
-FX, param, sequence). Checks: slot claim, service start, Map, two touches linked with the right plink fields, refusal
+FX, param, sequence). Checks: slot claim, guide opens by itself / Got it / `?` / click outside, service start, Map, two touches linked with the right plink fields, refusal
 of Macro Maker itself, Done, macro drag moves Out and the target, range drag and double-click, store / Rand / store /
 recall / undo, lock vs Rand, morph corners, menu open/close, unlink, rename field, frame time (< 12 ms), service stop.
 
@@ -167,7 +180,7 @@ reaper-sandbox --script "Effects/Macro Maker/dev/gif_scenario.lua" \
   --env MM_GIF_MANIFEST=/tmp/mmgif/manifest.txt --shots-dir /tmp/mmgif/frames --timeout 1200
 python3 "Effects/Macro Maker/dev/make_gifs.py" /tmp/mmgif/manifest.txt /tmp/mmgif/frames "Effects/Macro Maker/docs/media"
 ```
-Demos: map, range, variations, morph, randlock, hero. `MM_GIF_ONLY=<demo>` records one demo (the setup still runs).
+Demos: guide, map, range, variations, morph, randlock, hero. `MM_GIF_ONLY=<demo>` records one demo (the setup still runs).
 
 ## EEL2 notes
 - Names are case-insensitive: the bus constants are `MB_*` / `MBO_*` / `MBE_*`; never use those letters for locals.

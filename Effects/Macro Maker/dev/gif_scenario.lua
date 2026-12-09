@@ -41,8 +41,6 @@ local co = coroutine.create(function()
   reaper.TrackFX_Show(tr, mfx, 3)
   sleep(1.0)
   reaper.gmem_write(9, reaper.TrackFX_GetParam(tr, mfx, 25))
-  dofile(SVC)
-  sleep(0.6)
   local function P(i, v) reaper.TrackFX_SetParam(tr, mfx, i, v) end
   local mf = assert(io.open(MANIFEST, "w"))
   local cur = { x = -50, y = -50, cap = 0 }
@@ -91,6 +89,21 @@ local co = coroutine.create(function()
   local function name_xy(m) return 20 + (m % 4) * 151 + 40, 94 + math.floor(m / 4) * 140 + 12 end
   local function slot(s) return 20 + s * 76 + 35, 500 end
   local MAP = { 922, 75 }
+
+  -- 0. guide: opens by itself the first time; the amber pill reopens it; step 1 ticks off when the service starts
+  local GOT = { 766, 503 }
+  mouse(-50, -50, 0); frame("guide", 14)
+  glide("guide", 500, 360, GOT[1], GOT[2], 0, 5)
+  tap("guide", GOT[1], GOT[2], 6)
+  glide("guide", GOT[1], GOT[2], 245, 30, 0, 6)
+  frame("guide", 6)
+  tap("guide", 245, 30, 4)
+  dofile(SVC)
+  sleep(0.6)
+  frame("guide", 4)
+  for _ = 1, 4 do frame("guide", 3) end
+  glide("guide", 245, 30, GOT[1], GOT[2], 0, 6)
+  tap("guide", GOT[1], GOT[2], 6)
 
   -- 1. map: two macros, five parameters by touch
   mouse(-50, -50, 0); frame("map", 4)
