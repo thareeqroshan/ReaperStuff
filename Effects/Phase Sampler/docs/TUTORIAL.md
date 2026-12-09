@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [Shortcuts, Reference & FAQ →](REFERENCE.md)
 
-Hands-on walkthroughs for **Variation Maker v1.4**, from the first drop to finished, playable variation sets. Each section stands on its own, and the animations show the exact gestures. The pointer ring means a mouse button is held.
+Hands-on walkthroughs for **Variation Maker v1.6**, from the first drop to finished, playable variation sets. Each section stands on its own, and the animations show the exact gestures. The pointer ring means a mouse button is held.
 
 ---
 

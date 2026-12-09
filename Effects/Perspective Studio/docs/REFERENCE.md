@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Distance Maker v1.2**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
+Quick-lookup reference for **Distance Maker v1.3**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
 
 ---
 
@@ -24,6 +24,7 @@ Quick-lookup reference for **Distance Maker v1.2**. Shortcuts are shown up front
 | **Room / Worldizer** | Click | Open the menu of all 8 |
 | **Header** | **`Dice`** · **A** / **B** · right-click **A/B** | Roll a new perspective · Switch perspectives · Copy this slot to the other |
 | **Scene** | Click a scene · **`Custom`** · **`Save`** | Recall it · Recall your saved one · Save the current one as Custom |
+| **Window edge** | Drag to resize | Zoom the whole interface: every control and all text grow with the window and stay sharp |
 
 ---
 
@@ -125,6 +126,13 @@ Explicit scene numbers (`scene: 3`, `[4]`, `2 - ...`) match first. Otherwise mar
 ---
 
 ## FAQ & Troubleshooting
+
+<details>
+<summary><strong>The text is too small to read comfortably</strong></summary>
+
+Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugin pane). The interface zooms to fit the window and is redrawn sharp at the new size, so text, knobs and buttons all grow together. On Windows, the text uses Segoe UI, and on macOS, Helvetica Neue. On HiDPI or scaled displays, REAPER draws the window at full resolution.
+
+</details>
 
 <details>
 <summary><strong>Does my <code>Custom</code> scene save with the REAPER project?</strong></summary>

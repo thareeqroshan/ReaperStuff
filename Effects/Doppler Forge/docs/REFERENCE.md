@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Doppler Maker v1.2**. Shortcuts are shown up front; expand any section below for parameter ranges, preset coordinates, scripting hooks, and troubleshooting.
+Quick-lookup reference for **Doppler Maker v1.3**. Shortcuts are shown up front; expand any section below for parameter ranges, preset coordinates, scripting hooks, and troubleshooting.
 
 ---
 
@@ -23,6 +23,7 @@ Quick-lookup reference for **Doppler Maker v1.2**. Shortcuts are shown up front;
 | **Header** | **`Mutate`** · **`Launch`** | Roll a new flight · Play one pass |
 | | **A** / **B** · right-click **A/B** | Switch between two flights · Copy this slot to the other |
 | **MIDI Input** *(One-shot)* | Note-On | Launch a pass, set the built-in source's level from velocity, tune `Engine` / `Sci-Fi` to the note |
+| **Window edge** | Drag to resize | Zoom the whole interface: every control and all text grow with the window and stay sharp |
 
 ---
 
@@ -95,6 +96,13 @@ Quick-lookup reference for **Doppler Maker v1.2**. Shortcuts are shown up front;
 ---
 
 ## FAQ & Troubleshooting
+
+<details>
+<summary><strong>The text is too small to read comfortably</strong></summary>
+
+Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugin pane). The interface zooms to fit the window and is redrawn sharp at the new size, so text, knobs and buttons all grow together. On Windows, the text uses Segoe UI, and on macOS, Helvetica Neue. On HiDPI or scaled displays, REAPER draws the window at full resolution.
+
+</details>
 
 <details>
 <summary><strong>Why is there no sound when I click <code>Launch</code> on an empty track?</strong></summary>
