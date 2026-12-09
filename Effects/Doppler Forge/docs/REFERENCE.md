@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Doppler Maker v1.3**. Shortcuts are shown up front; expand any section below for parameter ranges, preset coordinates, scripting hooks, and troubleshooting.
+Quick-lookup reference for **Doppler Maker v1.4**. Shortcuts are shown up front; expand any section below for parameter ranges, preset coordinates, scripting hooks, and troubleshooting.
 
 ---
 

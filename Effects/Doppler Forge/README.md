@@ -3,7 +3,7 @@
 **An apex-locked physical Doppler & 2D kinetic motion processor for REAPER — draw flyby paths, hear physical wavefronts, and lock every pass to an exact frame.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.2](https://img.shields.io/badge/version-1.2-38bdf8?style=flat-square)
+![Version 1.2](https://img.shields.io/badge/version-1.4-38bdf8?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -72,13 +72,13 @@ Then open **Browse packages**, install **`Doppler Maker`**, and click **Apply**.
 
 | # | Section | Role |
 | :-: | --- | --- |
-| **1** | **Header** | The 4 **motion modes** (`Timeline`, `Loop`, `One-shot`, `Live`), **Undo / Redo**, **A/B** compare, **`Mutate`** and **`Launch`**. |
-| **2** | **Flight Path stage** | Top-down view with range rings in metres, the listener's facing cone, draggable **`S`** / **`C`** / **`E`** / **Listener** handles, the path coloured blue while the source comes and amber once it goes, the teal *closest* marker, and live wavefront rings (bunched up ahead of the source, stretched out behind). |
+| **1** | **Header** | The blue **DOPPLER MAKER** name badge, the 4 **motion modes** (`Timeline`, `Loop`, `One-shot`, `Live`) as a pill segment, **Undo / Redo**, **A/B** compare, **`Mutate`** and **`Launch`** (lit while a pass is flying). |
+| **2** | **Flight Path stage** | Top-down view with range rings in metres, the listener's facing cone, draggable **`S`** / **`C`** / **`E`** handles (solid blue, teal and amber chips that glow when you hover them) and the **Listener** (a round head with a nose showing which way it faces and ears that light up with the left / right level), a bold path coloured blue while the source comes and amber once it goes, the filled teal *closest* diamond with its distance in a label chip, and live wavefront rings (bunched up ahead of the source, stretched out behind). |
 | **3** | **Flight** | 8 one-click trajectories (`Flyby`, `Swoop-In`, `Orbit`, `Whip-Pan`, `Dive-Bomb`, `Ricochet`, `Spiral`, `Hover-Dart`). |
-| **4** | **Motion** | 8 knobs: `Apex`, `Duration`, `Doppler`, `Radius`, `Rolloff`, `Air`, `Height`, and `Bounce`. |
+| **4** | **Motion** | 8 chunky knobs (a thick blue value ring that glows while you hover or drag): `Apex`, `Duration`, `Doppler`, `Radius`, `Rolloff`, `Air`, `Height`, and `Bounce`. |
 | **5** | **Source & Mix** | Built-in source (`Input`, `Jet`, `Engine`, `Sci-Fi`), `Width`, `Speed skew` and `Output`. |
-| **6** | **Readouts** | Live speed toward you, pitch bend, distance and level, air filter and pan, and frames to the apex at 24 fps. |
-| **7** | **Pitch & Level** | The whole pass's pitch bend (blue up, amber down) and level (teal), the apex tick, the playhead, and the output meter. |
+| **6** | **Readouts** | Five rounded tiles, each with a dot that takes the value's colour (blue coming, amber going, teal at the apex): live speed toward you, pitch bend, distance and level, air filter and pan, and frames to the apex at 24 fps. |
+| **7** | **Pitch & Level** | The whole pass's pitch bend (a bold line, blue up, amber down) and level (a shaded teal curve), the apex tick, the playhead, and the output meter. |
 
 The hint bar along the bottom always says what the control under the mouse does, and the status on the right sums up the pass.
 

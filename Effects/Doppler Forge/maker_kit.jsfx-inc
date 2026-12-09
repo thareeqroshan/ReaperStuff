@@ -104,8 +104,9 @@ function g_arc(x, y, r, a0, a1) local(k) (
 );
 // Arc w logical pixels thick, inward from radius r
 function g_arc_w(x, y, r, a0, a1, w) local(k, n) (
-  n = max(1, floor(w * UIS + 0.5)); k = 0;
-  loop(n, gfx_arc(x * UIS, y * UIS, r * UIS - k, a0, a1, 1); k += 1;);
+  // half-pixel passes so thick arcs come out solid (no moire gaps between passes)
+  n = max(1, floor(w * UIS * 2 + 0.5) - 1); k = 0;
+  loop(n, gfx_arc(x * UIS, y * UIS, r * UIS - k, a0, a1, 1); k += 0.5;);
 );
 function g_tri(x1, y1, x2, y2, x3, y3) ( gfx_triangle(x1 * UIS, y1 * UIS, x2 * UIS, y2 * UIS, x3 * UIS, y3 * UIS); );
 function g_rrect(x, y, w, h, r) ( gfx_roundrect(x * UIS, y * UIS, w * UIS, h * UIS, r * UIS, 1); );
@@ -116,7 +117,7 @@ function g_str(str) (
   gfx_x /= UIS; gfx_y /= UIS;
 );
 
-// ---------- palette (Maker Kit 2: flat graphite, high-contrast text) ----------
+// ---------- palette (Maker Kit 2 'tinted device': surfaces derived from K_ACC in mk_pal) ----------
 // Text colours are tuned for readability on every surface: K_TXT ~14:1, K_SUB ~7:1, K_DIM ~4.5:1
 // against K_SURF. Use K_DIM only for disabled or secondary metadata, never for something to read often.
 K_BG    = 0x16181c; // window canvas
@@ -137,8 +138,15 @@ K_GOLD  = 0xedc551; // macro 1
 K_ROSE  = 0xe8789a; // macro 2
 K_ACC   = K_CYAN;   // plugin accent: menus, typed field, meters (host may override in @init)
 // Corner radii
-R_PANEL = 6;
-R_CTRL  = 4;
+R_PANEL = 9;
+R_CTRL  = 6;
+// Tinted-device extras (derived from K_ACC by mk_pal, see u_scale)
+K_TRK   = 0x101114; // knob / slider track
+K_CAP   = 0x3a3d44; // knob cap
+K_CAPH  = 0x464a52; // knob cap, hover / drag
+K_MENU  = 0x2a2e35; // menu surface
+K_MENUL = 0x474e5b; // menu border
+MK_PAL_ACC = -1;    // accent the palette was last derived from
 
 // ---------- UI drawing helpers (UI-thread only!) ----------
 function u_colh(h, a) (
@@ -151,42 +159,157 @@ function u_mixc(c1, c2, t) local(r1, g1, b1, r2, g2, b2) (
   (floor(r1 + (r2 - r1) * t + 0.5) << 16) | (floor(g1 + (g2 - g1) * t + 0.5) << 8) | floor(b1 + (b2 - b1) * t + 0.5);
 );
 
-function u_fill_rr(x, y, w, h, r, fill) (
+// Relative luminance (approximate sRGB gamma) of a 0xRRGGBB colour
+function mk_lum(c) (
+  0.2126 * ((((c >> 16) & 255) / 255) ^ 2.2) + 0.7152 * ((((c >> 8) & 255) / 255) ^ 2.2) + 0.0722 * (((c & 255) / 255) ^ 2.2);
+);
+// Text colour for a label drawn on a solid fill c: deep tinted ink or white, whichever contrasts more
+function mk_ink(c) local(l) (
+  l = mk_lum(c);
+  (l + 0.05) / 0.058 >= 1.05 / (l + 0.05) ? u_mixc(0x111215, c, 0.10) : 0xffffff;
+);
+// Block colour for a solid accent fill that carries dark ink: the accent lifted toward white until
+// mk_ink's dark text on it reads >= ~6:1 (cached per accent)
+function u_blk(c) local(t) (
+  c != u_blk_in ? (
+    u_blk_in = c; u_blk_out = c; t = 0;
+    mk_lum(c) >= 0.18 ? ( while (mk_lum(u_blk_out) < 0.35 && t < 0.6) ( t += 0.02; u_blk_out = u_mixc(c, 0xffffff, t); ); );
+  );
+  u_blk_out;
+);
+// HSL -> 0xRRGGBB (h, s, l in 0..1)
+function mk_hsl2c(h, s, l) local(q, p, t, k, r, g, b, v) (
+  q = l < 0.5 ? l * (1 + s) : l + s - l * s; p = 2 * l - q;
+  k = 0;
+  loop(3,
+    t = h + (1 - k) / 3; t < 0 ? t += 1; t > 1 ? t -= 1;
+    v = t < 1/6 ? p + (q - p) * 6 * t : t < 1/2 ? q : t < 2/3 ? p + (q - p) * (2/3 - t) * 6 : p;
+    k == 0 ? (r = v;) : k == 1 ? (g = v;) : (b = v;);
+    k += 1;
+  );
+  (floor(r * 255 + 0.5) << 16) | (floor(g * 255 + 0.5) << 8) | floor(b * 255 + 0.5);
+);
+// Tint source for the surfaces: the accent's hue at mid lightness with its saturation cut to ~2/3
+// (capped), and yellow-greens folded toward orange so warm accents give a warm brown, not olive.
+function mk_tsrc(acc) local(r, g, b, mxv, mnv, l, s, h, d) (
+  r = ((acc >> 16) & 255) / 255; g = ((acc >> 8) & 255) / 255; b = (acc & 255) / 255;
+  mxv = max(r, max(g, b)); mnv = min(r, min(g, b)); l = (mxv + mnv) * 0.5; d = mxv - mnv;
+  d < 0.0001 ? ( h = 0; s = 0; ) : (
+    s = l > 0.5 ? d / (2 - mxv - mnv) : d / (mxv + mnv);
+    h = mxv == r ? (g - b) / d + (g < b ? 6 : 0) : mxv == g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  );
+  h > 30 / 360 && h < 80 / 360 ? h = 30 / 360 + (h - 30 / 360) * 0.3;
+  mk_hsl2c(h, min(0.48, s * 0.65), 0.5);
+);
+// Tinted device: every dark surface is a deep, softened tint of the accent hue
+function mk_pal(acc) local(t) (
+  t = mk_tsrc(acc);
+  K_BG    = u_mixc(0x111215, t, 0.10);
+  K_SURF  = u_mixc(0x1c1e22, t, 0.12);
+  K_SURF2 = u_mixc(0x2e3036, t, 0.19);
+  K_CTRL  = u_mixc(0x24262b, t, 0.14);
+  K_WELL  = u_mixc(0x0d0e10, t, 0.07);
+  K_LINE  = u_mixc(0x33363c, t, 0.18);
+  K_TXT   = u_mixc(0xf4f6fa, t, 0.03);
+  K_SUB   = u_mixc(0xc2c8d3, t, 0.08);
+  K_DIM   = u_mixc(0x9aa1ae, t, 0.12);
+  K_TRK   = u_mixc(0x17181b, t, 0.13);
+  K_CAP   = u_mixc(0x3d4047, t, 0.18);
+  K_CAPH  = u_mixc(0x4c4f57, t, 0.22);
+  K_MENU  = u_mixc(0x2a2c32, t, 0.14);
+  K_MENUL = u_mixc(0x4a4e57, t, 0.24);
+  MK_PAL_ACC = acc;
+);
+
+// Rounded fill with anti-aliased corners drawn as scanlines (no overlapping circles, so the ends
+// of pills come out clean and translucent fills don't double up). Works in backing-store pixels.
+function mk_cov(e, j) ( max(0, min(1, j + 1 - e)); );
+function u_fill_rr(x, y, w, h, r, fill)
+local(X, Y, W, H, R, n, i, dy, e0, e1, e2, e3, xs, j, cov, a0, top, bot) (
   fill >= 0 ? (
-    u_colh(fill, 1);
-    r <= 0 ? (
-      g_rect(x, y, w, h);
-    ) : (
-      g_rect(x + r, y, w - 2 * r, h);
-      g_rect(x, y + r, w, h - 2 * r);
-      g_circ(x + r, y + r, r, 1);
-      g_circ(x + w - r - 1, y + r, r, 1);
-      g_circ(x + r, y + h - r - 1, r, 1);
-      g_circ(x + w - r - 1, y + h - r - 1, r, 1);
+    u_colh(fill, 1); a0 = gfx_a;
+    X = floor(x * UIS + 0.5); Y = floor(y * UIS + 0.5); W = floor(w * UIS + 0.5); H = floor(h * UIS + 0.5);
+    R = min(r * UIS, min(W, H) * 0.5);
+    R < 0.75 ? gfx_rect(X, Y, W, H) : (
+      n = ceil(R);
+      H - 2 * n > 0 ? gfx_rect(X, Y + n, W, H - 2 * n);
+      i = 0;
+      loop(n,
+        top = Y + i; bot = Y + H - 1 - i;
+        top <= bot ? (
+          dy = max(0, R - i - 0.125); e0 = R - sqrt(max(0, R * R - dy * dy));
+          dy = max(0, R - i - 0.375); e1 = R - sqrt(max(0, R * R - dy * dy));
+          dy = max(0, R - i - 0.625); e2 = R - sqrt(max(0, R * R - dy * dy));
+          dy = max(0, R - i - 0.875); e3 = R - sqrt(max(0, R * R - dy * dy));
+          xs = min(ceil(e0 - 0.002), floor(W * 0.5));
+          gfx_a = a0;
+          W - 2 * xs > 0 ? ( gfx_rect(X + xs, top, W - 2 * xs, 1); top < bot ? gfx_rect(X + xs, bot, W - 2 * xs, 1); );
+          j = floor(e3);
+          while (j < xs) (
+            cov = (mk_cov(e0, j) + mk_cov(e1, j) + mk_cov(e2, j) + mk_cov(e3, j)) * 0.25;
+            cov > 0.01 ? (
+              gfx_a = a0 * cov;
+              gfx_rect(X + j, top, 1, 1); gfx_rect(X + W - 1 - j, top, 1, 1);
+              top < bot ? ( gfx_rect(X + j, bot, 1, 1); gfx_rect(X + W - 1 - j, bot, 1, 1); );
+            );
+            j += 1;
+          );
+        );
+        i += 1;
+      );
+      gfx_a = a0;
     );
   );
 );
 
+// Bordered rounded box: the border is a 1 px anti-aliased ring (border fill, then the inner fill).
 function u_rrect(x, y, w, h, r, fill, border) (
-  u_fill_rr(x, y, w, h, r, fill);
-  border >= 0 ? (
-    u_colh(border, 1);
-    g_rrect(x, y, w - 1, h - 1, r);
+  border >= 0 && fill >= 0 ? (
+    u_fill_rr(x, y, w, h, r, border);
+    u_fill_rr(x + 1, y + 1, w - 2, h - 2, max(0, r - 1), fill);
+  ) : (
+    u_fill_rr(x, y, w, h, r, fill);
+    border >= 0 ? ( u_colh(border, 1); g_rrect(x, y, w - 1, h - 1, r); );
   );
 );
+
+// Tactile raised fill (after Maker Kit variant C): 1 px lighter top edge, 1 px darker bottom edge.
+function u_soft(x, y, w, h, r, fill) (
+  u_fill_rr(x, y + 1, w, h - 1, r, u_mixc(fill, 0x0a0b0e, 0.40));
+  u_fill_rr(x, y, w, h - 1, r, u_mixc(fill, 0xffffff, 0.10));
+  u_fill_rr(x, y + 1, w, h - 2, r, fill);
+);
+// Recessed fill: darker top edge, faint lighter bottom edge.
+function u_inset(x, y, w, h, r, fill) (
+  u_fill_rr(x, y + 1, w, h - 1, r, u_mixc(fill, 0xffffff, 0.07));
+  u_fill_rr(x, y, w, h - 1, r, u_mixc(fill, 0x000000, 0.40));
+  u_fill_rr(x, y + 1, w, h - 2, r, fill);
+);
+// Soft accent halo around a rounded box: translucent outlines, cheap.
+function u_glow(x, y, w, h, r, col, a) local(k) (
+  k = 1;
+  loop(3,
+    u_colh(col, a * (1 - (k - 1) * 0.33));
+    g_rrect(x - k, y - k, w - 1 + 2 * k, h - 1 + 2 * k, min(r, floor(min(w, h) * 0.5)) + k);
+    k += 1;
+  );
+);
+// Bright readable tint of an accent (hot values)
+function u_tint(c) ( u_mixc(c, 0xffffff, 0.45); );
 
 function u_in(x, y, w, h) (
   !dd_open && mx >= x && mx < x + w && my >= y && my < y + h;
 );
 
-// Flat button. Active = accent-tinted fill with white text; hover lifts the fill.
+// Flat button. Active = lifted accent fill (u_blk) with mk_ink text; hover lifts the fill.
 function u_flat_btn(x, y, w, h, label, active, acc) local(hv, bg, tw, th) (
   hv = u_in(x, y, w, h);
-  bg = active ? u_mixc(K_CTRL, acc, hv ? 0.42 : 0.34) : (hv ? K_SURF2 : K_CTRL);
-  u_fill_rr(x, y, w, h, R_CTRL, bg);
+  bg = active ? (hv ? u_mixc(u_blk(acc), 0xffffff, 0.12) : u_blk(acc)) : (hv ? K_SURF2 : K_CTRL);
+  u_soft(x, y, w, h, h * 0.5, bg);
   gfx_setfont(3);
   gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
-  u_colh(active || hv ? K_TXT : K_SUB, 1);
+  u_colh(active ? mk_ink(bg) : hv ? K_TXT : K_SUB, 1);
   gfx_x = floor(x + (w - tw) * 0.5 + 0.5);
   gfx_y = floor(y + (h - th) * 0.5 + 0.5);
   g_str(label);
@@ -199,14 +322,15 @@ function u_dropdown(id, x, y, w, h, label, acc) local(hv, is_op, bg, tw, th, ax,
   hv = u_in(x, y, w, h);
   is_op = (dd_open == id);
   bg = is_op || hv ? K_SURF2 : K_CTRL;
-  u_fill_rr(x, y, w, h, R_CTRL, bg);
+  is_op ? u_glow(x, y, w, h, h * 0.5, acc >= 0 ? acc : K_ACC, 0.22);
+  u_soft(x, y, w, h, h * 0.5, bg);
   gfx_setfont(3);
   gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
   u_colh(is_op || hv ? K_TXT : u_mixc(K_TXT, K_SUB, 0.4), 1);
-  gfx_x = x + 8;
+  gfx_x = x + 10;
   gfx_y = floor(y + (h - th) * 0.5 + 0.5);
   g_str(label);
-  ax = x + w - 13; ay = y + h * 0.5 - 1.5;
+  ax = x + w - 15; ay = y + h * 0.5 - 1.5;
   u_colh(acc >= 0 ? acc : K_SUB, 1);
   g_tri(ax, ay, ax + 7, ay, ax + 3.5, ay + 4);
   hv ? u_cursor(32649);
@@ -328,19 +452,43 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
     );
   );
 
-  // Knob face: flat disc inside a 3 px track ring; the value ring is the accent
-  u_colh(hv || ui_drag_id == id ? 0x30343c : 0x262a31, 1);
-  g_circ(cx, cy, rad - (rad >= 20 ? 5 : 4), 1);
-  u_colh(0x353a44, 1);
-  g_arc_w(cx, cy, rad, a0, a1, 3);
+  // Chunky knob: accent halo when hot, recessed track, thick accent value arc (from 12 o'clock for
+  // bipolar knobs whose default sits at the centre), solid lighter cap, bold pointer
+  ma = rad >= 20 ? 5 : 4;                       // ring thickness
+  ft = hv || ui_drag_id == id;
+  ft ? (
+    u_colh(acc, ui_drag_id == id ? 0.20 : 0.13); g_circ(cx, cy, rad + 4.5, 1);
+    u_colh(acc, ui_drag_id == id ? 0.22 : 0.14); g_circ(cx, cy, rad + 2.5, 1);
+    u_colh(acc, ui_drag_id == id ? 0.70 : 0.50); g_circ(cx, cy, rad + 1.5, 0);
+  );
+  u_colh(K_TRK, 1);
+  g_arc_w(cx, cy, rad, a0, a1, ma);
+  u_colh(0xffffff, 0.06); g_arc(cx, cy, rad + 0.5, -1.9, 1.9); // faint top light on the track rim
+  sens = abs(def_norm - 0.5) < 0.02 ? 0 : a0;   // arc base angle
   u_colh(acc, 1);
-  new_n > 0.002 ? g_arc_w(cx, cy, rad, a0, a_cur, 3);
-  // Pointer from the centre area to the face edge (2 px)
+  abs(a_cur - sens) > 0.01 ? (
+    g_arc_w(cx, cy, rad, min(sens, a_cur), max(sens, a_cur), ma);
+    g_circ(cx + sin(sens) * (rad - ma * 0.5 + 0.5), cy - cos(sens) * (rad - ma * 0.5 + 0.5), ma * 0.5 - 0.3, 1);
+    g_circ(cx + sin(a_cur) * (rad - ma * 0.5 + 0.5), cy - cos(a_cur) * (rad - ma * 0.5 + 0.5), ma * 0.5 - 0.3, 1);
+  ) : sens == 0 ? (
+    u_colh(acc, 0.55); g_circ(cx, cy - (rad - ma * 0.5 + 0.5), ma * 0.5 - 0.3, 1); // centre tick
+  );
+  mv = rad - ma - 1.5;                          // cap radius
+  u_colh(K_TRK, 0.45); g_circ(cx, cy + 1.5, mv, 1); // soft drop under the cap
+  u_colh(ft ? K_CAPH : K_CAP, 1);
+  g_circ(cx, cy, mv, 1);
+  u_colh(0xffffff, 0.10); g_arc(cx, cy, mv - 0.5, -1.2, 1.2); // top-light edge
+  u_colh(0x000000, 0.18); g_arc(cx, cy, mv - 0.5, 1.95, 4.33); // bottom-dark edge
+  // Pointer: a 3 px bar from near the centre to the cap edge, with a round tip
   u_colh(K_TXT, 1);
-  d = rad >= 20 ? rad - 7 : rad - 5; s = rad >= 20 ? rad * 0.28 : 0;
-  g_line(cx + sin(a_cur) * s, cy - cos(a_cur) * s, cx + sin(a_cur) * d, cy - cos(a_cur) * d);
-  g_line(cx + sin(a_cur) * s + cos(a_cur) * 0.6, cy - cos(a_cur) * s + sin(a_cur) * 0.6,
-         cx + sin(a_cur) * d + cos(a_cur) * 0.6, cy - cos(a_cur) * d + sin(a_cur) * 0.6);
+  d = mv - 1.2; s = rad >= 20 ? mv * 0.25 : 0; r_col = rad >= 20 ? 1.5 : 1.15;
+  g_tri(cx + sin(a_cur) * s + cos(a_cur) * r_col, cy - cos(a_cur) * s + sin(a_cur) * r_col,
+        cx + sin(a_cur) * d + cos(a_cur) * r_col, cy - cos(a_cur) * d + sin(a_cur) * r_col,
+        cx + sin(a_cur) * d - cos(a_cur) * r_col, cy - cos(a_cur) * d - sin(a_cur) * r_col);
+  g_tri(cx + sin(a_cur) * s + cos(a_cur) * r_col, cy - cos(a_cur) * s + sin(a_cur) * r_col,
+        cx + sin(a_cur) * d - cos(a_cur) * r_col, cy - cos(a_cur) * d - sin(a_cur) * r_col,
+        cx + sin(a_cur) * s - cos(a_cur) * r_col, cy - cos(a_cur) * s - sin(a_cur) * r_col);
+  g_circ(cx + sin(a_cur) * d, cy - cos(a_cur) * d, r_col, 1);
 
   // Route Mode depth badge pill centered on knob when routed
   (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
@@ -364,7 +512,7 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
   strlen(val_str) > 0 ? (
     gfx_setfont(3);
     gfx_measurestr(val_str, tw, th); tw /= UIS; th /= UIS;
-    u_colh(K_TXT, 1);
+    u_colh(ft ? u_tint(acc) : K_TXT, 1);
     gfx_x = floor(cx - tw * 0.5 + 0.5); gfx_y = floor(cy + rad + 3 + 0.5);
     g_str(val_str);
   );
@@ -430,7 +578,8 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
   );
 
   // Subtle flat cell surface
-  u_fill_rr(x, y, w, h, R_CTRL, hv || ui_drag_id == id ? K_SURF2 : K_CTRL);
+  ui_drag_id == id ? u_glow(x, y, w, h, R_CTRL, acc, 0.22);
+  u_soft(x, y, w, h, R_CTRL, hv || ui_drag_id == id ? K_SURF2 : K_CTRL);
   // Route mode highlight outline
   (r_src >= 0 && tgt >= 0) ? (
     r_col = SRC_COL[r_src];
@@ -440,11 +589,9 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
   );
 
   // Thin bottom progress bar (Kilohearts slider feel)
-  u_colh(0x3a3f4a, 1);
-  g_rect(x + 3, y + h - 3, w - 6, 2);
-  u_colh(acc, 0.85);
+  u_fill_rr(x + 4, y + h - 5, w - 8, 3, 1.5, K_TRK);
   bar_w = floor(new_n * (w - 6));
-  bar_w > 0 ? g_rect(x + 3, y + h - 3, bar_w, 2);
+  bar_w > 0 ? u_fill_rr(x + 4, y + h - 5, max(3, min(w - 8, bar_w)), 3, 1.5, acc);
 
   // Modulated overlay indicator on bar
   tgt >= 0 && route_src < 0 ? (
@@ -465,7 +612,7 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
   gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
   (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
     sprintf(#vb, "%+.0f%%", MOD_MAT[route_src * 16 + tgt] * 100); r_col = SRC_COL[route_src];
-  ) : ( strcpy(#vb, val_str); r_col = K_TXT; );
+  ) : ( strcpy(#vb, val_str); r_col = hv || ui_drag_id == id ? u_tint(acc) : K_TXT; );
   h >= 2 * th + 4 ? (
     u_colh(hv ? K_TXT : K_SUB, 1);
     gfx_x = floor(x + (w - tw) * 0.5 + 0.5); gfx_y = floor(y + 1 + 0.5);
@@ -502,6 +649,7 @@ function u_scale(dw, dh) local(r, z) (
   z = min(gfx_w / (dw * r), gfx_h / (dh * r));
   z = max(0.75, floor(z * 16) / 16);
   UIS = min(r * z, max(r, 2048 / max(dw, dh)));
+  K_ACC != MK_PAL_ACC ? mk_pal(K_ACC);
   UIS;
 );
 
@@ -684,8 +832,9 @@ local(hv, nv, bg, act) (
   hv && m_wheel != 0 ? nv = max(lo, min(hi, val + (m_wheel > 0 ? step : -step)));
   hv || ui_drag_id == id ? u_cursor(32645); // vertical resize cursor
   bg = ui_drag_id == id ? u_mixc(K_SURF2, tint, 0.30) : (hv ? u_mixc(K_SURF2, tint, 0.14) : u_mixc(K_BG, tint, 0.10));
-  u_fill_rr(x, y, w, h, 3, bg);
-  act ? ( u_colh(acc, 0.85); g_rect(x + 2, y + h - 2, w - 4, 2); );
+  ui_drag_id == id ? u_glow(x, y, w, h, h * 0.5, tint, 0.22);
+  u_soft(x, y, w, h, h * 0.5, bg);
+  act ? u_fill_rr(x + h * 0.5, y + h - 4, w - h, 2, 1, acc);
   u_text_c(x, y, w, h, label, 3, act || hv ? K_TXT : K_SUB, 1);
   nv;
 );
@@ -716,13 +865,13 @@ function u_menu_begin(cnt) local(vw, vh) (
     : max(4, vh - 6 - u_menu_h);
   dd_x = max(4, min(dd_x, vw - dd_w - 6));
   u_colh(0x000000, 0.35); g_rect(dd_x + 2, u_menu_y + 3, dd_w, u_menu_h); // soft drop shadow
-  u_rrect(dd_x, u_menu_y, dd_w, u_menu_h, R_CTRL + 1, 0x2a2e35, 0x474e5b);
+  u_rrect(dd_x, u_menu_y, dd_w, u_menu_h, R_CTRL + 1, K_MENU, K_MENUL);
 );
 function u_menu_item(i, label, active) local(iy, hv) (
   iy = u_menu_y + 3 + i * u_menu_ih;
   hv = (mx >= dd_x && mx < dd_x + dd_w && my >= iy && my < iy + u_menu_ih);
-  (hv || active) ? u_fill_rr(dd_x + 3, iy, dd_w - 6, u_menu_ih, R_CTRL - 1, hv ? u_mixc(0x2a2e35, K_ACC, 0.32) : u_mixc(0x2a2e35, K_ACC, 0.16));
-  u_text(dd_x + 11, floor(iy + (u_menu_ih - u_text_h(3)) * 0.5 + 0.5), label, 3, hv || active ? K_TXT : K_SUB, 1);
+  (hv || active) ? u_fill_rr(dd_x + 3, iy, dd_w - 6, u_menu_ih, R_CTRL - 1, hv ? u_blk(K_ACC) : u_mixc(K_MENU, K_ACC, 0.22));
+  u_text(dd_x + 11, floor(iy + (u_menu_ih - u_text_h(3)) * 0.5 + 0.5), label, 3, hv ? mk_ink(u_blk(K_ACC)) : active ? K_TXT : K_SUB, 1);
   hv && m_click ? (dd_open = 0; m_click = 0; 1;) : 0;
 );
 function u_menu_end() (
@@ -782,26 +931,26 @@ function mk_te_draw() local(tw, th, bl) (
 // ---------- panels ----------
 // A flat module surface with an accent tick and an uppercase caption. Returns the caption's right edge.
 function u_panel(x, y, w, h, title, acc) local(tw, th) (
-  u_fill_rr(x, y, w, h, R_PANEL, K_SURF);
+  u_soft(x, y, w, h, R_PANEL, K_SURF);
   strlen(title) > 0 ? (
-    u_colh(acc, 1); g_rect(x, y + 9, 3, 12);
-    gfx_setfont(2); gfx_measurestr(title, tw, th); tw /= UIS; th /= UIS;
-    u_colh(K_TXT, 1); gfx_x = x + 11; gfx_y = floor(y + 15 - th * 0.5 + 0.5); g_str(title);
-    x + 11 + tw;
+    u_colh(acc, 1); g_circ(x + 11, y + 15, 3.5, 1);
+    gfx_setfont(6); gfx_measurestr(title, tw, th); tw /= UIS; th /= UIS;
+    u_colh(K_TXT, 1); gfx_x = x + 18; gfx_y = floor(y + 15.5 - th * 0.5 + 0.5); g_str(title);
+    x + 18 + tw;
   ) : x;
 );
 // Recessed display well (graphs, pads)
-function u_well(x, y, w, h) ( u_fill_rr(x, y, w, h, R_CTRL, K_WELL); );
+function u_well(x, y, w, h) ( u_inset(x, y, w, h, R_CTRL, K_WELL); );
 
 // ---------- segmented control ----------
 // Draw u_seg_bg once, then one u_seg_cell per option; a cell returns 1 when pressed.
 // Responds on mouse-down so it feels instant.
-function u_seg_bg(x, y, w, h) ( u_fill_rr(x, y, w, h, R_CTRL, K_CTRL); );
+function u_seg_bg(x, y, w, h) ( u_inset(x, y, w, h, h * 0.5, u_mixc(K_CTRL, K_WELL, 0.35)); );
 function u_seg_cell(x, y, w, h, label, active, acc) local(hv) (
   hv = u_in(x, y, w, h);
-  active ? u_fill_rr(x + 2, y + 2, w - 4, h - 4, R_CTRL - 1, u_mixc(K_CTRL, acc, 0.42))
-         : hv ? u_fill_rr(x + 2, y + 2, w - 4, h - 4, R_CTRL - 1, K_SURF2);
-  u_text_c(x, y, w, h, label, 3, active || hv ? K_TXT : K_SUB, 1);
+  active ? u_soft(x + 2, y + 2, w - 4, h - 4, (h - 4) * 0.5, hv ? u_mixc(u_blk(acc), 0xffffff, 0.12) : u_blk(acc))
+         : hv ? u_soft(x + 2, y + 2, w - 4, h - 4, (h - 4) * 0.5, K_SURF2);
+  u_text_c(x, y, w, h, label, 3, active ? mk_ink(u_blk(acc)) : hv ? K_TXT : K_SUB, 1);
   hv ? u_cursor(32649);
   hv && m_click;
 );
@@ -809,10 +958,11 @@ function u_seg_cell(x, y, w, h, label, active, acc) local(hv) (
 // ---------- toggle chip with an LED ----------
 function u_toggle(x, y, w, h, label, on, acc) local(hv, tw, th) (
   hv = u_in(x, y, w, h);
-  u_fill_rr(x, y, w, h, R_CTRL, on ? u_mixc(K_CTRL, acc, 0.26) : (hv ? K_SURF2 : K_CTRL));
-  u_colh(on ? acc : 0x4a505c, 1); g_circ(x + 10, y + h * 0.5, 3, 1);
+  u_soft(x, y, w, h, h * 0.5, on ? (hv ? u_mixc(u_blk(acc), 0xffffff, 0.12) : u_blk(acc)) : (hv ? K_SURF2 : K_CTRL));
+  on ? ( u_colh(mk_ink(u_blk(acc)), 1); g_circ(x + 10, y + h * 0.5, 3, 1); )
+     : ( u_colh(K_TRK, 1); g_circ(x + 10, y + h * 0.5, 3.5, 1); u_colh(K_LINE, 1); g_circ(x + 10, y + h * 0.5, 3.5, 0); );
   gfx_setfont(3); gfx_measurestr(label, tw, th); th /= UIS;
-  u_text(x + 19, floor(y + (h - th) * 0.5 + 0.5), label, 3, on || hv ? K_TXT : K_SUB, 1);
+  u_text(x + 19, floor(y + (h - th) * 0.5 + 0.5), label, 3, on ? mk_ink(u_blk(acc)) : hv ? K_TXT : K_SUB, 1);
   hv ? u_cursor(32649);
   hv && m_click;
 );
@@ -839,31 +989,38 @@ function u_hslider(id, x, y, w, h, norm, def_norm, acc, val_str) local(hv, nn, s
   );
   hv && m_wheel != 0 ? nn = max(0, min(1, norm + (m_wheel > 0 ? 1 : -1) * ((m_cap & 8) ? 0.005 : 0.03)));
   hv || ui_drag_id == id ? u_cursor(32644);
-  u_fill_rr(x, y, w, h, R_CTRL, hv || ui_drag_id == id ? K_SURF2 : K_CTRL);
+  hv || ui_drag_id == id ? u_soft(x, y, w, h, h * 0.5, K_CTRL);
   fx = x + 4 + nn * (w - 8);
-  u_colh(0x3a3f4a, 1); g_rect(x + 4, y + h * 0.5 - 1, w - 8, 3);
-  u_colh(acc, 0.9); g_rect(x + 4, y + h * 0.5 - 1, fx - x - 4, 3);
-  u_colh(K_TXT, 1); g_rect(fx - 2, y + 3, 4, h - 6);
+  u_inset(x + 4, y + h * 0.5 - 2.5, w - 8, 6, 3, K_TRK);
+  fx - x - 4 >= 2 ? u_fill_rr(x + 4, y + h * 0.5 - 2, max(5, fx - x - 4), 5, 2.5, acc);
+  sens = max(3, min(7, h * 0.5 - 2));
+  ui_drag_id == id || hv ? ( u_colh(acc, ui_drag_id == id ? 0.30 : 0.18); g_circ(fx, y + h * 0.5, sens + 3, 1); );
+  u_colh(K_TRK, 0.5); g_circ(fx, y + h * 0.5 + 1, sens, 1);
+  u_colh(K_TXT, 1); g_circ(fx, y + h * 0.5, sens, 1);
+  u_colh(acc, 1); g_circ(fx, y + h * 0.5, max(1.5, sens - 3.5), 1);
   nn;
 );
 
 // ---------- stereo level meter (two bars) ----------
 function u_meter(x, y, w, h, l, r) local(lw, rw, bh) (
-  u_fill_rr(x, y, w, h, R_CTRL - 1, K_WELL);
+  u_inset(x, y, w, h, R_CTRL - 1, K_WELL);
   bh = floor((h - 6) / 2);
   lw = min(w - 4, floor(min(1, sqrt(l)) * (w - 4)));
   rw = min(w - 4, floor(min(1, sqrt(r)) * (w - 4)));
-  u_colh(l > 0.95 ? 0xe85a5a : K_ACC, 0.95); lw > 0 ? g_rect(x + 2, y + 2, lw, bh);
-  u_colh(r > 0.95 ? 0xe85a5a : K_ACC, 0.95); rw > 0 ? g_rect(x + 2, y + 4 + bh, rw, bh);
+  lw > 1 ? u_fill_rr(x + 2, y + 2, lw, bh, min(2, bh * 0.5), l > 0.95 ? 0xe85a5a : K_ACC);
+  rw > 1 ? u_fill_rr(x + 2, y + 4 + bh, rw, bh, min(2, bh * 0.5), r > 0.95 ? 0xe85a5a : K_ACC);
 );
 
 // ---------- header bar ----------
 // Flat bar with the plugin's accent dot and name. Returns the x just past the name.
 function u_header(x, y, w, h, name, acc) local(tw, th) (
-  u_fill_rr(x, y, w, h, R_PANEL, K_SURF);
-  u_colh(acc, 1); g_circ(x + 16, y + h * 0.5, 4.5, 1);
+  u_soft(x, y, w, h, R_PANEL, K_SURF);
   gfx_setfont(1); gfx_measurestr(name, tw, th); tw /= UIS; th /= UIS;
-  u_colh(K_TXT, 1); gfx_x = x + 29; gfx_y = floor(y + (h - th) * 0.5 + 0.5); g_str(name);
+  // Filled accent badge holding the device name, with an ink "power" dot
+  u_soft(x + 6, y + 6, tw + 32, h - 12, (h - 12) * 0.5, u_blk(acc));
+  u_colh(mk_ink(u_blk(acc)), 1); g_circ(x + 17, y + h * 0.5, 4, 1);
+  u_colh(u_blk(acc), 1); g_circ(x + 17, y + h * 0.5, 1.6, 1);
+  u_colh(mk_ink(u_blk(acc)), 1); gfx_x = x + 28; gfx_y = floor(y + (h - th) * 0.5 + 0.5); g_str(name);
   u_colh(K_LINE, 1); g_rect(x + 40 + tw, y + 10, 1, h - 20);
   x + 52 + tw;
 );

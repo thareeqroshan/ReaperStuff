@@ -102,7 +102,20 @@ Every widget that has a hover state writes a sentence into `#hint_str`; the host
 | `L_row`, `L_left`, `L_right`, `L_free` | | Simple left/right layout cursor |
 | `u_cursor(id)` + `u_cursor_apply()` | | Mouse cursor shape for the frame |
 
-**Palette:** `K_BG`, `K_SURF`, `K_SURF2`, `K_CTRL` (resting control fill), `K_WELL`, `K_LINE`, `K_TXT`, `K_SUB`, `K_DIM`, corner radii `R_PANEL` / `R_CTRL`, and colours `K_CYAN`, `K_AMBER`, `K_TEAL`, `K_VIO`, `K_GRN`, `K_GOLD`, `K_ROSE`. `K_ACC` is the plugin accent (menus, typed field, meters); set it in `@init`.
+**Palette:** `K_BG`, `K_SURF`, `K_SURF2`, `K_CTRL` (resting control fill), `K_WELL`, `K_LINE`, `K_TXT`, `K_SUB`, `K_DIM`, `K_TRK` (knob and slider track), `K_CAP` / `K_CAPH` (knob cap), `K_MENU` / `K_MENUL`, corner radii `R_PANEL` (9) / `R_CTRL` (6), and colours `K_CYAN`, `K_AMBER`, `K_TEAL`, `K_VIO`, `K_GRN`, `K_GOLD`, `K_ROSE`. `K_ACC` is the plugin accent; set it in `@init`.
+
+## The Kit 3 look
+
+Maker Kit 3 gives each Maker its own coloured world, in the spirit of a playful device family, while keeping text as large and as high-contrast as Kit 2.
+
+- **Tinted surfaces.** `mk_pal(acc)` derives `K_BG`, `K_SURF`, `K_SURF2`, `K_CTRL`, `K_WELL`, `K_LINE`, `K_TRK`, the knob caps and the menu colours from the accent: same hue, saturation cut to about 0.65x, dark lightness. Yellow-to-green hues are pulled toward orange so a gold accent gives warm brown, not olive. `u_scale()` calls it whenever `K_ACC` changes, so a plugin only sets `K_ACC` in `@init`. Text stays at least 10:1 (`K_TXT`), 6.8:1 (`K_SUB`) and 4.6:1 (`K_DIM`) on panels and controls for every accent in the suite.
+- **Solid accent fills.** Active buttons, segments, toggles, the hovered menu row and the header badge are filled with `u_blk(acc)`: the accent lifted toward white until dark text on it reads at least 6:1. Draw labels on it with `mk_ink(fill)`, which returns a dark ink or white, whichever contrasts more. Use the same pair for any selection a plugin draws itself.
+- **Shapes.** `u_fill_rr` draws rounded boxes row by row with anti-aliased corners, so pills (radius = h/2) have clean ends. Buttons, segments, toggles, dropdowns and drag pills are pills.
+- **Tactile depth.** `u_soft(x, y, w, h, r, fill)` is a raised fill (light top edge, dark bottom edge); `u_inset(...)` is a recessed one (wells, segment tracks, meters, slider tracks). `u_glow(x, y, w, h, r, col, a)` draws a cheap halo of a few alpha outlines for hover, drag or routing. `u_tint(c)` is `c` mixed 45% toward white, for accent-coloured text.
+- **Knobs.** A thick value arc on a dark track, a raised cap with a pointer, and an accent halo while hovered or dragged. A knob whose default is the middle (bipolar) draws its arc from 12 o'clock. The value under the mouse turns accent-tinted; resting values stay white.
+- **Header.** The plugin name sits in a solid accent badge with an ink "power" dot. Write the name in capitals, like the other Makers.
+
+All of it is drawing only: hit areas, signatures, return values and gestures are the same as Kit 2, so plugin layouts and UI tests keep working.
 
 ## Text and scale
 

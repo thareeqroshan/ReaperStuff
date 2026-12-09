@@ -19,7 +19,7 @@ This guide walks through Macro Maker from an empty track to a chain you can play
 If the header says **Maker Service can't see this** (amber), the service is running but this Macro Maker is in a project tab that isn't the active one. Switch to its tab.
 
 ### The guide
-The first time you open a Macro Maker, a guide with three steps opens over the window: **Start the Maker Service**, **Map a knob**, **Turn the macro**. The step you're on is highlighted, and each one ticks itself off when you've done it (the service is running, the macro has a target, you turned a macro that drives something). Close it with **Got it**, **Esc** or a click outside, and reopen it any time with **?** in the header. Once closed, it stays closed for that Macro Maker (saved with the project).
+The first time you open a Macro Maker, a guide with three steps opens over the window: **Start the Maker Service**, **Map a knob**, **Turn the macro**. The step you're on is raised and edged in gold with its number on a solid gold disc; each one ticks itself off (a green disc with a tick and a **done** pill) when you've done it (the service is running, the macro has a target, you turned a macro that drives something). Close it with **Got it**, **Esc** or a click outside, and reopen it any time with **?** in the header. Once closed, it stays closed for that Macro Maker (saved with the project).
 
 <p align="center">
   <img src="media/demo-guide.gif" alt="The guide opening, closing, reopening from the amber pill and ticking off step 1" width="100%">
@@ -31,7 +31,7 @@ The first time you open a Macro Maker, a guide with three steps opens over the w
 
 1. Click a macro cell (its name or empty space) to select it. Its targets appear on the right.
 2. Press **+ Map**. The knob gets a pulsing ring and the targets panel says *Move any knob on this track*.
-3. Move any knob of any plugin on the track. A row appears for it at once, flashing green, and a green **Linked** bar names the parameter at the bottom of the list. While mapping, the macro and the target list are outlined in the macro's colour.
+3. Move any knob of any plugin on the track. A row appears for it at once, flashing green, and a green **Linked** pill names the parameter at the bottom of the list. While mapping, the macro's card and the target list are outlined and lit in the macro's colour.
 4. Move another knob to add it as well. Keep going: one macro can drive many parameters.
 5. Press **Done** or **Esc**.
 
@@ -55,9 +55,9 @@ Each target row has a bar:
 
 | Part | Meaning |
 | --- | --- |
-| **Left handle** | Where the parameter sits when the macro is at **0%** |
+| **Left handle** (a pill in the macro's colour) | Where the parameter sits when the macro is at **0%** |
 | **Notched handle** | Where it sits at **100%** |
-| **Shaded span** | The part of the parameter's range the macro sweeps |
+| **Shaded band** | The part of the parameter's range the macro sweeps, in the macro's colour |
 | **White tick** | Where the parameter is now |
 | **Text, top right** | Both ends in the parameter's own units, for example `1.8 s – 14 s` |
 
@@ -84,8 +84,8 @@ Mapping and range edits are REAPER project changes: undo them with REAPER's own 
 
 The **Variations** panel holds eight snapshots of the eight macro values.
 
-- **Click an empty slot** (it shows **+**) to store the current macros there.
-- **Click a stored slot** to recall it. The slot whose values match the macros right now is highlighted.
+- **Click an empty slot** (a recessed well with a **+**) to store the current macros there; it becomes a raised card with a bar graph of the eight macros.
+- **Click a stored slot** to recall it. The slot whose values match the macros right now is tinted and glows in gold.
 - **Shift-click** a stored slot to store over it.
 - **Right-click** a slot for **Store the macros here**, **Recall**, **Clear**, and **Put on morph corner A–D**.
 
@@ -130,7 +130,7 @@ The four corners of the pad each hold a variation. By default corner **A** is sl
 | **Vary** | Medium moves (±25%): a sibling of the sound |
 | **Wild** | Anywhere: a new sound from the same chain |
 
-Click a macro's **padlock** to lock it (or right-click the cell › **Lock**). Locked macros keep their value whatever you roll. A good habit: lock the macro that sets the level or the pitch, then roll the character.
+Click a macro's **padlock** to lock it (or right-click the cell › **Lock**). A locked padlock sits on a solid round chip in the macro's colour, and locked macros keep their value whatever you roll. A good habit: lock the macro that sets the level or the pitch, then roll the character.
 
 <p align="center">
   <img src="media/demo-randlock.gif" alt="Locking Decay, rolling Vary four times, then undoing the last roll" width="100%">

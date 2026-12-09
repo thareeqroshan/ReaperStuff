@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [Shortcuts, Reference & FAQ →](REFERENCE.md)
 
-Hands-on walkthroughs for **Variation Maker v1.6**, from the first drop to finished, playable variation sets. Each section stands on its own, and the animations show the exact gestures. The pointer ring means a mouse button is held.
+Hands-on walkthroughs for **Variation Maker v1.7**, from the first drop to finished, playable variation sets. Each section stands on its own, and the animations show the exact gestures. The pointer ring means a mouse button is held.
 
 ---
 
@@ -41,7 +41,7 @@ An empty Variation Maker is one big drop target. There are three ways to fill it
   <img src="media/demo-trim.gif" alt="Dragging the start and end flags to trim, then the amber fade dots, with value bubbles, then pressing the play button" width="100%">
 </p>
 
-1. Click a **slot tab** to select it. Its colour tints the waveform and the slot row.
+1. Click a **slot tab** to select it. The tab lights up in the slot's colour, which also tints the waveform and the slot row.
 2. Drag the **start / end lines** anywhere on the waveform to trim. A bubble shows the exact time.
 3. Drag the **amber dots** at the top to set the fade in and fade out.
 4. Press **Space**, double-click the waveform or click the **▶ button** to hear the slot at its root. A single click on the waveform never plays, so trimming stays quiet.

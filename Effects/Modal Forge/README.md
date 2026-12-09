@@ -3,7 +3,7 @@
 **Make any sound ring like wood, metal, glass or stone, or play the surface yourself. Morph between materials, strike, bow or pluck in real time, play it from MIDI, sculpt every partial, and capture real objects from a recording.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 2.2](https://img.shields.io/badge/version-2.2-e0522b?style=flat-square)
+![Version 2.4](https://img.shields.io/badge/version-2.4-e0522b?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -13,6 +13,16 @@
 **JS: Resonance Maker** turns dry footsteps, impacts, drums, foley, or its own mallet and bow into resonant wood, metal, glass, stone, bells and sci-fi surfaces. Its body is 28 modes, each a pair of twin resonators that can drift and beat against each other like a real bell, drawn live as a Chladni sand surface and a paintable 28-bar partials display.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
+
+---
+
+## What's new in 2.4: the Maker Kit 3 look
+
+- **Warm, tinted device.** Panels, wells and menus take a deep warm tint from Resonance Maker's coral accent, so it reads as its own colourful device next to the other Makers. The header carries the name in a coral badge.
+- **Pills everywhere.** Mallet, A/B, Play Mode, Key Track and Inspire are rounded pills; the selected one lights up in coral with dark text. The **Shape** strip has a lit pill that slides with the shape: it sits on one name when you click it and glides between two names while you drag-blend (it turns darker so both names stay readable).
+- **Bigger knobs.** The 16 knobs are larger, with a thick value ring (centred ones like Pitch, Inharm and Tilt grow from 12 o'clock), a raised cap and a soft glow while you hover or turn them. The value turns light coral (light amber in the Exciter) while you hover or drag it.
+- **Rounded, recessed wells.** The Strike surface, morph pad and Partials sit in sunken rounded wells; the corner material menus are pill chips with a coloured dot, a coral arrow and a weight bar; the Strike Position guide is a small slider track; partial bars, decay ticks and legend swatches are rounded.
+- Same controls, same sounds, same layout: projects and automation are unchanged.
 
 ---
 
@@ -143,9 +153,9 @@ Nothing is ever rendered for you: audition, tweak and re-roll live, then render 
 | # | Section | Role |
 | :-: | --- | --- |
 | **1** | **Header** | **Mallet** (`Hard`, `Soft`, `Metal`, `Wood`), MIDI **Key Track** (its dot flashes on incoming notes), **Undo** / **Redo**, **A/B**, **Inspire**, stereo output meter. |
-| **2** | **Strike** | Hit or bow the surface; the sand field shows which partials are ringing, ripples show each hit, and the bottom guide shows **Strike Position** (`Centre` → `Edge`). |
-| **3** | **Material** | 4 corner material menus and the 2D morph pad (double-click to centre). The line below names the material that dominates. |
-| **4** | **Body** | **Shape** strip (`Material`, `Bar`, `Plate`, `Shell`, `Drum`, `Tube`, `String`), **Size** slider, and 8 knobs: `Pitch`, `Decay`, `Inharm`, `Tilt`, `Shimmer`, `Tension`, `Strike Pos`, `Spread`. |
+| **2** | **Strike** | Hit or bow the surface; the sand field shows which partials are ringing, ripples show each hit, and the slider-style guide along the bottom shows **Strike Position** (`Centre` → `Edge`). |
+| **3** | **Material** | 4 corner material chips (each with its colour dot and a bar showing how much of the sound it makes) and the 2D morph pad (double-click to centre). The line below names the material that dominates. |
+| **4** | **Body** | **Shape** strip (`Material`, `Bar`, `Plate`, `Shell`, `Drum`, `Tube`, `String`; the lit pill shows the exact shape, between two names while blended), **Size** slider, and 8 knobs: `Pitch`, `Decay`, `Inharm`, `Tilt`, `Shimmer`, `Tension`, `Strike Pos`, `Spread`. |
 | **5** | **Partials** | 28 bars: level (teal), ringing now (orange), decay ticks (amber), frequencies, and **Flat** to clear sculpting. |
 | **6** | **Exciter** | **Play Mode** (`Strike` / `Bow`) and 8 knobs: `Bright`, `Punch`, `Drive`, `Warmth`, `Bow`, `Rattle`, `Body Mix`, `Output`. |
 | **7** | **Hint line** | What the control under the mouse does and how to use it; on the right, the body's pitch and ring time. |

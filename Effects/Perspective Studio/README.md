@@ -3,7 +3,7 @@
 **An interactive 2D spatial-context, distance/occlusion simulator and post-production worldizer for REAPER — drag sources behind walls, audition in mix context, and export curves to Wwise & FMOD.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.2](https://img.shields.io/badge/version-1.2-3ec6b8?style=flat-square)
+![Version 1.4](https://img.shields.io/badge/version-1.4-3ec6b8?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -73,15 +73,15 @@ Then open **Browse packages**, install **`Distance Maker`**, and click **Apply**
 | # | Section | Role |
 | :-: | --- | --- |
 | **1** | **Header** | What the sound is doing right now (*Clear line of sight*, *Around the wall's edge*, *Through the wall*) and how far away it is, **`Dice`**, **Undo / Redo**, **A/B**, and the output meter. |
-| **2** | **Stage** | Top-down view: drag the **source**, the **listener** (drag its ring to turn the head) and the **wall** (drag its ends to stretch and turn it). The path shows green, amber or rose; the wheel or `-` / `+` zooms. |
-| **3** | **Readouts** | Distance, direct level, the tone filter from air and walls, how much the wall blocks, how much room you hear. |
+| **2** | **Stage** | Top-down view: drag the **source**, the **listener** (drag its ring to turn the head) and the **wall** (drag its ends to stretch and turn it). The path shows green, amber or rose, the distance sits in a pill tag by the source, and a violet **Worldizer** badge appears top-left when one is on; the wheel or `-` / `+` zooms. |
+| **3** | **Readouts** | Five raised tiles: distance, direct level, the tone filter from air and walls, how much the wall blocks, how much room you hear. Each has a colour dot matching what it measures: the path colour for distance, teal for level and blue for tone (the two graph lines), the wall's material colour, violet for room. |
 | **4** | **Audition** | **`Play`** a test sound (`Voice`, `Click`, `Pink`), **`Repeat`** it while you drag, and a non-spatialized **game bed** (`Room`, `Battle`, `Crowd`) with its level. |
 | **5** | **Scene** | 8 one-click scenes (`Intimate` through `Underwater`), **`Custom`** and **`Save`**; *edited* shows when you've changed the picked scene. |
 | **6** | **Wall** | 7 materials (`Open` to `Water`), **Block** (force the wall to block) and **Length**. |
-| **7** | **Distance** | 4 curves (`Log`, `Linear`, `S`, `Exp`), a level / air-tone graph you can click to set the distance, and `Min`, `Max`, `Drop`, `Air` (or `Exp`) pills. |
+| **7** | **Distance** | 4 curves (`Log`, `Linear`, `S`, `Exp`), a level (teal, filled) / air-tone (blue) graph you can click to set the distance, with the current value of each in a small pill label, and `Min`, `Max`, `Drop`, `Air` (or `Exp`) pills. |
 | **8** | **Space** | **Room** and **Worldizer** menus, and `Room`, `Shadow`, `Mix`, `Narrow`, `Wet`, `Out` pills. |
 
-The hint bar along the bottom always says what the control under the mouse does.
+The look follows the Maker Kit 3 family: dark teal-tinted panels, rounded pill buttons and segments (the picked one is a lifted teal pill with dark text; wall materials light up in their own colour), and sliders with a white thumb. The hint bar along the bottom always says what the control under the mouse does.
 
 ---
 

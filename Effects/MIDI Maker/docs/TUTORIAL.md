@@ -109,7 +109,7 @@ Turn **Arp** on (picking a mode turns it on too) and hold a note or chord. The a
 
 ## 5. Pattern: rhythm, accents, melody
 
-The pattern drives the arp, one column per step. The highlighted column is the step playing now.
+The pattern drives the arp, one column per step. The softly glowing column is the step playing now. In **Rhythm** a note is a raised lavender block, a rest a dark dent and a tie a slim bar that joins the step before.
 
 <p align="center">
   <img src="media/demo-pattern.gif" alt="Painting rests, a tie, velocity accents and pitch steps into the pattern while the arp plays, then rolling velocity and pitch and shortening it to 13 steps" width="100%">

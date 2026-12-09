@@ -1,14 +1,11 @@
 desc:Distance Maker
 //author: tRoshan
 //tags: spatial distance occlusion worldizing perspective game-audio post-production
-//version: 1.3.1
+//version: 1.4
 //changelog:
-//  Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
-//  A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
-//  Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
-//  Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
-//  Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
-//  Wall material buttons are sized to their names, so Drywall and Concrete no longer run together
+//  Maker Kit 3 look: teal-tinted panels, pill buttons and segments, lifted accent fills with dark labels, chunkier sliders and a name badge in the header
+//  The stage keeps its rounded corners, its grid is tinted to match, and the distance tag and worldizer badge are pills
+//  Readout tiles have colour dots that match what they measure (level teal, tone blue, wall in its material colour), and the distance graph has a solid fill, haloed markers and labels that never sit on the curve
 //provides:
 //  maker_kit.jsfx-inc
 //  maker_undo.jsfx-inc
@@ -1044,6 +1041,26 @@ function dz_header() local(x, y, h, rx, col) (
   u_in(rx, y + 8, 64, 24) ? strcpy(#hint_str, "Dice: roll a new random perspective (distance, wall, room, sometimes a worldizer) · Ctrl+Z takes it back");
 );
 
+// Paint col over the four corners outside a rounded rect (anti-aliased, backing-store pixels), so a
+// square blit keeps the rounded shape of the well it sits in (JSFX has no clip path).
+function dz_round_mask(x, y, w, h, r, col) local(X, Y, W, H, R, i, dy, e, n, f) (
+  u_colh(col, 1);
+  X = floor(x * UIS + 0.5); Y = floor(y * UIS + 0.5); W = floor(w * UIS + 0.5); H = floor(h * UIS + 0.5);
+  R = r * UIS; i = 0;
+  loop(ceil(R),
+    dy = R - i - 0.5; e = R - sqrt(max(0, R * R - dy * dy));
+    n = floor(e); f = e - n;
+    n > 0 ? ( gfx_rect(X, Y + i, n, 1); gfx_rect(X + W - n, Y + i, n, 1); gfx_rect(X, Y + H - 1 - i, n, 1); gfx_rect(X + W - n, Y + H - 1 - i, n, 1); );
+    f > 0.02 ? (
+      gfx_a = f * UIA;
+      gfx_rect(X + n, Y + i, 1, 1); gfx_rect(X + W - 1 - n, Y + i, 1, 1);
+      gfx_rect(X + n, Y + H - 1 - i, 1, 1); gfx_rect(X + W - 1 - n, Y + H - 1 - i, 1, 1);
+      gfx_a = UIA;
+    );
+    i += 1;
+  );
+);
+
 // ---------- the stage (hero view) ----------
 ST_X = MG; ST_Y = 58; ST_W = 560; ST_H = 378;
 SW_X = 20; SW_Y = 86; SW_W = 544; SW_H = 342;
@@ -1062,7 +1079,7 @@ function dz_stage() local(x, view, ppm, gstep, hx, hy, g, gx, gy, maj, inw, wx, 
   u_flat_btn(ST_X + ST_W - 58, ST_Y + 5, 22, 20, "-", 0, K_ACC) ? dz_zoom(1.25);
   u_flat_btn(ST_X + ST_W - 32, ST_Y + 5, 22, 20, "+", 0, K_ACC) ? dz_zoom(0.8);
   u_in(ST_X + ST_W - 58, ST_Y + 5, 48, 20) ? strcpy(#hint_str, "Zoom the stage out (-) or in (+) · The mouse wheel over the stage does the same");
-  u_well(SW_X, SW_Y, SW_W, SW_H);
+  u_inset(SW_X, SW_Y, SW_W, SW_H, R_PANEL + 1, K_WELL);
   inw = u_in(SW_X, SW_Y, SW_W, SW_H);
   inw && m_wheel != 0 ? dz_zoom(m_wheel > 0 ? 0.87 : 1.15);
 
@@ -1154,19 +1171,20 @@ function dz_stage() local(x, view, ppm, gstep, hx, hy, g, gx, gy, maj, inw, wx, 
 
   // metre grid
   gstep = view <= 10 ? 1 : view <= 24 ? 2 : view <= 55 ? 5 : view <= 110 ? 10 : 20;
+  dz_g0 = u_mixc(u_mixc(K_WELL, K_LINE, 1.25), K_ACC, 0.10); dz_g1 = u_mixc(K_WELL, K_LINE, 0.80); dz_g2 = u_mixc(K_WELL, K_LINE, 0.45);
   hx = ceil(view * 0.5 / gstep) * gstep; hy = ceil(SW_H / ppm * 0.5 / gstep) * gstep;
   g = -hx;
   while (g <= hx) (
     gx = VP_CX + g * ppm;
     maj = abs(g / (gstep * 5) - floor(g / (gstep * 5) + 0.5)) < 0.01;
-    u_colh(abs(g) < 0.01 ? 0x3d4452 : maj ? 0x2f3440 : 0x22252c, 1); g_rect(gx, SW_Y, 1, SW_H);
+    u_colh(abs(g) < 0.01 ? dz_g0 : maj ? dz_g1 : dz_g2, 1); g_rect(gx, SW_Y, 1, SW_H);
     g += gstep;
   );
   g = -hy;
   while (g <= hy) (
     gy = VP_CY - g * ppm;
     maj = abs(g / (gstep * 5) - floor(g / (gstep * 5) + 0.5)) < 0.01;
-    u_colh(abs(g) < 0.01 ? 0x3d4452 : maj ? 0x2f3440 : 0x22252c, 1); g_rect(SW_X, gy, SW_W, 1);
+    u_colh(abs(g) < 0.01 ? dz_g0 : maj ? dz_g1 : dz_g2, 1); g_rect(SW_X, gy, SW_W, 1);
     g += gstep;
   );
 
@@ -1289,14 +1307,14 @@ function dz_stage() local(x, view, ppm, gstep, hx, hy, g, gx, gy, maj, inw, wx, 
   ty = max(SW_Y + 6, min(SW_Y + SW_H - 36, ty));
   tx = max(SW_X + 6, min(SW_X + SW_W - 66, sx - 30));
   sprintf(#dz_t, "%.1f m", u_d);
-  u_fill_rr(tx, ty, 60, 16, 3, K_SURF);
-  u_text_c(tx, ty, 60, 16, #dz_t, 4, col, 1);
+  u_soft(tx, ty, 60, 18, 9, u_mixc(K_SURF, col, 0.16));
+  u_text_c(tx, ty, 60, 18, #dz_t, 4, u_tint(col), 1);
 
   // worldizer badge
   floor(slider21 + 0.5) > 0 ? (
     sprintf(#dz_t, "Worldizer: %s", dz_wz_name(floor(slider21 + 0.5)));
-    u_fill_rr(SW_X + 10, SW_Y + 10, 170, 20, 3, u_mixc(K_SURF, K_VIO, 0.18));
-    u_text_c(SW_X + 10, SW_Y + 10, 170, 20, #dz_t, 4, K_VIO, 1);
+    u_soft(SW_X + 10, SW_Y + 10, 170, 22, 11, u_blk(K_VIO));
+    u_text_c(SW_X + 10, SW_Y + 10, 170, 22, #dz_t, 4, mk_ink(u_blk(K_VIO)), 1);
   );
   // north and the scale bar
   u_text(SW_X + SW_W - 20, SW_Y + 8, "N", 4, K_DIM, 1);
@@ -1312,21 +1330,24 @@ function dz_stage() local(x, view, ppm, gstep, hx, hy, g, gx, gy, maj, inw, wx, 
   gfx_a = 1; gfx_mode = 0;
   gfx_blit(5, 1, 0, (SW_X + 2) * UIS, (SW_Y + 2) * UIS, (SW_W - 4) * UIS, (SW_H - 4) * UIS,
                     (SW_X + 2) * UIS, (SW_Y + 2) * UIS, (SW_W - 4) * UIS, (SW_H - 4) * UIS);
+  dz_round_mask(SW_X + 2, SW_Y + 2, SW_W - 4, SW_H - 4, R_PANEL - 1, K_WELL);
 );
 
 // ---------- readouts ----------
 RD_Y = 444; RD_H = 60;
-function dz_card(x, cap, val, col) (
-  u_fill_rr(x, RD_Y, 108, RD_H, 4, K_SURF);
-  u_text(x + 10, RD_Y + 9, cap, 4, K_SUB, 1);
-  u_text(x + 10, RD_Y + 29, val, 1, col, 1);
+function dz_card(x, cap, val, col, dot) (
+  u_soft(x, RD_Y, 108, RD_H, R_PANEL, K_SURF);
+  u_colh(dot, 0.22); g_circ(x + 13, RD_Y + 15, 5.5, 1);
+  u_colh(dot, 1); g_circ(x + 13, RD_Y + 15, 3, 1);
+  u_text(x + 22, RD_Y + 8, cap, 4, K_SUB, 1);
+  u_text(x + 11, RD_Y + 29, val, 1, col, 1);
 );
 function dz_readouts() (
-  sprintf(#dz_v1, "%.2f m", u_d);                 dz_card(MG, "DISTANCE", #dz_v1, K_TXT);
-  sprintf(#dz_v2, "%+.1f dB", u_totdb);           dz_card(MG + 113, "LEVEL", #dz_v2, K_TXT);
-  dz_fmt_hz(u_fceff, #dz_v3);                     dz_card(MG + 226, "TONE", #dz_v3, K_TXT);
-  sprintf(#dz_v4, "%d%%", floor(u_occpct + 0.5)); dz_card(MG + 339, "WALL", #dz_v4, u_occpct > 0.5 ? dz_state_col() : K_TXT);
-  sprintf(#dz_v5, "%d%%", floor(u_wetpct + 0.5)); dz_card(MG + 452, "ROOM", #dz_v5, K_TXT);
+  sprintf(#dz_v1, "%.2f m", u_d);                 dz_card(MG, "DISTANCE", #dz_v1, K_TXT, dz_state_col());
+  sprintf(#dz_v2, "%+.1f dB", u_totdb);           dz_card(MG + 113, "LEVEL", #dz_v2, K_TXT, K_ACC);
+  dz_fmt_hz(u_fceff, #dz_v3);                     dz_card(MG + 226, "TONE", #dz_v3, K_TXT, K_CYAN);
+  sprintf(#dz_v4, "%d%%", floor(u_occpct + 0.5)); dz_card(MG + 339, "WALL", #dz_v4, u_occpct > 0.5 ? u_tint(dz_state_col()) : K_TXT, u_mat > 0 ? dz_mat_col(u_mat) : K_DIM);
+  sprintf(#dz_v5, "%d%%", floor(u_wetpct + 0.5)); dz_card(MG + 452, "ROOM", #dz_v5, K_TXT, K_VIO);
   u_in(MG, RD_Y, 560, RD_H) ? sprintf(#hint_str,
     "Live readouts: distance, direct level, the tone filter from air and walls, how much the wall blocks, how much room you hear · Head %+.0f°, width %d%%",
     u_rel, floor(u_width * 100 + 0.5));
@@ -1480,7 +1501,9 @@ function dz_curve() local(x, y, i, c, gx, gy, gw, gh, maxd, mindb, d, db, fc, px
     px = gx + i / 64 * gw;
     pdb = gy + 5 + (gh - 10) * max(0, min(1, db / mindb));
     pfc = gy + 5 + (gh - 10) * (1 - max(0, min(1, (log(max(500, fc)) - log(500)) / (log(20000) - log(500)))));
-    u_colh(K_ACC, 0.10); g_rect(px, pdb, 1, gy + gh - 2 - pdb);
+    // area under the level curve: abutting columns in backing pixels, so the fill has no seams
+    i < 64 ? ( u_colh(K_ACC, 0.10); gfx_rect(floor(px * UIS + 0.5), floor(pdb * UIS + 0.5),
+      floor((px + gw / 64) * UIS + 0.5) - floor(px * UIS + 0.5), floor((gy + gh - 2) * UIS + 0.5) - floor(pdb * UIS + 0.5)); );
     i > 0 ? (
       u_colh(K_CYAN, 0.7); g_line(ppx, ppfc, px, pfc);
       u_colh(K_ACC, 1); dz_thick(ppx, ppdb, px, pdb, 1.8);
@@ -1492,10 +1515,19 @@ function dz_curve() local(x, y, i, c, gx, gy, gw, gh, maxd, mindb, d, db, fc, px
   cdb = gy + 5 + (gh - 10) * max(0, min(1, u_ddb / mindb));
   cfc = gy + 5 + (gh - 10) * (1 - max(0, min(1, (log(max(500, u_fcair)) - log(500)) / (log(20000) - log(500)))));
   u_colh(K_TXT, 0.4); g_rect(cx, gy + 2, 1, gh - 4);
+  u_colh(K_CYAN, 0.25); g_circ(cx, cfc, 6, 1);
   u_colh(K_CYAN, 1); g_circ(cx, cfc, 3, 1);
+  u_colh(K_ACC, 0.25); g_circ(cx, cdb, 7.5, 1);
   u_colh(K_ACC, 1); g_circ(cx, cdb, 4, 1);
-  sprintf(#dz_t, "%+.1f dB", u_ddb); u_text(gx + 6, gy + gh - 15, #dz_t, 4, K_ACC, 1);
-  sprintf(#dz_t, "air %s", dz_fmt_hz(u_fcair, #dz_hz)); u_text_r(gx + gw - 6, gy + 4, #dz_t, 4, K_CYAN, 1);
+  u_colh(K_WELL, 1); g_circ(cx, cdb, 1.5, 1);
+  sprintf(#dz_t, "%+.1f dB", u_ddb);
+  t = u_text_w(#dz_t, 4);
+  u_fill_rr(gx + 4, gy + gh - 19, t + 12, 16, 8, u_mixc(K_WELL, K_ACC, 0.16));
+  u_text(gx + 10, gy + gh - 18, #dz_t, 4, u_tint(K_ACC), 1);
+  sprintf(#dz_t, "air %s", dz_fmt_hz(u_fcair, #dz_hz));
+  t = u_text_w(#dz_t, 4);
+  u_fill_rr(gx + gw - t - 16, gy + 3, t + 12, 16, 8, u_mixc(K_WELL, K_CYAN, 0.16));
+  u_text_r(gx + gw - 10, gy + 4, #dz_t, 4, u_tint(K_CYAN), 1);
   u_in(gx, gy, gw, gh) ? strcpy(#hint_str, "Level (teal) and air tone (blue) over distance · Click or drag to set the source's distance");
   y += 100;
   dz_pill(RC_X + 10, y, 88, 14, 1, "Min %.1f m", "Min: closer than this, the level stops rising");

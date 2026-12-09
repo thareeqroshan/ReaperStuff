@@ -1,8 +1,9 @@
 desc:Macro Maker
 //author: tRoshan
 //tags: macro modulation controller variations morph randomize utility sound-design
-//version: 1.3.1
+//version: 1.4
 //changelog:
+//  v1.4: Maker Kit 3 look: a colour-tinted device with rounded macro cards, bigger knobs, target-count pills, padlocks on round chips, pill range bars with grab handles, raised variation cards with round corner badges, pill corner chips on the morph pad and a friendlier first-run guide
 //  v1.3.1: Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
 //  A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
 //  v1.3: One Maker Service for every Maker: the new action "tRoshan_Maker Service" runs the Macro Maker and LFO Maker link services together, asks once to start with REAPER, then works quietly. Stopping it from any Maker window stops all of it
@@ -259,16 +260,23 @@ function mm_read_targets() local(a, n, i, e, k) (
 );
 
 // ---------- small drawings ----------
-function mm_lock_icon(x, y, on, hv, col) (
-  u_colh(on ? col : (hv ? K_SUB : K_DIM), 1);
-  g_rect(x, y + 5, 9, 7);
+// padlock on a round chip: locked = the macro colour as a solid chip with an ink padlock
+function mm_lock_icon(x, y, on, hv, col) local(bg, fg) (
+  bg = on ? (hv ? u_mixc(u_blk(col), 0xffffff, 0.12) : u_blk(col)) : hv ? K_SURF2 : -1;
+  bg >= 0 ? u_soft(x - 6, y - 3, 21, 19, 9.5, bg);
+  fg = on ? mk_ink(bg) : (hv ? K_TXT : K_DIM);
+  u_colh(fg, 1);
   on ? ( g_arc(x + 4.5, y + 5, 3, -1.5708, 1.5708); g_rect(x + 1.5, y + 2, 1, 3); g_rect(x + 6.5, y + 2, 1, 3); )
      : ( g_arc(x + 4.5, y + 3, 3, -1.5708, 1.5708); g_rect(x + 6.5, y + 3, 1, 2); );
-  u_colh(on ? K_BG : K_SURF, 1); g_rect(x + 4, y + 7, 1, 3);
+  u_fill_rr(x, y + 5, 9, 7, 1.5, fg);
+  u_colh(bg >= 0 ? bg : K_CTRL, 1); g_rect(x + 4, y + 7, 1, 3);
 );
+// close / unlink cross on a round hover chip
 function mm_x_icon(x, y, hv) (
-  u_colh(hv ? K_TXT : K_DIM, 1);
+  hv ? ( u_colh(K_SURF2, 1); g_circ(x + 3.5, y + 3.5, 9, 1); );
+  u_colh(hv ? K_TXT : K_SUB, 1);
   g_line(x, y, x + 7, y + 7); g_line(x + 7, y, x, y + 7);
+  g_line(x + 1, y, x + 7, y + 6); g_line(x + 6, y, x, y + 6);
 );
 
 // ---------- header ----------
@@ -287,7 +295,7 @@ function mm_header() local(x, y, h, rx, i, on, hv) (
     strcpy(#mm_pl, on ? "Maker Service can't see this" : "Start the Maker Service");
     rx = 24 + u_text_w(#mm_pl, 3) + 10 + u_text_w("How?", 3) + 12;
     hv = u_in(x, y + 8, rx, 24);
-    u_fill_rr(x, y + 8, rx, 24, 12, u_mixc(K_SURF, K_AMBER, hv ? 0.34 : 0.2));
+    u_soft(x, y + 8, rx, 24, 12, u_mixc(K_CTRL, K_AMBER, hv ? 0.34 : 0.22));
     u_colh(K_AMBER, 0.75 + 0.25 * sin(mm_now * 4)); g_circ(x + 13, y + 20, 3, 1);
     u_text(x + 24, y + 14, #mm_pl, 3, K_TXT, 1);
     u_text_r(x + rx - 12, y + 14, "How?", 3, K_AMBER, 1);
@@ -341,8 +349,10 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
   y = MAC_Y + 36 + floor(m / 4) * (CELL_H + 4);
   col = MC[m]; issel = (m == sel);
   hv = u_in(x, y, CELL_W, CELL_H);
-  u_fill_rr(x, y, CELL_W, CELL_H, 4, issel ? u_mixc(K_SURF, col, 0.07) : (hv ? u_mixc(K_SURF, K_SURF2, 0.5) : K_SURF));
-  issel ? ( u_colh(col, 0.9); g_rect(x + 8, y + CELL_H - 2, CELL_W - 16, 2); );
+  // a raised card per macro; the selected one is tinted with its colour and edged in it
+  issel ? u_glow(x, y, CELL_W, CELL_H, R_PANEL, col, 0.16);
+  u_soft(x, y, CELL_W, CELL_H, R_PANEL, issel ? u_mixc(K_SURF2, col, hv ? 0.16 : 0.12) : (hv ? K_SURF2 : K_CTRL));
+  issel ? ( u_colh(col, 0.55); g_rrect(x, y, CELL_W - 1, CELL_H - 1, R_PANEL); );
   // name (double-click to rename)
   mm_name(m, #mm_nm);
   gfx_setfont(2); u_fit_name(#mm_nmf, #mm_nm, CELL_W - 44);
@@ -363,10 +373,10 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
     u_cursor(32649);
   );
   // knob
-  cx = x + CELL_W * 0.5; cy = y + 64;
+  cx = x + CELL_W * 0.5; cy = y + 62;
   v = mm_shown(m);
   sprintf(#mm_val, "%.0f%%", v * 100);
-  nv = u_pp_knob(10 + m, cx, cy, 30, "", #mm_val, v, 0, col, -1);
+  nv = u_pp_knob(10 + m, cx, cy, 33, "", #mm_val, v, 0, col, -1);
   ui_drag_id == 10 + m ? sel = m;
   abs(nv - v) > 0.000001 ? (
     sel = m;
@@ -382,21 +392,26 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
   a0 = -2.356194; a1 = 2.356194;
   abs(slider(9 + m) - v) > 0.004 ? (
     ga = a0 + slider(9 + m) * (a1 - a0);
-    u_colh(K_TXT, 0.75); g_circ(cx + sin(ga) * 36, cy - cos(ga) * 36, 2, 1);
+    u_colh(K_TXT, 0.85); g_circ(cx + sin(ga) * 39.5, cy - cos(ga) * 39.5, 2.2, 1);
   );
   // learning this macro: a pulsing ring and an outline
   lrn == m + 1 ? (
-    u_colh(col, 1); g_rrect(x, y, CELL_W - 1, CELL_H - 1, 4); g_rrect(x + 1, y + 1, CELL_W - 3, CELL_H - 3, 3);
+    u_glow(x, y, CELL_W, CELL_H, R_PANEL, col, 0.45);
+    u_colh(col, 1); g_rrect(x, y, CELL_W - 1, CELL_H - 1, R_PANEL); g_rrect(x + 1, y + 1, CELL_W - 3, CELL_H - 3, R_PANEL - 1);
     pulse = 0.5 + 0.5 * sin(mm_now * 7);
-    u_colh(col, 0.35 + 0.5 * pulse); g_circ(cx, cy, 40, 0); g_circ(cx, cy, 41, 0);
+    u_colh(col, 0.35 + 0.5 * pulse); g_circ(cx, cy, 43, 0); g_circ(cx, cy, 44, 0);
   );
   // targets summary
   lp = y + CELL_H - 20;
   !mm_svc ? (
     sprintf(#mm_t, "Out %d", m + 1); u_text_c(x, lp, CELL_W, 14, #mm_t, 4, K_DIM, 1);
   ) : TGC[m] > 0 ? (
+    // a pill: solid in the macro colour when selected, a soft tint otherwise
     sprintf(#mm_t, "%d target%s", TGC[m], TGC[m] == 1 ? "" : "s");
-    u_text_c(x, lp, CELL_W, 14, #mm_t, 4, issel ? col : K_SUB, 1);
+    tw = u_text_w(#mm_t, 4) + 18;
+    ga = issel ? u_blk(col) : u_mixc(K_CTRL, col, hv ? 0.30 : 0.22);
+    u_fill_rr(floor(cx - tw * 0.5), lp - 2, tw, 18, 9, ga);
+    u_text_c(x, lp - 2, CELL_W, 18, #mm_t, 4, issel ? mk_ink(ga) : K_TXT, 1);
   ) : (
     u_text_c(x, lp, CELL_W, 14, lrn == m + 1 ? "Move any knob..." : "No targets", 4, lrn == m + 1 ? col : K_DIM, 1);
   );
@@ -414,11 +429,11 @@ TG_X = 644; TG_Y = 58; TG_W = 324; TG_H = 318; ROW_H = 38; ROW_N = 7;
 function mm_row(r, i, x, y, w) local(col, hv, bx, bw, lo, hi, xl, xh, xv, v, hvb, d, dl, dh, nm_w) (
   col = MC[sel];
   hv = u_in(x, y, w, ROW_H - 2);
-  hv ? u_fill_rr(x, y, w, ROW_H - 2, 3, u_mixc(K_SURF, K_SURF2, 0.6));
+  hv ? u_fill_rr(x, y, w, ROW_H - 2, R_CTRL, u_mixc(K_SURF, K_SURF2, 0.7));
   // just linked: the row flashes green
   d = mm_now - mm_lrn_msg_t;
   d < 1.6 && (mm_lrn_msg == 0 || mm_lrn_msg == 4) && strncmp(300 + i, #mm_lrn_lbl, 40) == 0 ?
-    u_fill_rr(x, y, w, ROW_H - 2, 3, u_mixc(K_SURF, K_GRN, 0.32 * (1 - d / 1.6)));
+    u_fill_rr(x, y, w, ROW_H - 2, R_CTRL, u_mixc(K_SURF, K_GRN, 0.32 * (1 - d / 1.6)));
   // label left, the range in the parameter's units right
   rg_i == i ? sprintf(#mm_rt, "%.0f%% - %.0f%%", TGLO[i] * 100, TGHI[i] * 100)
             : sprintf(#mm_rt, "%s - %s", 400 + i, 500 + i);
@@ -435,15 +450,18 @@ function mm_row(r, i, x, y, w) local(col, hv, bx, bw, lo, hi, xl, xh, xv, v, hvb
   // range bar
   bx = x + 8; bw = w - 16;
   lo = TGLO[i]; hi = TGHI[i];
-  u_fill_rr(bx, y + 21, bw, 12, 3, K_WELL);
+  // a recessed pill track, the range as a soft band in the macro colour, pill handles at both ends
+  // (the max end carries a notch) and a white marker where the target is now
+  hvb = u_in(bx, y + 18, bw, 18);
+  u_inset(bx, y + 21, bw, 12, 6, K_TRK);
   xl = bx + 3 + lo * (bw - 6); xh = bx + 3 + hi * (bw - 6);
-  u_colh(col, 0.28); g_rect(min(xl, xh), y + 23, abs(xh - xl) + 1, 8);
-  u_colh(col, 1); g_rect(xl - 1, y + 21, 2, 12); g_rect(xh - 1, y + 21, 2, 12);
-  u_colh(col, 1); g_tri(xh - 4, y + 21, xh + 4, y + 21, xh, y + 25);   // max end has a notch
+  u_fill_rr(min(xl, xh), y + 23, abs(xh - xl) + 1, 8, 4, u_mixc(K_TRK, col, hvb || rg_i == i ? 0.55 : 0.42));
+  u_fill_rr(xl - 2, y + 20, 4, 14, 2, col); u_fill_rr(xh - 2, y + 20, 4, 14, 2, col);
+  u_colh(col, 1); g_tri(xh - 4.5, y + 19, xh + 4.5, y + 19, xh, y + 24);   // max end has a notch
   v = lo + (hi - lo) * slider(9 + sel);
   xv = bx + 3 + v * (bw - 6);
-  u_colh(K_TXT, 0.95); g_rect(xv - 0.5, y + 19, 1, 16);
-  hvb = u_in(bx, y + 18, bw, 18);
+  u_colh(K_TRK, 0.6); g_rect(xv - 1.5, y + 19, 3, 16);
+  u_fill_rr(xv - 1, y + 19, 2, 16, 1, K_TXT);
   // gestures
   hvb && m_dclick ? ( TGLO[i] = 0; TGHI[i] = 1; mm_send_range(i, 1); rg_i = -1; m_click = 0; )
   : hvb && m_click ? (
@@ -475,11 +493,12 @@ function mm_targets() local(x, y, w, n, i, r, hv, ry, cap, col, bw) (
   col = MC[sel];
   mm_name(sel, #mm_nm);
   sprintf(#mm_cap, "%s", #mm_nm);
+  lrn == sel + 1 ? u_glow(TG_X, TG_Y, TG_W, TG_H, R_PANEL, col, 0.45);
   x = u_panel(TG_X, TG_Y, TG_W, TG_H, "", K_ACC);
-  u_colh(col, 1); g_rect(TG_X, TG_Y + 9, 3, 12);
+  u_colh(col, 1); g_circ(TG_X + 11, TG_Y + 15, 3.5, 1);
   gfx_setfont(2); u_fit_name(#mm_capf, #mm_cap, 150);
-  u_text(TG_X + 11, TG_Y + 8, #mm_capf, 2, K_TXT, 1);
-  u_text(TG_X + 17 + u_text_w(#mm_capf, 2), TG_Y + 9, "TARGETS", 4, K_SUB, 1);
+  u_text(TG_X + 19, TG_Y + 8, #mm_capf, 2, K_TXT, 1);
+  u_text(TG_X + 25 + u_text_w(#mm_capf, 2), TG_Y + 9, "TARGETS", 4, K_SUB, 1);
   // Map button
   bw = 76;
   mm_svc && mm_found ? (
@@ -491,7 +510,7 @@ function mm_targets() local(x, y, w, n, i, r, hv, ry, cap, col, bw) (
       u_in(TG_X + TG_W - bw - 8, TG_Y + 6, bw, 22) ? sprintf(#hint_str, "Map: then move any knob of any plugin on this track and it follows %s", #mm_nm);
     );
   );
-  lrn == sel + 1 ? ( u_colh(col, 1); g_rrect(TG_X, TG_Y, TG_W - 1, TG_H - 1, 4); g_rrect(TG_X + 1, TG_Y + 1, TG_W - 3, TG_H - 3, 3); );
+  lrn == sel + 1 ? ( u_colh(col, 1); g_rrect(TG_X, TG_Y, TG_W - 1, TG_H - 1, R_PANEL); g_rrect(TG_X + 1, TG_Y + 1, TG_W - 3, TG_H - 3, R_PANEL - 1); );
   y = TG_Y + 36;
   // rows of this macro
   n = 0; i = 0;
@@ -558,27 +577,35 @@ function mm_variations() local(x, y, w, h, s, hv, k, bx, bh, used, act, c, cx, n
     hv = u_in(bx, y, w, h);
     used = VUSED[s]; act = used && mm_matches(s);
     fl = s == mm_flash_s && mm_now - mm_flash_t < 0.35;
-    u_fill_rr(bx, y, w, h, 4, act ? u_mixc(K_SURF2, K_ACC, 0.16) : (hv ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.6)));
-    fl ? u_rrect(bx, y, w, h, 4, -1, K_ACC);
+    // stored slots are raised cards (the one the macros match is tinted and glows); empty slots are
+    // recessed wells waiting for a store
+    act ? u_glow(bx, y, w, h, R_PANEL, K_ACC, 0.22);
+    fl ? u_glow(bx, y, w, h, R_PANEL, K_ACC, 0.6);
+    used ? u_soft(bx, y, w, h, R_PANEL, act ? u_mixc(K_SURF2, K_ACC, hv ? 0.24 : 0.18) : (hv ? K_SURF2 : K_CTRL))
+         : u_inset(bx, y, w, h, R_PANEL, hv ? K_CTRL : u_mixc(K_WELL, K_SURF, 0.45));
+    act || fl ? ( u_colh(K_ACC, fl ? 1 : 0.6); g_rrect(bx, y, w - 1, h - 1, R_PANEL); );
     sprintf(#mm_t, "%d", s + 1);
-    u_text(bx + 8, y + 7, #mm_t, 2, act ? K_TXT : (used ? K_SUB : K_DIM), 1);
+    u_text(bx + 9, y + 7, #mm_t, 2, act ? K_TXT : (used ? K_SUB : K_DIM), 1);
     // corner letters
     lbl = 0; c = 0;
     loop(4,
       floor(slider(20 + c) + 0.5) == s ? (
-        u_fill_rr(bx + w - 16 - lbl * 15, y + 6, 13, 13, 3, u_mixc(K_SURF, K_ACC, slider17 >= 0.5 ? 0.45 : 0.2));
-        u_text_c(bx + w - 16 - lbl * 15, y + 6, 13, 13, c == 0 ? "A" : c == 1 ? "B" : c == 2 ? "C" : "D", 4, K_TXT, 1);
+        // morph corner badge: solid accent while Morph is on
+        k = slider17 >= 0.5 ? u_blk(K_ACC) : u_mixc(K_WELL, K_ACC, 0.22);
+        u_fill_rr(bx + w - 20 - lbl * 17, y + 6, 15, 15, 7.5, k);
+        u_text_c(bx + w - 20 - lbl * 17, y + 6, 15, 15, c == 0 ? "A" : c == 1 ? "B" : c == 2 ? "C" : "D", 4, slider17 >= 0.5 ? mk_ink(k) : K_TXT, 1);
         lbl += 1;
       );
       c += 1;
     );
     used ? (
-      u_well(bx + 6, y + 28, w - 12, h - 36);
+      u_inset(bx + 6, y + 28, w - 12, h - 36, R_CTRL, K_WELL);
       k = 0;
       loop(NMAC,
-        bh = max(1, VAR[s * 8 + k] * (h - 44));
-        u_colh(MC[k], act || hv ? 0.95 : 0.7);
-        g_rect(bx + 9 + k * 7, y + h - 12 - bh, 5, bh);
+        bh = max(3, VAR[s * 8 + k] * (h - 44));
+        UIA = act || hv ? 1 : 0.75;
+        u_fill_rr(bx + 9 + k * 7, y + h - 12 - bh, 5, bh, 2.5, MC[k]);
+        UIA = 1;
         k += 1;
       );
     ) : (
@@ -615,8 +642,9 @@ function mm_morph() local(x, c, v, hv, w, px, py, k, hvp, chip, a, used) (
     w = c == 0 ? (1 - slider18) * slider19 : c == 1 ? slider18 * slider19 : c == 2 ? (1 - slider18) * (1 - slider19) : slider18 * (1 - slider19);
     v = floor(slider(20 + c) + 0.5);
     VUSED[v] && slider17 >= 0.5 ? (
-      u_colh(K_ACC, 0.10 * w);
-      g_rect(c == 0 || c == 2 ? PAD_X : PAD_X + PAD_W * 0.5, c < 2 ? PAD_Y : PAD_Y + PAD_H * 0.5, PAD_W * 0.5, PAD_H * 0.5);
+      UIA = 0.16 * w;
+      u_fill_rr(c == 0 || c == 2 ? PAD_X + 3 : PAD_X + PAD_W * 0.5 + 1, c < 2 ? PAD_Y + 3 : PAD_Y + PAD_H * 0.5 + 1, PAD_W * 0.5 - 4, PAD_H * 0.5 - 4, R_CTRL - 1, K_ACC);
+      UIA = 1;
     );
     c += 1;
   );
@@ -631,10 +659,11 @@ function mm_morph() local(x, c, v, hv, w, px, py, k, hvp, chip, a, used) (
     v = floor(slider(20 + c) + 0.5); used = VUSED[v];
     hv = u_in(mm_cx, mm_cy, 44, 18);
     hv ? chip = c;
-    u_fill_rr(mm_cx, mm_cy, 44, 18, 3, hv ? K_SURF2 : u_mixc(K_WELL, K_SURF, 0.7));
+    dd_open == 100 + c ? u_glow(mm_cx, mm_cy, 44, 18, 9, K_ACC, 0.25);
+    u_soft(mm_cx, mm_cy, 44, 18, 9, hv || dd_open == 100 + c ? K_SURF2 : K_CTRL);
     sprintf(#mm_t, "%s  %d", c == 0 ? "A" : c == 1 ? "B" : c == 2 ? "C" : "D", v + 1);
-    u_text_c(mm_cx, mm_cy, 38, 18, #mm_t, 4, used ? K_TXT : K_DIM, 1);
-    g_tri(mm_cx + 35, mm_cy + 8, mm_cx + 40, mm_cy + 8, mm_cx + 37.5, mm_cy + 11);
+    u_text_c(mm_cx + 1, mm_cy, 37, 18, #mm_t, 4, used ? K_TXT : K_DIM, 1);
+    u_colh(K_ACC, 1); g_tri(mm_cx + 34.5, mm_cy + 7.5, mm_cx + 40.5, mm_cy + 7.5, mm_cx + 37.5, mm_cy + 11);
     hv ? (
       sprintf(#hint_str, "Corner %s holds variation %d%s · Click to choose another", c == 0 ? "A" : c == 1 ? "B" : c == 2 ? "C" : "D", v + 1, used ? "" : " (empty: it drops out)");
       m_click ? ( dd_open = 100 + c; dd_x = mm_cx; dd_y = mm_cy + 21; dd_w = 150; m_click = 0; );
@@ -656,9 +685,10 @@ function mm_morph() local(x, c, v, hv, w, px, py, k, hvp, chip, a, used) (
     ) : mm_pad_drag = 0;
   );
   a = slider17 >= 0.5 ? 1 : 0.4;
-  u_colh(K_ACC, 0.25 * a); g_circ(px, py, 11, 1);
-  u_colh(K_ACC, a); g_circ(px, py, 6, 1);
-  u_colh(K_BG, a); g_circ(px, py, 2, 1);
+  u_colh(K_ACC, (mm_pad_drag ? 0.32 : 0.22) * a); g_circ(px, py, mm_pad_drag ? 14 : 12, 1);
+  u_colh(K_TRK, 0.5 * a); g_circ(px, py + 1.5, 8, 1);
+  u_colh(K_TXT, a); g_circ(px, py, 8, 1);
+  u_colh(K_ACC, a); g_circ(px, py, 5.5, 1);
   (hvp || mm_pad_drag) ? (
     u_cursor(32649);
     mm_pad_drag ? sprintf(#hint_str, "Morph X %.0f%% · Y %.0f%%", slider18 * 100, slider19 * 100)
@@ -728,17 +758,31 @@ function mm_check(x, y, col) (
   g_line(x - 2, y + 4, x + 5, y - 4); g_line(x - 2, y + 5, x + 5, y - 3);
 );
 // one step: number (a tick when done), title, up to 3 lines; the first step not done is highlighted
-function mm_gstep(n, y, done, cur, title, l1, l2, l3) local(x, cx, lh) (
+// The current step is a raised card edged in the accent; its number sits on a solid accent disc.
+// Done steps get a green disc with a tick and a "done" pill; later steps a quiet recessed disc.
+function mm_gstep(n, y, done, cur, title, l1, l2, l3) local(x, cx, lh, c, tw) (
   x = GD_X + 16; lh = u_text_h(3) + 5;
-  cur ? u_fill_rr(x, y - 8, GD_W - 32, 30 + 3 * lh, 4, u_mixc(K_SURF2, K_ACC, 0.08));
+  cur ? (
+    u_glow(x, y - 8, GD_W - 32, 30 + 3 * lh, R_PANEL, K_ACC, 0.22);
+    u_soft(x, y - 8, GD_W - 32, 30 + 3 * lh, R_PANEL, u_mixc(K_SURF2, 0x34363d, 0.45));
+    u_colh(K_ACC, 0.7); g_rrect(x, y - 8, GD_W - 33, 29 + 3 * lh, R_PANEL);
+  );
   cx = x + 22;
-  done ? ( u_colh(K_GRN, 1); g_circ(cx, y + 9, 12, 1); mm_check(cx, y + 9, K_BG); )
-  : (
-    u_colh(cur ? K_ACC : K_DIM, 1); g_circ(cx, y + 9, 12, 0); g_circ(cx, y + 9, 11, 0);
-    sprintf(#mm_gn, "%d", n); u_text_c(cx - 12, y - 3, 24, 24, #mm_gn, 2, cur ? K_ACC : K_SUB, 1);
+  done ? ( c = u_blk(K_GRN); u_colh(c, 1); g_circ(cx, y + 9, 12, 1); mm_check(cx, y + 9, mk_ink(c)); )
+  : cur ? (
+    c = u_blk(K_ACC); u_colh(K_ACC, 0.25); g_circ(cx, y + 9, 15, 1);
+    u_colh(c, 1); g_circ(cx, y + 9, 12, 1);
+    sprintf(#mm_gn, "%d", n); u_text_c(cx - 12, y - 3, 24, 24, #mm_gn, 2, mk_ink(c), 1);
+  ) : (
+    u_colh(K_WELL, 1); g_circ(cx, y + 9, 12, 1); u_colh(K_LINE, 1); g_circ(cx, y + 9, 12, 0);
+    sprintf(#mm_gn, "%d", n); u_text_c(cx - 12, y - 3, 24, 24, #mm_gn, 2, K_SUB, 1);
   );
   u_text(x + 46, y + 2, title, 2, done ? K_SUB : K_TXT, 1);
-  done ? u_text(x + 50 + u_text_w(title, 2), y + 2, "done", 2, K_GRN, 1);
+  done ? (
+    tw = u_text_w("done", 4) + 16; c = u_blk(K_GRN);
+    u_fill_rr(x + 54 + u_text_w(title, 2), y + 1, tw, 18, 9, c);
+    u_text_c(x + 54 + u_text_w(title, 2), y + 1, tw, 18, "done", 4, mk_ink(c), 1);
+  );
   u_text(x + 46, y + 2 + lh + 4, l1, 3, cur ? K_TXT : K_SUB, 1);
   u_text(x + 46, y + 2 + 2 * lh + 4, l2, 3, cur ? K_TXT : K_SUB, 1);
   u_text(x + 46, y + 2 + 3 * lh + 4, l3, 3, cur ? K_TXT : K_SUB, 1);
@@ -746,14 +790,17 @@ function mm_gstep(n, y, done, cur, title, l1, l2, l3) local(x, cx, lh) (
 function mm_guide_draw() local(d1, d2, d3, y, hv, sh, bx) (
   d1 = mm_svc && mm_found; d2 = d1 && mm_tot > 0; d3 = d2 && mm_g_turn;
   u_colh(0x000000, 0.6); gfx_rect(0, 0, gfx_w, gfx_h);
-  u_rrect(GD_X, GD_Y, GD_W, GD_H, 6, K_SURF, K_SURF2);
-  u_colh(K_ACC, 1); g_rect(GD_X, GD_Y + 18, 3, 16);
-  u_text(GD_X + 20, GD_Y + 18, "Map any knob to a macro in 3 steps", 1, K_TXT, 1);
-  u_text(GD_X + 20, GD_Y + 22 + u_text_h(1), "Each step ticks itself off as you do it. Open this again with ? at the top.", 3, K_SUB, 1);
+  u_colh(0x000000, 0.35); g_rect(GD_X + 3, GD_Y + 5, GD_W, GD_H);   // soft drop shadow
+  u_glow(GD_X, GD_Y, GD_W, GD_H, R_PANEL + 3, K_ACC, 0.14);
+  u_soft(GD_X, GD_Y, GD_W, GD_H, R_PANEL + 3, K_SURF);
+  u_colh(K_LINE, 1); g_rrect(GD_X, GD_Y, GD_W - 1, GD_H - 1, R_PANEL + 3);
+  u_colh(K_ACC, 1); g_circ(GD_X + 24, GD_Y + 18 + u_text_h(1) * 0.5, 4.5, 1);
+  u_text(GD_X + 36, GD_Y + 18, "Map any knob to a macro in 3 steps", 1, K_TXT, 1);
+  u_text(GD_X + 36, GD_Y + 22 + u_text_h(1), "Each step ticks itself off as you do it. Open this again with ? at the top.", 3, K_SUB, 1);
   // close x
   hv = u_in(GD_X + GD_W - 34, GD_Y + 12, 24, 24);
-  hv ? u_fill_rr(GD_X + GD_W - 34, GD_Y + 12, 24, 24, 3, K_SURF2);
   mm_x_icon(GD_X + GD_W - 26, GD_Y + 20, hv);
+  hv ? u_cursor(32649);
   hv && m_click ? ( mm_guide_close = 1; m_click = 0; );
   sh = 30 + 3 * (u_text_h(3) + 5) + 6;
   y = GD_Y + 78;
@@ -793,12 +840,13 @@ function mm_toast() local(d, a, w, x, y) (
     a = d < 2.6 ? 1 : (3 - d) / 0.4;
     x = TG_X + 10; w = TG_W - 20; y = TG_Y + TG_H - 40;
     UIA = a;
-    u_fill_rr(x, y, w, 30, 4, K_GRN);
-    mm_check(x + 16, y + 15, K_BG);
+    u_glow(x, y, w, 30, 15, K_GRN, 0.3);
+    u_soft(x, y, w, 30, 15, u_blk(K_GRN));
+    mm_check(x + 18, y + 15, mk_ink(u_blk(K_GRN)));
     mm_name(max(0, lrn - 1), #mm_tn);
-    u_text(x + 30, y + 8, "Linked", 2, K_BG, 1);
-    gfx_setfont(3); u_fit_name(#mm_tl, #mm_lrn_lbl, w - 52 - u_text_w("Linked", 2));
-    u_text(x + 38 + u_text_w("Linked", 2), y + 8, #mm_tl, 3, K_BG, 1);
+    u_text(x + 32, y + 8, "Linked", 2, mk_ink(u_blk(K_GRN)), 1);
+    gfx_setfont(3); u_fit_name(#mm_tl, #mm_lrn_lbl, w - 56 - u_text_w("Linked", 2));
+    u_text(x + 40 + u_text_w("Linked", 2), y + 8, #mm_tl, 3, mk_ink(u_blk(K_GRN)), 1);
     UIA = 1;
   );
 );
