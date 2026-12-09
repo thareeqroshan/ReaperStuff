@@ -1,15 +1,17 @@
 -- @noindex
 
--- Macro Maker: start the link service with REAPER (opt-in). Used by the action "Macro Maker - Start link service with
--- REAPER" (a toggle) and by the link service (it shows that action's toggle state). A marked block at the end of
--- Scripts/__startup.lua in REAPER's resource folder runs the service's action by its command ID when REAPER starts
--- (nothing when that action no longer exists). Everything else in that file is kept exactly as it is.
+-- Maker Service: start with REAPER (opt-in). Used by the Maker Service (it asks once, then shows the toggle state), by
+-- the action "Maker Service - Start with REAPER" (a toggle) and by each Maker's old "Link service" action (it finds the
+-- Maker Service's command with M.command). A marked block at the end of Scripts/__startup.lua in REAPER's resource
+-- folder runs the Maker Service's action by its command ID when REAPER starts (nothing when that action no longer
+-- exists). Everything else in that file is kept exactly as it is. Byte-identical copies ship in each Maker's
+-- Functions/ folder (source: Effects/Maker Kit/service/, synced by .agents/sync-maker-kit.sh).
 local M = {}
-M.SERVICE = "tRoshan_Macro Maker - Link service.lua"
-M.TOGGLE = "tRoshan_Macro Maker - Start link service with REAPER.lua"
-local BEGIN = "-- Macro Maker: start the link service with REAPER"
+M.SERVICE = "tRoshan_Maker Service.lua"
+M.TOGGLE = "tRoshan_Maker Service - Start with REAPER.lua"
+local BEGIN = "-- tRoshan Maker Service: start with REAPER"
 local CODE = "do local c = reaper.NamedCommandLookup(\""
-local END = "-- Macro Maker: end"
+local END = "-- tRoshan Maker Service: end"
 
 function M.path() return reaper.GetResourcePath() .. "/Scripts/__startup.lua" end
 
@@ -52,24 +54,37 @@ function M.add(named)
   local s, err = read()
   if not s then return false, err end
   if M.has(s) then return true end
+  local ok, e2 = M.remove() -- drop the old per-Maker blocks: this one starts everything
+  if not ok then return false, e2 end
+  s, err = read()
+  if not s then return false, err end
   local eol = (s:find("\r\n", 1, true) and "\r\n") or (s:find("\n", 1, true) and "\n")
     or (package.config:sub(1, 1) == "\\" and "\r\n" or "\n")
   if s ~= "" and s:sub(-1) ~= "\n" then s = s .. eol end
-  return write(s .. BEGIN .. " (added by Macro Maker; to turn this off, run the action \"" .. M.TOGGLE .. "\")" .. eol
+  return write(s .. BEGIN .. " (added by the tRoshan Maker Service; to turn this off, run the action \"" .. M.TOGGLE .. "\")" .. eol
     .. CODE .. "_" .. named:gsub("^_", "") .. "\") if c ~= 0 and reaper.GetToggleCommandState(c) ~= 1 then "
     .. "reaper.Main_OnCommand(c, 0) end end" .. eol
     .. END .. eol)
 end
 
--- remove the block (its marked lines only)
+-- the blocks each Maker's own "Start link service with REAPER" action used to add (they now start this service too)
+local LEGACY = { "-- LFO Maker: start the link service with REAPER", "-- Macro Maker: start the link service with REAPER" }
+local function begins(l)
+  if starts(l, BEGIN) then return true end
+  for _, b in ipairs(LEGACY) do if starts(l, b) then return true end end
+  return false
+end
+local function ends(l) return starts(l, END) or starts(l, "-- LFO Maker: end") or starts(l, "-- Macro Maker: end") end
+
+-- remove the block, and the old per-Maker blocks (their marked lines only)
 function M.remove()
   local s, err = read()
   if not s then return false, err end
   local out, inb, found = {}, false, false
   for _, l in ipairs(lines(s)) do
-    if starts(l, BEGIN) then inb, found = true, true
+    if begins(l) then inb, found = true, true
     elseif inb and starts(l, CODE) then -- ours
-    elseif inb and starts(l, END) then inb = false
+    elseif inb and ends(l) then inb = false
     else inb = false; out[#out + 1] = l end
   end
   if not found then return true end
@@ -92,6 +107,20 @@ end
 function M.show(on)
   local c = M.command(M.TOGGLE)
   if c ~= 0 then reaper.SetToggleCommandState(0, c, on and 1 or 0); reaper.RefreshToolbar2(0, c) end
+end
+
+-- is a Maker Service running? (its heartbeat: Maker Bus header 6 = time of its last tick, 7 = its owner id)
+function M.running()
+  reaper.gmem_attach("tRoshanMakers")
+  return reaper.gmem_read(7) ~= 0 and math.abs(reaper.time_precise() - reaper.gmem_read(6)) < 1.0
+end
+
+-- start the Maker Service unless it runs; false when its action isn't in the action list
+function M.start()
+  local c = M.command(M.SERVICE)
+  if c == 0 then return false end
+  if not M.running() and reaper.GetToggleCommandState(c) ~= 1 then reaper.Main_OnCommand(c, 0) end
+  return true
 end
 
 return M

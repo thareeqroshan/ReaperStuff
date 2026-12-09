@@ -1,17 +1,18 @@
 desc:LFO Maker
 //author: tRoshan
 //tags: modulation LFO envelope random generator
-//version: 1.2
+//version: 1.3
 //changelog:
-//  Rate modulation between LFOs is exact on the Timeline: the same from any play position, after seeks and in renders
-//  The link service is started and stopped by you: while it isn't running, Destinations shows a "Start the link service" callout with the steps (Actions › Show action list, search "LFO Maker - Link service.lua", Run); while it runs, the Destinations header shows "Link service on" with Stop. Links you made keep working when it stops
-//  New optional action "Start link service with REAPER" (off until you run it; run it again to turn it off)
-//  Fixed: the rail preview and the live history ignoring a lane's sync and slew in some cases
-//  After updating, start the link service again (if it is running, run its action twice: stop, then start)
+//  One Maker Service for every Maker: the new action "tRoshan_Maker Service" runs the LFO Maker and Macro Maker link services together, asks once to start with REAPER, then works quietly in the background. Stop in an LFO Maker window stops all of it
+//  "LFO Maker - Link service" still works: it now starts the Maker Service. "Maker Service - Start with REAPER" starts everything with REAPER (it replaces the startup entry of "LFO Maker - Start link service with REAPER")
+//  After updating, if the link service is running, stop it (Stop in the window), then run "tRoshan_Maker Service"
 //provides:
 //  [script main] tRoshan_LFO Maker - Link service.lua
 //  [script main] tRoshan_LFO Maker - Start link service with REAPER.lua
 //  [script nomain] Functions/LFO Maker autostart.lua
+//  [script main] tRoshan_Maker Service.lua
+//  [script main] tRoshan_Maker Service - Start with REAPER.lua
+//  [script nomain] Functions/Maker Service autostart.lua
 
 // Eight modulation lanes, one per linked plugin parameter (outputs "Out 1" .. "Out 8").
 // Every lane has its own mode (Whoosh, Random, Envelope, Wave, Steps), range, slew, tempo sync, settings and variation.

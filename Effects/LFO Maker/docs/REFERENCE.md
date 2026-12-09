@@ -130,7 +130,9 @@ Quick-lookup reference for **LFO Maker v1.2**. Shortcuts are shown up front; exp
 | --- | --- |
 | `Effects/tRoshan Scripts/Effects/LFO Maker/lfo_maker.jsfx` | Main `JS: LFO Maker` plugin |
 | `Scripts/tRoshan Scripts/Effects/LFO Maker/tRoshan_LFO Maker - Link service.lua` | Background Link & preset service |
-| `Scripts/tRoshan Scripts/Effects/LFO Maker/tRoshan_LFO Maker - Start link service with REAPER.lua` | Opt-in startup toggle action |
+| `Scripts/tRoshan Scripts/Effects/LFO Maker/tRoshan_LFO Maker - Start link service with REAPER.lua` | Older opt-in startup toggle action (its entry starts the Maker Service) |
+| `Scripts/tRoshan Scripts/Effects/LFO Maker/tRoshan_Maker Service.lua` | The Maker Service: one background helper that runs every Maker's link service |
+| `Scripts/tRoshan Scripts/Effects/LFO Maker/tRoshan_Maker Service - Start with REAPER.lua` | Start-with-REAPER toggle for the Maker Service |
 | `Scripts/tRoshan Scripts/Effects/LFO Maker/Functions/LFO Maker autostart.lua` | Helper managing `__startup.lua` |
 | `Data/LFO Maker/envelope presets.txt` | Shared Envelope preset library (max 64 presets) |
 | `Scripts/__startup.lua` | Only edited if you opt in via Start with REAPER (3 marked lines; existing content preserved) |
@@ -144,7 +146,7 @@ Quick-lookup reference for **LFO Maker v1.2**. Shortcuts are shown up front; exp
 <details>
 <summary><strong><code>+ Add parameter</code> is greyed out — why?</strong></summary>
 
-The Link service isn't running yet. Open **Actions › Show action list**, search **`LFO Maker - Link service.lua`**, and click **Run**.
+The Link service isn't running yet. Open **Actions › Show action list**, search **`LFO Maker - Link service.lua`** (or `maker service`), and click **Run**. It starts the Maker Service, which runs LFO Maker's and Macro Maker's link services together and asks once whether to start with REAPER.
 
 </details>
 

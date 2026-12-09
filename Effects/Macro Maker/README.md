@@ -18,7 +18,7 @@
 
 ## Why Macro Maker?
 
-- **Shows you how** — The first time you open it, a 3-step guide walks you through starting the link service, mapping a knob and turning the macro, and ticks each step off as you do it. Open it again any time with **?**.
+- **Shows you how** — The first time you open it, a 3-step guide walks you through starting the Maker Service, mapping a knob and turning the macro, and ticks each step off as you do it. Open it again any time with **?**.
 - **Map by touch** — Press **+ Map**, move any knob of any plugin on the track, done. Keep touching knobs to add more; press **Done** (or **Esc**) when finished. A new mapping never makes the parameter jump, and an unnamed macro names itself after the first parameter it drives.
 - **A range per target** — Every mapped parameter has a range bar in its own units (`1.8 s – 14 s`, `-12 dB – +3 dB`). Drag an end to set where the macro starts and stops, drag past the other end to invert, drag the middle to move the whole range, double-click for the full range.
 - **Variations** — Eight slots. Click an empty slot to store the macros, click a stored one to recall it. Each slot shows its eight values as coloured bars, so you can see what changed at a glance.
@@ -43,18 +43,19 @@ Then open **Browse packages**, install **`Macro Maker`**, and click **Apply**.
 <summary>What gets installed</summary>
 
 - **JS: Macro Maker** — the plugin, in REAPER's FX Browser, with the shared Maker Kit files `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc` and `maker_bus.jsfx-inc`.
-- **Script: tRoshan_Macro Maker - Link service.lua** — the background helper that maps parameters by touch and lists them in the window. Run it from the Actions list; run it again (or right-click **Link service on** in the window) to stop it. The first time, it offers to start with REAPER from then on.
-- **Script: tRoshan_Macro Maker - Start link service with REAPER.lua** — turns starting the link service with REAPER on or off (and starts it now when you turn it on).
+- **Script: tRoshan_Maker Service.lua** — one quiet background helper for every Maker (it runs Macro Maker's and LFO Maker's link services). It maps parameters by touch and lists them in the window. Run it from the Actions list; run it again (or right-click **Maker Service on** in the window) to stop it. The first time, it offers to start with REAPER from then on.
+- **Script: tRoshan_Maker Service - Start with REAPER.lua** — turns starting the Maker Service with REAPER on or off (and starts it now when you turn it on).
+- **Script: tRoshan_Macro Maker - Link service.lua** — the Macro Maker part of the Maker Service. Run as an action, it just starts the Maker Service.
 
 </details>
 
 ### 2. Map
 1. Add **JS: Macro Maker** to a track, **at the top of the FX chain** (a plugin above it follows one block late). The guide opens; it ticks off each step below as you do it.
-2. Start the link service: in REAPER press **?** (Show action list), type `macro link` and run **`tRoshan_Macro Maker - Link service`**. Say **Yes** when it asks to start with REAPER, and you never have to do this again. The amber **Start the link service** pill in the header turns into a green **Link service on**.
+2. Start the Maker Service: in REAPER press **?** (Show action list), type `maker service` and run **`tRoshan_Maker Service`**. Say **Yes** when it asks to start with REAPER, and you never have to do this again. The amber **Start the Maker Service** pill in the header turns into a green **Maker Service on**. (One service runs every Maker: if LFO Maker already started it, you're set.)
 3. Press **+ Map**, then move a knob in any plugin on the track. It appears under the macro's name. Move another knob to add it too, then press **Done**.
 
 <p align="center">
-  <img src="docs/media/demo-guide.gif" alt="The first-run guide: closing it, reopening it from the amber Start the link service pill, and step 1 ticking off when the service starts" width="100%">
+  <img src="docs/media/demo-guide.gif" alt="The first-run guide: closing it, reopening it from the amber Start the Maker Service pill, and step 1 ticking off when the service starts" width="100%">
 </p>
 
 Each knob you link pops up as **Linked** at the bottom of the target list, and its row flashes green. While mapping, the macro and its target list are outlined in the macro's colour.
@@ -99,7 +100,7 @@ Nothing is ever rendered for you: audition, roll and morph live, then render or 
 
 | Section | Role |
 | --- | --- |
-| **Header** | Link service state (green: on, amber: it can't see this plugin, grey: off), **Undo** / **Redo**, **A/B**, **Rand** and its amount (`Nudge`, `Vary`, `Wild`). |
+| **Header** | Maker Service state (green: on, amber: it can't see this plugin, grey: off), **Undo** / **Redo**, **A/B**, **Rand** and its amount (`Nudge`, `Vary`, `Wild`). |
 | **Macros** | Eight macro cells: name (double-click to rename), padlock, knob with the glide dot, and how many targets it drives. Click a cell to show its targets. |
 | **Targets** | The selected macro's mapped parameters: **+ Map** / **Done**, one row per target with its range bar, its range in the parameter's units and **×** to unlink. A dot marks a target that sits above Macro Maker in the chain. |
 | **Variations** | Eight slots with mini bar graphs, morph-corner letters, and **Glide**. |

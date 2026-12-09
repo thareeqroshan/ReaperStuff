@@ -13,6 +13,7 @@ This folder is not a ReaPack package and installs nothing by itself.
 | `maker_kit.jsfx-inc` | Palette, fonts, HiDPI drawing (`g_*`), mouse/keyboard input (`u_input_frame`), knobs, value fields, sliders, segmented controls, toggles, buttons, menus, typed values (`te_*`), panels, header, meter, hint line, note names, layout cursor (`L_*`) |
 | `maker_undo.jsfx-inc` | Undo/redo and A/B snapshots for any plugin whose sound is a set of sliders plus memory ranges |
 | `maker_bus.jsfx-inc` | The Maker Bus: a shared gmem namespace where Makers claim a slot by instance id and talk to Maker services |
+| `service/` | The **Maker Service**: one action that runs every Maker's link service (`tRoshan_Maker Service.lua`, its start-with-REAPER toggle and `Functions/Maker Service autostart.lua`) |
 
 ## How plugins get it (the sync rule)
 
@@ -27,6 +28,9 @@ ReaPack installs every JSFX package into its own folder, and a JSFX can only `im
    //  maker_kit.jsfx-inc
    //  maker_undo.jsfx-inc
    ```
+
+The same script also copies `service/` (the Maker Service, below) into every folder that has a
+`tRoshan_* - Link service.lua`.
 
 Changing the kit changes every plugin that uses it, so re-run each plugin's UI test or screenshots after a kit edit and bump each plugin's version.
 
@@ -156,6 +160,32 @@ mb_str(addr, #dst);            // read a (length, bytes) string the service wrot
 - **Header**: 0 service heartbeat, 1 service version (0 = off), 2 owner (one service at a time), 3 layout version, 4 service time, 5 stop request. 8..127 are reserved for tests (the kit's mouse hook at 90..93 and telemetry at 40..63 live there).
 - **Slot layout, commands and the list format** are documented in the include's header and in `Effects/Macro Maker/dev/README.md`.
 - **Compatibility**: Makers with their own namespace keep it until they join the bus; when one joins, its old Lua protocol moves into its slot and its scripts read both for one release.
+
+## Maker Service (`service/`)
+
+One background helper for every Maker, so a user starts one thing, once. `tRoshan_Maker Service.lua` finds each
+`tRoshan_<Maker> - Link service.lua` in the Maker folders next to its own and runs it as a part.
+
+- **Parts are separate scripts.** A Lua script can attach one gmem namespace at a time, and REAPER drops a namespace
+  nobody holds, so parts with different namespaces (LFO Maker's `WhooshLFOLink`, the bus) can't share one script: the
+  segment would be emptied every time the script switched away. The service runs each part's own action instead
+  (`Main_OnCommand`; registered with `AddRemoveReaScript` if ReaPack didn't), with the ext state `tRoshanMakers/part`
+  = 1 so the part knows it was started by the service.
+- **A part's action run by hand starts the service.** Each link service begins with a check: `part` not set means a
+  person (or an old toolbar button or startup entry) ran it, so it calls `Functions/Maker Service autostart.lua`
+  `start()` and ends. When the Maker Service action isn't in the action list, the part runs on its own as before.
+- **One stop.** The service polls the parts' toggle states twice a second. When one ends (Stop in a Maker window), it
+  ends the others (running a toggle-style action again ends it) and itself. Running the service again does the same.
+- **One question.** On the first run by hand it asks once whether to start with REAPER (ext state
+  `tRoshanMakers/asked_autostart`, never under `REAPER_SANDBOX_OUT`). Yes adds a marked block to `Scripts/__startup.lua`
+  and removes the older per-Maker blocks. `tRoshan_Maker Service - Start with REAPER.lua` toggles it later.
+- **One at a time.** Bus header 6 = the service's last tick time, 7 = its owner id; a second copy (another Maker
+  folder's) sees a fresh heartbeat and ends quietly.
+- **Copies.** `sync-maker-kit.sh` copies `service/` into every Maker folder that has a `tRoshan_* - Link service.lua`;
+  list the three files in that Maker's `//provides:` (`[script main]` for the two actions, `[script nomain]` for the
+  `Functions/` file). With two Makers installed the action shows twice in the action list; either copy works.
+- **Adding a Maker**: give it a `tRoshan_<Name> - Link service.lua` with the same first-lines check (copy it from Macro
+  Maker's), a toggle-style `set_action_options(1 | 4)`, and an end on its window's Stop. The service picks it up.
 
 ## Testing
 

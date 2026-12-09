@@ -5,9 +5,21 @@
 -- JSFX window can link the last touched plugin knob, change a link's depth (amount) and base, mute it, unlink it, and
 -- remove everything an LFO Maker lane drives. It also keeps the LFO Maker's envelope preset library
 -- (Data\LFO Maker\envelope presets.txt in the REAPER resource folder). Run this action again to stop it, or click Stop
--- in an LFO Maker window (v8). It never starts by itself: the opt-in action "LFO Maker - Start link service with REAPER"
--- makes it start with REAPER (Scripts\__startup.lua).
+-- in an LFO Maker window (v8). It runs as a part of the Maker Service (see below), which asks once whether to start
+-- with REAPER; the older opt-in action "LFO Maker - Start link service with REAPER" still works too.
 -- It talks to the JSFX through the shared memory "WhooshLFOLink" (layout below, same as in the JSFX).
+
+-- One Maker Service runs every Maker's link service (tRoshan_Maker Service.lua, next to this file). Run as an action,
+-- this file starts it (when it isn't running already) and ends, so old toolbar buttons and startup entries keep
+-- working. The Maker Service runs this same action as its part (ext state "tRoshanMakers/part" = 1). Without the
+-- Maker Service action it runs on its own as before.
+if reaper.GetExtState("tRoshanMakers", "part") == "1" then
+  reaper.DeleteExtState("tRoshanMakers", "part", false)   -- started by the Maker Service: run as its part
+else
+  local here = debug.getinfo(1, "S").source:match("^@?(.*[\\/])") or ""
+  local ok, A = pcall(dofile, here .. "Functions" .. package.config:sub(1, 1) .. "Maker Service autostart.lua")
+  if ok and type(A) == "table" and A.start() then return end
+end
 
 local NS, VER = "WhooshLFOLink", 8
 local G_HB, G_VER = 0, 1                                                     -- heartbeat counter, version
