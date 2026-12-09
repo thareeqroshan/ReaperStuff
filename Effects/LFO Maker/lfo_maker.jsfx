@@ -1,11 +1,13 @@
 desc:LFO Maker
 //author: tRoshan
 //tags: modulation LFO envelope random generator
-//version: 1.4
+//version: 1.5
 //changelog:
-//  New lane mode, Follow: the lane follows the level of the track (inputs 1/2) or of a sidechain (inputs 3/4), with attack, release, gain and floor, and Rise or Duck. Use it for ducking, filters that open with the drums, or anything that should move with a sound
-//  The audio passes through untouched; a Follow lane is one audio block behind the sound it follows
+//  New look: LFO Maker now matches the other Makers (Maker Kit 3): rose-tinted panels, pill buttons and segments, chunky knobs, rounded menus and a name badge, with each lane keeping its colour
+//  Larger, higher-contrast text in the system font (Segoe UI on Windows, Helvetica Neue on macOS)
+//  Nothing else changes: controls, links and sound work exactly as before
 //provides:
+//  maker_kit.jsfx-inc
 //  [script main] tRoshan_LFO Maker - Link service.lua
 //  [script main] tRoshan_LFO Maker - Start link service with REAPER.lua
 //  [script nomain] Functions/LFO Maker autostart.lua
@@ -19,6 +21,9 @@ desc:LFO Maker
 // or with REAPER's Parameter modulation > Link from MIDI or FX parameter > Out N.
 
 options:gmem=WhooshLFOLink
+
+// the Maker Kit 3 look (palette, rounded fills, fonts); LFO Maker keeps its own widgets and input
+import maker_kit.jsfx-inc
 
 // audio passes through; Follow lanes listen to the track (1/2) or a sidechain (3/4)
 in_pin:Track L
@@ -243,6 +248,8 @@ slider211:0<-100,100,0.1>-L8 Offset amount
 @init
 ext_noinit = 1;
 gfx_ext_retina = 1;
+// Maker Kit 3: the device accent tints every surface (mk_pal); the lanes keep their own colours
+K_ACC = 0xee74b0; mk_pal(K_ACC);
 NL = 8;
 // ---------- memory map
 K_SL = 0; K_MIN = 20; K_MAX = 40; K_DEF = 60; K_STEP = 80; K_SKEW = 100; K_FMT = 120;
@@ -1365,31 +1372,25 @@ function mixc(c1, c2, t) local(r, g, b) (
 );
 function drect(x, y, w, h) ( gfx_rect(x * sc, y * sc, w * sc, h * sc); );
 function dline(x1, y1, x2, y2) ( gfx_line(x1 * sc, y1 * sc, x2 * sc, y2 * sc, 0); );
-function drrect(x, y, w, h, r) local(rr, dx, dy, dw, dh) (
-  rr = floor(min(r, min(w, h) / 2) * sc); dx = x * sc; dy = y * sc; dw = w * sc; dh = h * sc;
-  rr < 1 ? ( gfx_rect(dx, dy, dw, dh); ) : (
-    gfx_rect(dx + rr, dy, dw - 2 * rr, dh);
-    gfx_rect(dx, dy + rr, dw, dh - 2 * rr);
-    gfx_circle(dx + rr, dy + rr, rr, 1, 1);
-    gfx_circle(dx + dw - rr - 1, dy + rr, rr, 1, 1);
-    gfx_circle(dx + rr, dy + dh - rr - 1, rr, 1, 1);
-    gfx_circle(dx + dw - rr - 1, dy + dh - rr - 1, rr, 1, 1);
-  );
+// a rounded box in the current colour and alpha: the kit's scanline fill, so corners and pill ends are anti-aliased
+function drrect(x, y, w, h, r) local(c, a0) (
+  c = (floor(gfx_r * 255 + 0.5) << 16) | (floor(gfx_g * 255 + 0.5) << 8) | floor(gfx_b * 255 + 0.5);
+  a0 = gfx_a; UIA = a0; u_fill_rr(x, y, w, h, r, c); UIA = 1; gfx_a = a0;
 );
 function dtext(x, y, s, align) local(tw, th) (
   gfx_measurestr(s, tw, th);
-  gfx_x = (align == 1 ? x * sc - tw / 2 : (align == 2 ? x * sc - tw : x * sc));
-  gfx_y = y * sc;
+  gfx_x = floor((align == 1 ? x * sc - tw / 2 : (align == 2 ? x * sc - tw : x * sc)) + 0.5);
+  gfx_y = floor(y * sc + 0.5);
   gfx_drawstr(s);
 );
 function dtextc(x, y, w, h, s) local(tw, th) (
   gfx_measurestr(s, tw, th);
-  gfx_x = (x + w / 2) * sc - tw / 2; gfx_y = (y + h / 2) * sc - th / 2;
+  gfx_x = floor((x + w / 2) * sc - tw / 2 + 0.5); gfx_y = floor((y + h / 2) * sc - th / 2 + 0.5);
   gfx_drawstr(s);
 );
 function dtextv(x, y, h, s) local(tw, th) (
   gfx_measurestr(s, tw, th);
-  gfx_x = x * sc; gfx_y = (y + h / 2) * sc - th / 2;
+  gfx_x = floor(x * sc + 0.5); gfx_y = floor((y + h / 2) * sc - th / 2 + 0.5);
   gfx_drawstr(s);
 );
 function hit(x, y, w, h) ( mxl >= x && mxl < x + w && myl >= y && myl < y + h; );
@@ -1453,7 +1454,14 @@ function tfmt(dst, t, fr) local(m, ti) (
 );
 // ---------- icons: strokes on a 16 px grid around (cx, cy) (logical px, scaled by s), in the current colour;
 // ic_bg = the colour behind them (cut-outs)
-NEUT = 0xe6e8ec; WBG = 0x121316; PBG = 0x18191d; BRD = 0x2a2d33; ic_bg = WBG;
+NEUT = K_TXT; WBG = K_BG; PBG = K_SURF; BRD = K_LINE; ic_bg = WBG;
+// Maker Kit 3 roles derived from the device palette (mk_pal): text between K_TXT and K_SUB, muted icons, hover fills,
+// a lit border, the selected rail row, a knob's centre tick and the plot wells' grid (minor .. major)
+C3_TX2 = u_mixc(K_TXT, K_SUB, 0.45); C3_MUT = u_mixc(K_DIM, K_SURF, 0.30); C3_HOV = u_mixc(K_SURF, K_SURF2, 0.55);
+C3_LNH = u_mixc(K_LINE, 0xffffff, 0.12); C3_SELF = u_mixc(K_SURF, K_SURF2, 0.80); C3_TICK = u_mixc(K_LINE, K_SUB, 0.35);
+C3_G0 = u_mixc(K_WELL, K_LINE, 0.30); C3_G1 = u_mixc(K_WELL, K_LINE, 0.42); C3_G15 = u_mixc(K_WELL, K_LINE, 0.62);
+C3_G2 = u_mixc(K_WELL, K_LINE, 0.80); C3_G3 = u_mixc(K_WELL, K_LINE, 1.0); C3_GAP = u_mixc(K_WELL, 0x000000, 0.35);
+C3_GAPT = u_mixc(K_DIM, K_WELL, 0.45);
 function ic_p(x, y) ( ICO[ic_n * 2] = ic_x + x * ic_s; ICO[ic_n * 2 + 1] = ic_y + y * ic_s; ic_n += 1; );
 function ic_go(x, y) ( ic_n = 0; ic_p(x, y); );
 // a line w logical px wide: parallel anti-aliased strokes
@@ -1584,19 +1592,43 @@ function icon(id, cx, cy, s) local(w, k, t, d, u, x, h, r, te, ex, ey, tx, ty, n
   id == 32 ? ( ic_go(0, -6); ic_p(0, 5.5); ic_str(w); ic_go(-4, 1.5); ic_p(0, 5.5); ic_p(4, 1.5); ic_str(w); );
 );
 // the name of what the pointer rests on, shown after a moment (drawn last)
+// ASCII letters to capitals, in place (captions)
+function str_upper(s) local(i, c) (
+  i = 0; loop(strlen(s), c = str_getchar(s, i, 'uc'); (c >= 97 && c <= 122) ? ( str_setchar(s, i, c - 32); ); i += 1; );
+  s;
+);
 function tip(x, y, s) ( tip_k = floor(x) * 4096 + floor(y); tip_x = x; tip_y = y; strcpy(#tip, s); );
 // bordered box: a 1 px outline (bc) around a fill (fc)
-function bbox(x, y, w, h, r, bc, fc) ( colh(bc, 1); drrect(x, y, w, h, r); colh(fc, 1); drrect(x + 1, y + 1, w - 2, h - 2, max(r - 1, 0)); );
+// Kit 3: a panel (BRD around PBG) is a raised surface (u_soft) with the kit's rounder corners; any other pair is a
+// 1 px anti-aliased ring around the fill
+function bbox(x, y, w, h, r, bc, fc) (
+  (bc == BRD && fc == PBG) ? ( u_soft(x, y, w, h, r + 3, fc); ) : (
+    u_fill_rr(x, y, w, h, r, bc); u_fill_rr(x + 1, y + 1, w - 2, h - 2, max(r - 1, 0), fc);
+  );
+);
+// a recessed pill track that holds a group of segment buttons (top bar)
+function segbg(x, y, w, h) ( u_inset(x, y, w, h, h / 2, u_mixc(K_CTRL, K_WELL, 0.35)); );
+// a raised control fill: a pill or a rounded box (u_soft), with the accent's halo while it is hot
+function c3_btn(x, y, w, h, r, fill) ( u_soft(x, y, w, h, r, fill); );
+// the lifted accent fill (u_blk) and its ink, for selections LFO Maker draws itself; NEUT selections use the device accent
+function c3_blk(ac) ( u_blk(ac == NEUT ? K_ACC : ac); );
+// a slider handle (kit hslider): a soft drop, a light disc with an accent centre, a halo while hovered or dragged
+function c3_handle(x, y, ac, hot, drag) (
+  hot ? ( colh(ac, (drag ? 0.30 : 0.18)); g_circ(x, y, 8, 1); );
+  colh(K_TRK, 0.5); g_circ(x, y + 1, 5, 1);
+  colh(K_TXT, 1); g_circ(x, y, 5, 1);
+  colh(ac, 1); g_circ(x, y, 2, 1);
+);
 // segmented buttons: segw = a segment's width (with its label when seg_lab is on), sbtn draws one inside a bbox
 function segw(s) local(tw, th) ( seg_lab ? ( gfx_setfont(5); gfx_measurestr(s, tw, th); tw / sc + 34; ) : 32; );
 function sbtn(x, y, w, h, id, lab, active, ac, ts) local(hv, bg) (
   hv = hit(x, y, w, h) && cap == 0;
-  bg = (active ? mixc(PBG, ac, (ac == NEUT ? 0.12 : 0.15)) : (hv ? 0x24272c : PBG));
-  (active || hv) ? ( colh(bg, 1); drrect(x + 2, y + 2, w - 4, h - 4, 4); );
-  ic_bg = bg; colh((active ? ac : (hv ? NEUT : 0x9aa0aa)), 1);
+  bg = (active ? (hv ? u_mixc(c3_blk(ac), 0xffffff, 0.12) : c3_blk(ac)) : (hv ? K_SURF2 : u_mixc(K_CTRL, K_WELL, 0.35)));
+  (active || hv) ? ( c3_btn(x + 2, y + 2, w - 4, h - 4, (h - 4) / 2, bg); );
+  ic_bg = bg; colh((active ? mk_ink(bg) : (hv ? NEUT : K_SUB)), 1);
   seg_lab ? (
     icon(id, x + 15, y + h / 2, 0.8);
-    gfx_setfont(5); colh((active ? 0xf2f3f5 : (hv ? NEUT : 0xaab0ba)), 1); dtextv(x + 27, y, h, lab);
+    gfx_setfont(5); colh((active ? mk_ink(bg) : (hv ? NEUT : K_SUB)), 1); dtextv(x + 27, y, h, lab);
   ) : (
     icon(id, x + w / 2, y + h / 2, 0.9);
     hv ? ( tip(x + w / 2, y + h + 4, ts); );
@@ -1607,7 +1639,7 @@ function sbtn(x, y, w, h, id, lab, active, ac, ts) local(hv, bg) (
 // ---------- plot layer: graphs are drawn SS x supersampled into an offscreen image (only when what they show
 // changes) and blitted down with filtering, so curves stay smooth at any slope and the fill has no seams; the
 // moving parts (playhead, hover readouts, points) are drawn on top every frame. Coordinates are logical px.
-SS = 2; PM = 6; BG = 0x0f1013;
+SS = 2; PM = 6; BG = K_WELL;
 // the plot the helpers draw into (logical px): the main graph, or a lane's waveform in the rail
 function plot_rect(x0, y0, x1, y1) ( qx0 = x0; qy0 = y0; qx1 = x1; qy1 = y1; qw = max(x1 - x0, 4); qh = max(y1 - y0, 4); );
 function pl_dims() ( pl_k = sc * SS; pl_w = max(2, floor((qw + 2 * PM) * pl_k)); pl_h = max(2, floor((qh + 2 * PM) * pl_k)); );
@@ -1682,8 +1714,8 @@ function b_curve(a, n, x0, x1, wid, c) local(i, xa, ya, xb, yb, dx, dy, l, nx, n
 function bubble(x, y, s) local(tw, th, bw, bxx, byy) (
   gfx_setfont(4); gfx_measurestr(s, tw, th);
   bw = tw / sc + 14; bxx = min(max(x - bw / 2, gx0), gx1 - bw); byy = (y - 30 < gy0 ? y + 14 : y - 30);
-  colh(0x2c3037, 0.96); drrect(bxx, byy, bw, 18, 4);
-  colh(0xeef0f3, 1); dtextc(bxx, byy, bw, 18, s);
+  u_fill_rr(bxx, byy, bw, 18, 9, K_MENUL); u_fill_rr(bxx + 1, byy + 1, bw - 2, 16, 8, K_MENU);
+  colh(K_TXT, 1); dtextc(bxx, byy, bw, 18, s);
 );
 // the linked plugin's value when the lane outputs v (nearest 2.5 %; formatted by the link service, link j)
 function tgt_str(dst, j, v) local(b) (
@@ -1845,9 +1877,9 @@ function lane_prev(L, x0, y0, x1, y1, wid, w) local(n, a, bs, pdt, pst, lsw, k, 
   RPN[L] = n;
   plot_rect(x0, y0, x1, y1);
   pl_begin(10 + L);
-  b_hl(x0, x1, (y0 + y1) / 2, 0x181a1f);
+  b_hl(x0, x1, (y0 + y1) / 2, C3_G0);
   stp_ = stp_for(w, 600); k = ceil(rp_t0 / stp_ - 0.0001) * stp_;
-  while ( (k <= rp_t0 + w + 0.0001) ? ( b_vl(x0 + (k - rp_t0) / w * (x1 - x0), y0, y1, 0x1a1d22); k += stp_; 1; ) : 0; );
+  while ( (k <= rp_t0 + w + 0.0001) ? ( b_vl(x0 + (k - rp_t0) / w * (x1 - x0), y0, y1, C3_G1); k += stp_; 1; ) : 0; );
   y = y1 - slider(12 + L * 16) / 100 * (y1 - y0); b_hdash(x0, x1, y, mixc(BG, c, 0.3));
   y = y1 - slider(13 + L * 16) / 100 * (y1 - y0); b_hdash(x0, x1, y, mixc(BG, c, 0.3));
   b_fill(a, n, x0, x1, c, 0.18, 0.04);
@@ -1991,9 +2023,9 @@ function sc_draw(s, L, c0, c1) local(img, pk, qh, dtc, hh, xa, n, j, c, v, y, yb
   j = 0; c = c0 - 4; loop(n + 4, SCV[j] = hs_at(L, (c + 0.5) * dtc); j += 1; c += 1; );
   colh(BG, 1); gfx_rect(xa, 0, n, hh);
   s == 0 ? (
-    k = 0; loop(5, colh(((k == 0 || k == 4) ? 0x24272d : 0x191b20), 1); gfx_rect(xa, floor((PM + k / 4 * qh) * pk), n, th); k += 1; );
+    k = 0; loop(5, colh(((k == 0 || k == 4) ? C3_G2 : C3_G1), 1); gfx_rect(xa, floor((PM + k / 4 * qh) * pk), n, th); k += 1; );
   ) : (
-    colh(0x181a1f, 1); gfx_rect(xa, floor((PM + qh / 2) * pk), n, th);
+    colh(C3_G0, 1); gfx_rect(xa, floor((PM + qh / 2) * pk), n, th);
   );
   // vertical lines: the LFO-time grid, cycle starts (Whoosh, main graph) and restarts (dashed, the lane's colour)
   c = c0;
@@ -2003,9 +2035,9 @@ function sc_draw(s, L, c0, c1) local(img, pk, qh, dtc, hh, xa, n, j, c, v, y, yb
       gb < ga - 0.000001 ? (
         colh(mixc(BG, col, 0.45), 1); k = 0; loop(ceil(qh / 6) + 2, gfx_rect(c - S_B[s], (PM + k * 6) * pk, th, 3 * pk); k += 1; );
       ) : (
-        floor(gb / S_G[s] + 0.000001) != floor(ga / S_G[s] + 0.000001) ? ( colh(0x191b20, 1); gfx_rect(c - S_B[s], 0, th, hh); );
+        floor(gb / S_G[s] + 0.000001) != floor(ga / S_G[s] + 0.000001) ? ( colh(C3_G1, 1); gfx_rect(c - S_B[s], 0, th, hh); );
         (s == 0 && slider(11 + L * 16) < 0.5 && hs_cy(L, (c + 0.5) * dtc) != hs_cy(L, (c - 0.5) * dtc)) ? (
-          colh(0x2c3037, 1); k = 0; loop(ceil(qh / 6), gfx_rect(c - S_B[s], (PM + k * 6) * pk, th, 2 * pk); k += 1; );
+          colh(C3_G3, 1); k = 0; loop(ceil(qh / 6), gfx_rect(c - S_B[s], (PM + k * 6) * pk, th, 2 * pk); k += 1; );
         );
       );
     );
@@ -2087,14 +2119,14 @@ function hs_labels(L, x0, x1, y, stp, cy, w) local(v0, na, nb, n, ga, gb, ca, cb
     (gb >= ga && floor(gb / stp + 0.000001) != floor(ga / stp + 0.000001)) ? (
       tg = floor(gb / stp + 0.000001) * stp; tx = (n - 1 + (tg - ga) / max(gb - ga, 0.000000001)) * HDT[L];
       xv = x0 + (tx - v0) / w * (x1 - x0);
-      (xv - lx_ > 34 && xv > x0 + 10 && xv < x1 - 10) ? ( gfx_setfont(3); colh(0x80868f, 1); tfmt(#tt, tg, stp < 1); dtext(xv, y, #tt, 1); lx_ = xv; );
+      (xv - lx_ > 34 && xv > x0 + 10 && xv < x1 - 10) ? ( gfx_setfont(3); colh(K_SUB, 1); tfmt(#tt, tg, stp < 1); dtext(xv, y, #tt, 1); lx_ = xv; );
     );
     cy > 0 ? (
       ca = HRC[hs_ix(L, n - 1)]; cb = HRC[hs_ix(L, n)];
       (cb != ca && gb >= ga) ? (
         xv = x0 + (n * HDT[L] - v0) / w * (x1 - x0);
         (xv - lcx > 18 && (tgt_j < 0 || xv < x1 - 78)) ? (
-          gfx_setfont(4); colh((cb == cur ? acc : 0x6a707b), 1); sprintf(#tmp, "%d", cb + 1); dtext(xv + 5, cy, #tmp, 0); lcx = xv;
+          gfx_setfont(4); colh((cb == cur ? acc : K_DIM), 1); sprintf(#tmp, "%d", cb + 1); dtext(xv + 5, cy, #tmp, 0); lcx = xv;
         );
       );
     );
@@ -2109,22 +2141,35 @@ function drawknob(i) local(cx, cy, r, n, a0, a1, av, b0, k, hv, fm, v, ac, ca, s
   a0 = -2.356; a1 = 2.356;
   av = a0 + n * (a1 - a0);
   b0 = ((K_MIN[i] < 0 && !k_syn(i)) ? 0 : a0);
-  colh(0x262a30, 1);
-  k = 0; loop(ceil(3 * sc) * 2, gfx_arc(cx, cy, r - k, a0, a1, 1); k += 0.5; );
-  colh(ac, (hv ? 1 : 0.85));
-  k = 0; loop(ceil(3 * sc) * 2, gfx_arc(cx, cy, r - k, min(b0, av), max(b0, av), 1); k += 0.5; );
-  colh((hv ? 0x343840 : 0x272a30), 1);
-  gfx_circle(cx, cy, r - 6 * sc, 1, 1);
-  colh(0xeef0f3, 1);
-  ca = cos(av); sa = sin(av);
-  k = -1;
-  loop(3,
-    gfx_line(cx + sa * r * 0.25 + k * ca * 0.6 * sc, cy - ca * r * 0.25 + k * sa * 0.6 * sc,
-             cx + sa * (r - 8 * sc) + k * ca * 0.6 * sc, cy - ca * (r - 8 * sc) + k * sa * 0.6 * sc, 1);
-    k += 1;
+  // Kit 3 knob: accent halo while hot, a thick value arc with round ends on a dark track, a raised cap, a bold pointer
+  cx = K_X[i]; cy = K_Y[i]; r = KR; k = 4; // logical px from here (the kit's g_* helpers scale by UIS = sc)
+  hv ? (
+    colh(ac, (i == kdrag ? 0.20 : 0.13)); g_circ(cx, cy, r + 4.5, 1);
+    colh(ac, (i == kdrag ? 0.22 : 0.14)); g_circ(cx, cy, r + 2.5, 1);
+    colh(ac, (i == kdrag ? 0.70 : 0.50)); g_circ(cx, cy, r + 1.5, 0);
   );
+  colh(K_TRK, 1); g_arc_w(cx, cy, r, a0, a1, k);
+  colh(0xffffff, 0.06); g_arc(cx, cy, r + 0.5, -1.9, 1.9);
+  colh(ac, 1);
+  abs(av - b0) > 0.01 ? (
+    g_arc_w(cx, cy, r, min(b0, av), max(b0, av), k);
+    g_circ(cx + sin(b0) * (r - k * 0.5 + 0.5), cy - cos(b0) * (r - k * 0.5 + 0.5), k * 0.5 - 0.3, 1);
+    g_circ(cx + sin(av) * (r - k * 0.5 + 0.5), cy - cos(av) * (r - k * 0.5 + 0.5), k * 0.5 - 0.3, 1);
+  ) : b0 == 0 ? (
+    colh(ac, 0.55); g_circ(cx, cy - (r - k * 0.5 + 0.5), k * 0.5 - 0.3, 1);
+  );
+  d = r - k - 1.5; // cap radius
+  colh(K_TRK, 0.45); g_circ(cx, cy + 1.5, d, 1);
+  colh((hv ? K_CAPH : K_CAP), 1); g_circ(cx, cy, d, 1);
+  colh(0xffffff, 0.10); g_arc(cx, cy, d - 0.5, -1.2, 1.2);
+  colh(0x000000, 0.18); g_arc(cx, cy, d - 0.5, 1.95, 4.33);
+  colh(K_TXT, 1);
+  ca = cos(av); sa = sin(av); n = d - 1.2; fm = 1.15;
+  g_tri(cx + ca * fm, cy + sa * fm, cx + sa * n + ca * fm, cy - ca * n + sa * fm, cx + sa * n - ca * fm, cy - ca * n - sa * fm);
+  g_tri(cx + ca * fm, cy + sa * fm, cx + sa * n - ca * fm, cy - ca * n - sa * fm, cx - ca * fm, cy - sa * fm);
+  g_circ(cx + sa * n, cy - ca * n, fm, 1);
   gfx_setfont(3);
-  colh((hv ? 0xe6e8ec : 0x8a909b), 1);
+  colh((hv ? K_TXT : K_SUB), 1);
   dtext(K_X[i], K_Y[i] - KR - 15, 300 + i, 1);
   v = slider(lb + K_SL[i]); fm = K_FMT[i];
   k_syn(i) ? ( d = k_div(i); d < 0 ? strcpy(#kv, "0") : strcpy(#kv, 800 + d); ) : (
@@ -2139,7 +2184,7 @@ function drawknob(i) local(cx, cy, r, n, a0, a1, av, b0, k, hv, fm, v, ac, ca, s
     sprintf(#kv, "%d°", floor(v + 0.5)); );
   ); ); ); ); ); ); ); );
   gfx_setfont(1);
-  colh((hv ? 0xffffff : 0xd0d4da), 1);
+  colh((hv ? u_tint(ac) : K_TXT), 1);
   dtext(K_X[i], K_Y[i] + KR + 2, #kv, 1);
 );
 // a pick-one setting (Shape, Play, Wave): one icon per choice, its name below
@@ -2149,30 +2194,30 @@ function drawchoice(i) local(n, x0, k, hv, ac, v, act, bx, ohv, ic0, bg) (
   ac = (K_GRP[i] == 2 ? VARC : acc);
   ic0 = (K_CH[i] == 340 ? 13 : (K_CH[i] == 343 ? 16 : (K_CH[i] == 350 ? 29 : (K_CH[i] == 352 ? 31 : 18))));
   v = min(max(floor(slider(lb + K_SL[i]) + 0.5), 0), K_MAX[i]);
-  gfx_setfont(3); colh((hv ? 0xe6e8ec : 0x8a909b), 1);
+  gfx_setfont(3); colh((hv ? K_TXT : K_SUB), 1);
   dtext(K_X[i], K_Y[i] - KR - 15, 300 + i, 1);
   k = 0;
   loop(n,
     bx = x0 + k * 26; act = (v == k); ohv = hv && cap == 0 && mxl >= bx && mxl < bx + 26;
-    bg = (act ? mixc(PBG, ac, 0.15) : (ohv ? 0x202328 : PBG));
-    (act || ohv) ? ( colh(bg, 1); drrect(bx + 1, K_Y[i] - 14, 24, 28, 6); );
-    ic_bg = bg; colh((act ? ac : (ohv ? NEUT : 0x80868f)), 1);
+    bg = (act ? (ohv ? u_mixc(u_blk(ac), 0xffffff, 0.12) : u_blk(ac)) : (ohv ? K_SURF2 : PBG));
+    (act || ohv) ? ( c3_btn(bx + 1, K_Y[i] - 14, 24, 28, 8, bg); );
+    ic_bg = bg; colh((act ? mk_ink(bg) : (ohv ? NEUT : K_SUB)), 1);
     icon(ic0 + k, bx + 13, K_Y[i], 0.78);
     ohv ? ( tip(bx + 13, K_Y[i] + 20, K_CH[i] + k); );
     k += 1;
   );
-  gfx_setfont(1); colh((hv ? 0xffffff : 0xd0d4da), 1);
+  gfx_setfont(1); colh((hv ? 0xffffff : K_TXT), 1);
   dtext(K_X[i], K_Y[i] + KR + 2, K_CH[i] + v, 1);
 );
 // the seed: a die to roll a new one, its number below
 function drawdice(i) local(hv) (
   hv = (i == hover) || (i == kdrag);
-  gfx_setfont(3); colh((hv ? 0xe6e8ec : 0x8a909b), 1);
+  gfx_setfont(3); colh((hv ? K_TXT : K_SUB), 1);
   dtext(K_X[i], K_Y[i] - KR - 15, 300 + i, 1);
   ic_bg = PBG;
-  hv ? ( colh(0x202328, 1); drrect(K_X[i] - 16, K_Y[i] - 16, 32, 32, 8); ic_bg = 0x202328; );
+  hv ? ( u_glow(K_X[i] - 16, K_Y[i] - 16, 32, 32, 9, VARC, 0.18); c3_btn(K_X[i] - 16, K_Y[i] - 16, 32, 32, 9, K_SURF2); ic_bg = K_SURF2; );
   colh((hv ? mixc(VARC, 0xffffff, 0.3) : VARC), 1); icon(12, K_X[i], K_Y[i], 1.3);
-  gfx_setfont(1); colh((hv ? 0xffffff : 0xd0d4da), 1);
+  gfx_setfont(1); colh((hv ? 0xffffff : K_TXT), 1);
   sprintf(#kv, "%d", floor(slider(lb + K_SL[i]) + 0.5)); dtext(K_X[i], K_Y[i] + KR + 2, #kv, 1);
 );
 
@@ -2188,17 +2233,17 @@ function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc
   base = ((cap == 5 && lk_di == i) ? lk_dbs : LK_BS[i]);
   hvr = (hit(rx, ry, rw, rh) && cap == 0) || ((cap == 4 || cap == 5) && lk_di == i);
   hvr ? ( chip_hv = i; );
-  bbox(rx, ry, rw, rh, 5, (hvr ? 0x3a3e46 : BRD), (hvr ? 0x1e2025 : 0x1a1c20));
+  u_soft(rx, ry, rw, rh, 7, (hvr ? K_SURF2 : K_CTRL));
   // line 1
   yc = ry + 11;
   hm = v5 && hit(rx + 2, ry + 1, 22, 20) && cap == 0;
   v5 ? (
-    colh((mu ? (hm ? 0xaab0ba : 0x5a6069) : (hm ? mixc(acc, 0xffffff, 0.35) : acc)), 1); icon(26, rx + 13, yc, 0.56);
+    colh((mu ? (hm ? K_SUB : C3_MUT) : (hm ? mixc(acc, 0xffffff, 0.35) : acc)), 1); icon(26, rx + 13, yc, 0.56);
     tpos(100 + vi * 4, rx + 13, yc);
   );
   xc = rx + rw - 12;
   hx = hit(xc - 10, ry + 1, 20, 20) && cap == 0;
-  colh((hx ? 0xff6b6b : (hvr ? 0x9aa0aa : 0x5a6069)), 1);
+  colh((hx ? 0xff6b6b : (hvr ? K_SUB : C3_MUT)), 1);
   gfx_line((xc - 3.5) * sc, (yc - 3.5) * sc, (xc + 3.5) * sc, (yc + 3.5) * sc, 1);
   gfx_line((xc - 3.5) * sc, (yc + 3.5) * sc, (xc + 3.5) * sc, (yc - 3.5) * sc, 1);
   tpos(103 + vi * 4, xc, yc);
@@ -2206,33 +2251,32 @@ function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc
   gmem[1] >= 4 ? (
     // what the parameter is now: its base while muted or with the LFO off
     tgt_str(#dv, i, (mu ? 0 : dv_now)); gfx_setfont(4); gfx_measurestr(#dv, tw, th);
-    colh((mu ? 0x6a707b : acc), 1); dtextv(xc - 14 - tw / sc, ry + 1, 20, #dv);
+    colh((mu ? K_DIM : acc), 1); dtextv(xc - 14 - tw / sc, ry + 1, 20, #dv);
     nmw -= tw / sc + 10;
   );
-  gfx_setfont(1); colh((mu ? 0x80868f : (hvr ? 0xffffff : 0xd0d4da)), 1); fitstr(#cn, 400 + i, nmw); dtextv(rx + 26, ry + 1, 20, #cn);
+  gfx_setfont(1); colh((mu ? K_SUB : (hvr ? 0xffffff : K_TXT)), 1); fitstr(#cn, 400 + i, nmw); dtextv(rx + 26, ry + 1, 20, #cn);
   // line 2
   l2 = ry + 22; lh2 = 18; yc2 = l2 + lh2 / 2;
-  gfx_setfont(3); colh(0x80868f, 1); dtextv(rx + 26, l2, lh2, "Depth");
+  gfx_setfont(3); colh(K_SUB, 1); dtextv(rx + 26, l2, lh2, "Depth");
   dx0 = rx + DBX; dw = max(80, min(200, rw * 0.28)); cxs = dx0 + dw / 2;
-  colh(0x2a2d33, 1); drrect(dx0, yc2 - 2, dw, 4, 2);
-  colh(0x464a52, 1); drect(cxs - 0.5, yc2 - 5, 1, 10);
+  u_inset(dx0, yc2 - 3, dw, 6, 3, K_TRK);
+  colh(C3_TICK, 1); drect(cxs - 0.5, yc2 - 5, 1, 10);
   ax = cxs + amt * dw / 2;
-  colh((mu ? 0x5a6069 : acc), 1); drect(min(cxs, ax), yc2 - 2, abs(ax - cxs), 4);
+  abs(ax - cxs) >= 1 ? ( colh((mu ? C3_MUT : acc), 1); drrect(min(cxs, ax), yc2 - 2.5, abs(ax - cxs), 5, 2.5); );
   hd = hit(dx0 - 6, l2, dw + 12, lh2) && cap == 0;
-  colh(((hd || (cap == 4 && lk_di == i)) ? 0xffffff : 0xd0d4da), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 1, 1);
-  colh((mu ? 0x5a6069 : acc), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 0, 1);
+  c3_handle(ax, yc2, (mu ? C3_MUT : acc), (hd || (cap == 4 && lk_di == i)), cap == 4 && lk_di == i);
   tpos(101 + vi * 4, cxs, yc2);
-  lk_fmt(amt); gfx_setfont(4); colh((mu ? 0x80868f : 0xe6e8ec), 1); dtextv(dx0 + dw + 9, l2, lh2, #lka);
+  lk_fmt(amt); gfx_setfont(4); colh((mu ? K_SUB : K_TXT), 1); dtextv(dx0 + dw + 9, l2, lh2, #lka);
   hb = 0; xr = dx0 + dw + 52; clp = 0;
   // the span the LFO sweeps on the parameter (0..1 of its range): base + depth * (Low .. High)
   o0 = min(lo, hi); o1 = max(lo, hi);
   s0 = base + (mu ? 0 : amt) * o0; s1 = base + (mu ? 0 : amt) * o1;
   (max(s0, s1) > 1.0005 || min(s0, s1) < -0.0005) ? ( clp = 1; );
   v5 ? (
-    bx0 = dx0 + dw + 58; gfx_setfont(3); colh(0x80868f, 1); dtextv(bx0, l2, lh2, "Base");
+    bx0 = dx0 + dw + 58; gfx_setfont(3); colh(K_SUB, 1); dtextv(bx0, l2, lh2, "Base");
     bx0 += 32; bw = max(80, min(260, rw * 0.3));
-    colh(0x2a2d33, 1); drrect(bx0, yc2 - 2, bw, 4, 2);
-    colh((mu ? 0x5a6069 : acc), (mu ? 0.6 : 0.55));
+    u_inset(bx0, yc2 - 3, bw, 6, 3, K_TRK);
+    colh((mu ? C3_MUT : acc), (mu ? 0.6 : 0.55));
     drect(bx0 + min(max(min(s0, s1), 0), 1) * bw, yc2 - 2, (min(max(max(s0, s1), 0), 1) - min(max(min(s0, s1), 0), 1)) * bw, 4);
     // cut off: an amber cap at the end it runs into
     colh(0xd9a55a, 1);
@@ -2242,10 +2286,9 @@ function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc
     (!mu && lon_s) ? ( nv = min(max(base + amt * dv_now, 0), 1); colh(0xffffff, 0.9); drect(bx0 + nv * bw - 1, yc2 - 5, 2, 10); );
     bxv = bx0 + base * bw;
     hb = hit(bx0 - 6, l2, bw + 12, lh2) && cap == 0;
-    colh(((hb || (cap == 5 && lk_di == i)) ? 0xffffff : 0xb0b6bf), 1); gfx_circle(bxv * sc, yc2 * sc, 4 * sc, 1, 1);
-    colh(0x1a1c20, 1); gfx_circle(bxv * sc, yc2 * sc, 1.5 * sc, 1, 1);
+    c3_handle(bxv, yc2, C3_TX2, (hb || (cap == 5 && lk_di == i)), cap == 5 && lk_di == i);
     tpos(102 + vi * 4, bx0 + bw / 2, yc2);
-    gfx_setfont(4); colh((mu ? 0x9aa0aa : 0xc8ccd3), 1); dtextv(bx0 + bw + 9, l2, lh2, 900 + i);
+    gfx_setfont(4); colh((mu ? K_SUB : C3_TX2), 1); dtextv(bx0 + bw + 9, l2, lh2, 900 + i);
     gfx_measurestr(900 + i, tw, th); xr = bx0 + bw + 9 + tw / sc + 16;
   );
   // the right: a fix when something is off (chain order first, then clipping), else the range it sweeps
@@ -2257,13 +2300,13 @@ function dst_row(i, vi, ry) local(rx, rw, rh, mu, amt, base, hvr, yc, hm, hx, xc
     (rx + rw - 8 - fw <= xr) ? ( strcpy(#fxt, (fx_ == 2 ? "Move LFO up" : "Fit")); gfx_measurestr(#fxt, tw, th); fw = tw / sc + 14; );
     (rx + rw - 8 - fw > xr) ? (
       hf = hit(rx + rw - 8 - fw, l2, fw, lh2) && cap == 0;
-      hf ? ( colh(0x2e2a22, 1); drrect(rx + rw - 8 - fw, l2, fw, lh2, 4); );
+      c3_btn(rx + rw - 8 - fw, l2, fw, lh2, lh2 / 2, (hf ? 0x3a3020 : u_mixc(K_CTRL, 0xd9a55a, 0.10)));
       colh((hf ? 0xf0c27a : 0xd9a55a), 1); dtextc(rx + rw - 8 - fw, l2, fw, lh2, #fxt);
       tpos(140 + vi, rx + rw - 8 - fw / 2, yc2);
     );
   ) : (
     gfx_setfont(3); gfx_measurestr(470 + i, tw, th);
-    (rx + rw - 10 - tw / sc > xr) ? ( colh(0x6a707b, 1); dtextv(rx + rw - 10 - tw / sc, l2, lh2, 470 + i); );
+    (rx + rw - 10 - tw / sc > xr) ? ( colh(K_DIM, 1); dtextv(rx + rw - 10 - tw / sc, l2, lh2, 470 + i); );
   );
   (hvr && cap == 0) ? (
     hint = (hf ? (fx_ == 2 ? 24 : 23) : (hb ? 20 : (hm ? 21 : (hx ? 22 : 3))));
@@ -2324,41 +2367,40 @@ function md_row(j, vi, ry) local(rx, rw, rh, t, k, ms, mu, a, ma, hvr, yc, hm, x
   ms = floor(slider(MSB + t * 3 + k) + 0.5); mu = (ms < 0);
   a = ((cap == 6 && md_dj == j) ? md_da : slider(ma) / 100);
   hvr = (hit(rx, ry, rw, rh) && cap == 0) || (cap == 6 && md_dj == j);
-  bbox(rx, ry, rw, rh, 5, (hvr ? 0x3a3e46 : BRD), (hvr ? 0x1e2025 : 0x1a1c20));
+  u_soft(rx, ry, rw, rh, 7, (hvr ? K_SURF2 : K_CTRL));
   // line 1
   yc = ry + 11;
   hm = hit(rx + 2, ry + 1, 22, 20) && cap == 0;
-  colh((mu ? (hm ? 0xaab0ba : 0x5a6069) : (hm ? mixc(acc, 0xffffff, 0.35) : acc)), 1); icon(26, rx + 13, yc, 0.56);
+  colh((mu ? (hm ? K_SUB : C3_MUT) : (hm ? mixc(acc, 0xffffff, 0.35) : acc)), 1); icon(26, rx + 13, yc, 0.56);
   tpos(100 + vi * 4, rx + 13, yc);
   xc = rx + rw - 12;
   hx = hit(xc - 10, ry + 1, 20, 20) && cap == 0;
-  colh((hx ? 0xff6b6b : (hvr ? 0x9aa0aa : 0x5a6069)), 1);
+  colh((hx ? 0xff6b6b : (hvr ? K_SUB : C3_MUT)), 1);
   gfx_line((xc - 3.5) * sc, (yc - 3.5) * sc, (xc + 3.5) * sc, (yc + 3.5) * sc, 1);
   gfx_line((xc - 3.5) * sc, (yc + 3.5) * sc, (xc + 3.5) * sc, (yc - 3.5) * sc, 1);
   tpos(103 + vi * 4, xc, yc);
   (mu || !lon_s) ? ( strcpy(#mdn, (mu ? "Muted" : "Off")); ) : ( md_fx(#mdn, k, a, dv_now); );
   gfx_setfont(4); gfx_measurestr(#mdn, tw, th);
-  colh(((mu || !lon_s) ? 0x6a707b : acc), 1); dtextv(xc - 14 - tw / sc, ry + 1, 20, #mdn);
-  colh((mu ? mixc(0x1a1c20, LC[t], 0.5) : LC[t]), 1); icon(mode_ic(min(max(floor(slider(11 + t * 16) + 0.5), 0), 5)), rx + 36, yc, 0.62);
+  colh(((mu || !lon_s) ? K_DIM : acc), 1); dtextv(xc - 14 - tw / sc, ry + 1, 20, #mdn);
+  colh((mu ? mixc(K_CTRL, LC[t], 0.5) : LC[t]), 1); icon(mode_ic(min(max(floor(slider(11 + t * 16) + 0.5), 0), 5)), rx + 36, yc, 0.62);
   sprintf(#mdl, "LFO %d  ›  %s", t + 1, md_name(k));
-  gfx_setfont(1); colh((mu ? 0x80868f : (hvr ? 0xffffff : 0xd0d4da)), 1); dtextv(rx + 49, ry + 1, 20, #mdl);
+  gfx_setfont(1); colh((mu ? K_SUB : (hvr ? 0xffffff : K_TXT)), 1); dtextv(rx + 49, ry + 1, 20, #mdl);
   // line 2
   l2 = ry + 22; lh2 = 18; yc2 = l2 + lh2 / 2;
-  gfx_setfont(3); colh(0x80868f, 1); dtextv(rx + 26, l2, lh2, "Amount");
+  gfx_setfont(3); colh(K_SUB, 1); dtextv(rx + 26, l2, lh2, "Amount");
   dx0 = rx + DBX; dw = max(80, min(200, rw * 0.28)); cxs = dx0 + dw / 2;
-  colh(0x2a2d33, 1); drrect(dx0, yc2 - 2, dw, 4, 2);
-  colh(0x464a52, 1); drect(cxs - 0.5, yc2 - 5, 1, 10);
+  u_inset(dx0, yc2 - 3, dw, 6, 3, K_TRK);
+  colh(C3_TICK, 1); drect(cxs - 0.5, yc2 - 5, 1, 10);
   ax = cxs + a * dw / 2;
-  colh((mu ? 0x5a6069 : acc), 1); drect(min(cxs, ax), yc2 - 2, abs(ax - cxs), 4);
+  abs(ax - cxs) >= 1 ? ( colh((mu ? C3_MUT : acc), 1); drrect(min(cxs, ax), yc2 - 2.5, abs(ax - cxs), 5, 2.5); );
   hd = hit(dx0 - 6, l2, dw + 12, lh2) && cap == 0;
-  colh(((hd || (cap == 6 && md_dj == j)) ? 0xffffff : 0xd0d4da), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 1, 1);
-  colh((mu ? 0x5a6069 : acc), 1); gfx_circle(ax * sc, yc2 * sc, 4.5 * sc, 0, 1);
+  c3_handle(ax, yc2, (mu ? C3_MUT : acc), (hd || (cap == 6 && md_dj == j)), cap == 6 && md_dj == j);
   tpos(101 + vi * 4, cxs, yc2);
-  lk_fmt(a); gfx_setfont(4); colh((mu ? 0x80868f : 0xe6e8ec), 1); dtextv(dx0 + dw + 9, l2, lh2, #lka);
+  lk_fmt(a); gfx_setfont(4); colh((mu ? K_SUB : K_TXT), 1); dtextv(dx0 + dw + 9, l2, lh2, #lka);
   // the effect over the selected LFO's range, at the right
   md_fx(#md0, k, a, min(lo, hi)); md_fx(#md1, k, a, max(lo, hi)); sprintf(#mdr, "%s – %s", #md0, #md1);
   gfx_setfont(3); gfx_measurestr(#mdr, tw, th); xr = dx0 + dw + 52;
-  (rx + rw - 10 - tw / sc > xr) ? ( colh(0x6a707b, 1); dtextv(rx + rw - 10 - tw / sc, l2, lh2, #mdr); );
+  (rx + rw - 10 - tw / sc > xr) ? ( colh(K_DIM, 1); dtextv(rx + rw - 10 - tw / sc, l2, lh2, #mdr); );
   (hvr && cap == 0) ? (
     md_ht = t; md_hk = k;
     hint = (hm ? 27 : (hx ? 28 : 26));
@@ -2481,7 +2523,11 @@ function pm_sgeo(x, y, w) (
   pm_y1 = y + PMY[pm_sub]; (pm_y1 + pm_h1 > wh - 4) ? ( pm_y1 = max(4, wh - 4 - pm_h1); );
 );
 // a raised panel: a dark rim around a bordered box
-function pm_panel(x, y, w, h) ( bbox(x - 1, y - 1, w + 2, h + 2, 7, 0x0b0c0e, 0x0b0c0e); bbox(x, y, w, h, 6, 0x3a3e46, 0x1c1e22); );
+// Kit 3 menu surface: a soft drop shadow, K_MENU inside a K_MENUL ring
+function pm_panel(x, y, w, h) (
+  colh(0x000000, 0.35); drrect(x + 2, y + 3, w, h, 8);
+  u_fill_rr(x, y, w, h, 7, K_MENUL); u_fill_rr(x + 1, y + 1, w - 2, h - 2, 6, K_MENU);
+);
 // the rows of list p from y (vh px of them on show, scrolled by scr); hv: the row under the pointer
 function pm_rows(p, x, y, w, vh, scr, hv) local(i, ry, rh, act) (
   i = 0;
@@ -2489,13 +2535,15 @@ function pm_rows(p, x, y, w, vh, scr, hv) local(i, ry, rh, act) (
     PMP[i] == p ? (
       ry = y + PMY[i] - scr; rh = (PMT[i] == 1 ? 9 : 22);
       (ry >= y - 0.5 && ry + rh <= y + vh + 0.5) ? (
-        PMT[i] == 1 ? ( colh(0x2e3137, 1); drect(x + 10, ry + 4, w - 20, 1); ) : (
-          act = (i == hv && !PMG[i]) || i == pm_sub;
-          act ? ( colh(0x2b2e34, 1); drrect(x + 4, ry, w - 8, rh, 4); );
-          PMC[i] ? ( colh(acc, 1); icon(23, x + 16, ry + 11, 0.62); );
-          gfx_setfont(5); colh((PMG[i] ? 0x5a6069 : (act ? 0xffffff : 0xd0d4da)), 1); dtextv(x + 30, ry, rh, pm_lab(i));
+        PMT[i] == 1 ? ( colh(K_LINE, 1); drect(x + 10, ry + 4, w - 20, 1); ) : (
+          // the hovered row: the lifted accent fill with ink text; an open submenu's parent: a quieter accent tint
+          act = (i == hv && !PMG[i]);
+          act ? ( u_fill_rr(x + 4, ry, w - 8, rh, 5, u_blk(K_ACC)); ) : ( i == pm_sub ? ( u_fill_rr(x + 4, ry, w - 8, rh, 5, u_mixc(K_MENU, K_ACC, 0.22)); ); );
+          ic_bg = (act ? u_blk(K_ACC) : K_MENU);
+          PMC[i] ? ( colh((act ? mk_ink(u_blk(K_ACC)) : u_tint(K_ACC)), 1); icon(23, x + 16, ry + 11, 0.62); );
+          gfx_setfont(5); colh((PMG[i] ? K_DIM : (act ? mk_ink(u_blk(K_ACC)) : K_TXT)), 1); dtextv(x + 30, ry, rh, pm_lab(i));
           PMT[i] == 2 ? (
-            colh((act ? 0xe6e8ec : 0x80868f), 1);
+            colh((act ? mk_ink(u_blk(K_ACC)) : K_SUB), 1);
             gfx_line((x + w - 17) * sc, (ry + 7) * sc, (x + w - 13) * sc, (ry + 11) * sc, 1);
             gfx_line((x + w - 13) * sc, (ry + 11) * sc, (x + w - 17) * sc, (ry + 15) * sc, 1);
           );
@@ -2545,7 +2593,7 @@ function pm_frame() local(x, y, w, h, hv, i, ry, insub, inmain) (
     pm_sub >= 0 ? (
       pm_sgeo(x, y, w);
       pm_panel(pm_x1, pm_y1, pm_w1, pm_h1); pm_rows(pm_sub, pm_x1, pm_y1 + 4, pm_w1, pm_vh, pm_ss, hv);
-      pm_sh > pm_vh ? ( colh(0x3a3e46, 1); drrect(pm_x1 + pm_w1 - 6, pm_y1 + 4 + pm_ss / pm_sh * pm_vh, 3, max(12, pm_vh * pm_vh / pm_sh), 1.5); );
+      pm_sh > pm_vh ? ( colh(C3_LNH, 1); drrect(pm_x1 + pm_w1 - 6, pm_y1 + 4 + pm_ss / pm_sh * pm_vh, 3, max(12, pm_vh * pm_vh / pm_sh), 1.5); );
     );
   );
 );
@@ -2593,33 +2641,35 @@ function pm_mod() local(n, l, x, y, w, h, gx, cw, rw, i, k, ry, t, m, cur, act, 
   pm_k ? (
     pm_panel(x, y, w, h);
     colh(acc, 1); gfx_circle((x + 15) * sc, (y + 18) * sc, 3.5 * sc, 1, 1);
-    gfx_setfont(4); colh(0xc8ccd3, 1); sprintf(#mpt, "Let LFO %d move another LFO's", sel + 1); dtextv(x + 25, y + 6, 24, #mpt);
+    gfx_setfont(4); colh(C3_TX2, 1); sprintf(#mpt, "Let LFO %d move another LFO's", sel + 1); dtextv(x + 25, y + 6, 24, #mpt);
     i = 0;
     loop(n,
       ry = y + 36 + i * rw; t = MPL[i];
-      colh(0x26292e, 1); drect(x + 8, ry, w - 16, 1);
+      colh(K_LINE, 1); drect(x + 8, ry, w - 16, 1);
       t >= 0 ? (
         m = min(max(floor(slider(11 + t * 16) + 0.5), 0), 5);
         gfx_setfont(4); colh(LC[t], 1); sprintf(#mpt, "%d", t + 1); dtextv(x + 12, ry, rw, #mpt);
         icon(mode_ic(m), x + 32, ry + rw / 2, 0.62);
         gfx_setfont(1);
         strlen(700 + t) > 0 ? ( fitstr(#mpn, 700 + t, gx - x - 56); ) : ( strcpy(#mpn, 360 + m); );
-        colh(0xc8ccd3, 1); dtextv(x + 46, ry, rw, #mpn);
+        colh(C3_TX2, 1); dtextv(x + 46, ry, rw, #mpn);
       ) : (
-        colh(0x9aa0aa, 1); icon(25, x + 16, ry + rw / 2, 0.6);
-        gfx_setfont(1); colh(0xc8ccd3, 1); dtextv(x + 30, ry, rw, "New LFO");
+        colh(K_SUB, 1); icon(25, x + 16, ry + rw / 2, 0.6);
+        gfx_setfont(1); colh(C3_TX2, 1); dtextv(x + 30, ry, rw, "New LFO");
       );
-      bbox(gx, ry + 3, 3 * cw, rw - 6, 5, BRD, PBG);
+      u_inset(gx, ry + 3, 3 * cw, rw - 6, (rw - 6) / 2, u_mixc(K_CTRL, K_WELL, 0.35));
       k = 0;
       loop(3,
         cur = (t >= 0 ? floor(slider(MSB + t * 3 + k) + 0.5) : 0);
         act = (abs(cur) == sel + 1); mu = (cur == -(sel + 1));
         oth = ((!act && cur != 0 && abs(cur) <= NL) ? abs(cur) - 1 : -1);
         hv = (i == hr && k == hk);
-        act ? ( colh(mixc(PBG, acc, (mu ? 0.1 : (hv ? 0.3 : 0.22))), 1); drrect(gx + k * cw + 2, ry + 5, cw - 4, rw - 10, 4); ) : (
-          hv ? ( colh(0x26292e, 1); drrect(gx + k * cw + 2, ry + 5, cw - 4, rw - 10, 4); );
+        // on: the lifted accent pill with ink text (muted: a quiet accent tint)
+        cur = (mu ? u_mixc(K_CTRL, acc, 0.22) : (hv ? u_mixc(u_blk(acc), 0xffffff, 0.12) : u_blk(acc)));
+        act ? ( u_soft(gx + k * cw + 2, ry + 5, cw - 4, rw - 10, (rw - 10) / 2, cur); ) : (
+          hv ? ( u_soft(gx + k * cw + 2, ry + 5, cw - 4, rw - 10, (rw - 10) / 2, K_SURF2); );
         );
-        gfx_setfont(5); colh((act ? (mu ? 0x9aa0aa : mixc(acc, 0xffffff, 0.6)) : (hv ? 0xe6e8ec : 0x9aa0aa)), 1);
+        gfx_setfont(5); colh((act ? (mu ? K_SUB : mk_ink(cur)) : (hv ? K_TXT : K_SUB)), 1);
         dtextc(gx + k * cw, ry + 3, cw, rw - 6, md_name(k));
         oth >= 0 ? ( colh(LC[oth], 1); gfx_circle((gx + (k + 1) * cw - 8) * sc, (ry + 9) * sc, 2.5 * sc, 1, 1); );
         tpos(160 + i * 3 + k, gx + k * cw + cw / 2, ry + rw / 2);
@@ -2887,12 +2937,18 @@ ser_v >= 5 ? (
 
 @gfx 1000 640
 sc = (gfx_ext_retina > 0 ? gfx_ext_retina : 1);
+UIS = sc; // the Maker Kit's drawing helpers scale by UIS
 ww = gfx_w / sc; wh = gfx_h / sc;
-gfx_setfont(1, "Segoe UI", 13 * sc);
-gfx_setfont(2, "Segoe UI", 17 * sc, 'b');
-gfx_setfont(3, "Segoe UI", 11 * sc);
-gfx_setfont(4, "Segoe UI", 11 * sc, 'b');
-gfx_setfont(5, "Segoe UI", 12 * sc);
+// the kit's system UI face (Segoe UI on Windows, Helvetica Neue on macOS, Inter / the desktop sans on Linux) at em sizes:
+// 1 values, 2 big values, 3 labels, 4 bold labels / readouts, 5 button labels
+!mk_font_ok ? mk_font_pick();
+fk_ = mk_fcell * sc;
+gfx_setfont(1, #mk_face, 12.5 * fk_);
+gfx_setfont(2, #mk_face, 15 * fk_, 'b');
+gfx_setfont(3, #mk_face, 11.5 * fk_);
+gfx_setfont(4, #mk_face, 11.5 * fk_, 'b');
+gfx_setfont(5, #mk_face, 12 * fk_);
+gfx_setfont(6, #mk_face, 13 * fk_, 'b'); // the header badge
 
 // test input (sandbox harness only): gmem[90] = 1 replaces the mouse with gmem[91..94] (logical px, cap, wheel);
 // gmem[98] counts frames meanwhile
@@ -3012,14 +3068,23 @@ mx0 = max(MG + vw_ + 8, (view ? rail_x + info_w + GP : stx));
   mx0 = max(MG + vw_ + 8, (view ? rail_x + info_w + GP : stx));
 );
 yc_ = tb_y + tb_h / 2;
-x = MG; bbox(x, tb_y, vw_, tb_h, 6, BRD, PBG); x += 1;
+x = MG; segbg(x, tb_y, vw_, tb_h); x += 1;
 bw_ = segw("One lane"); sbtn(x, tb_y, bw_, tb_h, 0, "One lane", !view, NEUT, "One lane") ? ( view = 0; ); tpos(19, x + bw_ / 2, yc_);
 hit(x, tb_y, bw_, tb_h) ? ( hint = 11; ); x += bw_;
 bw_ = segw("All lanes"); sbtn(x, tb_y, bw_, tb_h, 1, "All lanes", view, NEUT, "All lanes") ? ( view = 1; ); tpos(20, x + bw_ / 2, yc_);
 hit(x, tb_y, bw_, tb_h) ? ( hint = 12; );
+// Kit 3 header badge: the device name on a lifted accent pill with an ink power dot, where the bar has room for it
+gfx_setfont(6); gfx_measurestr("LFO MAKER", tw, th);
+bdw_ = tw / sc + 30; bdx_ = MG + vw_ + 8;
+(bdx_ + bdw_ + 8 <= mx0) ? (
+  u_soft(bdx_, tb_y, bdw_, tb_h, tb_h / 2, u_blk(K_ACC));
+  colh(mk_ink(u_blk(K_ACC)), 1); g_circ(bdx_ + 11, yc_, 4, 1);
+  colh(u_blk(K_ACC), 1); g_circ(bdx_ + 11, yc_, 1.6, 1);
+  colh(mk_ink(u_blk(K_ACC)), 1); dtextv(bdx_ + 21, tb_y, tb_h, "LFO MAKER");
+);
 // the selected LFO on / off
 lon_s = slider(SON + sel) >= 0.5;
-x = mx0; bbox(x, tb_y, ow_, tb_h, 6, BRD, PBG); x += 1;
+x = mx0; segbg(x, tb_y, ow_, tb_h); x += 1;
 bw_ = ow_ - 2;
 sbtn(x, tb_y, bw_, tb_h, 26, (lon_s ? "On" : "Off"), lon_s, acc, (lon_s ? "LFO on: click to turn it off" : "LFO off: click to turn it on")) ? (
   slider(SON + sel) = (lon_s ? 0 : 1); slider_automate(slider(SON + sel)); lon_s = !lon_s;
@@ -3027,14 +3092,14 @@ sbtn(x, tb_y, bw_, tb_h, 26, (lon_s ? "On" : "Off"), lon_s, acc, (lon_s ? "LFO o
 tpos(25, x + bw_ / 2, yc_);
 hit(x, tb_y, bw_, tb_h) ? ( hint = 16; );
 mx0 += ow_ + GP;
-x = mx0; bbox(x, tb_y, mw_, tb_h, 6, BRD, PBG); x += 1; m = 0;
+x = mx0; segbg(x, tb_y, mw_, tb_h); x += 1; m = 0;
 loop(NMODE,
   bw_ = segw(360 + m);
   sbtn(x, tb_y, bw_, tb_h, mode_ic(m), 360 + m, mode == m, acc, 360 + m) ? ( mode_switch(sel, m); mode = m; setup_knobs(mode); pg_new = 1; );
   tpos((m > 4.5 ? 28 : 10 + m), x + bw_ / 2, yc_);
   x += bw_; m += 1;
 );
-x = mx0 + mw_ + GP; bbox(x, tb_y, sw_, tb_h, 6, BRD, PBG); x += 1;
+x = mx0 + mw_ + GP; segbg(x, tb_y, sw_, tb_h); x += 1;
 bw_ = segw("Sync");
 sbtn(x, tb_y, bw_, tb_h, 10, "Sync", syn, acc, "Sync to tempo") ? (
   slider(SY + sel) = (syn ? 0 : 1); slider_automate(slider(SY + sel)); LU[sel] = 1; pg_new = 1;
@@ -3043,7 +3108,7 @@ sbtn(x, tb_y, bw_, tb_h, 10, "Sync", syn, acc, "Sync to tempo") ? (
 tpos(15, x + bw_ / 2, yc_);
 hit(x, tb_y, bw_, tb_h) ? ( hint = 9; );
 tb_rx = ww - MG - tw_;
-x = tb_rx; bbox(x, tb_y, tw_, tb_h, 6, BRD, PBG); x += 1;
+x = tb_rx; segbg(x, tb_y, tw_, tb_h); x += 1;
 bw_ = segw("Free"); sbtn(x, tb_y, bw_, tb_h, 2, "Free", trig < 0.5, NEUT, "Free run") ? ( slider9 = 0; slider_automate(slider9); ); tpos(16, x + bw_ / 2, yc_); x += bw_;
 bw_ = segw("Timeline"); sbtn(x, tb_y, bw_, tb_h, 3, "Timeline", trig >= 0.5 && trig < 1.5, NEUT, "Follow the timeline") ? ( slider9 = 1; slider_automate(slider9); ); tpos(17, x + bw_ / 2, yc_); x += bw_;
 bw_ = segw("MIDI"); sbtn(x, tb_y, bw_, tb_h, 4, "MIDI", trig >= 1.5, NEUT, "Restart on each MIDI note") ? ( slider9 = 2; slider_automate(slider9); ); tpos(18, x + bw_ / 2, yc_);
@@ -3133,10 +3198,10 @@ gmem[90] == 1 ? ( gmem[70] = ui_t; gmem[71] = lk_alive; gmem[72] = gt; gmem[74] 
 gfx_setfont(4);
 lv_on ? (
   tfmt(#st2, ui_t, 1); gfx_measurestr(#st2, tw, th);
-  colh(0xc8ccd3, 1); dtextv(tb_rx - 12 - tw / sc, tb_y, tb_h, #st2);
+  colh(C3_TX2, 1); dtextv(tb_rx - 12 - tw / sc, tb_y, tb_h, #st2);
   colh(acc, 0.55 + 0.45 * sin(now * 5)); gfx_circle((tb_rx - 21) * sc - tw, (tb_y + tb_h / 2) * sc, 3 * sc, 1, 1);
 ) : (
-  colh(0x5a6069, 1); gfx_circle((tb_rx - 16) * sc, (tb_y + tb_h / 2) * sc, 3 * sc, 0, 1);
+  colh(C3_MUT, 1); gfx_circle((tb_rx - 16) * sc, (tb_y + tb_h / 2) * sc, 3 * sc, 0, 1);
 );
 
 // ---------- lane rail: the LFOs in use (an LFO is on show once it is added, edited or linked; a new LFO Maker shows
@@ -3296,7 +3361,11 @@ loop(NL,
     ro_x = rail_x; ro_y = RY[l]; ro_w = rail_w; ro_h = RH[l];
     c = LC[l]; issel = (l == sel); used = (LT[l] > 0); lon = slider(SON + l) >= 0.5;
     hv = hit(ro_x, ro_y, ro_w, ro_h) && cap == 0;
-    bbox(ro_x, ro_y, ro_w, ro_h, 5, (issel ? mixc(PBG, c, 0.55) : (hv ? 0x3a3e46 : BRD)), (issel ? 0x1e2126 : (hv ? 0x1c1e22 : PBG)));
+    // Kit 3: a raised card; the selected LFO's card is lit in its colour (ring and halo)
+    issel ? (
+      u_glow(ro_x, ro_y, ro_w, ro_h, 8, c, 0.20);
+      u_fill_rr(ro_x, ro_y, ro_w, ro_h, 8, u_mixc(PBG, c, 0.75)); u_fill_rr(ro_x + 1, ro_y + 1, ro_w - 2, ro_h - 2, 7, u_mixc(C3_SELF, c, 0.07));
+    ) : ( u_soft(ro_x, ro_y, ro_w, ro_h, 8, (hv ? C3_HOV : PBG)); );
     wx0 = ro_x + (view ? info_w + 5 : 5); wx1 = ro_x + ro_w - 5;
     wy0 = ro_y + (view ? 5 : 22); wy1 = ro_y + ro_h - 5;
     hasw = (lv_on ? HSN[l] > HSO[l] + 1 : RPN[l] > 0) && (wy1 - wy0 >= 10);
@@ -3313,7 +3382,7 @@ loop(NL,
     slider(SY + l) >= 0.5 ? ( icon(10, ro_x + 40, ly0 + lh / 2, 0.6); nx_ += 11; );
     pwx = ro_x + ro_w - 13; pwy = ly0 + lh / 2;
     pw_hv = hit(pwx - 10, ly0, 20, lh) && cap == 0;
-    colh((lon ? (pw_hv ? mixc(c, 0xffffff, 0.35) : c) : (pw_hv ? 0xaab0ba : 0x5a6069)), 1); icon(26, pwx, pwy, 0.62);
+    colh((lon ? (pw_hv ? mixc(c, 0xffffff, 0.35) : c) : (pw_hv ? K_SUB : C3_MUT)), 1); icon(26, pwx, pwy, 0.62);
     tpos(80 + l, pwx, pwy);
     pw_hv ? (
       hint = 16; tip(pwx, ly0 + lh + 4, (lon ? "Turn this LFO off" : "Turn this LFO on"));
@@ -3321,17 +3390,17 @@ loop(NL,
     );
     lon ? ( sprintf(#tmp, "%d%%", floor(lvv * 100 + 0.5)); ) : ( strcpy(#tmp, "Off"); );
     view ? (
-      (used || MDO[l] > 0) ? ( gfx_setfont(1); colh((issel ? 0xffffff : 0xc8ccd3), (lon ? 1 : 0.6)); dtext(ro_x + 7, ro_y + 21, 700 + l, 0); );
+      (used || MDO[l] > 0) ? ( gfx_setfont(1); colh((issel ? 0xffffff : C3_TX2), (lon ? 1 : 0.6)); dtext(ro_x + 7, ro_y + 21, 700 + l, 0); );
       (ro_h >= 58) ? (
-        gfx_setfont(2); colh((lon ? 0xeef0f3 : 0x80868f), 1); dtext(ro_x + 7, ro_y + 38, #tmp, 0);
-        (used && lon && lk_alive && gmem[1] >= 4) ? ( gfx_setfont(3); colh(mixc(c, 0xe6e8ec, 0.55), 1); gfx_x += 8 * sc; gfx_y += 4 * sc; gfx_drawstr(tgt_str(#tl_, LTN[l], lvv)); );
+        gfx_setfont(2); colh((lon ? K_TXT : K_SUB), 1); dtext(ro_x + 7, ro_y + 38, #tmp, 0);
+        (used && lon && lk_alive && gmem[1] >= 4) ? ( gfx_setfont(3); colh(mixc(c, K_TXT, 0.55), 1); gfx_x += 8 * sc; gfx_y += 4 * sc; gfx_drawstr(tgt_str(#tl_, LTN[l], lvv)); );
       );
     ) : (
-      (used || MDO[l] > 0) ? ( gfx_setfont(1); colh((issel ? 0xffffff : 0xc8ccd3), (lon ? 1 : 0.6)); dtextv(nx_ + 4, ly0, lh, 700 + l); );
-      gfx_setfont(4); colh((lon ? (issel ? 0xeef0f3 : 0xaab0ba) : 0x6a707b), 1); dtext(pwx - 13, ly0 + 3, #tmp, 2);
+      (used || MDO[l] > 0) ? ( gfx_setfont(1); colh((issel ? 0xffffff : C3_TX2), (lon ? 1 : 0.6)); dtextv(nx_ + 4, ly0, lh, 700 + l); );
+      gfx_setfont(4); colh((lon ? (issel ? K_TXT : K_SUB) : K_DIM), 1); dtext(pwx - 13, ly0 + 3, #tmp, 2);
     );
     hasw ? (
-      colh(BG, 1); drect(wx0 - 3, wy0 - 3, wx1 - wx0 + 6, wy1 - wy0 + 6);
+      u_inset(wx0 - 3, wy0 - 3, wx1 - wx0 + 6, wy1 - wy0 + 6, 5, BG);
       lv_on ? (
         // live: the lane scrolls past a fixed playhead; Low / High dashed over it
         sc_upd(1 + l, l, wx0, wy0, wx1, wy1, (view ? 1.7 : 1.4), LWD[l]); sc_blit(1 + l, wx0, wy0, wx1, wy1, 3);
@@ -3350,7 +3419,7 @@ loop(NL,
         colh(c, 1); gfx_circle(lxr * sc, lyr * sc, 3.5 * sc, 0, 1); colh(0xffffff, 1); gfx_circle(lxr * sc, lyr * sc, 1.6 * sc, 1, 1);
       );
       // off: the waveform is what it would do, faded
-      !lon ? ( colh(PBG, 0.65); drect(wx0 - 3, wy0 - 3, wx1 - wx0 + 6, wy1 - wy0 + 6); );
+      !lon ? ( colh(PBG, 0.65); drrect(wx0 - 3, wy0 - 3, wx1 - wx0 + 6, wy1 - wy0 + 6, 5); );
     );
     tpos(l, ro_x + 40, ro_y + 10);
     (hv && !pw_hv) ? (
@@ -3364,8 +3433,8 @@ loop(NL,
 // Add LFO: shows the next LFO (with a new seed), selected
 n_t < NL ? (
   ab_hv = hit(rail_x, add_y, rail_w, 24) && cap == 0;
-  bbox(rail_x, add_y, rail_w, 24, 5, (ab_hv ? 0x3a3e46 : BRD), (ab_hv ? 0x1c1e22 : WBG));
-  colh((ab_hv ? NEUT : 0x9aa0aa), 1); icon(25, rail_x + 15, add_y + 12, 0.6);
+  c3_btn(rail_x, add_y, rail_w, 24, 12, (ab_hv ? K_SURF2 : K_CTRL)); ic_bg = (ab_hv ? K_SURF2 : K_CTRL);
+  colh((ab_hv ? NEUT : K_SUB), 1); icon(25, rail_x + 15, add_y + 12, 0.6);
   gfx_setfont(5); dtextv(rail_x + 27, add_y, 24, "Add LFO");
   tpos(24, rail_x + rail_w / 2, add_y + 12);
   ab_hv ? (
@@ -3389,7 +3458,7 @@ n_t < NL ? (
   tg = ceil(rp_t0 / rs_ - 0.0001) * rs_;
   while ( (tg <= rp_t0 + aw_ + 0.0001) ? (
     xv = wx0 + (tg - rp_t0) / aw_ * (wx1 - wx0);
-    colh(0x80868f, 1); tfmt(#tt, tg, rs_ < 1); dtext(xv, ax_y, #tt, 1);
+    colh(K_SUB, 1); tfmt(#tt, tg, rs_ < 1); dtext(xv, ax_y, #tt, 1);
     tg += rs_; 1; ) : 0; );
 );
 
@@ -3415,8 +3484,9 @@ dv_now = (lon_s ? LV[sel] : 0);
 (lv_on && lon_s) ? ( t_ = hs_at(sel, ui_c); t_ >= 0 ? ( dv_now = t_; ); );
 !view ? (
   bbox(stx, dst_y, stw, dph, 6, BRD, PBG);
-  gfx_setfont(4); colh(0xaab0ba, 1); dtextv(stx + 10, dst_y + 1, DHH - 2, "Destinations");
-  LT[sel] > 0 ? ( gfx_x += 6 * sc; colh(0x6a707b, 1); sprintf(#tmp, "%d", LT[sel]); gfx_drawstr(#tmp); );
+  colh(acc, 1); g_circ(stx + 12, dst_y + DHH / 2, 3, 1);
+  gfx_setfont(4); colh(K_TXT, 1); dtextv(stx + 19, dst_y + 1, DHH - 2, "DESTINATIONS");
+  LT[sel] > 0 ? ( gfx_x += 6 * sc; colh(K_SUB, 1); sprintf(#tmp, "%d", LT[sel]); gfx_drawstr(#tmp); );
   (lk_alive && !lk_old && !lk_inact) ? (
     lrn ? ( strcpy(#lbt, "Move a plugin knob on this track"); strcpy(#lb2, "Cancel"); ) : (
       (lk_tok && lk_tl != sel) ? ( strcpy(#lbt, (lk_tl >= 0 ? "Move here" : "Add")); gfx_setfont(1); fitstr(#lb2, 320, 220); )
@@ -3426,11 +3496,13 @@ dv_now = (lon_s ? LV[sel] : 0);
     gfx_setfont(1); gfx_measurestr(#lb2, tw, th); lw2 = tw / sc;
     abw = 34 + lw + (lw2 > 0 ? 8 + lw2 : 0); abh = DHH - 6; abx = stx + stw - 4 - abw; aby = dst_y + 3;
     ab_hv = hit(abx, aby, abw, abh) && cap == 0;
-    ic_bg = mixc(PBG, acc, (ab_hv ? 0.3 : (lrn ? 0.2 + 0.1 * sin(now * 6) : 0.14)));
-    bbox(abx, aby, abw, abh, 5, mixc(PBG, acc, (ab_hv ? 0.9 : 0.55)), ic_bg);
-    colh(acc, 1); lrn ? ( icon(11, abx + 14, aby + abh / 2, 0.6); ) : ( icon(25, abx + 14, aby + abh / 2, 0.55); );
-    gfx_setfont(4); colh(mixc(acc, 0xffffff, 0.45), 1); dtextv(abx + 26, aby, abh, #lbt);
-    lw2 > 0 ? ( gfx_setfont(1); colh((lrn ? 0x9aa0aa : 0xe6e8ec), 1); dtextv(abx + 26 + lw + 8, aby, abh, #lb2); );
+    // the primary action: a lifted accent pill with ink text (pulsing while it learns)
+    ic_bg = u_blk(acc); ab_hv ? ( ic_bg = u_mixc(ic_bg, 0xffffff, 0.12); ); lrn ? ( ic_bg = u_mixc(ic_bg, PBG, 0.25 + 0.2 * sin(now * 6)); );
+    (ab_hv || lrn) ? ( u_glow(abx, aby, abw, abh, abh / 2, acc, 0.22); );
+    c3_btn(abx, aby, abw, abh, abh / 2, ic_bg);
+    colh(mk_ink(ic_bg), 1); lrn ? ( icon(11, abx + 14, aby + abh / 2, 0.6); ) : ( icon(25, abx + 14, aby + abh / 2, 0.55); );
+    gfx_setfont(4); dtextv(abx + 26, aby, abh, #lbt);
+    lw2 > 0 ? ( gfx_setfont(1); dtextv(abx + 26 + lw + 8, aby, abh, #lb2); );
     tpos(70, abx + abw / 2, aby + abh / 2); tpos(74, -1, -1);
     ab_hv ? (
       hint = ((lk_tok && lk_tl != sel && !lrn) ? 4 : 18);
@@ -3446,8 +3518,8 @@ dv_now = (lon_s ? LV[sel] : 0);
     // unavailable until this window can link (the row below says why: no link service, an old one, a background tab)
     gfx_setfont(4); gfx_measurestr("Add parameter", tw, th);
     abw = 34 + tw / sc; abh = DHH - 6; abx = stx + stw - 4 - abw; aby = dst_y + 3;
-    bbox(abx, aby, abw, abh, 5, BRD, PBG);
-    ic_bg = PBG; colh(0x5a6069, 1); icon(25, abx + 14, aby + abh / 2, 0.55);
+    c3_btn(abx, aby, abw, abh, abh / 2, K_CTRL);
+    ic_bg = K_CTRL; colh(K_DIM, 1); icon(25, abx + 14, aby + abh / 2, 0.55);
     gfx_setfont(4); dtextv(abx + 26, aby, abh, "Add parameter");
     tpos(70, -1, -1); tpos(74, abx + abw / 2, aby + abh / 2);
     (hit(abx, aby, abw, abh) && cap == 0) ? ( hint = 34; );
@@ -3457,9 +3529,10 @@ dv_now = (lon_s ? LV[sel] : 0);
   mbw = 34 + tw / sc; mbh = DHH - 6; mby = dst_y + 3;
   mbx = abx - GP - mbw;
   mb_hv = hit(mbx, mby, mbw, mbh) && cap == 0; mb_on = (pm_k == 4);
-  bbox(mbx, mby, mbw, mbh, 5, ((mb_hv || mb_on) ? 0x4a4e56 : BRD), (mb_on ? mixc(PBG, acc, 0.16) : (mb_hv ? 0x24272c : PBG)));
-  colh(((mb_hv || mb_on) ? NEUT : 0x9aa0aa), 1); icon(27, mbx + 15, mby + mbh / 2, 0.6);
-  gfx_setfont(4); colh(((mb_hv || mb_on) ? 0xe6e8ec : 0xaab0ba), 1); dtextv(mbx + 28, mby, mbh, "Modulate LFO");
+  ic_bg = (mb_on ? u_blk(acc) : (mb_hv ? K_SURF2 : K_CTRL));
+  c3_btn(mbx, mby, mbw, mbh, mbh / 2, ic_bg);
+  colh((mb_on ? mk_ink(ic_bg) : (mb_hv ? NEUT : K_SUB)), 1); icon(27, mbx + 15, mby + mbh / 2, 0.6);
+  gfx_setfont(4); colh((mb_on ? mk_ink(ic_bg) : (mb_hv ? K_TXT : K_SUB)), 1); dtextv(mbx + 28, mby, mbh, "Modulate LFO");
   tpos(71, mbx + mbw / 2, mby + mbh / 2);
   mb_hv ? ( hint = 29; click ? ( md_menu = 1; click = 0; ); );
   // the link service is on, and Stop (service v8: command 12; it ends as when its action runs again). Left of Modulate
@@ -3471,15 +3544,15 @@ dv_now = (lon_s ? LV[sel] : 0);
     lim_ = stx + 130 + ((d_pl + d_msg + mr_n) > dvis ? 140 : 0);
     sgx < lim_ ? ( sl_w = -1; sgw = sp_w; sgx = mbx - GP - sgw; );
     sgx >= stx + 110 ? (
-      bbox(sgx, sgy, sgw, sgh, 5, BRD, PBG);
+      u_inset(sgx, sgy, sgw, sgh, sgh / 2, u_mixc(K_CTRL, K_WELL, 0.35));
       sl_w >= 0 ? (
         colh(acc, 1); gfx_circle((sgx + 12) * sc, (sgy + sgh / 2) * sc, 3 * sc, 1, 1);
-        gfx_setfont(3); colh(0x9aa0aa, 1); dtextv(sgx + 21, sgy, sgh, "Link service on");
+        gfx_setfont(3); colh(K_SUB, 1); dtextv(sgx + 21, sgy, sgh, "Link service on");
       );
       spx = sgx + sgw - sp_w; sp_hv = hit(spx, sgy, sp_w, sgh) && cap == 0;
-      sp_hv ? ( colh(0x24272c, 1); drrect(spx + 2, sgy + 2, sp_w - 4, sgh - 4, 4); );
-      ic_bg = (sp_hv ? 0x24272c : PBG); colh((sp_hv ? NEUT : 0x9aa0aa), 1); icon(26, spx + 15, sgy + sgh / 2, 0.55);
-      gfx_setfont(4); colh((sp_hv ? 0xe6e8ec : 0xaab0ba), 1); dtextv(spx + 27, sgy, sgh, "Stop");
+      c3_btn(spx + 2, sgy + 2, sp_w - 4, sgh - 4, (sgh - 4) / 2, (sp_hv ? K_SURF2 : K_CTRL));
+      ic_bg = (sp_hv ? K_SURF2 : K_CTRL); colh((sp_hv ? NEUT : K_SUB), 1); icon(26, spx + 15, sgy + sgh / 2, 0.55);
+      gfx_setfont(4); colh((sp_hv ? K_TXT : K_SUB), 1); dtextv(spx + 27, sgy, sgh, "Stop");
       tpos(72, spx + sp_w / 2, sgy + sgh / 2);
       sp_hv ? (
         hint = 32; sl_w < 0 ? ( tip(spx + sp_w / 2, sgy + sgh + 4, "Stop the link service"); );
@@ -3493,7 +3566,7 @@ dv_now = (lon_s ? LV[sel] : 0);
   dscr = min(max(dscr, 0), max(d_tot - dvis, 0));
   (hit(stx, dst_y, stw, DHH) && cap == 0 && mouse_wheel != 0 && d_tot > dvis) ? ( dscr -= (mouse_wheel > 0 ? 1 : -1); mouse_wheel = 0; );
   d_tot > dvis ? (
-    gfx_setfont(3); colh(0x6a707b, 1); sprintf(#tmp, "%d–%d of %d  (wheel here)", dscr + 1, min(dscr + dvis, d_tot), d_tot);
+    gfx_setfont(3); colh(K_DIM, 1); sprintf(#tmp, "%d–%d of %d  (wheel here)", dscr + 1, min(dscr + dvis, d_tot), d_tot);
     dtextv(stx + 130, dst_y + 1, DHH - 2, #tmp);
   );
   k = 0; loop(32, tpos(100 + k, -1, -1); k += 1; ); k = 0; loop(8, tpos(140 + k, -1, -1); k += 1; );
@@ -3515,14 +3588,14 @@ dv_now = (lon_s ? LV[sel] : 0);
       co_x = stx + 8; co_w = stw - 16; co_y = ry_ + 4; co_h = DRH - 8;
       bbox(co_x, co_y, co_w, co_h, 6, mixc(PBG, acc, 0.5), mixc(PBG, acc, 0.1));
       ic_bg = mixc(PBG, acc, 0.1); colh(acc, 1); icon(11, co_x + 18, co_y + co_h / 2, 0.7);
-      gfx_setfont(4); colh(0xe6e8ec, 1); fitstr(#tmp2, "Start the link service to add parameters here", co_w - 48);
+      gfx_setfont(4); colh(K_TXT, 1); fitstr(#tmp2, "Start the link service to add parameters here", co_w - 48);
       dtextv(co_x + 36, co_y + 2, co_h / 2 - 1, #tmp2);
-      gfx_setfont(3); colh(0xc8ccd3, 1); fitstr(#tmp2, "Actions › Show action list, search “LFO Maker - Link service.lua”, Run", co_w - 48);
+      gfx_setfont(3); colh(C3_TX2, 1); fitstr(#tmp2, "Actions › Show action list, search “LFO Maker - Link service.lua”, Run", co_w - 48);
       dtextv(co_x + 36, co_y + co_h / 2 - 1, co_h / 2 - 1, #tmp2);
       tpos(73, co_x + co_w / 2, co_y + co_h / 2);
       (hit(co_x, co_y, co_w, co_h) && cap == 0) ? ( hint = 33; );
     ) : (
-      gfx_setfont(3); colh(0x80868f, 1);
+      gfx_setfont(3); colh(K_SUB, 1);
       lk_old ? ( strcpy(#tmp, "Restart the link service to link parameters: Actions › Show action list, search “LFO Maker - Link service.lua”, Run it twice"); ) : (
         lk_inact ? ( strcpy(#tmp, "This project isn't the active tab: switch to it to see and link its parameters"); ) : (
         lrn ? ( strcpy(#tmp, "Move any plugin knob on this track: it joins this LFO") )
@@ -3585,7 +3658,7 @@ k = 0;
 loop(5,
   yv = gy1 - k / 4 * gh_;
   sprintf(#tmp, "%d", floor(((mode == 2 || mode == 4) ? lo + (hi - lo) * k / 4 : k / 4) * 100 + 0.5));
-  colh(0x80868f, 1); dtext(gx0 - 5, yv - 7, #tmp, 2);
+  colh(K_SUB, 1); dtext(gx0 - 5, yv - 7, #tmp, 2);
   k += 1;
 );
 (mode != 2 && mode != 4) ? ( lv_on ? (
@@ -3601,7 +3674,7 @@ loop(5,
   ov_d = hs_at(sel, ui_c); ov_d < 0 ? ( ov_d = LV[sel]; ); !lon_s ? ( ov_d = 0; ); ov_ok = 1;
   hs_labels(sel, gx0, gx1, gy1 + 3, S_G[0], (mode == 0 ? gy0 + 4 : 0), win_b);
   tgt_j >= 0 ? (
-    gfx_setfont(3); colh(mixc(acc, 0xe6e8ec, 0.55), 0.85);
+    gfx_setfont(3); colh(mixc(acc, K_TXT, 0.55), 0.85);
     tgt_axis();
   );
   playhead(lx, gy1 - ov_d * gh_);
@@ -3609,7 +3682,7 @@ loop(5,
   hov_g = (cap == 0 && mxl >= gx0 && mxl <= gx1 && myl >= gy0 - 6 && myl <= gy1 + 6);
   hov_g ? (
     hf = (mxl - gx0) / gw_; tq = ui_c - PF * win_b + hf * win_b; hvv = hs_at(sel, tq);
-    colh(0xd0d4da, 0.35); dline(mxl, gy0, mxl, gy1);
+    colh(K_TXT, 0.35); dline(mxl, gy0, mxl, gy1);
     hvv >= 0 ? (
       hy = gy1 - hvv * gh_;
       colh(BG, 1); gfx_circle(mxl * sc, hy * sc, 4 * sc, 1, 1);
@@ -3662,11 +3735,11 @@ loop(5,
     pl_begin(PIMG + ps_);
     ylo = gy1 - lo * gh_; yhi = gy1 - hi * gh_;
     b_rect(gx0, min(ylo, yhi), gw_, abs(ylo - yhi), mixc(BG, acc, 0.045));
-    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? 0x262a31 : 0x1a1d22)); k += 1; );
+    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? C3_G2 : C3_G1)); k += 1; );
     tg = ceil(PT0[ps_] / stp - 0.0001) * stp;
-    while ( (tg <= PT0[ps_] + win_b + 0.0001) ? ( b_vl(gx0 + (tg - PT0[ps_]) / win_b * gw_, gy0, gy1, 0x1a1d22); tg += stp; 1; ) : 0; );
+    while ( (tg <= PT0[ps_] + win_b + 0.0001) ? ( b_vl(gx0 + (tg - PT0[ps_]) / win_b * gw_, gy0, gy1, C3_G1); tg += stp; 1; ) : 0; );
     b_hdash(gx0, gx1, ylo, mixc(BG, acc, 0.38)); b_hdash(gx0, gx1, yhi, mixc(BG, acc, 0.38));
-    mode == 0 ? ( k = 0; loop(ncb_, cba[k * 2] > 0 ? ( b_vdash(gx0 + cba[k * 2] / npx * gw_, gy0, gy1, 0x30343c); ); k += 1; ); );
+    mode == 0 ? ( k = 0; loop(ncb_, cba[k * 2] > 0 ? ( b_vdash(gx0 + cba[k * 2] / npx * gw_, gy0, gy1, C3_G3); ); k += 1; ); );
     b_fill(pva, npx, gx0, gx1, acc, 0.2, 0.04);
     b_curve(pva, npx, gx0, gx1, 2.1, acc);
     pl_end();
@@ -3689,7 +3762,7 @@ loop(5,
   tg = ceil(pv_t0 / stp - 0.0001) * stp;
   while ( (tg <= pv_t0 + pv_win + 0.0001) ? (
     xv = gx0 + (tg - pv_t0) / pv_win * gw_;
-    colh(0x80868f, 1); tfmt(#tt, tg, stp < 1); dtext(xv, gy1 + 3, #tt, 1);
+    colh(K_SUB, 1); tfmt(#tt, tg, stp < 1); dtext(xv, gy1 + 3, #tt, 1);
     tg += stp; 1; ) : 0; );
   mode == 0 ? (
     k = 0; lastx = -100;
@@ -3697,7 +3770,7 @@ loop(5,
       xv = gx0 + cba[k * 2] / npv * gw_;
       (xv - lastx > 18 && (tgt_j < 0 || xv < gx1 - 78)) ? (
         iscur = lv_on && xv <= lx && (k == ncb - 1 || gx0 + cba[k * 2 + 2] / npv * gw_ > lx);
-        gfx_setfont(4); colh((iscur ? acc : 0x6a707b), 1);
+        gfx_setfont(4); colh((iscur ? acc : K_DIM), 1);
         sprintf(#tmp, "%d", cba[k * 2 + 1] + 1); dtext(xv + 5, gy0 + 4, #tmp, 0);
         lastx = xv;
       );
@@ -3706,7 +3779,7 @@ loop(5,
   );
   // the linked plugin's own values along the right edge
   tgt_j >= 0 ? (
-    gfx_setfont(3); colh(mixc(acc, 0xe6e8ec, 0.55), 0.85);
+    gfx_setfont(3); colh(mixc(acc, K_TXT, 0.55), 0.85);
     tgt_axis();
   );
   lv_on ? (
@@ -3717,7 +3790,7 @@ loop(5,
   hov_g = (cap == 0 && mxl >= gx0 && mxl <= gx1 && myl >= gy0 - 6 && myl <= gy1 + 6);
   hov_g ? (
     hf = (mxl - gx0) / gw_; hvv = pv_at(pva, npv, hf); hy = gy1 - hvv * gh_;
-    colh(0xd0d4da, 0.35); dline(mxl, gy0, mxl, gy1);
+    colh(K_TXT, 0.35); dline(mxl, gy0, mxl, gy1);
     colh(BG, 1); gfx_circle(mxl * sc, hy * sc, 4 * sc, 1, 1);
     colh(0xffffff, 1); gfx_circle(mxl * sc, hy * sc, 4 * sc, 0, 1); gfx_circle(mxl * sc, hy * sc, 3.5 * sc, 0, 1);
     tv = pv_t0 + hf * pv_win;
@@ -3798,9 +3871,9 @@ loop(5,
     npe = max(2, min(3900, floor(ew * sc * SS)));
     k = 0; loop(npe + 1, EPV[k] = u_e_eval(sel, k / npe, 0, 0, 0); k += 1; );
     pl_begin(EIMG);
-    egap > 0 ? ( b_rect(gx0 + ew, gy0, gw_ - ew, gh_, 0x15171b); );
-    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? 0x262a31 : 0x1a1d22)); k += 1; );
-    k = 1; loop(8, b_vl(gx0 + k / 8 * ew, gy0, gy1, ((k % 2) == 0 ? 0x23272e : 0x1a1d22)); k += 1; );
+    egap > 0 ? ( b_rect(gx0 + ew, gy0, gw_ - ew, gh_, C3_GAP); );
+    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? C3_G2 : C3_G1)); k += 1; );
+    k = 1; loop(8, b_vl(gx0 + k / 8 * ew, gy0, gy1, ((k % 2) == 0 ? C3_G15 : C3_G1)); k += 1; );
     egap > 0 ? ( b_hdash(gx0 + ew, gx1, gy1 - ee[2 + 3 * (en - 1)] * gh_, mixc(BG, acc, 0.38)); );
     b_fill(EPV, npe, gx0, gx0 + ew, acc, 0.2, 0.04);
     b_curve(EPV, npe, gx0, gx0 + ew, 2.1, acc);
@@ -3812,10 +3885,10 @@ loop(5,
   loop(5,
     xv = gx0 + k / 4 * ew; tv = elen * k / 4;
     syn ? sprintf(#tt, "%.2f b", tv) : (tv < 10 ? sprintf(#tt, "%.2f s", tv) : sprintf(#tt, "%.1f s", tv));
-    colh(0x80868f, 1); dtext(xv, gy1 + 3, #tt, 1);
+    colh(K_SUB, 1); dtext(xv, gy1 + 3, #tt, 1);
     k += 1;
   );
-  egap > 0 ? ( gfx_setfont(4); colh(0x4a4f58, 1); dtextc(gx0 + ew, gy0, gw_ - ew, gh_, "GAP"); );
+  egap > 0 ? ( gfx_setfont(4); colh(C3_GAPT, 1); dtextc(gx0 + ew, gy0, gw_ - ew, gh_, "GAP"); );
   // live position (pulled back by the display lag, so it matches the playhead elsewhere)
   lv_on ? (
     memcpy(LS, ST + sel * 16, 16);
@@ -3868,7 +3941,7 @@ loop(5,
   ) : (
     (cap == 0 && eh_h < 0 && mxl >= gx0 && mxl <= gx0 + ew && myl >= gy0 - 6 && myl <= gy1 + 6) ? (
       hf = (mxl - gx0) / ew; hvv = u_e_eval(sel, hf, 0, 0, 0); hy = gy1 - hvv * gh_;
-      colh(0xd0d4da, 0.3); dline(mxl, gy0, mxl, gy1);
+      colh(K_TXT, 0.3); dline(mxl, gy0, mxl, gy1);
       colh(0xffffff, 0.9); gfx_circle(mxl * sc, hy * sc, 3 * sc, 0, 1);
       syn ? sprintf(#ht, "%.2f b", hf * elen) : sprintf(#ht, "%.2f s", hf * elen);
       vtxt(#hv, lo + (hi - lo) * hvv); sprintf(#hb, "%s  ·  %s", #ht, #hv);
@@ -3926,8 +3999,8 @@ loop(5,
   sk_ != skey ? (
     skey = sk_; ekey = -1;
     pl_begin(EIMG);
-    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? 0x262a31 : 0x1a1d22)); k += 1; );
-    k = 1; loop(sn_ - 1, b_vl(gx0 + SXP[k] / sn_ * ew, gy0, gy1, ((k % 4) == 0 ? 0x262a31 : 0x1a1d22)); k += 1; );
+    k = 0; loop(5, b_hl(gx0, gx1, gy1 - k / 4 * gh_, ((k == 0 || k == 4) ? C3_G2 : C3_G1)); k += 1; );
+    k = 1; loop(sn_ - 1, b_vl(gx0 + SXP[k] / sn_ * ew, gy0, gy1, ((k % 4) == 0 ? C3_G2 : C3_G1)); k += 1; );
     ar = ((acc >> 16) & 255) / 255; ag = ((acc >> 8) & 255) / 255; ab = (acc & 255) / 255;
     k = 0;
     loop(sn_,
@@ -3959,10 +4032,10 @@ loop(5,
       colh(acc, (cur ? 0.26 : 0.14)); drect(x0_ + gap_ / 2, yv, w_ - gap_, gy1 - yv);
       colh((cur ? 0xffffff : mixc(acc, 0xffffff, 0.4)), 1); drect(x0_ + gap_ / 2, yv - 1, w_ - gap_, 2);
     );
-    (k % lbl_ev) == 0 ? ( sprintf(#tt, "%d", k + 1); colh((cur ? acc : 0x80868f), 1); dtext(x0_ + w_ / 2, gy1 + 3, #tt, 1); );
+    (k % lbl_ev) == 0 ? ( sprintf(#tt, "%d", k + 1); colh((cur ? acc : K_SUB), 1); dtext(x0_ + w_ / 2, gy1 + 3, #tt, 1); );
     ((in_g || cap == 5) && w_ >= 24) ? (
       sprintf(#tt, "%d", floor((lo + (hi - lo) * sq[k]) * 100 + 0.5));
-      colh((hv_ ? 0xffffff : 0xaab0ba), (hv_ ? 1 : 0.8)); dtext(x0_ + w_ / 2, max(yv - 17, gy0 - 2), #tt, 1);
+      colh((hv_ ? 0xffffff : K_SUB), (hv_ ? 1 : 0.8)); dtext(x0_ + w_ / 2, max(yv - 17, gy0 - 2), #tt, 1);
     );
     k += 1;
   );
@@ -3982,7 +4055,7 @@ bdg_y = gy0 + 6;
 !lon_s ? (
   (mode != 2 && mode != 4) ? ( colh(PBG, 0.62); drect(gx0 - PM, gy0 - PM, gw_ + 2 * PM, gh_ + 2 * PM); );
   sprintf(#tmp, "LFO %d is off", sel + 1); gfx_setfont(4); gfx_measurestr(#tmp, tw, th);
-  bbox(gx0 + 8, bdg_y, tw / sc + 20, 22, 5, BRD, 0x24272c); colh(0xc8ccd3, 1); dtextc(gx0 + 8, bdg_y, tw / sc + 20, 22, #tmp);
+  u_soft(gx0 + 8, bdg_y, tw / sc + 20, 22, 11, K_SURF2); colh(K_TXT, 1); dtextc(gx0 + 8, bdg_y, tw / sc + 20, 22, #tmp);
   bdg_y += 28;
 );
 // faster than REAPER can carry: it updates a linked parameter once per audio block; under 4 updates per cycle (or step)
@@ -3991,7 +4064,7 @@ fdur = u_cyc_b(lb, 0) * (syn ? 60 / max(tempo, 1) : 1) / (mode == 4 ? u_s_n(lb) 
 mrs_ = u_md(sel, 0); mrs_ >= 0 ? ( fdur /= max(u_mw(sel, slider(12 + mrs_ * 16) / 100), u_mw(sel, slider(13 + mrs_ * 16) / 100)); );
 (lon_s && b_dt > 0 && fdur < 4 * b_dt) ? (
   sprintf(#tmp, "Faster than parameter updates (every %.1f ms)", b_dt * 1000); gfx_setfont(4); gfx_measurestr(#tmp, tw, th);
-  bbox(gx0 + 8, bdg_y, tw / sc + 20, 22, 5, 0x5a4a30, 0x24221c); colh(0xd9a55a, 1); dtextc(gx0 + 8, bdg_y, tw / sc + 20, 22, #tmp);
+  u_fill_rr(gx0 + 8, bdg_y, tw / sc + 20, 22, 11, 0x6a5430); u_fill_rr(gx0 + 9, bdg_y + 1, tw / sc + 18, 20, 10, u_mixc(K_SURF, 0xd9a55a, 0.14)); colh(0xd9a55a, 1); dtextc(gx0 + 8, bdg_y, tw / sc + 20, 22, #tmp);
   hit(gx0 + 8, bdg_y, tw / sc + 20, 22) ? ( hint = 25; );
   tpos(26, gx0 + 8 + (tw / sc + 20) / 2, bdg_y + 11);
   bdg_y += 28;
@@ -4006,8 +4079,8 @@ loop(3,
     sprintf(#tmp, "%s  ←  LFO %d", md_name(k), s_ + 1);
     gfx_setfont(4); gfx_measurestr(#tmp, tw, th); mcw = tw / sc + 20;
     mch = hit(mcx, bdg_y, mcw, 22) && cap == 0;
-    bbox(mcx, bdg_y, mcw, 22, 5, mixc(PBG, LC[s_], (mch ? 0.85 : 0.5)), mixc(0x1a1c20, LC[s_], (mch ? 0.22 : 0.1)));
-    colh((mmu ? 0x80868f : mixc(LC[s_], 0xffffff, 0.35)), 1); dtextc(mcx, bdg_y, mcw, 22, #tmp);
+    u_fill_rr(mcx, bdg_y, mcw, 22, 11, mixc(PBG, LC[s_], (mch ? 0.85 : 0.5))); u_fill_rr(mcx + 1, bdg_y + 1, mcw - 2, 20, 10, mixc(K_CTRL, LC[s_], (mch ? 0.22 : 0.1)));
+    colh((mmu ? K_SUB : mixc(LC[s_], 0xffffff, 0.35)), 1); dtextc(mcx, bdg_y, mcw, 22, #tmp);
     tpos(50 + k, mcx + mcw / 2, bdg_y + 11);
     mch ? ( hint = 30; md_ht = s_; md_hk = k; click ? ( sel = s_; pg_new = 1; click = 0; ); );
     mcx += mcw + 6;
@@ -4022,18 +4095,17 @@ gmem[90] == 1 ? (
   gmem[75] = -1; gmem[76] = ((ov_ok && lv_on) ? hs_gt(sel, ui_c) : -1); gmem[84] = (ov_ok ? ov_d : -1); gmem[75] = gmem[98];
 );
 ov >= PKH[sel] ? ( PKH[sel] = ov; PKT[sel] = now; ) : ( (now - PKT[sel] > 0.8) ? ( PKH[sel] = max(ov, PKH[sel] - 0.35 * fdt); ); );
-colh(0x1b1d21, 1); drrect(mx_, gy0, mw_, gh_, 5);
+u_inset(mx_, gy0, mw_, gh_, 4, K_WELL);
 ylo = gy1 - lo * gh_; yhi = gy1 - hi * gh_;
-colh(acc, 0.16); drect(mx_, min(ylo, yhi), mw_, abs(ylo - yhi));
+colh(acc, 0.16); drect(mx_ + 1, min(ylo, yhi), mw_ - 2, abs(ylo - yhi));
 yv = gy1 - ov * gh_;
 (gy1 - yv >= 1) ? (
-  colh(acc, 0.75); drrect(mx_ + 1, yv, mw_ - 2, gy1 - yv, 4);
-  colh(0xffffff, 0.2); drect(mx_ + 2, yv, mw_ - 4, min(2, gy1 - yv));
+  colh(acc, 1); drrect(mx_ + 1, yv, mw_ - 2, gy1 - yv, 3);
 );
 ypk = gy1 - PKH[sel] * gh_;
 colh(0xffffff, 0.75); drect(mx_, ypk - 1, mw_, 2);
 colh(acc, 1); gfx_triangle((mx_ - 9) * sc, (yv - 4) * sc, (mx_ - 9) * sc, (yv + 4) * sc, (mx_ - 4) * sc, yv * sc);
-gfx_setfont(4); colh(0xeef0f3, 1); sprintf(#tmp, "%d%%", floor(ov * 100 + 0.5)); dtext(mx_ + mw_ / 2, gy0 - 15, #tmp, 1);
+gfx_setfont(4); colh(K_TXT, 1); sprintf(#tmp, "%d%%", floor(ov * 100 + 0.5)); dtext(mx_ + mw_ / 2, gy0 - 15, #tmp, 1);
 
 );
 
@@ -4071,9 +4143,10 @@ loop(kp_rows,
     gwd > 0 ? (
       bbox(px_, py_ + 6, gwd + 2 * GBP, KPH - 8, 6, BRD, PBG);
       // the group's name, set into the top border
-      gfx_setfont(4); strcpy(#gn, (g == 0 ? "Range" : (g == 1 ? 360 + mode : "Variation"))); gfx_measurestr(#gn, tw, th);
-      colh(WBG, 1); drect(px_ + 8, py_ + 6, tw / sc + 8, 1);
-      colh((g == 0 ? 0xaab0ba : (g == 1 ? acc : VARC)), 1); dtext(px_ + 12, py_ - 1, #gn, 0);
+      gfx_setfont(4); strcpy(#gn, (g == 0 ? "Range" : (g == 1 ? 360 + mode : "Variation"))); str_upper(#gn); gfx_measurestr(#gn, tw, th);
+      u_soft(px_ + 8, py_ - 1, tw / sc + 22, 15, 7.5, K_SURF2);
+      colh((g == 0 ? K_SUB : (g == 1 ? acc : VARC)), 1); g_circ(px_ + 15.5, py_ + 6.5, 2.5, 1);
+      colh(K_TXT, 1); dtextv(px_ + 22, py_ - 1, 15, #gn);
       px_ += GBP;
       k = 0;
       loop(NK,
@@ -4136,8 +4209,9 @@ tip_k >= 0 ? (
   (now - tip_t0 > 0.35) ? (
     gfx_setfont(3); gfx_measurestr(#tip, tw, th); tpw = tw / sc + 16;
     tpx = min(max(tip_x - tpw / 2, 6), ww - 6 - tpw); tpy = min(tip_y, wh - 28);
-    colh(0x2b2e34, 1); drrect(tpx, tpy, tpw, 20, 5);
-    colh(0xeef0f3, 1); dtextc(tpx, tpy, tpw, 20, #tip);
+    colh(0x000000, 0.30); drrect(tpx + 1, tpy + 2, tpw, 20, 6);
+    u_fill_rr(tpx, tpy, tpw, 20, 6, K_MENUL); u_fill_rr(tpx + 1, tpy + 1, tpw - 2, 18, 5, K_MENU);
+    colh(K_TXT, 1); dtextc(tpx, tpy, tpw, 20, #tip);
   );
 ) : ( tip_last = -1; );
 
@@ -4187,7 +4261,7 @@ hn_k = hint + ww * 16 + sel * 100000 + floor(b_dt * 10000) * 7 + (lk_tl + 1) * 1
   );
   gfx_setfont(3); fitstr(#hn2, #hn, ww - 2 * MG - 4);
 );
-gfx_setfont(3); colh(0x80868f, 1); dtextv(MG + 2, wh - hint_h, hint_h, #hn2); tpos(23, ww / 2, wh - hint_h / 2);
+gfx_setfont(3); colh(K_SUB, 1); dtextv(MG + 2, wh - hint_h, hint_h, #hn2); tpos(23, ww / 2, wh - hint_h / 2);
 
 // ---------- menus, shown in the window (see pm_open); a choice is handled when it is made (pm_done)
 menu_req ? (

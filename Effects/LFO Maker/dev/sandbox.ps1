@@ -221,6 +221,8 @@ try {
   if (Test-Path -LiteralPath $js) { Copy-Item -LiteralPath $js "$app\UserPlugins" }
   else { Write-Warning "js_ReaScriptAPI not found in $ReaperResource\UserPlugins: the tests that open the window need it (install it with ReaPack)" }
   Copy-Item -LiteralPath $Jsfx (Join-Path $fxDir 'lfo_maker.jsfx')
+  # the Maker Kit copy it imports (ReaPack installs it next to the JSFX)
+  Get-ChildItem (Split-Path -Parent $here) -Filter *.jsfx-inc | Copy-Item -Destination $fxDir
   Copy-Item -LiteralPath $Previous (Join-Path $fxDir 'lfo_maker_v3.jsfx')
   Copy-Item -LiteralPath $Service (Join-Path $scDir 'tRoshan_LFO Maker - Link service.lua')
   # the package's other scripts, from this repository: the start-with-REAPER action and its helper
