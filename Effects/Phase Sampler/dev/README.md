@@ -8,7 +8,7 @@
 | --- | --- |
 | `phase_sampler.jsfx` | Engine (`@init` memory map, voice allocation, slot picking, SVF filter, modulation) and the `@gfx` layout |
 | `maker_kit.jsfx-inc` | Byte-identical copy of the shared [Maker Kit](../../Maker%20Kit/README.md): palette, fonts, HiDPI `g_*` drawing, `u_input_frame` (mouse test hook), `u_pp_knob`, `u_pp_val`, `u_drag_pill`, `u_fit_name`, `L_row`/`L_left`/`L_right`, menus and typed entry (`te_*`). **Don't edit this copy**: edit `Effects/Maker Kit/maker_kit.jsfx-inc` and run `bash .agents/sync-maker-kit.sh`. Routing edits bump slider 30 through `MK_EDIT_SLIDER`. |
-| `phase_sampler_ui.jsfx-inc` | Sampler-only widgets: `u_mod_plus`, `u_draw_adsr`, `u_slot_col` |
+| `phase_sampler_ui.jsfx-inc` | Sampler-only widgets: `u_mod_plus` (round kit `+` button), `u_draw_adsr`, `u_mod_tile` (modulator card: kit `u_panel`, glows in the source colour while routing), `u_slot_col` |
 | `phase_sampler_edit.jsfx-inc` | Undo/redo snapshots (`un_save`, `un_differs`, `un_frame_begin/end`) |
 | `Functions/Variation Maker loader.lua` | Collects Timeline / Media Explorer selections and sends them over `gmem` |
 | `tRoshan_Variation Maker - *.lua` | The two loader actions |

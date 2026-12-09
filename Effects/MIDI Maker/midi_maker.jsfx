@@ -1,15 +1,13 @@
 desc:MIDI Maker
 //author: tRoshan
 //tags: midi arpeggiator scale chord velocity humanize generator instrument
-//version: 1.0
+//version: 1.1
 //changelog:
-//  Initial v1.0: four MIDI tools in one device, chained Key > Chord > Arp > Feel, all sharing one key and scale so nothing you play lands on a wrong note
-//  Key: 15 scales on any root; out-of-key notes go to the nearest, upper or lower scale note, or are dropped
-//  Chord: turns one note into a chord built from the scale itself (triad, 7th, 9th, 6th, sus2, sus4, 4ths, power) with voicing, inversion, an added bass note and strum
-//  Arp: 8 modes, 9 rates synced to the project, gate, swing, octaves, latch, and a 16-step pattern with Rhythm (notes, rests, ties), Velocity and Pitch lanes; Pitch moves in scale steps, so a drawn melody stays in key. Every lane has Roll for a new pattern while it plays
-//  Feel: velocity range, timing and velocity humanize, note chance, and Wander, which nudges notes up or down the scale
-//  A live keyboard shows the scale, the notes you play and the notes that come out; click it to play without a MIDI keyboard
-//  Recipes to start from, undo/redo for every edit (Ctrl+Z, Ctrl+Shift+Z), A/B compare, Panic
+//  Maker Kit 3 look: a device tinted in its own colour, with pill buttons, chunkier knobs and soft raised panels
+//  Rounded piano keys in a recessed bed; notes coming out light up in a bright accent with readable root names
+//  Pattern steps, velocity bars and pitch bars are rounded blocks, ties join the step before, and the playhead is a soft column
+//  Grouped Root, Shape and Mode buttons, a pill velocity range with round handles, and module connectors that light up when the module is on
+//  Fixed: Roll on the Velocity lane could write accents above 100%
 //provides:
 //  maker_kit.jsfx-inc
 //  maker_undo.jsfx-inc
@@ -626,17 +624,30 @@ function mi_on(sl) ( slider(sl) >= 0.5; );
 // module panel: caption, an On toggle, and a dimmed body while off
 function mi_module(x, w, title, sl, hint_on, hint_off) local(on, tx) (
   on = mi_on(sl);
-  tx = u_panel(x, MO_Y, w, MO_H, title, K_ACC);
+  tx = u_panel(x, MO_Y, w, MO_H, title, on ? K_ACC : K_DIM);
   u_toggle(x + w - 58, MO_Y + 5, 50, 20, on ? "On" : "Off", on, K_ACC) ? mi_set(sl, !on);
   u_in(x + w - 58, MO_Y + 5, 50, 20) ? strcpy(#hint_str, on ? hint_on : hint_off);
   on;
 );
 // a switched-off module is veiled (still editable)
-function mi_veil(x, w, on) ( !on ? ( u_colh(K_SURF, 0.55); g_rect(x + 4, MO_Y + 30, w - 8, MO_H - 34); ); );
-// chevron between modules: the signal flows left to right
-function mi_flow(x) (
-  u_colh(K_DIM, 1);
-  g_tri(x, MO_Y + 11, x + 5, MO_Y + 15, x, MO_Y + 19);
+// translucent rounded fill (scanline fill, so no seams)
+function mi_fill_a(x, y, w, h, r, col, a) local(sa) ( sa = UIA; UIA = sa * a; u_fill_rr(x, y, w, h, r, col); UIA = sa; );
+// cheap small-radius box (stepped corners, five rects): for the many keys and step cells, where the
+// kit's anti-aliased fill would cost too much per frame. top/bot = round that edge.
+function mi_box(x, y, w, h, col, a, top, bot) (
+  u_colh(col, a);
+  top ? ( g_rect(x + 2, y, w - 4, 1); g_rect(x + 1, y + 1, w - 2, 1); );
+  g_rect(x, y + (top ? 2 : 0), w, h - (top ? 2 : 0) - (bot ? 2 : 0));
+  bot ? ( g_rect(x + 1, y + h - 2, w - 2, 1); g_rect(x + 2, y + h - 1, w - 4, 1); );
+);
+function mi_veil(x, w, on) ( !on ? mi_fill_a(x + 4, MO_Y + 30, w - 8, MO_H - 34, R_CTRL, K_SURF, 0.6); );
+// round connector between modules: the signal flows left to right, lit when the module before is on
+function mi_flow(x, on) local(cx, cy) (
+  cx = x + 2; cy = MO_Y + 15;
+  u_colh(K_BG, 1); g_circ(cx, cy, 7.5, 1);
+  u_colh(on ? u_blk(K_ACC) : K_SURF2, 1); g_circ(cx, cy, 6, 1);
+  u_colh(on ? mk_ink(u_blk(K_ACC)) : K_DIM, 1);
+  g_tri(cx - 1.5, cy - 3.5, cx + 2.5, cy, cx - 1.5, cy + 3.5);
 );
 
 // the chain in the header: Key › Chord › Arp › Feel, bright when on
@@ -715,7 +726,7 @@ function mi_kb_hit() local(i, n, oc, pc, x, wkw, bx, hit) (
   hit;
 );
 function mi_keyboard() local(i, n, oc, pc, x, y, wkw, bx, inkey, col, hv, hit, v, lo, hi, tx, k, cnt, any) (
-  u_panel(KB_X, KB_Y, KB_W, KB_H, "", K_ACC);
+  tx = u_panel(KB_X, KB_Y, KB_W, KB_H, "KEYBOARD", K_ACC);
   wkw = (KB_W - 20) / 35; y = KB_Y + 32;
   // auto-follow: keep the notes you play in view
   lo = 200; hi = -1; k = 0;
@@ -725,8 +736,6 @@ function mi_keyboard() local(i, n, oc, pc, x, y, wkw, bx, inkey, col, hv, hit, v
   );
   // top line: what comes out
   any = hi >= 0;
-  u_colh(K_ACC, 1); g_rect(KB_X, KB_Y + 9, 3, 12);
-  u_text(KB_X + 11, KB_Y + 8, "KEYBOARD", 2, K_TXT, 1);
   mu_now - mu_lc_seen_t < 4 || any ? (
     strcpy(#mu_out, "Out  ");
     mi_on(11) ? strcat(#mu_out, "") : ( mi_numeral(lc_root, #mu_num); strlen(#mu_num) ? ( strcat(#mu_out, #mu_num); strcat(#mu_out, "   "); ); );
@@ -736,29 +745,33 @@ function mi_keyboard() local(i, n, oc, pc, x, y, wkw, bx, inkey, col, hv, hit, v
   ) : (
     u_text_r(KB_X + KB_W - 12, KB_Y + 8, "Play MIDI into the track, or click the keys", 3, K_SUB, 1);
   );
-  // legend
-  tx = KB_X + 100;
-  u_colh(K_AMBER, 1); g_circ(tx, KB_Y + 15, 3.5, 1);
-  u_text(tx + 8, KB_Y + 8, "played", 4, K_SUB, 1);
-  tx += 18 + u_text_w("played", 4);
-  u_fill_rr(tx - 4, KB_Y + 10, 9, 10, 2, K_ACC);
+  // legend chips
+  mu_kw_in = u_mixc(0xe9ebf0, K_ACC, 0.06); mu_kw_out = u_mixc(K_DIM, K_SURF, 0.45);
+  mu_kb_lit = u_blk(K_ACC); mu_kb_ink = mk_ink(mu_kb_lit);
+  tx += 18;
+  u_colh(K_AMBER, 1); g_circ(tx, KB_Y + 15, 4, 1);
+  u_text(tx + 9, KB_Y + 8, "played", 4, K_SUB, 1);
+  tx += 24 + u_text_w("played", 4);
+  u_fill_rr(tx - 5, KB_Y + 9, 10, 12, 3, mu_kb_lit);
   u_text(tx + 9, KB_Y + 8, "out", 4, K_SUB, 1);
-  tx += 22 + u_text_w("out", 4);
-  u_fill_rr(tx - 4, KB_Y + 10, 9, 10, 2, 0x5d6370);
+  tx += 24 + u_text_w("out", 4);
+  u_fill_rr(tx - 5, KB_Y + 9, 10, 12, 3, mu_kw_out);
   u_text(tx + 9, KB_Y + 8, "not in key", 4, K_SUB, 1);
-  // white keys
+  // recessed key bed
+  u_inset(KB_X + 6, y - 4, KB_W - 12, 64, R_CTRL, K_WELL);
+  // white keys: rounded at the bottom
   i = 0;
   loop(35,
     oc = floor(i / 7); pc = i % 7;
     n = kb_lo + oc * 12 + (pc == 0 ? 0 : pc == 1 ? 2 : pc == 2 ? 4 : pc == 3 ? 5 : pc == 4 ? 7 : pc == 5 ? 9 : 11);
     x = mi_white_x(i);
     inkey = mi_in_key(n);
-    col = OUTON[n] > 0 ? K_ACC : inkey ? 0xd6dae2 : 0x5d6370;
-    u_colh(col, 1); g_rect(x + 1, y, wkw - 2, 56);
-    // root: a darker tab at the bottom with its name
+    col = OUTON[n] > 0 ? mu_kb_lit : inkey ? mu_kw_in : mu_kw_out;
+    mi_box(x + 1, y, wkw - 2, 56, col, 1, 0, 1);
+    // root: a tab at the bottom with its name
     ((n - mu_root) % 12 + 12) % 12 == 0 ? (
-      u_colh(OUTON[n] > 0 ? 0x3a3a7a : K_ACC, 1); g_rect(x + 1, y + 52, wkw - 2, 4);
-      INON[n] <= 0 ? ( u_note_name(n, #mu_nn); u_text_c(x, y + 34, wkw, 16, #mu_nn, 4, OUTON[n] > 0 ? K_BG : 0x2a2f38, 1); );
+      mi_box(x + 4, y + 50, wkw - 8, 3, OUTON[n] > 0 ? mu_kb_ink : K_ACC, 1, 0, 0);
+      INON[n] <= 0 ? ( u_note_name(n, #mu_nn); u_text_c(x, y + 33, wkw, 16, #mu_nn, 4, OUTON[n] > 0 ? mu_kb_ink : inkey ? u_mixc(0x111215, K_ACC, 0.25) : K_TXT, 1); );
     );
     INON[n] > 0 ? ( u_colh(K_AMBER, 1); g_circ(x + wkw * 0.5, y + 44, 4, 1); u_colh(0x000000, 0.5); g_circ(x + wkw * 0.5, y + 44, 4, 0); );
     i += 1;
@@ -771,11 +784,11 @@ function mi_keyboard() local(i, n, oc, pc, x, y, wkw, bx, inkey, col, hv, hit, v
       n = kb_lo + oc * 12 + (pc == 0 ? 1 : pc == 1 ? 3 : pc == 3 ? 6 : pc == 4 ? 8 : 10);
       bx = mi_white_x(i + 1) - wkw * 0.32;
       inkey = mi_in_key(n);
-      col = OUTON[n] > 0 ? K_ACC : inkey ? 0x2b2f37 : 0x1a1c20;
-      u_colh(K_BG, 1); g_rect(bx - 1, y, wkw * 0.64 + 2, 35);
-      u_colh(col, 1); g_rect(bx, y, wkw * 0.64, 34);
-      inkey && OUTON[n] <= 0 ? ( u_colh(0x9aa3b5, 1); g_rect(bx + 3, y + 30, wkw * 0.64 - 6, 2); );
-      ((n - mu_root) % 12 + 12) % 12 == 0 ? ( u_colh(K_ACC, 1); g_rect(bx, y + 31, wkw * 0.64, 3); );
+      col = OUTON[n] > 0 ? mu_kb_lit : inkey ? K_CAP : K_WELL;
+      mi_box(bx - 1, y, wkw * 0.64 + 2, 36, K_BG, 1, 0, 1);
+      mi_box(bx, y, wkw * 0.64, 34, col, 1, 0, 1);
+      inkey && OUTON[n] <= 0 ? ( u_colh(K_SUB, 1); g_rect(bx + 3, y + 28, wkw * 0.64 - 6, 2); );
+      ((n - mu_root) % 12 + 12) % 12 == 0 ? ( u_colh(OUTON[n] > 0 ? mu_kb_ink : K_ACC, 1); g_rect(bx + 2, y + 29, wkw * 0.64 - 4, 3); );
       INON[n] > 0 ? ( u_colh(K_AMBER, 1); g_circ(bx + wkw * 0.32, y + 22, 3.5, 1); );
     );
     i += 1;
@@ -803,13 +816,13 @@ function mi_key_panel() local(x, on, i, r, c, cx, cy, hv, s, f, w) (
   on = mi_module(x, KY_W, "KEY", 1, "Key on: notes outside the scale are moved or dropped · Click to let every note through",
                  "Key off: every note passes; chords, Pitch and Wander still use the scale · Click to fix wrong notes");
   mi_cap(x + 11, MO_Y + 36, "Root");
+  u_seg_bg(x + 11, MO_Y + 52, 186, 24); u_seg_bg(x + 11, MO_Y + 78, 186, 24);
   i = 0;
   loop(12,
     r = floor(i / 6); c = i % 6;
     cx = x + 11 + c * 31; cy = MO_Y + 52 + r * 26;
     mi_pc_name(i, #mu_t);
-    u_seg_bg(cx, cy, 30, 24);
-    u_seg_cell(cx, cy, 30, 24, #mu_t, floor(slider2 + 0.5) == i, K_ACC) ? mi_set(2, i);
+    u_seg_cell(cx, cy, 31, 24, #mu_t, floor(slider2 + 0.5) == i, K_ACC) ? mi_set(2, i);
     u_in(cx, cy, 30, 24) ? sprintf(#hint_str, "Root %s: the key's home note", #mu_t);
     i += 1;
   );
@@ -843,13 +856,13 @@ function mi_chord_panel() local(x, on, i, r, c, cx, cy, t, v, s, nv) (
   on = mi_module(x, CH_W, "CHORD", 5, "Chord on: every note becomes a chord built from the scale · Click to play single notes",
                  "Chord off: single notes · Click to turn every note into a chord from the scale");
   mi_cap(x + 11, MO_Y + 36, "Shape");
+  u_seg_bg(x + 11, MO_Y + 52, 184, 24); u_seg_bg(x + 11, MO_Y + 78, 184, 24);
   t = floor(slider6 + 0.5);
   i = 0;
   loop(8,
     r = floor(i / 4); c = i % 4;
     cx = x + 11 + c * 46; cy = MO_Y + 52 + r * 26;
-    u_seg_bg(cx, cy, 45, 24);
-    u_seg_cell(cx, cy, 45, 24, mi_shape_name(i), t == i, K_ACC) ? ( mi_set(6, i); !on ? mi_set(5, 1); );
+    u_seg_cell(cx, cy, 46, 24, mi_shape_name(i), t == i, K_ACC) ? ( mi_set(6, i); !on ? mi_set(5, 1); );
     u_in(cx, cy, 45, 24) ? ( strcpy(#hint_str, mi_shape_hint(i)); !on ? strcat(#hint_str, " · Picking one turns Chord on"); );
     i += 1;
   );
@@ -888,12 +901,12 @@ function mi_arp_panel() local(x, on, i, r, c, cx, cy, m, n, nv, kx) (
                  "Arp off · Click to play held notes as an arpeggio, in time with the project");
   mi_cap(x + 11, MO_Y + 36, "Mode");
   m = floor(slider12 + 0.5);
+  u_seg_bg(x + 11, MO_Y + 52, 268, 24); u_seg_bg(x + 11, MO_Y + 78, 268, 24);
   i = 0;
   loop(8,
     r = floor(i / 4); c = i % 4;
     cx = x + 11 + c * 67; cy = MO_Y + 52 + r * 26;
-    u_seg_bg(cx, cy, 66, 24);
-    u_seg_cell(cx, cy, 66, 24, mi_mode_name(i), m == i, K_ACC) ? ( mi_set(12, i); !on ? mi_set(11, 1); );
+    u_seg_cell(cx, cy, 67, 24, mi_mode_name(i), m == i, K_ACC) ? ( mi_set(12, i); !on ? mi_set(11, 1); );
     u_in(cx, cy, 66, 24) ? ( strcpy(#hint_str, mi_mode_hint(i)); !on ? strcat(#hint_str, " · Picking one turns Arp on"); );
     i += 1;
   );
@@ -928,11 +941,21 @@ function mi_arp_panel() local(x, on, i, r, c, cx, cy, m, n, nv, kx) (
 // ---------- FEEL ----------
 function mi_vrange(x, y, w, h) local(lo, hi, xl, xh, hv, d, v) (
   lo = slider20; hi = slider21;
-  u_well(x, y, w, h);
+  u_inset(x, y, w, h, h * 0.5, K_WELL);
+  // soft-to-hard wedge behind the range
+  u_colh(K_LINE, 1); g_tri(x + 10, y + h - 6, x + w - 10, y + h - 6, x + w - 10, y + 6);
   xl = x + 4 + (lo - 1) / 126 * (w - 8); xh = x + 4 + (hi - 1) / 126 * (w - 8);
-  u_colh(K_ACC, 0.3); g_rect(min(xl, xh), y + 4, abs(xh - xl) + 1, h - 8);
-  u_colh(K_ACC, 1); g_rect(xl - 1, y + 2, 3, h - 4); g_rect(xh - 1, y + 2, 3, h - 4);
+  mi_fill_a(min(xl, xh) - 7, y + 4, abs(xh - xl) + 14, h - 8, (h - 8) * 0.5, K_ACC, 0.45);
   hv = u_in(x, y, w, h);
+  (hv || mu_vr) ? ( u_colh(K_ACC, mu_vr ? 0.30 : 0.18); g_circ(xl, y + h * 0.5, 10, 1); xh != xl ? g_circ(xh, y + h * 0.5, 10, 1); );
+  d = 0;
+  loop(2,
+    v = d ? xh : xl;
+    u_colh(K_TRK, 0.5); g_circ(v, y + h * 0.5 + 1, 7, 1);
+    u_colh(K_TXT, 1); g_circ(v, y + h * 0.5, 7, 1);
+    u_colh(K_ACC, 1); g_circ(v, y + h * 0.5, 3.5, 1);
+    d += 1;
+  );
   hv && m_dclick ? ( mi_set(20, 1); mi_set(21, 127); mu_vr = 0; m_click = 0; )
   : hv && m_click ? ( mu_vr = abs(mx - xl) < abs(mx - xh) || (abs(mx - xl) == abs(mx - xh) && mx < xl) ? 1 : 2; m_click = 0; );
   mu_vr ? (
@@ -975,7 +998,7 @@ function mi_feel_panel() local(x, on, n, nv, kx, cy, sp) (
   n = u_pp_knob(323, kx, cy, 16, "Vel ±", #mu_t, slider25 / 40, 0, K_ACC, -1);
   nv = floor(n * 40 + 0.5); nv != slider25 ? mi_set(25, nv);
   u_in_circle(kx, cy, 22) ? sprintf(#hint_str, "Dynamics ±%d: each note's velocity varies by up to this much", slider25);
-  !on ? ( u_colh(K_SURF, 0.55); g_rect(x + 4, MO_Y + 30, FL_W - 8, 168); );
+  !on ? mi_fill_a(x + 4, MO_Y + 30, FL_W - 8, 168, R_CTRL, K_SURF, 0.6);
   mi_cap(x + 11, MO_Y + 218, "Out channel");
   slider26 < 0.5 ? strcpy(#mu_t, "Same") : sprintf(#mu_t, "Ch %d", slider26);
   u_dropdown(30, x + FL_W - 11 - 92, MO_Y + 214, 92, 22, #mu_t, K_ACC);
@@ -996,7 +1019,8 @@ function mi_roll_rhythm() local(i, p) (
 function mi_roll_vel() local(i, b) (
   i = 0;
   loop(16,
-    b = (i % 4) == 0 ? 0.85 + rand(0.15) : (i % 2) == 0 ? 0.6 + rand(0.25) : 0.35 + rand(0.4);
+    // rand(x) with x < 1 returns 0..1 in EEL2, so scale rand(1)
+    b = (i % 4) == 0 ? 0.85 + rand(1) * 0.15 : (i % 2) == 0 ? 0.6 + rand(1) * 0.25 : 0.35 + rand(1) * 0.4;
     PV[i] = floor(b * 100 + 0.5) / 100;
     i += 1;
   );
@@ -1042,28 +1066,30 @@ function mi_pattern() local(x, i, sx, y, st, hv, live, play_i, col, v, bh, cy, a
     sx = mi_step_x(i);
     a = i < steps ? 1 : 0.35;
     // beat shading every 4 steps, playhead
-    i == play_i ? ( u_colh(K_ACC, 0.16); g_rect(sx, LN_RY - 4, PG_SW - 2, LN_PY + LN_PH - LN_RY + 8); )
-    : floor(i / 4) % 2 == 1 ? ( u_colh(0xffffff, 0.025); g_rect(sx, LN_RY - 4, PG_SW - 2, LN_PY + LN_PH - LN_RY + 8); );
-    // rhythm
+    i == play_i ? mi_fill_a(sx - 2, LN_RY - 4, PG_SW + 1, LN_PY + LN_PH - LN_RY + 8, R_CTRL, K_ACC, 0.18)
+    : floor(i / 4) % 2 == 1 ? mi_fill_a(sx - 2, LN_RY - 4, PG_SW + 1, LN_PY + LN_PH - LN_RY + 8, R_CTRL, 0xffffff, 0.03);
+    // rhythm: a raised block per note, a slim bar joining a tie to the step before, a dent for a rest
     st = PG[i];
-    col = st == 0 ? K_CTRL : u_mixc(K_CTRL, K_ACC, i == play_i ? 1 : 0.72);
-    col = u_mixc(K_SURF, col, a);
+    col = u_mixc(K_SURF, i == play_i ? u_mixc(u_blk(K_ACC), 0xffffff, 0.2) : u_blk(K_ACC), a);
     st == 2 ? (
-      u_colh(col, 1); g_rect(sx - 3, LN_RY + 6, PG_SW, LN_RH - 12);
-      u_colh(K_TXT, 0.8 * a); g_rect(sx + 4, LN_RY + LN_RH * 0.5 - 1, PG_SW - 12, 2);
-    ) : u_fill_rr(sx, LN_RY, PG_SW - 3, LN_RH, 3, col);
+      mi_box(sx - 8, LN_RY + 7, PG_SW + 2, LN_RH - 14, u_mixc(K_SURF, K_ACC, 0.75 * a), 1, 1, 1);
+      u_colh(mk_ink(u_blk(K_ACC)), 0.7 * a); g_rect(sx + 2, LN_RY + LN_RH * 0.5 - 1, PG_SW - 14, 2);
+    ) : st == 1 ? (
+      u_fill_rr(sx, LN_RY, PG_SW - 3, LN_RH, R_CTRL, col);
+      u_colh(0xffffff, 0.22 * a); g_rect(sx + 5, LN_RY, PG_SW - 13, 1);
+    ) : ( mi_box(sx, LN_RY, PG_SW - 3, LN_RH, u_mixc(K_SURF, K_WELL, a), 1, 1, 1); u_colh(K_LINE, a); g_rect(sx + 3, LN_RY + LN_RH - 1, PG_SW - 9, 1); );
     // velocity
-    u_colh(K_WELL, 1); g_rect(sx, LN_VY, PG_SW - 3, LN_VH);
-    bh = max(2, PV[i] * (LN_VH - 4));
-    u_colh(st > 0 ? K_ACC : K_DIM, (st == 1 ? 0.72 : 0.35) * a); g_rect(sx + 3, LN_VY + LN_VH - 2 - bh, PG_SW - 9, bh);
+    mi_box(sx, LN_VY, PG_SW - 3, LN_VH, K_WELL, 1, 1, 1);
+    bh = max(4, min(1, PV[i]) * (LN_VH - 6));
+    mi_box(sx + 4, LN_VY + LN_VH - 3 - bh, PG_SW - 11, bh, st > 0 ? K_ACC : K_DIM, (st == 1 ? 0.85 : 0.4) * a, 1, 0);
     // pitch
-    u_colh(K_WELL, 1); g_rect(sx, LN_PY, PG_SW - 3, LN_PH);
+    mi_box(sx, LN_PY, PG_SW - 3, LN_PH, K_WELL, 1, 1, 1);
     cy = LN_PY + LN_PH * 0.5;
-    u_colh(K_LINE, 1); g_rect(sx + 2, cy, PG_SW - 7, 1);
+    u_colh(K_LINE, 1); g_rect(sx + 4, cy, PG_SW - 11, 1);
     PP[i] != 0 ? (
-      bh = abs(PP[i]) / 7 * (LN_PH * 0.5 - 3);
-      u_colh(st == 1 ? K_TEAL : K_DIM, 0.85 * a);
-      PP[i] > 0 ? g_rect(sx + 3, cy - bh, PG_SW - 9, bh) : g_rect(sx + 3, cy + 1, PG_SW - 9, bh);
+      bh = max(4, abs(PP[i]) / 7 * (LN_PH * 0.5 - 3));
+      PP[i] > 0 ? mi_box(sx + 4, cy - bh + 1, PG_SW - 11, bh, st == 1 ? K_TEAL : K_DIM, 0.9 * a, 1, 0)
+                : mi_box(sx + 4, cy, PG_SW - 11, bh, st == 1 ? K_TEAL : K_DIM, 0.9 * a, 0, 1);
       sprintf(#mu_t, "%+d", PP[i]);
       u_text_c(sx, PP[i] > 0 ? cy + 2 : LN_PY + 2, PG_SW - 3, LN_PH * 0.5 - 4, #mu_t, 4, K_TXT, a);
     );
@@ -1071,7 +1097,7 @@ function mi_pattern() local(x, i, sx, y, st, hv, live, play_i, col, v, bh, cy, a
   );
   // step numbers on beats
   i = 0; loop(4, sprintf(#mu_t, "%d", i * 4 + 1); u_text(mi_step_x(i * 4) + 3, LN_RY - 17, #mu_t, 4, K_DIM, 1); i += 1; );
-  !mi_on(11) ? ( u_colh(K_SURF, 0.5); g_rect(PT_X + 4, LN_RY - 18, PT_W - 8, LN_PY + LN_PH - LN_RY + 22); );
+  !mi_on(11) ? mi_fill_a(PT_X + 4, LN_RY - 18, PT_W - 8, LN_PY + LN_PH - LN_RY + 22, R_CTRL, K_SURF, 0.5);
   // editing: click and drag across steps to paint
   gi = floor((mx - PG_X) / PG_SW);
   hv = mx >= PG_X && mx < PG_X + 16 * PG_SW && gi >= 0 && gi < 16 && !dd_open;
@@ -1207,9 +1233,9 @@ dd_open ? ( mx = -10000; my = -10000; );
 u_colh(K_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
 mi_header();
 mi_keyboard();
-mi_key_panel();   mi_flow(KY_X + KY_W + 2);
-mi_chord_panel(); mi_flow(CH_X + CH_W + 2);
-mi_arp_panel();   mi_flow(AR_X + AR_W + 2);
+mi_key_panel();   mi_flow(KY_X + KY_W + 2, mi_on(1));
+mi_chord_panel(); mi_flow(CH_X + CH_W + 2, mi_on(5));
+mi_arp_panel();   mi_flow(AR_X + AR_W + 2, mi_on(11));
 mi_feel_panel();
 mi_pattern();
 

@@ -14,20 +14,16 @@ function u_mod_plus(cx, cy, rad, src_idx) local(hv, act, col, n_rt, t) (
   n_rt = 0; t = 0;
   loop(NUM_TGTS, abs(MOD_MAT[src_idx * 16 + t]) > 0.005 ? n_rt += 1; t += 1;);
 
-  // Subtle glow ring when active or has routes
-  act ? (
-    u_colh(col, 0.28);
-    g_circ(cx, cy, rad + 3, 1);
-  );
-  u_colh(act ? col : (n_rt > 0 ? u_mixc(K_SURF, col, 0.30) : (hv ? K_SURF2 : 0x1d2026)), 1);
-  g_circ(cx, cy, rad, 1);
-  u_colh(act ? col : (n_rt > 0 || hv ? col : 0x454c5a), 1);
-  g_circ(cx, cy, rad, 0);
+  // Round kit button: lit in the source colour (dark ink) while routing, tinted when it has routes,
+  // with a soft halo on hover / while active
+  act || hv ? ( u_colh(col, act ? 0.30 : 0.18); g_circ(cx, cy, rad + 3.5, 1); );
+  u_soft(cx - rad, cy - rad, rad * 2, rad * 2, rad, act ? u_blk(col) : n_rt > 0 ? u_mixc(K_CTRL, col, 0.40) : hv ? K_SURF2 : K_CTRL);
+  !act && n_rt == 0 ? ( u_colh(hv ? col : K_LINE, 1); g_circ(cx, cy, rad, 0); );
 
-  // Crisp '+' symbol
-  u_colh(act ? K_BG : (n_rt > 0 || hv ? K_TXT : K_SUB), 1);
-  g_line(cx - 3.5, cy, cx + 3.5, cy);
-  g_line(cx, cy - 3.5, cx, cy + 3.5);
+  // Chunky '+' symbol (2 px strokes)
+  u_colh(act ? mk_ink(u_blk(col)) : (n_rt > 0 || hv ? K_TXT : K_SUB), 1);
+  g_rect(cx - 4, cy - 1, 8, 2);
+  g_rect(cx - 1, cy - 4, 2, 8);
 
   hv ? (
     sprintf(#hint_str, "Drag '+' onto a knob to modulate it (%d target%s) · Click to route several at once", n_rt, n_rt == 1 ? "" : "s");
@@ -44,7 +40,7 @@ function u_mod_plus(cx, cy, rad, src_idx) local(hv, act, col, n_rt, t) (
 
 // Flat Kilohearts Phase Plant Knob (clean dark circle, thin crisp arc, glowing mod arcs, no double borders!)
 function u_draw_adsr(x, y, w, h, an, dn, sn, rn, acc, live_v) local(px0, py0, px1, py1, px2, py2, px3, px4, cx_i, cy_i, t_seg) (
-  u_fill_rr(x, y, w, h, 3, K_WELL);
+  u_well(x, y, w, h);
   px0 = x + 4; py0 = y + h - 4;
   px1 = px0 + max(4, an * (w * 0.27)); py1 = y + 7;
   px2 = px1 + max(6, dn * (w * 0.30)); py2 = y + 7 + (1 - sn) * (h - 11);
@@ -81,6 +77,13 @@ function u_draw_adsr(x, y, w, h, an, dn, sn, rn, acc, live_v) local(px0, py0, px
     _lh = floor(live_v * (h - 8));
     g_rect(x + w - 5, y + h - 4 - _lh, 2, _lh);
   );
+);
+
+// Modulator tile: a kit panel (accent dot + title); while its source is routing it glows in that colour
+function u_mod_tile(x, y, w, h, title, col, routed) (
+  routed ? u_glow(x, y, w, h, R_PANEL, col, 0.45);
+  u_panel(x, y, w, h, title, col);
+  routed ? ( u_colh(col, 0.9); g_rrect(x, y, w - 1, h - 1, R_PANEL); );
 );
 
 // ---------- per-slot identity colors ----------

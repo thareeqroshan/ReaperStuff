@@ -3,7 +3,7 @@
 **Eight big knobs that each drive any number of parameters on the track. Map by touch, set a range per parameter, store variations, morph between them and randomize without fear.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.2](https://img.shields.io/badge/version-1.2-e8c14d?style=flat-square)
+![Version 1.4](https://img.shields.io/badge/version-1.4-e8c14d?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -58,14 +58,14 @@ Then open **Browse packages**, install **`Macro Maker`**, and click **Apply**.
   <img src="docs/media/demo-guide.gif" alt="The first-run guide: closing it, reopening it from the amber Start the Maker Service pill, and step 1 ticking off when the service starts" width="100%">
 </p>
 
-Each knob you link pops up as **Linked** at the bottom of the target list, and its row flashes green. While mapping, the macro and its target list are outlined in the macro's colour.
+Each knob you link pops up as a green **Linked** pill at the bottom of the target list, and its row flashes green. While mapping, the macro's card and its target list are outlined and lit in the macro's colour, and a ring pulses around its knob.
 
 <p align="center">
   <img src="docs/media/demo-map.gif" alt="Pressing Map and touching three parameters, then mapping two more to Macro 2 and turning it" width="100%">
 </p>
 
 ### 3. Shape each target's range
-Each target has a bar: the left handle is where it sits at **0%**, the notched handle where it sits at **100%**, and the white tick is where it is now. The text on the right gives both ends in the parameter's own units.
+Each target has a rounded bar: the left pill handle is where it sits at **0%**, the notched handle where it sits at **100%**, the band between them is shaded in the macro's colour, and the white tick is where it is now. The text on the right gives both ends in the parameter's own units.
 
 <p align="center">
   <img src="docs/media/demo-range.gif" alt="Dragging range ends, inverting a range by dragging one end past the other, then turning the macro" width="100%">
@@ -101,10 +101,10 @@ Nothing is ever rendered for you: audition, roll and morph live, then render or 
 | Section | Role |
 | --- | --- |
 | **Header** | Maker Service state (green: on, amber: it can't see this plugin, grey: off), **Undo** / **Redo**, **A/B**, **Rand** and its amount (`Nudge`, `Vary`, `Wild`). |
-| **Macros** | Eight macro cells: name (double-click to rename), padlock, knob with the glide dot, and how many targets it drives. Click a cell to show its targets. |
+| **Macros** | Eight rounded cards, one per macro, each in its own colour: name (double-click to rename), padlock (a locked macro shows it on a solid round chip in its colour), a big knob with the glide dot, and how many targets it drives as a pill. Click a card to show its targets; the selected card is tinted and edged in its colour, and its target pill turns solid. |
 | **Targets** | The selected macro's mapped parameters: **+ Map** / **Done**, one row per target with its range bar, its range in the parameter's units and **×** to unlink. A dot marks a target that sits above Macro Maker in the chain. |
-| **Variations** | Eight slots with mini bar graphs, morph-corner letters, and **Glide**. |
-| **Morph** | The XY pad, four corner chips and the **On** toggle. |
+| **Variations** | Eight slots: stored ones are raised cards with a mini bar graph of the eight macros, empty ones are recessed wells with a **+**. The slot that matches the macros glows in the accent. Round **A**–**D** badges show the morph corners (solid while Morph is on), and **Glide** sits top right. |
+| **Morph** | The XY pad with its puck (a white ring with an accent centre), four pill corner chips, and the **On** toggle. With Morph on, each corner's quarter of the pad lights up by how much it weighs in. |
 | **Hint line** | What the control under the mouse does; on the right, how many parameters are mapped. |
 
 ---

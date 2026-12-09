@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Variation Maker v1.6** (formerly Phase Sampler). Shortcuts come first. Expand a section below for parameter ranges, modulation scales, slot settings, the loader actions, installed files and troubleshooting.
+Quick-lookup reference for **Variation Maker v1.7** (formerly Phase Sampler). Shortcuts come first. Expand a section below for parameter ranges, modulation scales, slot settings, the loader actions, installed files and troubleshooting.
 
 ---
 

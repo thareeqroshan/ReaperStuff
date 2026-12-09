@@ -302,7 +302,7 @@ function u_in(x, y, w, h) (
   !dd_open && mx >= x && mx < x + w && my >= y && my < y + h;
 );
 
-// Flat button. Active = accent-tinted fill with white text; hover lifts the fill.
+// Flat button. Active = lifted accent fill (u_blk) with mk_ink text; hover lifts the fill.
 function u_flat_btn(x, y, w, h, label, active, acc) local(hv, bg, tw, th) (
   hv = u_in(x, y, w, h);
   bg = active ? (hv ? u_mixc(u_blk(acc), 0xffffff, 0.12) : u_blk(acc)) : (hv ? K_SURF2 : K_CTRL);

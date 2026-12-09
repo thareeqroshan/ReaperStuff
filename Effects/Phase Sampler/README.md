@@ -3,7 +3,7 @@
 **A 16-slot multi-sample and round-robin sampler for REAPER, built for game audio and sound design. Drop in your variations, play them back without repeats, and shape every hit with drag-to-route modulators.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.5](https://img.shields.io/badge/version-1.5-38bdf8?style=flat-square)
+![Version 1.5](https://img.shields.io/badge/version-1.7-38bdf8?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -15,6 +15,17 @@
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
 > **Formerly "Phase Sampler".** Version 1.4 renamed it. It is the same plugin file, so projects that already use it keep loading, and ReaPack updates it in place. Only the loader actions have new names, so re-assign any shortcuts or toolbar buttons you made for them.
+
+---
+
+## What's new in 1.7: the Maker Kit 3 look
+
+- **A blue-tinted device.** Panels, wells and menus take a deep tint from Variation Maker's sky-blue accent, so it reads as its own colourful device next to the other Makers. The top bar carries the name in a blue badge.
+- **Slot tabs are pills.** The selected slot's tab lights up in that slot's colour with dark text, the slot number beside the file name is a matching pill, and a hit flashes its tab. The selected slot's Gain / Tune / Root / Rev / Norm sit in a recessed pill tray tinted with its colour.
+- **Rounder, bigger visuals.** The waveform, Key Map keyboard, Velocity lanes and modulator graphs sit in sunken rounded wells. Keys are rounded and the selected slot's root gets a thicker marker; Velocity lanes are pills (the selected one lit); Random bars, the Velocity bar and the Note marker are rounded.
+- **Tactile controls.** The ALL SLOTS knobs are larger, with a thick value ring, a raised cap and a soft glow on hover. Every modulator `+` is a round button that glows in its source colour and lights up while you route; the card being routed glows too.
+- **Friendlier drop zone.** The empty plugin shows a rounded, softly pulsing drop zone with a breathing waveform badge.
+- Same controls, same sounds, same layout: projects and automation are unchanged.
 
 ---
 
@@ -72,11 +83,11 @@ Then open **Browse packages**, install **`Variation Maker`**, and click **Apply*
 
 | # | Section | Role |
 | :-: | --- | --- |
-| **1** | **Top bar** | Macro 1 and 2 (each with a `+` to route), Undo/Redo, **Humanize**, **Audition**, output meter. |
+| **1** | **Top bar** | Name badge, Macro 1 and 2 (each with a `+` to route), Undo/Redo, **Humanize**, **Audition**, output meter. |
 | **2** | **Sample view** | Selected slot's name and format, **Clear all**, **Slot Mode**, **Play Mode**, **Keytrack**, polyphony. The waveform has trim flags, fade dots, loop flags (Loop modes) and a play button. Key Map shows a keyboard and Velocity shows lanes under it. |
-| **3** | **Slot strip** | One tab per loaded sample: LED = mute, hover `x` = remove, scrolls past the visible width. On the right are the selected slot's own **Gain / Tune / Root / Rev / Norm**, in its colour. |
+| **3** | **Slot strip** | One pill tab per loaded sample (the selected one lit in its colour): LED = mute, hover `x` = remove, scrolls past the visible width. On the right, in a tray tinted with its colour, are the selected slot's own **Gain / Tune / Root / Rev / Norm**. |
 | **4** | **ALL SLOTS** | Master Pitch, Start, Master Gain, Pan, filter type, Cutoff, Reso, Drive, Vel>Amp. These change every slot. |
-| **5** | **Modulators** | Amp Env, Mod Env, LFO, Random, Velocity, Note. Drag a card's `+` onto a knob to route it. |
+| **5** | **Modulators** | Amp Env, Mod Env, LFO, Random, Velocity, Note. Drag a card's round `+` onto a knob to route it; the card glows in its colour while it routes. |
 | **6** | **Hint bar** | What the control under the mouse does and how to use it. In Route Mode it names the active source and shows a **Done** button. |
 
 <details>
