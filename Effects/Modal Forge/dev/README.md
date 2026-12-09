@@ -173,11 +173,12 @@ Slots `0..11` and `13` are sorted ascending by ratio (`a_sort_mat`) and normaliz
 | `T_*` / `S_*` | `55000..55159` / `55200..55359` | `5 × 32` each | | Audio — per-mode targets and smoothed values: log Hz, log T60, gain, input gain, pan |
 | `DT` / `MQ` | `55400` / `56000` | `28` / `64 × 3` | `55400..55427` / `56000..56191` | Audio — twin beat hashes; MIDI note queue (offset, note, velocity) |
 | `SHP` / `UN_SEED` | `57000` / `57300` | `5 × 32` / `1` | `57000..57159` / `57300` | Audio — shape ratio tables · `@gfx` — Inspire seed mirrored so undo can restore it |
+| `SHX` | `57400` | `8` edges + `7` name widths | `57400..57414` | `@gfx`-only — Shape strip cell layout |
 | `MKU_*` | `60000` | config `128` + `(2·32 + 4) × 85` floats (28 sliders + `SC_A` + `SC_D` + seed) | `60000..~65900` | `@gfx`-only — Maker Kit undo ring, redo ring, pending, current, A/B snapshots |
 
 | `WG_NB` / `WG_BB` | `66000` / `82400` | `16384` each | `66000..98783` | Audio — waveguide string delay lines (neck side, bridge side) |
 
-Offscreen `@gfx` image buffer `2` = Strike well (window-sized, blitted into the well so ripples stay clipped). The Morph pad and Partials draw straight to the window.
+Offscreen `@gfx` image buffer `2` = Strike well (window-sized, blitted into the well so ripples stay clipped; the buffer is filled with `K_SURF` and a rounded `u_inset` well is drawn into it, so the blitted rectangle's corners match the panel). The Morph pad and Partials draw straight to the window.
 
 ### Section walkthrough
 - **`modal_forge_engine.jsfx-inc`:** material recipes (`a_gen_materials`, `a_inspire`, sort/normalize helpers), `a_engine_consts`, `a_reset_states`, `a_snap_all`, `a_fire_strike`, `a_compute_targets`, `a_control`, `a_block_scalars`, `a_midi_in`, `a_fire_note`, `a_process`, `a_poll_gmem`.
@@ -189,7 +190,7 @@ Offscreen `@gfx` image buffer `2` = Strike well (window-sized, blitted into the 
   1. **`rm_header` (`12,10,956,40`):** name, **Mallet** segmented control (`slider18`), **Key Track** toggle (`slider23`; dot flashes on `midi_count`), then from the right **Undo** / **Redo**, **A** / **B** (right-click copies), **Inspire**, stereo meter.
   2. **`rm_pad` (Strike, `12,58,356,302`, well `20,88,340,264`):** Chladni sand nodal field from `ENV`, up to 24 ripples (`1.6 s`; strike rings spawn from `strike_count`, so MIDI, Space and automation draw them too), Strike Position guide.
   3. **`rm_morph` (Material, `376,58,264,302`):** 4 corner chips that open in-window menus (`dd_open = 10..13`, drawn last, the sand keeps animating), bilinear gradient well, puck with energy halo, dominant-material line.
-  4. **`rm_body` (Body, `648,58,320,302`):** Shape strip (`rm_shape_strip`, `656,106,304×26`, 6 cells ~50.7 px; click, drag-blend, double-click = Material), Size `u_hslider` id `114` (`656,156,304×22`), 8 knobs on rows `cy = 234 / 308` at `cx = 690 + 79i`: Pitch, Decay, Inharm, Tilt, Shimmer, Tension, Strike Pos, Spread.
+  4. **`rm_body` (Body, `648,58,320,302`):** Shape strip (`rm_shape_strip`, `656,106,304×26`, 7 cells sized to their names (`rm_shape_cells`: text width + 14, scaled to fill; edges in `SHX[0..7]`, so `Material` is widest); click picks a cell, a drag maps x linearly between cell centres (`rm_shape_from_x`), double-click = Material. Drawn as a kit pill segment track with a lit `u_blk(K_ACC)` pill that slides with `slider24 + slider26/100` (darkened while straddling two cells so both labels read in light text)), Size `u_hslider` id `114` (`656,156,304×22`), 8 knobs (radius 17) on rows `cy = 234 / 314` at `cx = 690 + 79i`: Pitch, Decay, Inharm, Tilt, Shimmer, Tension, Strike Pos, Spread.
   5. **`rm_harp` (Partials, `12,368,628,222`):** 28 bars of static level, live energy, decay ticks + polyline, frequency labels (dimmed above `0.46·srate`), hover readout, **Flat** (active only when sculpted).
   6. **`rm_exciter` (Exciter, `648,368,320,222`, amber accent):** Bright, Punch, Warmth, Drive, Body Mix, Output.
   7. **Hint line (`u_hintbar`, y `596`):** `#hint_str` from the hovered control (every widget sets one), undo/redo messages, and on the right the body pitch and ring time.

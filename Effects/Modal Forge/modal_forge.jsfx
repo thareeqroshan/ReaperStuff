@@ -1,13 +1,9 @@
 desc:Resonance Maker
 //author: tRoshan
 //tags: modal resonator foley physical-modeling material sound-design
-//version: 2.3.1
+//version: 2.4
 //changelog:
-//  Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
-//  A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
-//  Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
-//  Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
-//  Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
+//  Maker Kit 3 look: warm tinted panels, pill buttons and a sliding pill on the Shape strip, bigger knobs with a glow while you turn them, rounded wells, chips and partial bars
 //provides:
 //  modal_forge_engine.jsfx-inc
 //  maker_kit.jsfx-inc
@@ -92,6 +88,7 @@ GENV = 53000;     // gfx smoothed envelopes
 a_engine_consts();  // engine memory: resonators @54000, mode smoothing @55000, MIDI queue @56000
 SHP = 57000;      // shape ratio tables (5 shapes x 32) [audio]
 UN_SEED = 57300;  // Inspire seed mirrored for undo [gfx]
+SHX = 57400;      // Shape strip cell edges [0..7] and name widths [8..14] [gfx]
 a_gen_shapes();
 K_ACC = 0xe0522b; // Resonance Maker accent (Maker Kit)
 // Undo/A-B (Maker Kit): every slider except the instance id, the sculpt tables and the Inspire seed
@@ -372,7 +369,7 @@ function rm_init_tables() local(i, n, m, k, cnt, gx, gy, x, y, sg, mi, ni) (
 // Knob with this plugin's hint text. Returns 1 while hovered.
 function rm_knob(i, cx, cy, acc) local(n, nn, hv) (
   n = max(0, min(1, rm_knorm(i)));
-  nn = u_pp_knob(100 + i, cx, cy, 15, rm_kname(i), rm_kfmt(i), n, rm_kdefnorm(i), acc, -1);
+  nn = u_pp_knob(100 + i, cx, cy, 17, rm_kname(i), rm_kfmt(i), n, rm_kdefnorm(i), acc, -1);
   abs(nn - n) > 0.0000001 ? rm_kset(i, rm_kfromnorm(i, nn));
   hv = u_in_circle(cx, cy, 24);
   hv && te_id < 0 ? sprintf(#hint_str, "%s: %s · %s · Drag (Shift fine) · Alt-click type · Double-click reset", rm_kname(i), rm_kfmt(i), rm_kdesc(i));
@@ -453,7 +450,8 @@ function rm_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, e
   // draw into a window-sized buffer, then blit only the well so ripples stay inside it
   gfx_setimgdim(2, W * UIS, H * UIS);
   gfx_dest = 2;
-  u_colh(K_WELL, 1); g_rect(wx, wy, ww, wh);
+  u_colh(K_SURF, 1); g_rect(wx, wy, ww, wh);
+  u_inset(wx, wy, ww, wh, R_PANEL - 2, K_WELL);
   // living Chladni sand field
   etot = 0; k = 0; loop(NM, etot += GENV[k]; k += 1; );
   e = min(1, etot / max(0.02, g_emax) * 0.8);
@@ -510,8 +508,12 @@ function rm_pad() local(px, py, pw, ph, wx, wy, ww, wh, gx, gy, k, v, vmax, e, e
   );
   // strike position guide along the bottom: centre .. edge
   y = wy + wh - 14;
-  u_colh(K_LINE, 1); g_rect(wx + 54, y, ww - 108, 1);
-  u_colh(K_ACC, 1); g_circ(wx + 54 + (ww - 108) * slider11 / 100, y, 3, 1);
+  u_inset(wx + 54, y - 2, ww - 108, 5, 2.5, K_TRK);
+  x = wx + 54 + (ww - 108) * slider11 / 100;
+  x - wx - 54 >= 2 ? u_fill_rr(wx + 54, y - 1.5, max(4, x - wx - 54), 4, 2, u_mixc(K_TRK, K_ACC, 0.7));
+  u_colh(K_TRK, 0.5); g_circ(x, y + 1, 5, 1);
+  u_colh(K_TXT, 1); g_circ(x, y, 5, 1);
+  u_colh(K_ACC, 1); g_circ(x, y, 2.2, 1);
   u_text(wx + 10, y - 6, "Centre", 4, K_DIM, 1);
   u_text_r(wx + ww - 10, y - 6, "Edge", 4, K_DIM, 1);
   u_text_r(wx + ww - 10, wy + 8, "Hard", 4, K_DIM, 1);
@@ -562,11 +564,14 @@ function rm_chip(c, x, y, w, h) local(m, wgt, hv, i) (
   m = rm_corner_get(c);
   wgt = rm_corner_w(c);
   hv = u_in(x, y, w, h);
-  u_fill_rr(x, y, w, h, 3, hv || dd_open == 10 + c ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.55));
-  u_colh(rm_matcol(m), 1); g_circ(x + 10, y + h * 0.5, 3.5, 1);
-  u_text(x + 19, y + (h - 12) * 0.5, rm_matname(m), 3, hv ? K_TXT : u_mixc(K_TXT, K_SUB, 0.2), 1);
-  u_colh(rm_matcol(m), 0.9); g_rect(x + 3, y + h - 2, (w - 6) * wgt, 2);
-  u_colh(K_SUB, 0.85); g_tri(x + w - 13, y + h * 0.5 - 1, x + w - 7, y + h * 0.5 - 1, x + w - 10, y + h * 0.5 + 3);
+  // kit-style pill chip: material dot, name, menu arrow, and a thin weight bar along its bottom
+  dd_open == 10 + c ? u_glow(x, y, w, h, h * 0.5, K_ACC, 0.22);
+  u_soft(x, y, w, h, h * 0.5, hv || dd_open == 10 + c ? K_SURF2 : K_CTRL);
+  u_colh(rm_matcol(m), 1); g_circ(x + 12, y + h * 0.5 - 1, 4, 1);
+  u_text(x + 21, floor(y + (h - u_text_h(3)) * 0.5 - 1 + 0.5), rm_matname(m), 3, hv || dd_open == 10 + c ? K_TXT : u_mixc(K_TXT, K_SUB, 0.2), 1);
+  u_fill_rr(x + 10, y + h - 5, w - 20, 2, 1, K_TRK);
+  wgt > 0.02 ? u_fill_rr(x + 10, y + h - 5, max(2, (w - 20) * wgt), 2, 1, rm_matcol(m));
+  u_colh(K_ACC, 1); g_tri(x + w - 16, y + h * 0.5 - 2.5, x + w - 9, y + h * 0.5 - 2.5, x + w - 12.5, y + h * 0.5 + 1.5);
   hv ? sprintf(#hint_str, "Corner %s: %s (%.0f%% of the sound) · Click to choose a material", c == 0 ? "A" : c == 1 ? "B" : c == 2 ? "C" : "D", rm_matname(m), wgt * 100);
   hv && m_click ? (
     dd_open = dd_open == 10 + c ? 0 : 10 + c;
@@ -641,22 +646,44 @@ function rm_shape_set(v) (
   v > 5 ? ( slider24 = 5; slider26 = (v - 5) * 100; ) : ( slider24 = v; slider26 = 0; );
   slider_automate(slider24); slider_automate(slider26);
 );
-function rm_shape_strip(x, y, w, h) local(i, cw, hv, s, sx, act, nearest) (
-  cw = w / 7;
+// Cells are as wide as their names need (Material is the longest), scaled to fill the strip.
+// SHX[0..7] holds the cell edges; positions between cell centres map linearly to the blend.
+function rm_shape_cells(x, w) local(i, tot) (
+  tot = 0; i = 0;
+  loop(7, SHX[8 + i] = u_text_w(rm_shape_name(i), 3) + 14; tot += SHX[8 + i]; i += 1; );
+  SHX[0] = x; i = 0;
+  loop(7, SHX[i + 1] = SHX[i] + SHX[8 + i] * w / tot; i += 1; );
+);
+function rm_shape_cell_at(px) local(i, c) ( c = 0; i = 1; loop(6, px >= SHX[i] ? c = i; i += 1; ); c; );
+function rm_shape_cx(i) ( (SHX[i] + SHX[i + 1]) * 0.5; );
+function rm_shape_from_x(px) local(i, c) (
+  c = rm_shape_cell_at(px);
+  px < rm_shape_cx(c) ? c -= 1;
+  c < 0 ? 0 : c >= 6 ? 6 : c + (px - rm_shape_cx(c)) / (rm_shape_cx(c + 1) - rm_shape_cx(c));
+);
+function rm_shape_strip(x, y, w, h) local(i, hv, s, sx, sw, f, act, nearest, hc, bk) (
+  rm_shape_cells(x, w);
   s = rm_shape_get();
   nearest = floor(s + 0.5);
   hv = u_in(x, y, w, h);
+  hc = hv && rm_drag != 6 ? rm_shape_cell_at(mx) : -1;
+  // kit pill segment track; the lit pill slides continuously with the blend (it sits between two
+  // cells while blending), so it is also the exact position marker
   u_seg_bg(x, y, w, h);
+  hc >= 0 && hc != nearest ? u_soft(SHX[hc] + 2, y + 2, SHX[hc + 1] - SHX[hc] - 4, h - 4, (h - 4) * 0.5, K_SURF2);
+  bk = hv ? u_mixc(u_blk(K_ACC), 0xffffff, 0.12) : u_blk(K_ACC);
+  i = min(5, floor(s)); f = s - i;
+  // while blending, the pill straddles two names: darken it so both read in light text
+  min(f, 1 - f) > 0.04 ? bk = u_mixc(K_SURF2, K_ACC, 0.42);
+  sx = rm_shape_cx(i) + f * (rm_shape_cx(i + 1) - rm_shape_cx(i));
+  sw = (SHX[i + 1] - SHX[i]) * (1 - f) + (SHX[i + 2] - SHX[i + 1]) * f;
+  u_soft(sx - sw * 0.5 + 2, y + 2, sw - 4, h - 4, (h - 4) * 0.5, bk);
   i = 0;
   loop(7,
-    act = (i == nearest);
-    act ? u_fill_rr(x + i * cw + 1, y + 1, cw - 2, h - 2, 3, u_mixc(K_SURF2, K_ACC, 0.18 + 0.22 * (1 - abs(s - i) * 2)));
-    u_text_c(x + i * cw, y, cw, h - 4, rm_shape_name(i), act ? 2 : 3, act ? K_TXT : (hv ? u_mixc(K_TXT, K_SUB, 0.3) : K_SUB), 1);
+    act = abs(s - i) < 1 - 0.04;
+    u_text_c(SHX[i], y, SHX[i + 1] - SHX[i], h, rm_shape_name(i), 3, act ? mk_ink(bk) : i == hc ? K_TXT : K_SUB, 1);
     i += 1;
   );
-  // exact position marker (shapes blend continuously between cells)
-  sx = x + (s + 0.5) * cw;
-  u_colh(K_ACC, 1); g_rect(sx - 6, y + h - 3, 12, 2);
   hv ? (
     u_cursor(32644);
     nearest == 6 ? strcpy(#hint_str, "Shape: String · A plucked or bowed string at the Pitch · Decay sets the sustain, Tilt the tone, Strike Pos the pluck point") :
@@ -666,11 +693,11 @@ function rm_shape_strip(x, y, w, h) local(i, cw, hv, s, sx, act, nearest) (
     rm_shape_set(0); rm_drag = 9;
   ) : hv && m_click && rm_drag == 0 ? (
     rm_drag = 6; rm_shape_x0 = mx; rm_shape_moved = 0;
-    rm_shape_set(floor((mx - x) / cw));
+    rm_shape_set(rm_shape_cell_at(mx));
   );
   rm_drag == 6 ? (
     abs(mx - rm_shape_x0) > 3 ? rm_shape_moved = 1;
-    rm_shape_moved ? rm_shape_set((mx - x) / cw - 0.5);
+    rm_shape_moved ? rm_shape_set(rm_shape_from_x(mx));
   );
 );
 
@@ -690,7 +717,7 @@ function rm_body() local(px, py, pw, ph, nn, n, sx, i, cx) (
   loop(8,
     cx = px + 42 + (i % 4) * 79;
     rm_knob(i == 0 ? 0 : i == 1 ? 2 : i == 2 ? 1 : i == 3 ? 3 : i == 4 ? 12 : i == 5 ? 13 : i == 6 ? 4 : 5,
-            cx, py + (i < 4 ? 176 : 250), K_ACC);
+            cx, py + (i < 4 ? 176 : 256), K_ACC);
     i += 1;
   );
 );
@@ -732,13 +759,13 @@ function rm_harp() local(px, py, pw, ph, wx, wy, ww, wh, bx0, cw, bw, top, bot, 
   u_panel(px, py, pw, ph, "PARTIALS", K_ACC);
   sculpted = 0; k = 0; loop(NM, (abs(SC_A[k] - 1) > 0.001 || abs(SC_D[k] - 1) > 0.001) ? sculpted = 1; k += 1; );
   // legend
-  u_colh(K_TEAL, 1); g_rect(px + 100, py + 12, 8, 8); u_text(px + 112, py + 9, "Level", 4, K_SUB, 1);
+  u_fill_rr(px + 100, py + 11, 9, 9, 3, K_TEAL); u_text(px + 112, py + 9, "Level", 4, K_SUB, 1);
   slider26 > 0.5 ? (
     sprintf(#rm_hs, slider26 >= 99.5 ? "String on: it plays its own harmonics" : "String %.0f%% blended in", slider26);
     u_text_r(px + pw - 76, py + 9, #rm_hs, 4, K_AMBER, 0.9);
   );
-  u_colh(K_ACC, 1); g_rect(px + 160, py + 12, 8, 8); u_text(px + 172, py + 9, "Ringing now", 4, K_SUB, 1);
-  u_colh(K_AMBER, 1); g_rect(px + 252, py + 15, 10, 2); u_text(px + 266, py + 9, "Decay", 4, K_SUB, 1);
+  u_fill_rr(px + 160, py + 11, 9, 9, 3, K_ACC); u_text(px + 172, py + 9, "Ringing now", 4, K_SUB, 1);
+  u_fill_rr(px + 252, py + 14, 11, 3, 1.5, K_AMBER); u_text(px + 266, py + 9, "Decay", 4, K_SUB, 1);
   UIA = sculpted ? 1 : 0.4;
   flat_h = u_flat_btn(px + pw - 66, py + 5, 58, 20, "Flat", 0, K_ACC);
   u_in(px + pw - 66, py + 5, 58, 20) ? strcpy(#hint_str, sculpted ? "Flat: undo all sculpting of levels and decays" : "Nothing sculpted yet");
@@ -762,15 +789,18 @@ function rm_harp() local(px, py, pw, ph, wx, wy, ww, wh, bx0, cw, bw, top, bot, 
     ha = sqrt(min(1, max(0, amp))) * hh;
     e = min(1, sqrt(GENV[k] / max(0.0001, g_emax)));
     he = e * hh;
-    k == hov ? ( u_colh(K_SURF2, 1); g_rect(x - 3, top - 4, bw + 6, hh + 4); );
-    u_colh(u_mixc(K_WELL, K_TEAL, 0.55), 1); g_rect(x, bot - ha, bw, ha);
-    u_colh(K_TEAL, 1); g_rect(x, bot - ha, bw, 1.5);
-    e > 0.01 ? ( u_colh(u_mixc(K_ACC, K_AMBER, e * 0.6), 0.92); g_rect(x + 1, bot - he, bw - 2, he); );
+    k == hov ? u_fill_rr(x - 3, top - 4, bw + 6, hh + 6, 4, K_SURF2);
+    // rounded bars: level body with a bright cap, live energy as a lit core
+    ha >= 1 ? (
+      u_fill_rr(x, bot - ha, bw, ha + 2, min(3, bw * 0.5), u_mixc(K_WELL, K_TEAL, 0.55));
+      u_fill_rr(x, bot - ha, bw, min(ha + 2, 3), 1.5, K_TEAL);
+    );
+    he >= 1 ? u_fill_rr(x + 1.5, bot - he, bw - 3, he + 1, min(2.5, bw * 0.5 - 1.5), u_mixc(K_ACC, K_AMBER, e * 0.6));
     td = FIN_T[k];
     ht = max(0, min(1, log(max(0.02, td) / 0.02) / log(1000)));
     ly >= 0 ? ( u_colh(K_AMBER, 0.3); g_line(lx, ly, x + bw * 0.5, bot - ht * hh); );
     lx = x + bw * 0.5; ly = bot - ht * hh;
-    u_colh(K_AMBER, 1); g_rect(x - 2, bot - ht * hh - 1, bw + 4, 2);
+    u_fill_rr(x - 2, bot - ht * hh - 1.5, bw + 4, 3, 1.5, K_AMBER);
     (k % step) == 0 || k == hov ? (
       f >= 1000 ? sprintf(#rm_fs, "%.1fk", f / 1000) : sprintf(#rm_fs, "%.0f", f);
       u_text_c(x - 14, bot + 4, bw + 28, 12, #rm_fs, 4, f >= srate * 0.46 ? K_LINE : k == hov ? K_TXT : K_DIM, 1);

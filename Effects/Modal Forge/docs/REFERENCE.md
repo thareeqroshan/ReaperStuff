@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Resonance Maker v2.3**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
+Quick-lookup reference for **Resonance Maker v2.4**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
 
 ---
 

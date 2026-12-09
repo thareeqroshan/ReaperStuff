@@ -1,8 +1,9 @@
 desc:Doppler Maker
 //author: tRoshan
 //tags: doppler motion whoosh spatialization sound-design
-//version: 1.3.1
+//version: 1.4
 //changelog:
+//  Maker Kit 3 look: the panels take on Doppler Maker's blue tint, with pill buttons and chunkier knobs; the flight path is bolder, Start / Curve / End are solid coloured chips, the closest point gets a filled diamond and label chip, the listener has a clearer head with level-lit ears, readout tiles are rounded, and the Pitch & Level graph shades the level curve
 //  Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
 //  A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
 //  Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
@@ -1011,11 +1012,26 @@ function dm_thick(x1, y1, x2, y2) local(dx, dy, len, nx, ny) (
   g_line(x1 + nx, y1 + ny, x2 + nx, y2 + ny);
   g_line(x1 - nx, y1 - ny, x2 - nx, y2 - ny);
 );
-function dm_node(x, y, lbl, col, hv) (
-  u_colh(K_WELL, 1); g_circ(x, y, hv ? 10 : 9, 1);
-  u_colh(col, 1); g_circ(x, y, hv ? 10 : 9, 0);
-  hv ? ( u_colh(col, 0.25); g_circ(x, y, 14, 0); );
-  u_text_c(x - 9, y - 9, 18, 18, lbl, 2, col, 1);
+// Bold stroke (~3 px) for the flight path, the hero line of the stage
+function dm_bold(x1, y1, x2, y2) local(dx, dy, len, nx, ny) (
+  dx = x2 - x1; dy = y2 - y1; len = sqrt(dx * dx + dy * dy + 0.001);
+  nx = -dy / len; ny = dx / len;
+  g_line(x1, y1, x2, y2);
+  g_line(x1 + nx * 0.5, y1 + ny * 0.5, x2 + nx * 0.5, y2 + ny * 0.5); g_line(x1 - nx * 0.5, y1 - ny * 0.5, x2 - nx * 0.5, y2 - ny * 0.5);
+  g_line(x1 + nx, y1 + ny, x2 + nx, y2 + ny); g_line(x1 - nx, y1 - ny, x2 - nx, y2 - ny);
+  g_line(x1 + nx * 1.4, y1 + ny * 1.4, x2 + nx * 1.4, y2 + ny * 1.4); g_line(x1 - nx * 1.4, y1 - ny * 1.4, x2 - nx * 1.4, y2 - ny * 1.4);
+);
+function dm_node(x, y, lbl, col, hv) local(bc, r) (
+  bc = u_blk(col); r = hv ? 11 : 10;
+  hv ? (
+    u_colh(col, 0.14); g_circ(x, y, r + 6, 1);
+    u_colh(col, 0.20); g_circ(x, y, r + 3, 1);
+    u_colh(col, 0.65); g_circ(x, y, r + 2, 0);
+  );
+  u_colh(K_WELL, 0.6); g_circ(x, y + 1.5, r, 1);          // soft drop
+  u_colh(hv ? u_mixc(bc, 0xffffff, 0.12) : bc, 1); g_circ(x, y, r, 1);
+  u_colh(0xffffff, 0.22); g_arc(x, y, r - 0.5, -1.2, 1.2); // top-light edge
+  u_text_c(x - 9, y - 9, 18, 18, lbl, 2, mk_ink(bc), 1);
 );
 
 // ---------- header ----------
@@ -1098,7 +1114,7 @@ function dm_stage() local(x, rcx, rcy, rs, lxp, lyp, gi, gl, ri, rr, sxp, syp, c
   ri = 1;
   loop(4,
     rr = ri * 0.25 * rs;
-    u_colh(ri == 4 ? 0x3a4050 : K_LINE, 1); g_circ(lxp, lyp, rr, 0);
+    u_colh(ri == 4 ? u_mixc(K_LINE, K_SUB, 0.18) : K_LINE, 1); g_circ(lxp, lyp, rr, 0);
     lbl_y = lyp - rr + 3;
     lbl_y > SW_Y + 6 && lbl_y < SW_Y + SW_H - 16 && lxp + 40 < SW_X + SW_W ? (
       sprintf(#dm_t, "%.0f m", slider5 * ri * 0.25);
@@ -1168,13 +1184,13 @@ function dm_stage() local(x, rcx, rcy, rs, lxp, lyp, gi, gl, ri, rr, sxp, syp, c
       px1 = rcx + ui_px * rs; py1 = rcy - ui_py * rs;
       bl = max(0, min(1, (us - a_u_cpa) * 8 + 0.5));
       u_colh(u_mixc(K_CYAN, K_AMBER, bl), 0.95);
-      dm_thick(px0, py0, px1, py1);
+      dm_bold(px0, py0, px1, py1);
       si % 8 == 4 ? (
         tdx = px1 - px0; tdy = py1 - py0; tl = sqrt(tdx * tdx + tdy * tdy + 0.001);
         tl > 1.5 ? (
           ux = tdx / tl; uy = tdy / tl;
-          g_line(px1, py1, px1 - ux * 6 - uy * 4, py1 - uy * 6 + ux * 4);
-          g_line(px1, py1, px1 - ux * 6 + uy * 4, py1 - uy * 6 - ux * 4);
+          dm_thick(px1, py1, px1 - ux * 7 - uy * 5, py1 - uy * 7 + ux * 5);
+          dm_thick(px1, py1, px1 - ux * 7 + uy * 5, py1 - uy * 7 - ux * 5);
         );
       );
       px0 = px1; py0 = py1;
@@ -1184,18 +1200,29 @@ function dm_stage() local(x, rcx, rcy, rs, lxp, lyp, gi, gl, ri, rr, sxp, syp, c
     ui_eval_path(a_u_cpa, dm_pr, slider14, slider15, slider16, slider17, slider18, slider19, slider20, slider21, slider22);
     ax = rcx + ui_px * rs; ay = rcy - ui_py * rs;
     u_colh(K_TEAL, 0.45); dm_dash(lxp, lyp, ax, ay, 7);
-    dr = 6; u_colh(K_TEAL, 1);
-    g_line(ax, ay - dr, ax + dr, ay); g_line(ax + dr, ay, ax, ay + dr);
-    g_line(ax, ay + dr, ax - dr, ay); g_line(ax - dr, ay, ax, ay - dr);
+    dr = 7; u_colh(K_WELL, 0.8);
+    g_tri(ax, ay - dr - 1.5, ax + dr + 1.5, ay, ax, ay + dr + 1.5); g_tri(ax, ay - dr - 1.5, ax - dr - 1.5, ay, ax, ay + dr + 1.5);
+    u_colh(u_blk(K_TEAL), 1);
+    g_tri(ax, ay - dr, ax + dr, ay, ax, ay + dr); g_tri(ax, ay - dr, ax - dr, ay, ax, ay + dr);
+    // "closest" chip, placed toward the listener so it never covers C
     sprintf(#dm_t, "closest %.1f m", a_d_cpa_m);
-    u_text(min(SW_X + SW_W - 90, max(SW_X + 6, ax + 14)), min(SW_Y + SW_H - 16, max(SW_Y + 6, ay < lyp ? ay + 10 : ay - 22)), #dm_t, 4, K_TEAL, 1);  // toward the listener, away from C
+    tl = u_text_w(#dm_t, 4) + 14;
+    ux = min(SW_X + SW_W - tl - 4, max(SW_X + 4, ax + 12)); uy = min(SW_Y + SW_H - 22, max(SW_Y + 4, ay < lyp ? ay + 9 : ay - 27));
+    u_rrect(ux, uy, tl, 18, 9, u_mixc(K_WELL, K_TEAL, 0.14), u_mixc(K_WELL, K_TEAL, 0.50));
+    u_text_c(ux, uy, tl, 18, #dm_t, 4, u_tint(K_TEAL), 1);
   );
 
   // listener head
-  u_colh(K_SURF2, 1); g_circ(lxp, lyp, 9, 1);
-  u_colh(K_CYAN, 0.35 + min(0.65, meter_pk_L * 2)); g_rect(lxp - 12, lyp - 4, 3, 8);
-  u_colh(K_AMBER, 0.35 + min(0.65, meter_pk_R * 2)); g_rect(lxp + 10, lyp - 4, 3, 8);
-  u_colh(hv_l ? K_TXT : K_SUB, 1); g_tri(lxp, lyp - 14, lxp - 4, lyp - 8, lxp + 4, lyp - 8); g_circ(lxp, lyp, 9, 0);
+  hv_l ? ( u_colh(K_TXT, 0.12); g_circ(lxp, lyp, 17, 1); );
+  u_colh(hv_l ? K_TXT : K_SUB, 1); g_tri(lxp, lyp - 16, lxp - 5, lyp - 8, lxp + 5, lyp - 8);   // nose: facing up
+  u_colh(K_WELL, 0.6); g_circ(lxp, lyp + 1.5, 10, 1);
+  u_colh(hv_l ? K_CAPH : K_CAP, 1); g_circ(lxp, lyp, 10, 1);
+  u_colh(0xffffff, 0.12); g_arc(lxp, lyp, 9.5, -1.2, 1.2);
+  u_colh(hv_l ? K_TXT : K_SUB, 1); g_circ(lxp, lyp, 10, 0);
+  // ears light up with the L / R output level
+  UIA = 0.4 + min(0.6, meter_pk_L * 2); u_fill_rr(lxp - 15, lyp - 5, 4, 10, 2, K_CYAN);
+  UIA = 0.4 + min(0.6, meter_pk_R * 2); u_fill_rr(lxp + 11, lyp - 5, 4, 10, 2, K_AMBER);
+  UIA = 1;
 
   // S, C, E
   dm_mode != 3 ? (
@@ -1254,11 +1281,11 @@ function dm_knobs() local(i, cx, cy, lo, hi, v, n, nv) (
   u_panel(KN_X, KN_Y, KN_W, KN_H, "MOTION", K_ACC);
   i = 0;
   loop(8,
-    cx = KN_X + 46 + (i % 4) * 84; cy = KN_Y + 68 + floor(i / 4) * 78;
+    cx = KN_X + 46 + (i % 4) * 84; cy = KN_Y + 68 + floor(i / 4) * 79;
     lo = dm_klo(i); hi = dm_khi(i); v = slider(dm_ksl(i));
     n = max(0, min(1, (v - lo) / (hi - lo)));
     dm_kval(i, #dm_kv);
-    nv = u_pp_knob(100 + i, cx, cy, 19, dm_kname(i), #dm_kv, n, (dm_kdef(i) - lo) / (hi - lo), K_ACC, -1);
+    nv = u_pp_knob(100 + i, cx, cy, 20, dm_kname(i), #dm_kv, n, (dm_kdef(i) - lo) / (hi - lo), K_ACC, -1);
     abs(nv - n) > 0.000001 ? dm_kset(i, lo + nv * (hi - lo));
     u_in_circle(cx, cy, 28) ? sprintf(#hint_str, "%s · %s · Drag (Shift fine) · Double-click resets · Alt-click to type", dm_kdesc(i), #dm_kv);
     i += 1;
@@ -1295,27 +1322,29 @@ function dm_mix() local(i, x, e) (
 
 // ---------- readouts and the pitch profile ----------
 RD_Y = 512; RD_H = 76;
+// Readout tile: raised rounded surface, a coloured dot that follows the value's colour, big value
 function dm_card(x, w, cap, val, sub, col) (
-  u_fill_rr(x, RD_Y, w, RD_H, 4, K_SURF);
-  u_text(x + 10, RD_Y + 9, cap, 4, K_SUB, 1);
-  u_text(x + 10, RD_Y + 28, val, 1, col, 1);
-  u_text(x + 10, RD_Y + 54, sub, 4, K_DIM, 1);
+  u_soft(x, RD_Y, w, RD_H, R_PANEL, K_SURF);
+  u_colh(col == K_TXT ? K_LINE : col, 1); g_circ(x + 13, RD_Y + 16, 3, 1);
+  u_text(x + 21, RD_Y + 9, cap, 4, K_SUB, 1);
+  u_text(x + 11, RD_Y + 28, val, 1, col == K_TXT ? K_TXT : u_mixc(col, 0xffffff, 0.12), 1);
+  u_text(x + 11, RD_Y + 54, sub, 4, K_SUB, 1);
 );
 function dm_readouts() local(w, x, hitap) (
-  w = 116;
+  w = 114;
   sprintf(#dm_v1, "%+.1f m/s", tele_vrad_ms); sprintf(#dm_s1, "speed %.0f km/h", tele_speed_ms * 3.6);
   dm_card(MG, w, "TOWARD YOU", #dm_v1, #dm_s1, tele_vrad_ms >= 0 ? K_CYAN : K_AMBER);
   sprintf(#dm_v2, "%+.2f st", tele_pitch_st); sprintf(#dm_s2, "rate x%.3f", tele_dop_ratio);
-  dm_card(MG + 121, w, "PITCH", #dm_v2, #dm_s2, abs(tele_pitch_st) < 0.08 ? K_TEAL : tele_pitch_st > 0 ? K_CYAN : K_AMBER);
+  dm_card(MG + 121.5, w, "PITCH", #dm_v2, #dm_s2, abs(tele_pitch_st) < 0.08 ? K_TEAL : tele_pitch_st > 0 ? K_CYAN : K_AMBER);
   sprintf(#dm_v3, "%.1f m", tele_dist_m); sprintf(#dm_s3, "level %+.1f dB", tele_gain_db);
-  dm_card(MG + 242, w, "DISTANCE", #dm_v3, #dm_s3, K_TXT);
+  dm_card(MG + 243, w, "DISTANCE", #dm_v3, #dm_s3, K_TXT);
   tele_air_hz >= 1000 ? sprintf(#dm_v4, "%.1f kHz", tele_air_hz * 0.001) : sprintf(#dm_v4, "%.0f Hz", tele_air_hz);
   abs(tele_pan) < 0.04 ? strcpy(#dm_s4, "pan centre") : tele_pan < 0 ? sprintf(#dm_s4, "pan L %.0f%%", -tele_pan * 100) : sprintf(#dm_s4, "pan R %.0f%%", tele_pan * 100);
-  dm_card(MG + 363, w, "AIR", #dm_v4, #dm_s4, K_TXT);
+  dm_card(MG + 364.5, w, "AIR", #dm_v4, #dm_s4, K_TXT);
   hitap = abs(tele_apex_frames) <= 1.2;
   sprintf(#dm_v5, "%+.1f fr", max(-999, min(999, tele_apex_frames)));
   hitap ? strcpy(#dm_s5, "at the apex") : sprintf(#dm_s5, "apex at %.2f s", slider2);
-  dm_card(MG + 484, w, "APEX (24 FPS)", #dm_v5, #dm_s5, hitap ? K_TEAL : K_TXT);
+  dm_card(MG + 486, w, "APEX (24 FPS)", #dm_v5, #dm_s5, hitap ? K_TEAL : K_TXT);
   u_in(MG, RD_Y, 600, RD_H) ? strcpy(#hint_str, "Live readouts of the pass: speed toward you, pitch bend, distance and level, air filter and pan, frames to the apex");
 );
 function dm_profile() local(x, gx, gy, gw, gh, gm, i, su, su0, su1, d0, d1, vr, rat, st, dmid, gn, px, pst, pdb, ppx, ppst, ppdb, cgx, cgy) (
@@ -1339,8 +1368,9 @@ function dm_profile() local(x, gx, gy, gw, gh, gm, i, su, su0, su1, d0, d1, vr, 
     pst = gm - max(-1, min(1, st / 9)) * (gh * 0.42);
     pdb = gy + gh - 2 - gn * (gh - 5);
     i > 0 ? (
-      u_colh(K_TEAL, 0.35); g_line(ppx, ppdb, px, pdb);
-      u_colh(st >= 0 ? K_CYAN : K_AMBER, 0.95); g_line(ppx, ppst, px, pst);
+      u_colh(u_mixc(K_WELL, K_TEAL, 0.13), 1); g_tri(ppx, ppdb, px, pdb, px, gy + gh - 3); g_tri(ppx, ppdb, px, gy + gh - 3, ppx, gy + gh - 3);
+      u_colh(K_TEAL, 0.55); g_line(ppx, ppdb, px, pdb);
+      u_colh(st >= 0 ? K_CYAN : K_AMBER, 1); dm_thick(ppx, ppst, px, pst);
     );
     ppx = px; ppst = pst; ppdb = pdb;
     i += 1;
@@ -1349,7 +1379,9 @@ function dm_profile() local(x, gx, gy, gw, gh, gm, i, su, su0, su1, d0, d1, vr, 
   cgx = gx + 2 + max(0, min(1, tele_u)) * (gw - 4);
   cgy = gm - max(-1, min(1, tele_pitch_st / 9)) * (gh * 0.42);
   u_colh(K_TXT, 0.7); g_rect(cgx, gy + 2, 1, gh - 4);
-  u_colh(tele_pitch_st >= 0 ? K_CYAN : K_AMBER, 1); g_circ(cgx, cgy, 3, 1);
+  u_colh(tele_pitch_st >= 0 ? K_CYAN : K_AMBER, 0.25); g_circ(cgx, cgy, 6, 1);
+  u_colh(K_TXT, 1); g_circ(cgx, cgy, 4, 1);
+  u_colh(tele_pitch_st >= 0 ? K_CYAN : K_AMBER, 1); g_circ(cgx, cgy, 2.5, 1);
   u_meter(624 + 344 - 70, RD_Y + 9, 58, 12, meter_pk_L, meter_pk_R);
   u_in(624, RD_Y, 344, RD_H) ? strcpy(#hint_str, "The pass's pitch bend (blue up, amber down) and level (teal) from Start to End; the line is now, the teal tick the apex");
 );
