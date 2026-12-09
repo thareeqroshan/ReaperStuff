@@ -39,7 +39,12 @@
 | **?** | Click | Open / close the 3-step guide |
 | Guide | **Got it**, **×**, Esc or a click outside | Close it |
 | Keyboard | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo |
+<<<<<<< HEAD
 | | Esc | Close the guide, else a menu, else stop mapping |
+=======
+| | Esc | Close a menu, else stop mapping |
+| **Window edge** | Drag to resize | Zoom the whole interface: every control and all text grow with the window and stay sharp |
+>>>>>>> origin/master
 
 ---
 
@@ -95,8 +100,16 @@ With the puck at (X, Y), the corner weights are A = (1 − X)·Y, B = X·Y, C = 
 
 ## FAQ & Troubleshooting
 
+<<<<<<< HEAD
 **The header says "Start the link service".**
 Press **?** in REAPER (Show action list), type `macro link` and run **tRoshan_Macro Maker - Link service**. Say **Yes** when it asks to start with REAPER. Without it, the window can't map by touch or list targets, but existing mappings still work.
+=======
+**The text is too small to read comfortably.**
+Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugin pane). The interface zooms to fit the window and is redrawn sharp at the new size, so text, knobs and buttons all grow together. On Windows, the text uses Segoe UI, and on macOS, Helvetica Neue. On HiDPI or scaled displays, REAPER draws the window at full resolution.
+
+**The header says "Link service off".**
+Run **Actions › tRoshan_Macro Maker - Link service**. Without it, the window can't map by touch or list targets, but existing mappings still work.
+>>>>>>> origin/master
 
 **I don't want to run the service by hand every time.**
 Run **tRoshan_Macro Maker - Start link service with REAPER** once. It starts the service now and whenever REAPER starts. Run it again to turn that off.

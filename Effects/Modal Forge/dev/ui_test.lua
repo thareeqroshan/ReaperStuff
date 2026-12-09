@@ -122,9 +122,9 @@ local co = coroutine.create(function()
   -- Corner material menu
   click(444, 100)
   check("Corner chip opens the material menu", gm(43) == 10, "dd=" .. gm(43))
-  mouse(444, 118 + 11 + 22 * 9, 0); sleep(0.3)
+  mouse(444, 118 + 15 + 24 * 9, 0); sleep(0.3)
   shot("03_material_menu")
-  click(444, 118 + 11 + 22 * 9)
+  click(444, 118 + 15 + 24 * 9)
   check("Menu item sets corner A to Bronze Bell", math.floor(G(13) + 0.5) == 9, string.format("A=%.0f", G(13)))
   check("Menu closes after a pick", gm(43) == 0, "dd=" .. gm(43))
 
