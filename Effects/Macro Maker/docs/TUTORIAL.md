@@ -9,16 +9,17 @@ This guide walks through Macro Maker from an empty track to a chain you can play
 ## 1. Setting up
 
 1. Put **JS: Macro Maker** at the **top** of the track's FX chain. REAPER passes a parameter link on within the same audio block only to plugins *below* the source; a plugin above Macro Maker follows one block (about 20 ms at 1024 samples) late. The target row marks such a plugin with an amber dot, and its hint says so.
-2. Start the link service: press **?** in REAPER (Show action list), type `macro link` and run **`tRoshan_Macro Maker - Link service`**. Until it runs, the header shows an amber **Start the link service · How?** pill; click it for the step-by-step guide. Once it runs, the header changes to **● Link service on**.
-   - The first time you run it, it asks whether to start with REAPER from now on. Say **Yes** and it is always ready. Change your mind later with the action **`tRoshan_Macro Maker - Start link service with REAPER`** (a toggle; it adds or removes a marked block in `Scripts/__startup.lua` in REAPER's resource folder and leaves the rest of that file alone).
-   - The service is what lets the window map by touch, list each macro's targets and edit their ranges. It runs in the background until you run the action again or right-click **Link service on › Stop the link service**.
+2. Start the Maker Service: press **?** in REAPER (Show action list), type `maker service` and run **`tRoshan_Maker Service`**. Until it runs, the header shows an amber **Start the Maker Service · How?** pill; click it for the step-by-step guide. Once it runs, the header changes to **● Maker Service on**.
+   - The Maker Service is one quiet background helper for every Maker: it runs Macro Maker's and LFO Maker's link services together. If you already started it for LFO Maker, there is nothing to do.
+   - The first time you run it, it asks whether to start with REAPER from now on. Say **Yes** and it is always ready. Change your mind later with the action **`tRoshan_Maker Service - Start with REAPER`** (a toggle; it adds or removes a marked block in `Scripts/__startup.lua` in REAPER's resource folder and leaves the rest of that file alone).
+   - The service is what lets the window map by touch, list each macro's targets and edit their ranges. It runs in the background until you run the action again or right-click **Maker Service on › Stop the Maker Service** (that stops it for every Maker).
    - Mappings themselves don't need it. They are REAPER parameter links and keep working in renders, after a restart, and with the service stopped.
 3. Add the plugins you want to control below Macro Maker. Any plugin works: REAPER's own (ReaEQ, ReaVerb, ReaDelay), VST/VST3/CLAP/AU plugins and JSFX, including the other Makers.
 
-If the header says **Link service can't see this** (amber), the service is running but this Macro Maker is in a project tab that isn't the active one. Switch to its tab.
+If the header says **Maker Service can't see this** (amber), the service is running but this Macro Maker is in a project tab that isn't the active one. Switch to its tab.
 
 ### The guide
-The first time you open a Macro Maker, a guide with three steps opens over the window: **Start the link service**, **Map a knob**, **Turn the macro**. The step you're on is highlighted, and each one ticks itself off when you've done it (the service is running, the macro has a target, you turned a macro that drives something). Close it with **Got it**, **Esc** or a click outside, and reopen it any time with **?** in the header. Once closed, it stays closed for that Macro Maker (saved with the project).
+The first time you open a Macro Maker, a guide with three steps opens over the window: **Start the Maker Service**, **Map a knob**, **Turn the macro**. The step you're on is highlighted, and each one ticks itself off when you've done it (the service is running, the macro has a target, you turned a macro that drives something). Close it with **Got it**, **Esc** or a click outside, and reopen it any time with **?** in the header. Once closed, it stays closed for that Macro Maker (saved with the project).
 
 <p align="center">
   <img src="media/demo-guide.gif" alt="The guide opening, closing, reopening from the amber pill and ticking off step 1" width="100%">
@@ -156,7 +157,7 @@ Also automatable: **Morph**, **Morph X**, **Morph Y**, the four corner choices, 
 
 ---
 
-## 9. Without the link service
+## 9. Without the Maker Service
 
 The service is for comfort, not for sound. Without it you can still link anything by hand:
 

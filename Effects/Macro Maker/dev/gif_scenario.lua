@@ -28,7 +28,7 @@ local function finish()
   f:write('{"checks":[{"name":"gif frames","ok":true,"detail":"' .. shotn .. '"}],"log":[]}')
   f:close(); os.rename(OUT .. "/result.tmp", OUT .. "/result.json")
 end
-local SVC = reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Macro Maker/tRoshan_Macro Maker - Link service.lua"
+local SVC = reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Macro Maker/tRoshan_Maker Service.lua"   -- the shared Maker Service (runs every Maker's link service)
 
 local co = coroutine.create(function()
   wait(function() return reaper.Audio_IsRunning() == 1 end, 5)

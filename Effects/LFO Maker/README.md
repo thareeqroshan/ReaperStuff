@@ -3,7 +3,7 @@
 **An 8-lane visual modulator for REAPER — drive EQs, delays, synths, and other LFOs with exact timeline lock.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.2](https://img.shields.io/badge/version-1.2-72a4c4?style=flat-square)
+![Version 1.3](https://img.shields.io/badge/version-1.3-72a4c4?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -38,8 +38,10 @@ Then open **Browse packages**, install **`LFO Maker`**, and click **Apply**.
 <summary>What gets installed & updating notes</summary>
 
 - **JS: LFO Maker** — the 8-lane modulation plugin in REAPER's FX Browser.
-- **Script: tRoshan_LFO Maker - Link service.lua** — background helper for linking parameters from the window and managing Envelope presets.
-- **Script: tRoshan_LFO Maker - Start link service with REAPER.lua** — optional toggle to auto-start the service when REAPER launches.
+- **Script: tRoshan_Maker Service.lua** — one quiet background helper for every Maker: it runs LFO Maker's link service (and Macro Maker's, if installed). The first time you run it, it asks once whether to start with REAPER.
+- **Script: tRoshan_Maker Service - Start with REAPER.lua** — turns starting the Maker Service with REAPER on or off.
+- **Script: tRoshan_LFO Maker - Link service.lua** — the LFO Maker part (linking parameters from the window and managing Envelope presets). Run as an action, it starts the Maker Service.
+- **Script: tRoshan_LFO Maker - Start link service with REAPER.lua** — the older auto-start toggle; it still works (its startup entry now starts the Maker Service).
 
 **Updating:** If the Link service is already running when you update via ReaPack, click **Stop** in LFO Maker (or run its action twice) so the new version starts.
 
@@ -47,7 +49,7 @@ Then open **Browse packages**, install **`LFO Maker`**, and click **Apply**.
 
 ### 2. Insert Above Your FX & Start the Link Service
 1. Add **JS: LFO Maker** to your track — place it **above** the plugins you want to modulate (like `ReaEQ` or `ReaDelay`) for zero-block delay.
-2. Open **Actions › Show action list** (`?`), search **`LFO Maker - Link service.lua`**, and click **Run**.
+2. Open **Actions › Show action list** (`?`), search **`maker service`**, and run **`tRoshan_Maker Service`** (the window's hint, **`LFO Maker - Link service.lua`**, does the same: it starts the Maker Service). Say **Yes** when it asks to start with REAPER and you never have to do this again.
 
 <details>
 <summary>About the Link service (stopping, auto-start, or using without it)</summary>
@@ -56,8 +58,8 @@ Then open **Browse packages**, install **`LFO Maker`**, and click **Apply**.
   <img src="docs/media/link-service-off.png" alt="Destinations callout when Link service is off" width="100%">
 </p>
 
-- **Stop anytime:** Click **Stop** in the Destinations header (or run the action again). All links you made are native REAPER Parameter Modulation and **keep working without the service**.
-- **Auto-start with REAPER (optional):** Run **`Script: tRoshan_LFO Maker - Start link service with REAPER.lua`** once to toggle auto-start on (`Scripts/__startup.lua`); run again to turn off.
+- **Stop anytime:** Click **Stop** in the Destinations header (or run **tRoshan_Maker Service** again). That stops the Maker Service for every Maker. All links you made are native REAPER Parameter Modulation and **keep working without the service**.
+- **Auto-start with REAPER (optional):** Say Yes when the Maker Service first asks, or run **`Script: tRoshan_Maker Service - Start with REAPER.lua`** to toggle it (`Scripts/__startup.lua`); run again to turn off.
 - **No-script linking:** You can always link manually via **Param › Parameter modulation › Link from MIDI or FX parameter › LFO Maker › Out 1..8**.
 
 </details>
