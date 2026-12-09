@@ -26,7 +26,8 @@ LFO Maker drives any plugin parameters on the **same track** using REAPER's nati
 </p>
 
 - **Starting / stopping:** Run **`LFO Maker - Link service.lua`** from REAPER's Action List when you want to add or edit links in the window (or save Envelope presets). Click **Stop** in the Destinations header anytime — existing links keep working natively in REAPER.
-- **Auto-start (optional):** Toggle **`Script: tRoshan_LFO Maker - Start link service with REAPER.lua`** once to start the service automatically via `Scripts/__startup.lua`.
+- **One service for every Maker:** the action starts the **Maker Service**, which runs LFO Maker's and Macro Maker's link services together. Stop in any Maker window stops all of it.
+- **Auto-start (optional):** Say Yes when the Maker Service first asks, or toggle **`Script: tRoshan_Maker Service - Start with REAPER.lua`** to start it automatically via `Scripts/__startup.lua`.
 - **Mute (power icon):** Rests the parameter cleanly at its **Base** while remembering your **Depth** (clicking `×` removes the link).
 - **Manual link (no script):** Open REAPER's **Param › Parameter modulation › Link from MIDI or FX parameter** and pick **LFO Maker › Out 1..Out 8**.
 - **Formula:** `value = clamp(Base + Depth × LFO, 0, 1)`.

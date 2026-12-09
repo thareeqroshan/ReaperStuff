@@ -34,17 +34,13 @@
 | **Rand** | Click | Roll every unlocked macro by the chosen amount |
 | **Nudge / Vary / Wild** | Click | Rand amount |
 | **A/B** | Click / right-click | Switch state / copy this state to the other slot |
-| **Link service on** | Right-click | Stop the link service |
-| **Start the link service · How?** (amber) | Click | Open the guide (shown while the service isn't running) |
+| **Maker Service on** | Right-click | Stop the Maker Service |
+| **Start the Maker Service · How?** (amber) | Click | Open the guide (shown while the service isn't running) |
 | **?** | Click | Open / close the 3-step guide |
 | Guide | **Got it**, **×**, Esc or a click outside | Close it |
 | Keyboard | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo |
-<<<<<<< HEAD
 | | Esc | Close the guide, else a menu, else stop mapping |
-=======
-| | Esc | Close a menu, else stop mapping |
 | **Window edge** | Drag to resize | Zoom the whole interface: every control and all text grow with the window and stay sharp |
->>>>>>> origin/master
 
 ---
 
@@ -63,7 +59,7 @@ All parameters are hidden from REAPER's default slider view (Macro Maker has its
 | 19–22 | **Corner A–D Variation** | 1 – 8 | 1, 2, 3, 4 | Which slot sits on each corner |
 | 23 | **Glide (ms)** | 0 – 2000 | 40 | 0 = off. Time constant of the output smoothing |
 | 24 | **Rand Amount** | Nudge / Vary / Wild | Vary | ±8%, ±25%, anywhere |
-| 25 | **Instance ID** | integer | random | Identifies this Macro Maker to the link service. Don't automate |
+| 25 | **Instance ID** | integer | random | Identifies this Macro Maker to the Maker Service. Don't automate |
 
 ### What is saved with the project
 - The parameters above (REAPER saves them with the FX).
@@ -78,13 +74,15 @@ A target's value is `min + (max − min) × Out`, where `min` and `max` are the 
 ### Morph blend
 With the puck at (X, Y), the corner weights are A = (1 − X)·Y, B = X·Y, C = (1 − X)·(1 − Y), D = X·(1 − Y). Corners whose slot is empty drop out and the rest are renormalised. With no stored corner, the macros keep their knob values.
 
-### The link service
-**Script: tRoshan_Macro Maker - Link service.lua** is a toggle-style background action:
+### The Maker Service
+**Script: tRoshan_Maker Service.lua** is one background helper for every Maker. It starts each installed Maker's link service (Macro Maker's and LFO Maker's) as its parts:
 
-- Run it to start, run it again to stop (or right-click **Link service on** in any Macro Maker window). Only one copy runs at a time.
-- It maps the parameter you touch while a window is in Map mode, lists every link from each Macro Maker's Out 1–8 on its track (also links you made by hand), applies range edits and unlinks, and makes a REAPER undo point for each change.
+- Run it to start, run it again to stop (or right-click **Maker Service on** in any Macro Maker window, or Stop in an LFO Maker window). Stopping from any Maker stops all of it. Only one copy runs at a time.
+- It works quietly: no windows and no console output. The only question it ever asks is the one below, once.
+- The old action **tRoshan_Macro Maker - Link service** still works: it starts the Maker Service (if it isn't running) and ends, so toolbar buttons and startup entries made for it keep working.
+- The Macro Maker part maps the parameter you touch while a window is in Map mode, lists every link from each Macro Maker's Out 1–8 on its track (also links you made by hand), applies range edits and unlinks, and makes a REAPER undo point for each change.
 - It watches the active project only. It finds each Macro Maker by its Instance ID; a copied Macro Maker gets a new ID automatically.
-- The first time you run it by hand, it asks once whether to start with REAPER. **Yes** adds a marked block to `Scripts/__startup.lua` in REAPER's resource folder that runs the service when REAPER starts (the rest of that file is kept as it is). **Script: tRoshan_Macro Maker - Start link service with REAPER.lua** turns this on and off later; its toggle state shows whether it is on.
+- The first time you run it by hand, it asks once whether to start with REAPER. **Yes** adds a marked block to `Scripts/__startup.lua` in REAPER's resource folder that runs the service when REAPER starts (the rest of that file is kept as it is; the older per-Maker startup blocks are replaced by this one). **Script: tRoshan_Maker Service - Start with REAPER.lua** turns this on and off later; its toggle state shows whether it is on.
 - It talks to the plugins through the **Maker Bus** (shared memory `tRoshanMakers`); see the [developer notes](../dev/README.md).
 
 ### Installed files
@@ -93,31 +91,29 @@ With the puck at (X, Y), the corner weights are A = (1 − X)·Y, B = X·Y, C = 
 | `macro_maker.jsfx` | `Effects/tRoshan Scripts/Effects/Macro Maker/` |
 | `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc`, `maker_bus.jsfx-inc` | same folder (shared Maker Kit copies) |
 | `tRoshan_Macro Maker - Link service.lua` | `Scripts/tRoshan Scripts/Effects/Macro Maker/` (in the Actions list) |
-| `tRoshan_Macro Maker - Start link service with REAPER.lua` | same folder (in the Actions list) |
-| `Functions/Macro Maker autostart.lua` | same folder (used by the two actions above) |
+| `tRoshan_Maker Service.lua`, `tRoshan_Maker Service - Start with REAPER.lua` | same folder (in the Actions list; shared with the other Makers) |
+| `Functions/Maker Service autostart.lua` | same folder (used by the actions above) |
 
 ---
 
 ## FAQ & Troubleshooting
 
-<<<<<<< HEAD
-**The header says "Start the link service".**
-Press **?** in REAPER (Show action list), type `macro link` and run **tRoshan_Macro Maker - Link service**. Say **Yes** when it asks to start with REAPER. Without it, the window can't map by touch or list targets, but existing mappings still work.
-=======
+**The header says "Start the Maker Service".**
+Press **?** in REAPER (Show action list), type `maker service` and run **tRoshan_Maker Service**. Say **Yes** when it asks to start with REAPER. Without it, the window can't map by touch or list targets, but existing mappings still work.
+
 **The text is too small to read comfortably.**
 Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugin pane). The interface zooms to fit the window and is redrawn sharp at the new size, so text, knobs and buttons all grow together. On Windows, the text uses Segoe UI, and on macOS, Helvetica Neue. On HiDPI or scaled displays, REAPER draws the window at full resolution.
 
-**The header says "Link service off".**
-Run **Actions › tRoshan_Macro Maker - Link service**. Without it, the window can't map by touch or list targets, but existing mappings still work.
->>>>>>> origin/master
-
 **I don't want to run the service by hand every time.**
-Run **tRoshan_Macro Maker - Start link service with REAPER** once. It starts the service now and whenever REAPER starts. Run it again to turn that off.
+Run **tRoshan_Maker Service - Start with REAPER** once (or say Yes when the Maker Service first asks). It starts the service now and whenever REAPER starts. Run it again to turn that off.
+
+**I see "tRoshan_Maker Service" twice in the Actions list.**
+Each Maker package ships its own copy, so with both Macro Maker and LFO Maker installed there are two. They are the same: run either. Only one runs at a time.
 
 **How do I see the guide again?**
 Click **?** in the header.
 
-**The header says "Link service can't see this".**
+**The header says "Maker Service can't see this".**
 The service runs, but this Macro Maker's project tab isn't the active one. Switch to its tab.
 
 **I touched a knob and nothing happened.**

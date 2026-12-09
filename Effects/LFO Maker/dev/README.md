@@ -242,6 +242,14 @@ Link maths (REAPER): value = mod.baseline + plink.scale · (source + plink.offse
 Mute (v5) sets the depth to 0 and keeps the depth in the project's ext state (`"WhooshLFOLink"`, `"<fx GUID>:<param>"`), so the link keeps modulating and the parameter rests exactly at its base; the service publishes the kept depth as the amount, and depth changes while muted go to the ext state. Turning `plink.active` off instead freezes the parameter at its last value, and setting the value of a parameter whose modulation has no active source makes REAPER drop its modulation altogether (all `mod.*` / `plink.*` keys gone), so the service never does either on a link it keeps. Unlinking clears `plink.effect` too.
 
 ## Starting and stopping the link service
+**Maker Service (LFO Maker 1.3):** the link service now runs as a part of the shared Maker Service
+(`tRoshan_Maker Service.lua`, a byte-identical copy of `Effects/Maker Kit/service/`; see the Maker Kit README). Its
+first lines check the ext state `tRoshanMakers/part`: set means the Maker Service started it (clear it and run as
+before); not set means a person, a toolbar button or a startup entry ran the action, so it starts the Maker Service and
+ends. When the Maker Service action isn't in the action list (the LFO sandbox copies only this package's own scripts),
+it runs on its own, so everything below and the test suite are unchanged. Stop (command 12) ends this part; the Maker
+Service then ends the other parts too.
+
 The service runs only when the user starts it (they don't want it running when they aren't using LFO Maker); without
 it the window can't add or change links, while the links already made keep working (they are REAPER's own
 parameter modulation).

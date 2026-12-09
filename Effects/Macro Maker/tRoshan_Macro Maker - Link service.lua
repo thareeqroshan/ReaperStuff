@@ -5,9 +5,21 @@
 -- (press Map, move any knob of any plugin on the same track), list what each macro drives, change each target's
 -- range and unlink targets. Mappings are REAPER parameter links (plink) from the Macro Maker's Out 1..8, so they keep
 -- working in renders and when the service is not running. Run this action again to stop it, or right-click
--- "Link service on" in a Macro Maker window. The first time you run it, it asks once whether it should start with
--- REAPER from now on (the action "Macro Maker - Start link service with REAPER" turns that on and off later).
+-- "Link service on" in a Macro Maker window. It runs as a part of the Maker Service (see below), which asks once
+-- whether to start with REAPER.
 -- It talks to the JSFX over the Maker Bus: the shared memory "tRoshanMakers" (layout in maker_bus.jsfx-inc).
+
+-- One Maker Service runs every Maker's link service (tRoshan_Maker Service.lua, next to this file). Run as an action,
+-- this file starts it (when it isn't running already) and ends, so old toolbar buttons and startup entries keep
+-- working. The Maker Service runs this same action as its part (ext state "tRoshanMakers/part" = 1). Without the
+-- Maker Service action it runs on its own as before.
+if reaper.GetExtState("tRoshanMakers", "part") == "1" then
+  reaper.DeleteExtState("tRoshanMakers", "part", false)   -- started by the Maker Service: run as its part
+else
+  local here = debug.getinfo(1, "S").source:match("^@?(.*[\\/])") or ""
+  local ok, A = pcall(dofile, here .. "Functions" .. package.config:sub(1, 1) .. "Maker Service autostart.lua")
+  if ok and type(A) == "table" and A.start() then return end
+end
 
 local NS, VER = "tRoshanMakers", 1
 local SVC_HB, SVC_VER, SVC_OWNER, LAYOUT, SVC_T, STOP = 0, 1, 2, 3, 4, 5
@@ -36,25 +48,6 @@ if gr(SVC_VER) > 0 and math.abs(reaper.time_precise() - gr(SVC_T)) < 1.0 and gr(
 end
 gw(SVC_OWNER, owner); gw(SVC_VER, VER); gw(LAYOUT, LAYOUT_VER); gw(STOP, 0)
 
--- start with REAPER: asked once, on the first run by hand (never in the test sandbox); the toggle action shows the state
-local HERE = debug.getinfo(1, "S").source:match("^@?(.*[\\/])") or ""
-local function autostart()
-  local ok, A = pcall(dofile, HERE .. "Functions/Macro Maker autostart.lua")
-  if not ok or type(A) ~= "table" then return end
-  local on = A.on()
-  if not on and not os.getenv("REAPER_SANDBOX_OUT") and reaper.GetExtState("tRoshanMacroMaker", "asked_autostart") ~= "1" then
-    reaper.SetExtState("tRoshanMacroMaker", "asked_autostart", "1", true)
-    local r = reaper.ShowMessageBox("The link service is running: Macro Maker can now map parameters by touch.\n\n"
-      .. "Start it automatically whenever REAPER starts, so you never have to run it again?\n\n"
-      .. "(You can change this later with the action \"" .. A.TOGGLE .. "\".)", "Macro Maker", 4)
-    if r == 6 then
-      local svc = A.command(A.SERVICE)
-      local named = svc ~= 0 and reaper.ReverseNamedCommandLookup(svc)
-      if named and named ~= "" and A.add(named) then on = true end
-    end
-  end
-  A.show(on)
-end
 
 local function cfg(tr, fx, p, k)
   local ok, v = reaper.TrackFX_GetNamedConfigParm(tr, fx, "param." .. p .. "." .. k)
@@ -375,5 +368,3 @@ reaper.atexit(function()
   if reaper.set_action_options then reaper.set_action_options(8) end
 end)
 loop()
--- after the first heartbeat, so the window already shows the service on behind the question
-reaper.defer(function() reaper.defer(function() pcall(autostart) end) end)

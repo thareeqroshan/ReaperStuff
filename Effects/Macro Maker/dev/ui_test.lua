@@ -34,7 +34,7 @@ local function finish()
   f:close(); os.rename(OUT .. "/result.tmp", OUT .. "/result.json")
 end
 
-local SVC = reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Macro Maker/tRoshan_Macro Maker - Link service.lua"
+local SVC = reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Macro Maker/tRoshan_Maker Service.lua"   -- the shared Maker Service (runs every Maker's link service)
 
 local co = coroutine.create(function()
   wait(function() return reaper.Audio_IsRunning() == 1 end, 5)
@@ -94,7 +94,12 @@ local co = coroutine.create(function()
 
   -- start the link service in this REAPER
   dofile(SVC)
-  check("Link service starts and reports itself on the bus", wait(function() return gm(1) >= 1 end, 3), "ver=" .. gm(1))
+  check("Maker Service starts the Macro Maker part, which reports itself on the bus", wait(function() return gm(1) >= 1 end, 3), "ver=" .. gm(1))
+  check("Maker Service heartbeat on the bus header", gm(7) ~= 0 and math.abs(reaper.time_precise() - gm(6)) < 1, string.format("owner %d t %.2f", gm(7), reaper.time_precise() - gm(6)))
+  local function lfo_hb() reaper.gmem_attach("WhooshLFOLink"); local h, v = reaper.gmem_read(0), reaper.gmem_read(1); reaper.gmem_attach("tRoshanMakers"); return h, v end
+  wait(function() local _, v = lfo_hb(); return v >= 8 end, 3)
+  local h0, lv = lfo_hb(); sleep(0.5); local h1 = lfo_hb()
+  check("The same Maker Service runs the LFO Maker part too", lv >= 8 and h1 > h0, string.format("lfo ver %d hb %d -> %d", lv, h0, h1))
   sleep(0.6)
   click(539, 30)
   shot("02a_guide_service_on")
@@ -211,6 +216,9 @@ local co = coroutine.create(function()
   -- stop the service from the bus; the window says it is off
   reaper.gmem_write(5, 1)
   check("Service stops on request", wait(function() return gm(1) == 0 end, 3), "ver=" .. gm(1))
+  sleep(0.3)
+  local s0 = lfo_hb(); sleep(0.5); local s1 = lfo_hb()
+  check("Stopping from Macro Maker stops the whole Maker Service (LFO part too)", s1 == s0 and gm(7) == 0, string.format("lfo hb %d -> %d owner %d", s0, s1, gm(7)))
   reaper.gmem_write(90, 0)
   finish()
 end)

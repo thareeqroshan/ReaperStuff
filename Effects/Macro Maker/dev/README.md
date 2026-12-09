@@ -18,10 +18,9 @@ changing the JSFX, the link service or `maker_bus.jsfx-inc`.
 |---|---|
 | `macro_maker.jsfx` | The plugin and the ReaPack package (version, changelog, `provides:`) |
 | `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc`, `maker_bus.jsfx-inc` | Byte-identical copies of `Effects/Maker Kit/` (`.agents/sync-maker-kit.sh`; never edit here) |
-| `tRoshan_Macro Maker - Link service.lua` | The link service, VER 1, `[script main]`, `@noindex` header (ships with the JSFX package) |
-| `tRoshan_Macro Maker - Start link service with REAPER.lua` | Toggle: adds/removes the `__startup.lua` block and starts the service when turned on |
-| `Functions/Macro Maker autostart.lua` | `__startup.lua` block helpers (`on`, `add`, `remove`, `command`, `show`); same pattern as LFO Maker's |
-| `dev/ui_test.lua` | UI + service regression (36 checks) |
+| `tRoshan_Macro Maker - Link service.lua` | The link service, VER 1, `[script main]`, `@noindex` header (ships with the JSFX package). Runs as a part of the Maker Service; run directly as an action it only starts the Maker Service |
+| `tRoshan_Maker Service.lua`, `tRoshan_Maker Service - Start with REAPER.lua`, `Functions/Maker Service autostart.lua` | Byte-identical copies of `Effects/Maker Kit/service/` (the shared Maker Service; see the Maker Kit README) |
+| `dev/ui_test.lua` | UI + service regression (39 checks, through the Maker Service) |
 | `dev/gif_scenario.lua`, `dev/make_gifs.py` | Records and assembles the docs GIFs |
 
 ## Development workflow
@@ -163,16 +162,17 @@ time, so a reordered chain can't redirect a command.
 - `mod.baseline` is in the parameter's own units (a JSFX slider's real range), `plink.scale` in fractions of the range;
   the bus carries 0..1.
 - Undo: `Undo_OnStateChangeEx2(0, "Macro Maker: …", 2, -1)` after map, unlink, clear and the final range command.
-- **Start with REAPER**: two defers after the first tick, `autostart()` asks once (ExtState `tRoshanMacroMaker/asked_autostart`,
-  persisted) unless the block is already there or `REAPER_SANDBOX_OUT` is set; Yes adds the block. It then shows the
-  toggle action's state.
+- **Maker Service part**: the file's first lines check the ext state `tRoshanMakers/part`. Set (the Maker Service started
+  this action): clear it and run as the service. Not set (someone ran the action): start the Maker Service with
+  `Functions/Maker Service autostart.lua` `start()` and end; if the Maker Service action can't be found, run on its own.
+  The Maker Service asks the start-with-REAPER question; this part never asks anything.
 
 ## Tests
-`dev/ui_test.lua` puts Macro Maker and Resonance Maker on a track, starts the service with `dofile`, and drives the
+`dev/ui_test.lua` puts Macro Maker and Resonance Maker on a track, starts the Maker Service with `dofile` (which runs this part and LFO Maker's as their own scripts), and drives the
 window through the mouse hook. It fakes touches through the service's test hook (`gmem[96..100]`: enable, track index,
 FX, param, sequence). Checks: slot claim, guide opens by itself / Got it / `?` / click outside, service start, Map, two touches linked with the right plink fields, refusal
 of Macro Maker itself, Done, macro drag moves Out and the target, range drag and double-click, store / Rand / store /
-recall / undo, lock vs Rand, morph corners, menu open/close, unlink, rename field, frame time (< 12 ms), service stop.
+recall / undo, lock vs Rand, morph corners, menu open/close, unlink, rename field, frame time (< 12 ms), service stop; the Maker Service heartbeat, its LFO Maker part running, and Stop in Macro Maker ending the LFO part too.
 
 ## Docs GIFs
 ```
