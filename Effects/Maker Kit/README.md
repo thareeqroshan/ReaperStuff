@@ -44,8 +44,8 @@ mk_un_mem(SC_A, 28);            // and every memory range that is part of the so
 mk_un_ready();
 
 @gfx 980 620
-UIS = max(1, gfx_ext_retina);   // HiDPI scale; all kit drawing multiplies by it
-u_fonts();
+u_scale(980, 620);              // UIS = HiDPI factor x window zoom; all kit drawing multiplies by it
+u_fonts();                      // the system UI face at the kit sizes
 UIA = 1; strcpy(#hint_str, "");
 u_input_frame();                // sets mx, my, m_cap, m_wheel, m_click, m_rclick, m_dclick, m_release, k_ch
 mk_te_key(k_ch) ? k_ch = 0;     // typed value field eats keys first
@@ -70,7 +70,7 @@ Every widget that has a hover state writes a sentence into `#hint_str`; the host
 ### Rules the kit relies on
 
 - **UI thread only.** Every `u_*`, `g_*`, `L_*`, `te_*` and `mk_*` function is for `@gfx`. EEL2 function locals are shared, so calling them from `@block` or `@sample` corrupts state.
-- **Logical pixels.** Widgets take coordinates in the `@gfx` design size (for example 980×620). Draw your own shapes with the `g_*` calls (`g_rect`, `g_line`, `g_circ`, `g_arc`, `g_tri`, `g_rrect`) and divide `gfx_measurestr` results by `UIS`.
+- **Logical pixels.** Widgets take coordinates in the `@gfx` design size (for example 980×620). Draw your own shapes with the `g_*` calls (`g_rect`, `g_line`, `g_circ`, `g_arc`, `g_arc_w` (thick arc), `g_tri`, `g_rrect`) and divide `gfx_measurestr` results by `UIS`.
 - **Respond on mouse-down.** Buttons, segmented cells and toggles act on press, not release. Don't add easing to UI values: it makes the plugin feel slow.
 - **One open menu or field at a time.** `dd_open` names the open in-window menu (draw it last, after every panel, and hide the mouse from the panels while it is open). `te_id` names the open typed field.
 - **EEL2 names are case-insensitive.** `MKU_PEND` and `mku_pend` are the same variable. Never give a flag or local the same letters as a kit global.
@@ -86,7 +86,7 @@ Every widget that has a hover state writes a sentence into `#hint_str`; the host
 | `u_pp_val(id, x, y, w, h, label, val_str, norm, def_norm, acc, tgt)` | new norm | Compact drag field with the same gestures |
 | `u_hslider(id, x, y, w, h, norm, def_norm, acc, val_str)` | new norm | Horizontal slider: click jumps, drag, Shift fine, wheel, double-click, Alt-click |
 | `u_drag_pill(id, x, y, w, h, label, val, lo, hi, def, ppu, step, acc, tint)` | new value | Number pill dragged in real units |
-| `u_seg_bg(x, y, w, h)` + `u_seg_cell(x, y, w, h, label, active, acc)` | 1 on press | Segmented control (mallets, modes) |
+| `u_seg_bg(x, y, w, h)` + `u_seg_cell(x, y, w, h, label, active, acc)` | 1 on press | Segmented control (mallets, modes). Size cells to their labels (`u_text_w(label, 3) + 10`) when names differ in length |
 | `u_toggle(x, y, w, h, label, on, acc)` | 1 on press | Chip with an LED |
 | `u_flat_btn(x, y, w, h, label, active, acc)` | 1 on press | Flat button |
 | `u_confirm_btn(id, x, y, w, h, label, confirm_label, acc)` | 1 on confirm | Two-click button for destructive actions |
@@ -94,11 +94,33 @@ Every widget that has a hover state writes a sentence into `#hint_str`; the host
 | `u_meter(x, y, w, h, l, r)` | | Stereo level meter |
 | `u_hintbar(x, y, w, h, status)` | | Bottom line: `#hint_str` on the left, a status string on the right |
 | `te_open(id, x, y, w, init_str)`, `mk_te_key`, `mk_te_click_outside`, `mk_te_draw`, `te_parse` | `te_done`, `te_done_id`, `te_val` | Typed values. `te_parse` accepts `+3.5`, `-12 dB`, `1.5k`, `250ms`, `30L`/`30R` |
-| `u_text`, `u_text_c`, `u_text_r`, `u_text_w`, `u_fit_name`, `u_caption` | | Text in the kit fonts (1 bold 13, 2 bold 11, 3 regular 11, 4 regular 10) |
+| `u_text`, `u_text_c`, `u_text_r`, `u_text_w`, `u_text_h`, `u_fit_name`, `u_caption` | | Text in the kit fonts (see "Text and scale") |
 | `L_row`, `L_left`, `L_right`, `L_free` | | Simple left/right layout cursor |
 | `u_cursor(id)` + `u_cursor_apply()` | | Mouse cursor shape for the frame |
 
-**Palette:** `K_BG`, `K_SURF`, `K_WELL`, `K_LINE`, `K_TXT`, `K_SUB`, `K_DIM`, and colours `K_CYAN`, `K_AMBER`, `K_TEAL`, `K_VIO`, `K_GRN`, `K_GOLD`, `K_ROSE`. `K_ACC` is the plugin accent (menus, typed field, meters); set it in `@init`.
+**Palette:** `K_BG`, `K_SURF`, `K_SURF2`, `K_CTRL` (resting control fill), `K_WELL`, `K_LINE`, `K_TXT`, `K_SUB`, `K_DIM`, corner radii `R_PANEL` / `R_CTRL`, and colours `K_CYAN`, `K_AMBER`, `K_TEAL`, `K_VIO`, `K_GRN`, `K_GOLD`, `K_ROSE`. `K_ACC` is the plugin accent (menus, typed field, meters); set it in `@init`.
+
+## Text and scale
+
+Readability comes first: every Maker has to be easy to read on a 100% Windows display, not only on a Retina Mac.
+
+- **Font face.** `u_fonts()` picks the system UI face once: **Segoe UI** on Windows, **Helvetica Neue** on macOS, **Inter** (or the desktop's default sans) on Linux. A face counts as present when it measures differently from a made-up name. The choice is in `#mk_face`.
+- **Sizes are em sizes.** REAPER's `gfx_setfont` size is the font's cell height, which differs per face, so the kit multiplies by the face's cell/em ratio (`mk_fcell`). Text has the same visual size whichever face is found:
+
+  | Font | Use | Em size |
+  | --- | --- | --- |
+  | 1 | Plugin name in the header | 14.5 bold |
+  | 2 | Panel titles, captions | 12 bold |
+  | 3 | Buttons, values, menus, body text | 12.5 |
+  | 4 | Knob labels, hints, metadata | 12 |
+  | 5 | Big display text (empty states) | 20 bold |
+  | 6 | Large values | 13 bold |
+
+  For another size use `gfx_setfont(n, #mk_face, em * mk_fcell * UIS)` with n from 7 to 15 (16 is the kit's scratch slot).
+- **Contrast.** `K_TXT` is for values and anything the user reads often, `K_SUB` for labels, `K_DIM` only for disabled controls or metadata. All three stay readable on `K_SURF` and `K_CTRL`.
+- **Sharp text.** The kit rounds text positions to whole pixels. Do the same in plugin code (`floor(x + 0.5)`) so text never lands between pixels and blurs.
+- **Window zoom.** `u_scale(design_w, design_h)` sets `UIS` to the HiDPI factor (`gfx_ext_retina`, which the kit opts into in `@init`) times a zoom that fits the design size into the window. Drag the window bigger and every control and line of text is redrawn bigger, never stretched. The zoom never goes below 1, keeps the backing store within 2048 px (the `gfx_setimgdim` limit), and moves in 1/16 steps. Code that sizes offscreen images must use `W * UIS` / `H * UIS` and re-create them when `UIS` changes.
+- **GPU.** JSFX drawing is REAPER's software renderer (LICE); a JSFX can't draw with the GPU. It's fast enough for these UIs (the UI tests check a frame-time budget), so keep drawing cheap: no per-pixel loops over big areas each frame; cache heavy backgrounds in an offscreen image (`gfx_dest`, `gfx_blit`) and redraw them only when they change.
 
 ## Undo and A/B (`maker_undo.jsfx-inc`)
 

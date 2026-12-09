@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Resonance Maker v2.1**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
+Quick-lookup reference for **Resonance Maker v2.3**. Shortcuts are shown up front; expand any section below for parameter ranges, material recipes, surface presets, and troubleshooting.
 
 ---
 
@@ -31,6 +31,7 @@ Quick-lookup reference for **Resonance Maker v2.1**. Shortcuts are shown up fron
 | | **Undo** / **Redo** · `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Step back / forward through edits (32 steps; strikes are not recorded) |
 | | Click **A** / **B** · Right-click A/B | Switch between two sounds · Copy this sound to the other slot |
 | **Anywhere** | Hover | The hint line at the bottom explains the control under the mouse |
+| **Window edge** | Drag to resize | Zoom the whole interface: every control and all text grow with the window and stay sharp |
 
 ---
 
@@ -121,6 +122,13 @@ Quick-lookup reference for **Resonance Maker v2.1**. Shortcuts are shown up fron
 ---
 
 ## FAQ & Troubleshooting
+
+<details>
+<summary><strong>The text is too small to read comfortably</strong></summary>
+
+Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugin pane). The interface zooms to fit the window and is redrawn sharp at the new size, so text, knobs and buttons all grow together. On Windows, the text uses Segoe UI, and on macOS, Helvetica Neue. On HiDPI or scaled displays, REAPER draws the window at full resolution.
+
+</details>
 
 <details>
 <summary><strong>Do captured materials and Partials edits save with my REAPER project?</strong></summary>

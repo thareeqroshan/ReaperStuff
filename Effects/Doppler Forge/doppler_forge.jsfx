@@ -1,13 +1,12 @@
 desc:Doppler Maker
 //author: tRoshan
 //tags: doppler motion whoosh spatialization sound-design
-//version: 1.2
+//version: 1.3
 //changelog:
-//  New look on the shared Maker Kit: a bigger flight path stage with coming (blue) / going (amber) colouring, knobs, a pitch and level preview, and a hint bar that explains whatever is under the mouse
-//  Undo / Redo (Ctrl+Z, Ctrl+Shift+Z) and A/B compare for the whole flight; Space launches; Alt-click any knob or slider to type a value
-//  Script commands moved to gmem 95..98 (the old 91..94 still work)
-//  Renamed from Doppler Forge to Doppler Maker. Projects that use it keep working, and its actions are now listed as "tRoshan_Doppler Maker - ..." (reassign any shortcuts you had on the old ones)
-//  Initial v1.0: Apex-locked physical Doppler & 2D kinetic motion processor with Hermite fractional delay, inverse-square distance attenuation, air absorption LPF, ITD stereo panning, ground reflection, audition exciters, interactive vector flight-deck radar UI, and timeline apex/variation companion scripts
+//  Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+//  Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
+//  Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
+//  The coming / going legend no longer overlaps itself
 //provides:
 //  maker_kit.jsfx-inc
 //  maker_undo.jsfx-inc
@@ -1072,10 +1071,13 @@ function dm_stage() local(x, rcx, rcy, rs, lxp, lyp, gi, gl, ri, rr, sxp, syp, c
   x = u_panel(ST_X, ST_Y, ST_W, ST_H, "FLIGHT PATH", K_ACC);
   u_text(x + 10, ST_Y + 9, dm_mode == 3 ? "Live" : dm_preset_name(floor(slider12 + 0.5)), 4, K_SUB, 1);
   // legend
-  u_colh(K_CYAN, 1); g_circ(ST_X + ST_W - 168, ST_Y + 15, 3, 1);
-  u_text(ST_X + ST_W - 160, ST_Y + 9, "coming: pitch up", 4, K_SUB, 1);
-  u_colh(K_AMBER, 1); g_circ(ST_X + ST_W - 74, ST_Y + 15, 3, 1);
-  u_text(ST_X + ST_W - 66, ST_Y + 9, "going: down", 4, K_SUB, 1);
+  // legend, laid out right to left from measured text so it fits any font
+  dm_lx = ST_X + ST_W - 10 - u_text_w("going: down", 4);
+  u_text(dm_lx, ST_Y + 9, "going: down", 4, K_SUB, 1);
+  u_colh(K_AMBER, 1); g_circ(dm_lx - 8, ST_Y + 16, 3, 1);
+  dm_lx -= 22 + u_text_w("coming: pitch up", 4);
+  u_text(dm_lx, ST_Y + 9, "coming: pitch up", 4, K_SUB, 1);
+  u_colh(K_CYAN, 1); g_circ(dm_lx - 8, ST_Y + 16, 3, 1);
   u_well(SW_X, SW_Y, SW_W, SW_H);
 
   rcx = SW_X + SW_W * 0.5; rcy = SW_Y + SW_H * 0.505;
@@ -1360,7 +1362,7 @@ function dm_te_apply(id, v) (
 // =====================================================================================
 //  frame
 // =====================================================================================
-UIS = max(1, gfx_ext_retina);
+u_scale(980, 620); // HiDPI factor x window zoom; layout stays in logical pixels
 u_fonts();
 dm_now = time_precise();
 UIA = 1;

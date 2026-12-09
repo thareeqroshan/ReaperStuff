@@ -1,15 +1,12 @@
 desc:Macro Maker
 //author: tRoshan
 //tags: macro modulation controller variations morph randomize utility sound-design
-//version: 1.0
+//version: 1.1
 //changelog:
-//  Initial v1.0: 8 big macro knobs that each drive any number of parameters of any plugin on the track. Press Map, move a knob in any plugin, done: the macro picks it up without the parameter jumping and names itself after it
-//  Every target has a range bar: drag either end to set where the macro starts and stops (drag past each other to invert, drag the middle to move the range, double-click for the full range), shown in the parameter's own units
-//  8 variation slots: click an empty slot to store the macros, click a stored one to recall it. Glide makes every recall, randomize and morph move smoothly
-//  Morph pad: put a variation on each corner and drag between them; the macros blend live and Morph X / Y can be automated
-//  Rand rolls every unlocked macro (Nudge, Vary or Wild). Lock any macro so randomize never touches what you set by ear
-//  Undo/redo for every edit (Ctrl+Z, Ctrl+Shift+Z), A/B compare, Alt-click to type a value, rename macros by double-clicking their name
-//  First plugin on the Maker Bus: the Macro Maker link service maps parameters by touch through REAPER's own parameter links, so mappings keep working in renders and without the service
+//  Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
+//  Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
+//  Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room
+//  The value and target count under each macro knob no longer crowd each other
 //provides:
 //  maker_kit.jsfx-inc
 //  maker_undo.jsfx-inc
@@ -332,7 +329,7 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
     u_cursor(32649);
   );
   // knob
-  cx = x + CELL_W * 0.5; cy = y + 70;
+  cx = x + CELL_W * 0.5; cy = y + 64;
   v = mm_shown(m);
   sprintf(#mm_val, "%.0f%%", v * 100);
   nv = u_pp_knob(10 + m, cx, cy, 30, "", #mm_val, v, 0, col, -1);
@@ -358,7 +355,7 @@ function mm_cell(m) local(x, y, cx, cy, col, issel, hv, hv_name, hv_lock, v, nv,
     u_colh(col, 0.35 + 0.5 * pulse); g_circ(cx, cy, 40, 0); g_circ(cx, cy, 41, 0);
   );
   // targets summary
-  lp = y + CELL_H - 22;
+  lp = y + CELL_H - 20;
   !mm_svc ? (
     sprintf(#mm_t, "Out %d", m + 1); u_text_c(x, lp, CELL_W, 14, #mm_t, 4, K_DIM, 1);
   ) : TGC[m] > 0 ? (
@@ -684,7 +681,7 @@ function mm_te_apply(id, v) (
 // =====================================================================================
 //  frame
 // =====================================================================================
-UIS = max(1, gfx_ext_retina);
+u_scale(980, 620); // HiDPI factor x window zoom; layout stays in logical pixels
 u_fonts();
 mm_now = time_precise();
 UIA = 1;

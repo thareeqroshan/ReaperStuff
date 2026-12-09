@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Variation Maker v1.4** (formerly Phase Sampler). Shortcuts come first. Expand a section below for parameter ranges, modulation scales, slot settings, the loader actions, installed files and troubleshooting.
+Quick-lookup reference for **Variation Maker v1.6** (formerly Phase Sampler). Shortcuts come first. Expand a section below for parameter ranges, modulation scales, slot settings, the loader actions, installed files and troubleshooting.
 
 ---
 
@@ -37,6 +37,7 @@ Quick-lookup reference for **Variation Maker v1.4** (formerly Phase Sampler). Sh
 | **Velocity lanes** | Hover · Click | Read the lane's range · Play that layer and select it |
 | **Top bar** | Humanize · Audition | Toggle Random variation routes · Play one note through the current mode |
 | | Clear all (click twice) | Remove every sample. The second click confirms |
+| **Window edge** | Drag to resize | Zoom the whole interface: every control and all text grow with the window and stay sharp |
 
 ---
 
@@ -174,6 +175,13 @@ Samples are referenced by path. Variation Maker doesn't copy audio into the proj
 ---
 
 ## FAQ & Troubleshooting
+
+<details>
+<summary><strong>The text is too small to read comfortably</strong></summary>
+
+Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugin pane). The interface zooms to fit the window and is redrawn sharp at the new size, so text, knobs and buttons all grow together. On Windows, the text uses Segoe UI, and on macOS, Helvetica Neue. On HiDPI or scaled displays, REAPER draws the window at full resolution.
+
+</details>
 
 <details>
 <summary><strong>I updated and "Phase Sampler" is gone from the FX browser</strong></summary>

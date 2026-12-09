@@ -8,7 +8,7 @@
 // Every u_* / g_* / L_* / te_* function is UI-thread only: call them from @gfx, never from
 // @block/@sample (EEL2 function locals are not thread-safe).
 //
-// Per frame the host:  UIS = max(1, gfx_ext_retina); u_fonts(); u_input_frame(); ... widgets ...;
+// Per frame the host:  u_scale(980, 620); u_fonts(); u_input_frame(); ... widgets ...;
 //                      u_cursor_apply();
 // Input globals set by u_input_frame: mx, my, m_cap, m_wheel, m_click, m_rclick, m_dclick,
 //   m_release, k_ch. The automated test hook gmem[90..93] (enable, x, y, mouse_cap) overrides the mouse.
@@ -18,6 +18,7 @@
 
 @init
 
+gfx_ext_retina = 1; // opt in to a full-resolution backing store on HiDPI / scaled displays
 UIA = 1;          // global alpha multiplier (fades / dimmed controls); reset each frame by the host
 ui_link_src = -1; // modulator being dragged from its '+' badge (-1 = none)
 ui_link_hot = -1; // target under the cursor while link-dragging
@@ -101,6 +102,11 @@ function g_arc(x, y, r, a0, a1) local(k) (
   k = 0;
   loop(max(1, floor(UIS + 0.5)), gfx_arc(x * UIS, y * UIS, r * UIS - k, a0, a1, 1); k += 1;);
 );
+// Arc w logical pixels thick, inward from radius r
+function g_arc_w(x, y, r, a0, a1, w) local(k, n) (
+  n = max(1, floor(w * UIS + 0.5)); k = 0;
+  loop(n, gfx_arc(x * UIS, y * UIS, r * UIS - k, a0, a1, 1); k += 1;);
+);
 function g_tri(x1, y1, x2, y2, x3, y3) ( gfx_triangle(x1 * UIS, y1 * UIS, x2 * UIS, y2 * UIS, x3 * UIS, y3 * UIS); );
 function g_rrect(x, y, w, h, r) ( gfx_roundrect(x * UIS, y * UIS, w * UIS, h * UIS, r * UIS, 1); );
 // gfx_x/gfx_y stay in logical pixels before and after drawing
@@ -110,23 +116,29 @@ function g_str(str) (
   gfx_x /= UIS; gfx_y /= UIS;
 );
 
-// ---------- Kilohearts Phase Plant matte charcoal palette ----------
-K_BG    = 0x1b1d21; // main matte canvas
-K_SURF  = 0x24272d; // elevated module surface (tonal depth, no harsh boxes)
-K_SURF2 = 0x2c3038; // subtle hover / active chip fill
-K_WELL  = 0x15171b; // recessed waveform & modulator graph well
-K_LINE  = 0x31353f; // whisper-subtle hairline divider
-K_TXT   = 0xe5e8ee; // primary text
-K_SUB   = 0x8a92a1; // muted secondary label
-K_DIM   = 0x5c6371; // subtle metadata
-K_CYAN  = 0x4db5e8; // sampler audio / waveform
-K_AMBER = 0xf2a13b; // Phase Plant signature modulation amber
-K_TEAL  = 0x3ec6b8; // filter / LFO
-K_VIO   = 0xa87ee8; // random
-K_GRN   = 0x56c68a; // velocity
-K_GOLD  = 0xe8c14d; // macro 1
-K_ROSE  = 0xe06d8c; // macro 2
+// ---------- palette (Maker Kit 2: flat graphite, high-contrast text) ----------
+// Text colours are tuned for readability on every surface: K_TXT ~14:1, K_SUB ~7:1, K_DIM ~4.5:1
+// against K_SURF. Use K_DIM only for disabled or secondary metadata, never for something to read often.
+K_BG    = 0x16181c; // window canvas
+K_SURF  = 0x212429; // panel surface
+K_SURF2 = 0x2e323a; // hover / raised chip
+K_CTRL  = 0x272a31; // resting control fill (buttons, segments, sliders)
+K_WELL  = 0x121417; // recessed graph / pad well
+K_LINE  = 0x363b45; // hairline divider
+K_TXT   = 0xf2f4f8; // primary text and values
+K_SUB   = 0xb4bccb; // labels
+K_DIM   = 0x868e9e; // metadata, disabled
+K_CYAN  = 0x4fbcf0; // sampler audio / waveform
+K_AMBER = 0xf5a742; // modulation amber
+K_TEAL  = 0x3fcfbf; // filter / LFO
+K_VIO   = 0xb08af0; // random
+K_GRN   = 0x5ccf90; // velocity
+K_GOLD  = 0xedc551; // macro 1
+K_ROSE  = 0xe8789a; // macro 2
 K_ACC   = K_CYAN;   // plugin accent: menus, typed field, meters (host may override in @init)
+// Corner radii
+R_PANEL = 6;
+R_CTRL  = 4;
 
 // ---------- UI drawing helpers (UI-thread only!) ----------
 function u_colh(h, a) (
@@ -167,40 +179,37 @@ function u_in(x, y, w, h) (
   !dd_open && mx >= x && mx < x + w && my >= y && my < y + h;
 );
 
-// Flat minimal Phase Plant chip/toggle button (no heavy wireframes!)
+// Flat button. Active = accent-tinted fill with white text; hover lifts the fill.
 function u_flat_btn(x, y, w, h, label, active, acc) local(hv, bg, tw, th) (
   hv = u_in(x, y, w, h);
-  bg = active ? u_mixc(K_SURF, acc, 0.24) : (hv ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.55));
-  u_fill_rr(x, y, w, h, 3, bg);
-  active ? (
-    u_colh(acc, 0.85);
-    g_rect(x + 2, y + h - 2, w - 4, 2);
-  );
+  bg = active ? u_mixc(K_CTRL, acc, hv ? 0.42 : 0.34) : (hv ? K_SURF2 : K_CTRL);
+  u_fill_rr(x, y, w, h, R_CTRL, bg);
   gfx_setfont(3);
   gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
-  u_colh(active ? K_TXT : (hv ? K_TXT : K_SUB), 1);
-  gfx_x = x + (w - tw) * 0.5;
-  gfx_y = y + (h - th) * 0.5;
+  u_colh(active || hv ? K_TXT : K_SUB, 1);
+  gfx_x = floor(x + (w - tw) * 0.5 + 0.5);
+  gfx_y = floor(y + (h - th) * 0.5 + 0.5);
   g_str(label);
+  hv ? u_cursor(32649);
   hv && m_click;
 );
 
-// Flat Phase Plant dropdown trigger ("Shuffle ▾")
+// Dropdown trigger ("Shuffle v"): label left, accent chevron right
 function u_dropdown(id, x, y, w, h, label, acc) local(hv, is_op, bg, tw, th, ax, ay) (
   hv = u_in(x, y, w, h);
   is_op = (dd_open == id);
-  bg = is_op ? K_SURF2 : (hv ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.5));
-  u_fill_rr(x, y, w, h, 3, bg);
+  bg = is_op || hv ? K_SURF2 : K_CTRL;
+  u_fill_rr(x, y, w, h, R_CTRL, bg);
   gfx_setfont(3);
   gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
-  u_colh(is_op || hv ? K_TXT : u_mixc(K_TXT, K_SUB, 0.15), 1);
-  gfx_x = x + 9;
-  gfx_y = y + (h - th) * 0.5;
+  u_colh(is_op || hv ? K_TXT : u_mixc(K_TXT, K_SUB, 0.4), 1);
+  gfx_x = x + 8;
+  gfx_y = floor(y + (h - th) * 0.5 + 0.5);
   g_str(label);
-  // Subtle down chevron
-  ax = x + w - 12; ay = y + h * 0.5 - 1;
-  u_colh(acc >= 0 ? acc : K_SUB, 0.85);
-  g_tri(ax, ay, ax + 6, ay, ax + 3, ay + 4);
+  ax = x + w - 13; ay = y + h * 0.5 - 1.5;
+  u_colh(acc >= 0 ? acc : K_SUB, 1);
+  g_tri(ax, ay, ax + 7, ay, ax + 3.5, ay + 4);
+  hv ? u_cursor(32649);
   hv && m_click ? (
     dd_open = is_op ? 0 : id;
     dd_x = x; dd_y = y + h + 3; dd_w = max(w, 108);
@@ -319,23 +328,19 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
     );
   );
 
-  // Flat dark matte dial disc (Phase Plant minimal style)
-  u_colh(hv ? 0x20232a : 0x191b20, 1);
-  g_circ(cx, cy, rad - 2, 1);
-
-  // Subtle background track arc
-  u_colh(0x323642, 1);
-  g_arc(cx, cy, rad, a0, a1);
-  g_arc(cx, cy, rad - 1, a0, a1);
-
-  // Crisp active value arc
-  u_colh(acc, 0.95);
-  g_arc(cx, cy, rad, a0, a_cur);
-  g_arc(cx, cy, rad - 1, a0, a_cur);
-
-  // Clean minimalist indicator tick
-  u_colh(K_TXT, 0.92);
-  g_line(cx + sin(a_cur) * (rad * 0.35), cy - cos(a_cur) * (rad * 0.35), cx + sin(a_cur) * (rad - 4), cy - cos(a_cur) * (rad - 4));
+  // Knob face: flat disc inside a 3 px track ring; the value ring is the accent
+  u_colh(hv || ui_drag_id == id ? 0x30343c : 0x262a31, 1);
+  g_circ(cx, cy, rad - (rad >= 20 ? 5 : 4), 1);
+  u_colh(0x353a44, 1);
+  g_arc_w(cx, cy, rad, a0, a1, 3);
+  u_colh(acc, 1);
+  new_n > 0.002 ? g_arc_w(cx, cy, rad, a0, a_cur, 3);
+  // Pointer from the centre area to the face edge (2 px)
+  u_colh(K_TXT, 1);
+  d = rad >= 20 ? rad - 7 : rad - 5; s = rad >= 20 ? rad * 0.28 : 0;
+  g_line(cx + sin(a_cur) * s, cy - cos(a_cur) * s, cx + sin(a_cur) * d, cy - cos(a_cur) * d);
+  g_line(cx + sin(a_cur) * s + cos(a_cur) * 0.6, cy - cos(a_cur) * s + sin(a_cur) * 0.6,
+         cx + sin(a_cur) * d + cos(a_cur) * 0.6, cy - cos(a_cur) * d + sin(a_cur) * 0.6);
 
   // Route Mode depth badge pill centered on knob when routed
   (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
@@ -348,19 +353,19 @@ local(hv, a0, a1, a_cur, s, d, da1, mv, ma, r_mod_arc, tw, th, cur_d, new_n, r_c
     g_str(#rb);
   );
 
-  // Clean label above, subtle value below
+  // Label above, value below (both centred, whole-pixel aligned so text stays sharp)
   strlen(label) > 0 ? (
     gfx_setfont(4);
     gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
-    u_colh(K_SUB, 1);
-    gfx_x = cx - tw * 0.5; gfx_y = cy - rad - 18;
+    u_colh(hv ? K_TXT : K_SUB, 1);
+    gfx_x = floor(cx - tw * 0.5 + 0.5); gfx_y = floor(cy - rad - 3 - th + 0.5);
     g_str(label);
   );
   strlen(val_str) > 0 ? (
-    gfx_setfont(4);
+    gfx_setfont(3);
     gfx_measurestr(val_str, tw, th); tw /= UIS; th /= UIS;
-    u_colh(K_TXT, 0.88);
-    gfx_x = cx - tw * 0.5; gfx_y = cy + rad + 6;
+    u_colh(K_TXT, 1);
+    gfx_x = floor(cx - tw * 0.5 + 0.5); gfx_y = floor(cy + rad + 3 + 0.5);
     g_str(val_str);
   );
 
@@ -425,7 +430,7 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
   );
 
   // Subtle flat cell surface
-  u_fill_rr(x, y, w, h, 3, hv ? K_SURF2 : 0x1c1f24);
+  u_fill_rr(x, y, w, h, R_CTRL, hv || ui_drag_id == id ? K_SURF2 : K_CTRL);
   // Route mode highlight outline
   (r_src >= 0 && tgt >= 0) ? (
     r_col = SRC_COL[r_src];
@@ -435,7 +440,7 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
   );
 
   // Thin bottom progress bar (Kilohearts slider feel)
-  u_colh(0x2d313b, 1);
+  u_colh(0x3a3f4a, 1);
   g_rect(x + 3, y + h - 3, w - 6, 2);
   u_colh(acc, 0.85);
   bar_w = floor(new_n * (w - 6));
@@ -455,35 +460,83 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
     );
   );
 
-  // Tiny label on top, crisp value below
+  // Label and value: stacked when the cell is tall enough, else label left / value right
   gfx_setfont(4);
   gfx_measurestr(label, tw, th); tw /= UIS; th /= UIS;
-  u_colh(K_DIM, 1);
-  gfx_x = x + (w - tw) * 0.5; gfx_y = y + 3;
-  g_str(label);
-
   (route_src >= 0 && tgt >= 0 && abs(MOD_MAT[route_src * 16 + tgt]) > 0.005) ? (
-    sprintf(#vb, "%+.0f%%", MOD_MAT[route_src * 16 + tgt] * 100);
+    sprintf(#vb, "%+.0f%%", MOD_MAT[route_src * 16 + tgt] * 100); r_col = SRC_COL[route_src];
+  ) : ( strcpy(#vb, val_str); r_col = K_TXT; );
+  h >= 2 * th + 4 ? (
+    u_colh(hv ? K_TXT : K_SUB, 1);
+    gfx_x = floor(x + (w - tw) * 0.5 + 0.5); gfx_y = floor(y + 1 + 0.5);
+    g_str(label);
+    gfx_setfont(3);
     gfx_measurestr(#vb, tw, th); tw /= UIS; th /= UIS;
-    u_colh(SRC_COL[route_src], 1);
-    gfx_x = x + (w - tw) * 0.5; gfx_y = y + 15;
+    u_colh(r_col, 1);
+    gfx_x = floor(x + (w - tw) * 0.5 + 0.5); gfx_y = floor(y + h - 4 - th + 0.5);
     g_str(#vb);
   ) : (
-    gfx_measurestr(val_str, tw, th); tw /= UIS; th /= UIS;
-    u_colh(K_TXT, 0.90);
-    gfx_x = x + (w - tw) * 0.5; gfx_y = y + 15;
-    g_str(val_str);
+    u_colh(hv ? K_TXT : K_SUB, 1);
+    gfx_x = x + 6; gfx_y = floor(y + (h - 2 - th) * 0.5 + 0.5);
+    g_str(label);
+    gfx_setfont(3);
+    gfx_measurestr(#vb, tw, th); tw /= UIS; th /= UIS;
+    u_colh(r_col, 1);
+    gfx_x = floor(x + w - 6 - tw + 0.5); gfx_y = floor(y + (h - 2 - th) * 0.5 + 0.5);
+    g_str(#vb);
   );
 
   new_n;
 );
 
+// ---------- scale ----------
+// u_scale(design_w, design_h) sets UIS for the frame: the HiDPI factor times a zoom that fits the
+// design size into the window. Drag the plugin window bigger and every control and every line of text
+// grows with it, drawn sharp at the new size (nothing is stretched). The zoom never goes below 1 (a
+// small window clips instead of shrinking text), is kept within 2048 px of backing store (the
+// gfx_setimgdim limit), and moves in 1/16 steps so the font cache stays small while resizing.
+// Call it first in @gfx, before u_fonts().
+function u_scale(dw, dh) local(r, z) (
+  r = max(1, gfx_ext_retina);
+  z = min(gfx_w / (dw * r), gfx_h / (dh * r));
+  z = max(1, floor(z * 16) / 16);
+  UIS = min(r * z, max(r, 2048 / max(dw, dh)));
+  UIS;
+);
+
 // ---------- fonts ----------
-function u_fonts() (
-  gfx_setfont(1, "DejaVu Sans", 13 * UIS, 'b');
-  gfx_setfont(2, "DejaVu Sans", 11 * UIS, 'b');
-  gfx_setfont(3, "DejaVu Sans", 11 * UIS);
-  gfx_setfont(4, "DejaVu Sans", 10 * UIS);
+// The kit picks the best UI face the system has, once per scale change: Segoe UI (Windows),
+// Helvetica Neue (macOS), Inter or the desktop's default sans (Linux). A face counts as present when it
+// measures differently from a name no system has. Sizes are given as the face's em size (REAPER
+// takes cell height), so text is the same visual size whichever face is found:
+//   1 header 14.5 bold · 2 caption 12 bold · 3 body 12.5 · 4 small 12 · 5 display 20 bold · 6 value 13 bold
+// #mk_face holds the chosen face; mk_fcell is its cell-height-per-em ratio (for extra fonts:
+// gfx_setfont(n, #mk_face, em * mk_fcell * UIS)).
+function mk_font_has(name) local(w0, h0, w1, h1) (
+  gfx_setfont(16, "zz Maker Kit Missing Face", 40);
+  gfx_measurestr("Maker Kit 0123 WiMg", w0, h0);
+  gfx_setfont(16, name, 40);
+  gfx_measurestr("Maker Kit 0123 WiMg", w1, h1);
+  abs(w1 - w0) > 0.5 || abs(h1 - h0) > 0.5;
+);
+function mk_font_pick() (
+  mk_font_has("Segoe UI") ? ( strcpy(#mk_face, "Segoe UI"); mk_fcell = 1.33; )
+  : mk_font_has("Helvetica Neue") ? ( strcpy(#mk_face, "Helvetica Neue"); mk_fcell = 1.22; )
+  // Linux: ask for Inter; fontconfig gives the desktop's default sans when Inter isn't installed
+  : ( strcpy(#mk_face, "Inter"); mk_fcell = 1.21; );
+  mk_font_ok = 1;
+);
+function u_fonts() local(k) (
+  !mk_font_ok ? mk_font_pick();
+  // Re-applied every frame (REAPER caches fonts by face and size, so this is cheap) so the fonts
+  // survive the window being reopened or the scale changing.
+  k = mk_fcell * UIS;
+  gfx_setfont(1, #mk_face, 14.5 * k, 'b');
+  gfx_setfont(2, #mk_face, 12 * k, 'b');
+  gfx_setfont(3, #mk_face, 12.5 * k);
+  gfx_setfont(4, #mk_face, 12 * k);
+  gfx_setfont(5, #mk_face, 20 * k, 'b');
+  gfx_setfont(6, #mk_face, 13 * k, 'b');
 );
 
 // ---------- per-frame input ----------
@@ -531,6 +584,10 @@ function u_text_r(x, y, str, font, col, a) local(tw, th) (
 function u_text_w(str, font) local(tw, th) (
   gfx_setfont(font); gfx_measurestr(str, tw, th); tw /= UIS; th /= UIS; tw;
 );
+// Line height of a kit font in logical px
+function u_text_h(font) local(tw, th) (
+  gfx_setfont(font); gfx_measurestr("Ag", tw, th); th / UIS;
+);
 
 // Fit a sample name into maxw pixels (current font): drops a short file extension, then
 // keeps the start plus any trailing take number ("Footstep_Gravel_01" -> "Foots.._01") so
@@ -565,8 +622,8 @@ function u_fit_name(dst, src, maxw) local(len, i, dot, tw, th, head, tail) (
 // Small uppercase section caption with an accent dot, e.g. "ALL SLOTS" or "SLOT 3".
 // Returns the x just past the caption.
 function u_caption(x, y, str, col) local(tw, th) (
-  u_colh(col, 1); g_circ(x + 3, y + 6, 2.5, 1);
-  gfx_setfont(2); gfx_measurestr(str, tw, th); tw /= UIS; th /= UIS; u_colh(col, 1);
+  gfx_setfont(2); gfx_measurestr(str, tw, th); tw /= UIS; th /= UIS;
+  u_colh(col, 1); g_circ(x + 3, y + th * 0.5, 2.5, 1);
   gfx_x = x + 10; gfx_y = y; g_str(str);
   x + 10 + tw;
 );
@@ -647,17 +704,18 @@ function u_confirm_btn(id, x, y, w, h, label, confirm_label, acc) local(armed, h
 // u_menu_item returns 1 when the item was clicked (and closes the menu).
 // Call u_menu_end() afterwards to close the menu on an outside click.
 function u_menu_begin(cnt) (
-  u_menu_ih = 22;
+  u_menu_ih = 24;
   u_menu_h = cnt * u_menu_ih + 6;
   // Flip upward if it would clip past the window bottom
   u_menu_y = (dd_y + u_menu_h > (gfx_h / UIS) - 8) ? (dd_y - u_menu_h - 24) : dd_y;
-  u_rrect(dd_x, u_menu_y, dd_w, u_menu_h, 4, K_SURF2, 0x454c5a);
+  u_colh(0x000000, 0.35); g_rect(dd_x + 2, u_menu_y + 3, dd_w, u_menu_h); // soft drop shadow
+  u_rrect(dd_x, u_menu_y, dd_w, u_menu_h, R_CTRL + 1, 0x2a2e35, 0x474e5b);
 );
 function u_menu_item(i, label, active) local(iy, hv) (
   iy = u_menu_y + 3 + i * u_menu_ih;
   hv = (mx >= dd_x && mx < dd_x + dd_w && my >= iy && my < iy + u_menu_ih);
-  (hv || active) ? u_fill_rr(dd_x + 3, iy, dd_w - 6, u_menu_ih, 3, hv ? u_mixc(K_SURF2, K_ACC, 0.25) : u_mixc(K_SURF2, K_ACC, 0.14));
-  u_text(dd_x + 10, iy + 5, label, 3, hv || active ? K_TXT : K_SUB, 1);
+  (hv || active) ? u_fill_rr(dd_x + 3, iy, dd_w - 6, u_menu_ih, R_CTRL - 1, hv ? u_mixc(0x2a2e35, K_ACC, 0.32) : u_mixc(0x2a2e35, K_ACC, 0.16));
+  u_text(dd_x + 11, floor(iy + (u_menu_ih - u_text_h(3)) * 0.5 + 0.5), label, 3, hv || active ? K_TXT : K_SUB, 1);
   hv && m_click ? (dd_open = 0; m_click = 0; 1;) : 0;
 );
 function u_menu_end() (
@@ -701,15 +759,15 @@ function mk_te_click_outside() (
 );
 function mk_te_draw() local(tw, th, bl) (
   te_id >= 0 ? (
-    u_rrect(te_x, te_y, te_w, 18, 3, K_WELL, K_ACC);
+    u_rrect(te_x, te_y - 1, te_w, 20, R_CTRL, K_WELL, K_ACC);
     gfx_setfont(3);
     gfx_measurestr(#te_buf, tw, th); tw /= UIS; th /= UIS;
-    te_fresh ? ( u_colh(K_ACC, 0.35); g_rect(te_x + (te_w - tw) * 0.5 - 2, te_y + 3, tw + 4, 12); );
+    te_fresh ? ( u_colh(K_ACC, 0.40); g_rect(floor(te_x + (te_w - tw) * 0.5) - 2, te_y + 2, tw + 4, 14); );
     u_colh(K_TXT, 1);
-    gfx_x = te_x + (te_w - tw) * 0.5; gfx_y = te_y + 3;
+    gfx_x = floor(te_x + (te_w - tw) * 0.5 + 0.5); gfx_y = floor(te_y + 9 - th * 0.5 + 0.5);
     g_str(#te_buf);
     bl = (floor((time_precise() - te_t0) * 2) % 2) == 0;
-    bl && !te_fresh ? (u_colh(K_TXT, 0.9); g_line(gfx_x + 1, te_y + 3, gfx_x + 1, te_y + 14););
+    bl && !te_fresh ? (u_colh(K_TXT, 0.9); g_line(gfx_x + 1, te_y + 2, gfx_x + 1, te_y + 16););
     strcpy(#hint_str, "Type a value · Enter to apply · Esc to cancel");
   );
 );
@@ -717,36 +775,37 @@ function mk_te_draw() local(tw, th, bl) (
 // ---------- panels ----------
 // A flat module surface with an accent tick and an uppercase caption. Returns the caption's right edge.
 function u_panel(x, y, w, h, title, acc) local(tw, th) (
-  u_fill_rr(x, y, w, h, 4, K_SURF);
+  u_fill_rr(x, y, w, h, R_PANEL, K_SURF);
   strlen(title) > 0 ? (
     u_colh(acc, 1); g_rect(x, y + 9, 3, 12);
     gfx_setfont(2); gfx_measurestr(title, tw, th); tw /= UIS; th /= UIS;
-    u_colh(K_TXT, 1); gfx_x = x + 11; gfx_y = y + 8; g_str(title);
+    u_colh(K_TXT, 1); gfx_x = x + 11; gfx_y = floor(y + 15 - th * 0.5 + 0.5); g_str(title);
     x + 11 + tw;
   ) : x;
 );
 // Recessed display well (graphs, pads)
-function u_well(x, y, w, h) ( u_fill_rr(x, y, w, h, 3, K_WELL); );
+function u_well(x, y, w, h) ( u_fill_rr(x, y, w, h, R_CTRL, K_WELL); );
 
 // ---------- segmented control ----------
 // Draw u_seg_bg once, then one u_seg_cell per option; a cell returns 1 when pressed.
 // Responds on mouse-down so it feels instant.
-function u_seg_bg(x, y, w, h) ( u_fill_rr(x, y, w, h, 3, u_mixc(K_BG, K_SURF, 0.5)); );
+function u_seg_bg(x, y, w, h) ( u_fill_rr(x, y, w, h, R_CTRL, K_CTRL); );
 function u_seg_cell(x, y, w, h, label, active, acc) local(hv) (
   hv = u_in(x, y, w, h);
-  active ? u_fill_rr(x + 1, y + 1, w - 2, h - 2, 3, u_mixc(K_SURF2, acc, 0.30))
-         : hv ? u_fill_rr(x + 1, y + 1, w - 2, h - 2, 3, K_SURF2);
-  u_text_c(x, y, w, h, label, active ? 2 : 3, active || hv ? K_TXT : K_SUB, 1);
+  active ? u_fill_rr(x + 2, y + 2, w - 4, h - 4, R_CTRL - 1, u_mixc(K_CTRL, acc, 0.42))
+         : hv ? u_fill_rr(x + 2, y + 2, w - 4, h - 4, R_CTRL - 1, K_SURF2);
+  u_text_c(x, y, w, h, label, 3, active || hv ? K_TXT : K_SUB, 1);
   hv ? u_cursor(32649);
   hv && m_click;
 );
 
 // ---------- toggle chip with an LED ----------
-function u_toggle(x, y, w, h, label, on, acc) local(hv) (
+function u_toggle(x, y, w, h, label, on, acc) local(hv, tw, th) (
   hv = u_in(x, y, w, h);
-  u_fill_rr(x, y, w, h, 3, on ? u_mixc(K_SURF, acc, 0.22) : (hv ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.55)));
-  u_colh(on ? acc : K_DIM, 1); g_circ(x + 10, y + h * 0.5, 2.5, 1);
-  u_text(x + 18, y + (h - 12) * 0.5, label, 3, on || hv ? K_TXT : K_SUB, 1);
+  u_fill_rr(x, y, w, h, R_CTRL, on ? u_mixc(K_CTRL, acc, 0.26) : (hv ? K_SURF2 : K_CTRL));
+  u_colh(on ? acc : 0x4a505c, 1); g_circ(x + 10, y + h * 0.5, 3, 1);
+  gfx_setfont(3); gfx_measurestr(label, tw, th); th /= UIS;
+  u_text(x + 19, floor(y + (h - th) * 0.5 + 0.5), label, 3, on || hv ? K_TXT : K_SUB, 1);
   hv ? u_cursor(32649);
   hv && m_click;
 );
@@ -773,16 +832,17 @@ function u_hslider(id, x, y, w, h, norm, def_norm, acc, val_str) local(hv, nn, s
   );
   hv && m_wheel != 0 ? nn = max(0, min(1, norm + (m_wheel > 0 ? 1 : -1) * ((m_cap & 8) ? 0.005 : 0.03)));
   hv || ui_drag_id == id ? u_cursor(32644);
-  u_fill_rr(x, y, w, h, 3, hv || ui_drag_id == id ? K_SURF2 : u_mixc(K_BG, K_SURF, 0.5));
+  u_fill_rr(x, y, w, h, R_CTRL, hv || ui_drag_id == id ? K_SURF2 : K_CTRL);
   fx = x + 4 + nn * (w - 8);
-  u_colh(acc, 0.30); g_rect(x + 4, y + h * 0.5 - 1, fx - x - 4, 2);
-  u_colh(acc, 0.95); g_rect(fx - 1.5, y + 3, 3, h - 6);
+  u_colh(0x3a3f4a, 1); g_rect(x + 4, y + h * 0.5 - 1, w - 8, 3);
+  u_colh(acc, 0.9); g_rect(x + 4, y + h * 0.5 - 1, fx - x - 4, 3);
+  u_colh(K_TXT, 1); g_rect(fx - 2, y + 3, 4, h - 6);
   nn;
 );
 
 // ---------- stereo level meter (two bars) ----------
 function u_meter(x, y, w, h, l, r) local(lw, rw, bh) (
-  u_fill_rr(x, y, w, h, 2, K_WELL);
+  u_fill_rr(x, y, w, h, R_CTRL - 1, K_WELL);
   bh = floor((h - 6) / 2);
   lw = min(w - 4, floor(min(1, sqrt(l)) * (w - 4)));
   rw = min(w - 4, floor(min(1, sqrt(r)) * (w - 4)));
@@ -793,11 +853,11 @@ function u_meter(x, y, w, h, l, r) local(lw, rw, bh) (
 // ---------- header bar ----------
 // Flat bar with the plugin's accent dot and name. Returns the x just past the name.
 function u_header(x, y, w, h, name, acc) local(tw, th) (
-  u_fill_rr(x, y, w, h, 4, K_SURF);
-  u_colh(acc, 1); g_circ(x + 16, y + h * 0.5, 4, 1);
+  u_fill_rr(x, y, w, h, R_PANEL, K_SURF);
+  u_colh(acc, 1); g_circ(x + 16, y + h * 0.5, 4.5, 1);
   gfx_setfont(1); gfx_measurestr(name, tw, th); tw /= UIS; th /= UIS;
-  u_colh(K_TXT, 1); gfx_x = x + 28; gfx_y = y + (h - th) * 0.5; g_str(name);
-  u_colh(K_LINE, 1); g_rect(x + 40 + tw, y + 9, 1, h - 18);
+  u_colh(K_TXT, 1); gfx_x = x + 29; gfx_y = floor(y + (h - th) * 0.5 + 0.5); g_str(name);
+  u_colh(K_LINE, 1); g_rect(x + 40 + tw, y + 10, 1, h - 20);
   x + 52 + tw;
 );
 
@@ -806,6 +866,6 @@ function u_header(x, y, w, h, name, acc) local(tw, th) (
 function u_hintbar(x, y, w, h, status) local(sw, sh) (
   gfx_setfont(4);
   gfx_measurestr(status, sw, sh); sw /= UIS; sh /= UIS;
-  u_colh(K_SUB, 1); gfx_x = x + 2; gfx_y = y + (h - sh) * 0.5; g_str(#hint_str);
-  u_colh(K_DIM, 1); gfx_x = x + w - sw - 2; g_str(status);
+  u_colh(K_SUB, 1); gfx_x = x + 2; gfx_y = floor(y + (h - sh) * 0.5 + 0.5); g_str(#hint_str);
+  u_colh(K_DIM, 1); gfx_x = floor(x + w - sw - 2 + 0.5); g_str(status);
 );

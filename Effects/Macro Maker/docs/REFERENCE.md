@@ -37,6 +37,7 @@
 | **Link service on** | Right-click | Stop the link service |
 | Keyboard | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo |
 | | Esc | Close a menu, else stop mapping |
+| **Window edge** | Drag to resize | Zoom the whole interface: every control and all text grow with the window and stay sharp |
 
 ---
 
@@ -88,6 +89,9 @@ With the puck at (X, Y), the corner weights are A = (1 − X)·Y, B = X·Y, C = 
 ---
 
 ## FAQ & Troubleshooting
+
+**The text is too small to read comfortably.**
+Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugin pane). The interface zooms to fit the window and is redrawn sharp at the new size, so text, knobs and buttons all grow together. On Windows, the text uses Segoe UI, and on macOS, Helvetica Neue. On HiDPI or scaled displays, REAPER draws the window at full resolution.
 
 **The header says "Link service off".**
 Run **Actions › tRoshan_Macro Maker - Link service**. Without it, the window can't map by touch or list targets, but existing mappings still work.
