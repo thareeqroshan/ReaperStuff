@@ -36,6 +36,7 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | [Doppler Maker](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition sources, a draggable flight-path stage with undo and A/B, and timeline apex/variation companion scripts |
 | [Resonance Maker](Effects/Modal%20Forge/README.md) | Makes any sound ring like wood, metal, glass or stone: 28 modes of twin resonators with smooth glides and real hit dynamics, Shimmer and Tension, a playable Strike & Rub surface, MIDI strikes with Key Track, 4-corner Material Morph, paintable Modal Harp, material capture from timeline items, and surface-variation scripts |
 | [Macro Maker](Effects/Macro%20Maker/README.md) | Eight macro knobs that each drive any parameters on the track: map by touch, a range per target, 8 variation slots, a 4-corner morph pad, Rand with locks and Glide, plus the link service action that maps from its window |
+| [MIDI Maker](Effects/MIDI%20Maker/README.md) | Key, Chord, Arp and Feel in one MIDI device, all sharing one key and scale: scale snapping, chords stacked from the scale, a grid-locked arpeggiator with a 16-step Rhythm / Velocity / Pitch-in-scale-steps pattern you can Roll while it plays, humanize, Chance and Wander, and a live keyboard |
 | [Distance Maker](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a draggable top-down stage, real-time wall occlusion/diffraction paths, undo and A/B, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
 
 ## Requirements
@@ -257,6 +258,29 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 - Installing **Macro Maker** via ReaPack adds **JS: Macro Maker** and **Script: tRoshan_Macro Maker - Link service.lua**.
 - Run the action again (or right-click **Link service on** in the window) to stop the service. Existing mappings keep working without it.
+
+</details>
+
+## MIDI Maker
+
+**Key, Chord, Arp and Feel in one MIDI device**, chained left to right and sharing one key and scale: wrong notes snap into the key, one finger plays chords built from the scale, the arpeggiator locks to the project grid and plays a 16-step pattern whose Pitch lane moves in scale steps, and **Roll** writes a new rhythm, accent or melody while it plays. Humanize, Chance and Wander make every pass a little different.
+
+> **[Product README & Quick Start](Effects/MIDI%20Maker/README.md)** · **[Tutorial & Sound Design Recipes](Effects/MIDI%20Maker/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/MIDI%20Maker/docs/REFERENCE.md)**
+
+<p align="center">
+  <a href="Effects/MIDI%20Maker/README.md">
+    <img src="Effects/MIDI%20Maker/docs/media/demo-hero.gif" alt="Picking a recipe, latching a chord into the arp and rolling the pattern while it plays" width="100%">
+  </a>
+</p>
+
+1. Add **JS: MIDI Maker** above the instrument on a MIDI track.
+2. Set the **Root** and **Scale**, then play: turn on **Chord** for scale chords and **Arp** for an arpeggio in time with the project (or pick a **Recipe**).
+3. Paint the **Rhythm**, **Velocity** and **Pitch** lanes, or press **Roll** on any of them; **Ctrl+Z** brings the last pattern back.
+
+<details>
+<summary>Installed files</summary>
+
+- Installing **MIDI Maker** via ReaPack adds **JS: MIDI Maker** and its Maker Kit files. No scripts or background service are needed.
 
 </details>
 
