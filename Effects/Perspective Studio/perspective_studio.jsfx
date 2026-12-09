@@ -1,8 +1,10 @@
 desc:Distance Maker
 //author: tRoshan
 //tags: spatial distance occlusion worldizing perspective game-audio post-production
-//version: 1.3
+//version: 1.3.1
 //changelog:
+//  Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+//  A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
 //  Much easier to read: text uses the system's UI font (Segoe UI on Windows, Helvetica Neue on macOS) instead of a font most systems don't have, is larger, and labels are brighter against the dark panels
 //  Resize the window to zoom: drag the plugin window bigger and every control and every line of text grows with it, redrawn sharp at the new size
 //  Sharper on HiDPI / scaled displays, and a cleaner flat look: new knobs with a thicker value ring, calmer buttons and segment controls, menus with more room

@@ -1,8 +1,10 @@
 desc:Macro Maker
 //author: tRoshan
 //tags: macro modulation controller variations morph randomize utility sound-design
-//version: 1.2
+//version: 1.2.1
 //changelog:
+//  Menus always open fully inside the window, so every item can be picked (in a short window, menus near the bottom used to open upward and lose their first items off the top)
+//  A window smaller than the design zooms the UI out (down to 3/4) instead of cutting off the bottom, so every control stays reachable in the FX chain or a short floating window
 //  v1.2: Macro Maker shows you how it works. A 3-step guide opens the first time (and from the ? button): start the link service, map a knob, turn the macro; each step ticks itself off as you do it
 //  When the link service isn't running, the header says so in amber and opens the guide; the link service now offers to start with REAPER the first time you run it, and the new action "Macro Maker - Start link service with REAPER" turns that on and off
 //  Clear mapping feedback: while mapping, the macro and its target list are outlined in its colour; every knob you link pops up as "Linked" and its row flashes

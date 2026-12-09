@@ -492,14 +492,15 @@ local(hv, new_n, cur_d, sens, tw, th, r_col, s, d, bar_w, m_off, r_src) (
 // ---------- scale ----------
 // u_scale(design_w, design_h) sets UIS for the frame: the HiDPI factor times a zoom that fits the
 // design size into the window. Drag the plugin window bigger and every control and every line of text
-// grows with it, drawn sharp at the new size (nothing is stretched). The zoom never goes below 1 (a
-// small window clips instead of shrinking text), is kept within 2048 px of backing store (the
-// gfx_setimgdim limit), and moves in 1/16 steps so the font cache stays small while resizing.
+// grows with it, drawn sharp at the new size (nothing is stretched). A window smaller than the design
+// (REAPER's FX chain, a short floating window) zooms out down to 3/4 so every control stays reachable;
+// only below that does it clip. The zoom is kept within 2048 px of backing store (the gfx_setimgdim
+// limit) and moves in 1/16 steps so the font cache stays small while resizing.
 // Call it first in @gfx, before u_fonts().
 function u_scale(dw, dh) local(r, z) (
   r = max(1, gfx_ext_retina);
   z = min(gfx_w / (dw * r), gfx_h / (dh * r));
-  z = max(1, floor(z * 16) / 16);
+  z = max(0.75, floor(z * 16) / 16);
   UIS = min(r * z, max(r, 2048 / max(dw, dh)));
   UIS;
 );
@@ -703,11 +704,17 @@ function u_confirm_btn(id, x, y, w, h, label, confirm_label, acc) local(armed, h
 // Call u_menu_begin(count) once, then u_menu_item(i, label, active) for each item.
 // u_menu_item returns 1 when the item was clicked (and closes the menu).
 // Call u_menu_end() afterwards to close the menu on an outside click.
-function u_menu_begin(cnt) (
-  u_menu_ih = 24;
+// The menu always lands fully inside the window: below the opener when it fits, else above it,
+// else pinned to the window edge (overlapping the opener); a menu taller than the window squeezes
+// its rows. dd_y is the top of the menu as asked (opener bottom + 3), dd_x/dd_w its left and width.
+function u_menu_begin(cnt) local(vw, vh) (
+  vw = gfx_w / UIS; vh = gfx_h / UIS;
+  u_menu_ih = max(15, min(24, floor((vh - 14) / max(1, cnt))));
   u_menu_h = cnt * u_menu_ih + 6;
-  // Flip upward if it would clip past the window bottom
-  u_menu_y = (dd_y + u_menu_h > (gfx_h / UIS) - 8) ? (dd_y - u_menu_h - 24) : dd_y;
+  u_menu_y = dd_y + u_menu_h <= vh - 6 ? dd_y
+    : dd_y - u_menu_h - 27 >= 4 ? dd_y - u_menu_h - 27
+    : max(4, vh - 6 - u_menu_h);
+  dd_x = max(4, min(dd_x, vw - dd_w - 6));
   u_colh(0x000000, 0.35); g_rect(dd_x + 2, u_menu_y + 3, dd_w, u_menu_h); // soft drop shadow
   u_rrect(dd_x, u_menu_y, dd_w, u_menu_h, R_CTRL + 1, 0x2a2e35, 0x474e5b);
 );
