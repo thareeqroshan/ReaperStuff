@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="57d4a43328b7f67b31992d0c9e1eac2e82b71645">
+<index version="1" name="tRoshan Scripts" commit="093b9ce8e2f22d0499ae452a46010568df5d8b7e">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -360,6 +360,14 @@ Projects saved with 1.x open with the new defaults: the parameters are all new]]
         <source>https://github.com/thareeqroshan/ReaperStuff/raw/57d4a43328b7f67b31992d0c9e1eac2e82b71645/Effects/MIDI%20Maker/midi_maker.jsfx</source>
         <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/57d4a43328b7f67b31992d0c9e1eac2e82b71645/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
         <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/57d4a43328b7f67b31992d0c9e1eac2e82b71645/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
+      </version>
+      <version name="2.1" author="tRoshan" time="2026-12-10T19:20:19Z">
+        <changelog><![CDATA[Harmony: the Chords knob is now Notes, one control from a single note to the whole chord. In Your chord mode 100% plays every note of the chord you hold; in One note mode it plays all the Voices
+Notes moves smoothly when automated or modulated (the part between two counts is the chance of one more note), so an LFO can open and close the chord
+In Your chord mode the extra notes are the chord's own notes, stacked up from the note the shape picked]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/093b9ce8e2f22d0499ae452a46010568df5d8b7e/Effects/MIDI%20Maker/midi_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/093b9ce8e2f22d0499ae452a46010568df5d8b7e/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/093b9ce8e2f22d0499ae452a46010568df5d8b7e/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
       </version>
     </reapack>
   </category>
