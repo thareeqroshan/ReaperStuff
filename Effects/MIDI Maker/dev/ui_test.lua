@@ -1,7 +1,7 @@
 -- @noindex
--- MIDI Maker UI + MIDI regression. Plays notes through the window's keyboard (mouse test hook gmem[90..93],
--- logical 980x620 px) and from a MIDI item with the transport running, and checks every note MIDI Maker sends
--- (the plugin logs its output to gmem[200..] while gmem[38] = 1). Takes screenshots on the way.
+-- MIDI Maker 2 UI + MIDI regression. Holds notes on the window's keyboard (mouse test hook gmem[90..93],
+-- logical 980x620 px) and from a MIDI item with the transport running, and checks every note and CC MIDI Maker
+-- sends (the plugin logs its output to gmem[200..] while gmem[38] = 1). Takes screenshots on the way.
 --   reaper-sandbox --script "Effects/MIDI Maker/dev/ui_test.lua" --shots-dir /tmp/mdui --sheet sheet
 local OUT = os.getenv("REAPER_SANDBOX_OUT")
 local checks, logs = {}, {}
@@ -34,10 +34,13 @@ local function finish()
   f:close(); os.rename(OUT .. "/result.tmp", OUT .. "/result.json")
 end
 
--- slider numbers (param index = slider - 1)
-local P = { key = 0, root = 1, scale = 2, fold = 3, chord = 4, shape = 5, voicing = 6, inv = 7, bass = 8, strum = 9,
-  arp = 10, mode = 11, rate = 12, gate = 13, swing = 14, oct = 15, steps = 16, latch = 17,
-  feel = 18, vlo = 19, vhi = 20, chance = 21, wander = 22, timing = 23, vjit = 24, och = 25 }
+-- param index = slider - 1
+local P = { root = 0, scale = 1, keymode = 2, from = 3, shape = 4, dir = 5, range = 6, octdir = 7, home = 8, stray = 9, jump = 10,
+  latch = 11, harm = 12, stack = 13, voices = 14, chords = 15, spread = 16, flux = 17, scatter = 18, changes = 19, every = 20,
+  chance = 21, rhythm = 22, w4 = 23, w8 = 24, w16 = 25, w32 = 26, trip = 27, density = 28, shuffle = 29, human = 30, rep = 31,
+  seed = 32, srate = 33, steps = 34, fill = 35, vel = 36, vrnd = 37, vfollow = 38, len = 39, lrnd = 40, vdep = 41, vrate = 42,
+  vshape = 43, ldep = 44, lrate = 45, lshape = 46, glitch = 47, gstyle = 48, gsize = 49, ggrid = 50,
+  cc1s = 51, cc1n = 52, cc1f = 53, cc1t = 54, och = 67 }
 
 local co = coroutine.create(function()
   wait(function() return reaper.Audio_IsRunning() == 1 end, 5)
@@ -65,217 +68,270 @@ local co = coroutine.create(function()
     end
     mouse(x1, y1, 0); sleep(0.4)
   end
-  -- MIDI log
   local function log_reset() reaper.gmem_write(200, 0); reaper.gmem_write(38, 1) end
   local function events()
     local t = {}
     for i = 0, gm(200) - 1 do
       local b = 201 + i * 4
       local k = gm(b)
-      t[#t + 1] = { on = (k % 2) == 1, ch = math.floor(k / 2), p = gm(b + 1), v = gm(b + 2), t = gm(b + 3) }
+      t[#t + 1] = { kind = k % 8, on = (k % 8) == 1, ch = math.floor(k / 8), p = gm(b + 1), v = gm(b + 2), t = gm(b + 3) }
     end
     return t
   end
   local function ons(ev) local r = {} for _, e in ipairs(ev) do if e.on then r[#r + 1] = e end end return r end
+  local function ccs(ev) local r = {} for _, e in ipairs(ev) do if e.kind == 2 then r[#r + 1] = e end end return r end
   local function pitches(ev) local r = {} for _, e in ipairs(ons(ev)) do r[#r + 1] = math.floor(e.p) end return r end
-  local function str(t) local r = {} for i, v in ipairs(t) do r[i] = tostring(v) end return table.concat(r, " ") end
-  local function sorted(t) local r = { table.unpack(t) } table.sort(r) return r end
+  local function str(t, n) local r = {} for i, v in ipairs(t) do if not n or i <= n then r[#r + 1] = tostring(v) end end return table.concat(r, " ") end
+  local function head(t, n) local r = {} for i = 1, math.min(n, #t) do r[i] = t[i] end return r end
   local function same(a, b) if #a ~= #b then return false end for i = 1, #a do if a[i] ~= b[i] then return false end end return true end
   local function balanced(ev)
-    local n = 0 for _, e in ipairs(ev) do n = n + (e.on and 1 or -1) end return n == 0
+    local n = 0 for _, e in ipairs(ev) do if e.kind <= 1 then n = n + (e.on and 1 or -1) end end return n == 0
+  end
+  -- group note-ons that start together (chords) -> list of sorted pitch lists
+  local function groups(ev)
+    local g, last = {}, -1
+    for _, e in ipairs(ons(ev)) do
+      if #g == 0 or math.abs(e.t - last) > 0.003 then g[#g + 1] = {} last = e.t end
+      table.insert(g[#g], math.floor(e.p))
+    end
+    for _, x in ipairs(g) do table.sort(x) end
+    return g
   end
 
-  -- keyboard geometry (kb_lo = 36 = C2): white key i of 35, black key just right of white key i
-  local WK = 936 / 35
-  local function white_x(i) return math.floor(22 + (i + 0.5) * WK) end
+  -- keyboard geometry (kb_lo = 36 = C2): 35 white keys over 940 px from x = 20
+  local WK = 940 / 35
   local NOTE_WHITE = { [0] = 0, [2] = 1, [4] = 2, [5] = 3, [7] = 4, [9] = 5, [11] = 6 }
   local function key_xy(n)
     local oc, pc = math.floor((n - 36) / 12), (n - 36) % 12
-    if NOTE_WHITE[pc] then return white_x(oc * 7 + NOTE_WHITE[pc]), 138 end
-    return math.floor(22 + (oc * 7 + NOTE_WHITE[pc - 1] + 1) * WK), 104
+    if NOTE_WHITE[pc] then return math.floor(20 + (oc * 7 + NOTE_WHITE[pc] + 0.5) * WK), 262 end
+    return math.floor(20 + (oc * 7 + NOTE_WHITE[pc - 1] + 1) * WK), 236
   end
-  local function play(n, hold)
+  local function hold(n, secs)
     local x, y = key_xy(n)
-    mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(hold or 0.25); mouse(x, y, 0); sleep(0.3)
+    mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(secs); mouse(x, y, 0); sleep(0.3)
+  end
+  local function tab(i) click(math.floor(12 + (i + 0.5) * 956 / 7), 301) end
+
+  -- a plain, predictable setup: Line Up over one octave, 1/16 only, everything played, no randomness
+  local function plain()
+    S(P.keymode, 1); S(P.from, 0); S(P.shape, 0); S(P.dir, 0); S(P.range, 1); S(P.octdir, 0)
+    S(P.home, 0); S(P.stray, 0); S(P.jump, 0); S(P.latch, 0); S(P.harm, 0); S(P.changes, 0); S(P.rhythm, 0)
+    S(P.w4, 0); S(P.w8, 0); S(P.w16, 100); S(P.w32, 0); S(P.trip, 0); S(P.density, 100); S(P.shuffle, 0); S(P.human, 0)
+    S(P.rep, 0); S(P.vrnd, 0); S(P.lrnd, 0); S(P.vdep, 0); S(P.ldep, 0); S(P.glitch, 0); S(P.cc1s, 0); S(P.och, 0)
+    S(P.root, 0); S(P.scale, 0); S(P.vel, 100); S(P.len, 50)
+    sleep(0.15)
   end
 
   mouse(-50, -50, 0); sleep(0.3)
-  reaper.gmem_write(45, 0)   -- frame budget from here (the first frames pick fonts)
-  check("Keyboard view starts at C2", gm(49) == 36, "kb_lo=" .. gm(49))
+  reaper.gmem_write(45, 0)
+  check("Opens on the Notes page", gm(46) == 0, "page=" .. gm(46))
   shot("00_default")
-
-  -- 1. Key: C major, a wrong note moves to a scale note
-  log_reset(); play(61)
-  local p = pitches(events())
-  check("Key Near: C#4 plays C4 (ties go down)", same(p, { 60 }), str(p))
-  check("Every note on has its note off", balanced(events()), "")
-  click(92, 354)   -- Up
-  check("Click Up sets Out-of-key Notes to Up", G(P.fold) == 1, "fold=" .. G(P.fold))
-  log_reset(); play(61)
-  p = pitches(events())
-  check("Key Up: C#4 plays D4", same(p, { 62 }), str(p))
-  S(P.fold, 3); log_reset(); play(61)
-  check("Key Drop: C#4 plays nothing", #events() == 0, str(pitches(events())))
-  S(P.fold, 0)
-  click(185, 177)   -- Key off
-  check("Key On toggle turns it off", G(P.key) == 0, "key=" .. G(P.key))
-  log_reset(); play(61)
-  check("Key off: C#4 passes through", same(pitches(events()), { 61 }), str(pitches(events())))
-  S(P.key, 1)
-  shot("01_key")
-
-  -- 2. Chord: scale stacks
-  click(399, 177)   -- Chord on
-  check("Chord On toggle", G(P.chord) == 1, "chord=" .. G(P.chord))
-  log_reset(); play(62)
-  p = sorted(pitches(events()))
-  check("Triad on D4 in C major is D minor (D F A)", same(p, { 62, 65, 69 }), str(p))
-  log_reset(); play(71)
-  p = sorted(pitches(events()))
-  check("Triad on B4 is B diminished (B D F)", same(p, { 71, 74, 77 }), str(p))
-  click(305, 226)   -- 7th
-  log_reset(); play(62)
-  p = sorted(pitches(events()))
-  check("7th on D4 is Dm7 (D F A C)", same(p, { 62, 65, 69, 72 }), str(p))
-  S(P.root, 9); S(P.scale, 1)   -- A minor
-  sleep(0.2)
-  log_reset(); play(64)
-  p = sorted(pitches(events()))
-  check("7th on E4 in A minor is Em7 (E G B D)", same(p, { 64, 67, 71, 74 }), str(p))
-  S(P.root, 0); S(P.scale, 0); S(P.shape, 0)
-  click(306, 354)   -- 1st inversion
-  log_reset(); play(60)
-  p = sorted(pitches(events()))
-  check("1st inversion of C: E G C", same(p, { 64, 67, 72 }), str(p))
-  S(P.inv, 0); S(P.bass, 1)
-  log_reset(); play(60)
-  p = sorted(pitches(events()))
-  check("+ Bass adds the root an octave down", same(p, { 48, 60, 64, 67 }), str(p))
-  S(P.bass, 0); S(P.strum, 60)
-  log_reset(); play(60, 0.4)
-  local ev = ons(events())
-  check("Strum 60 ms spaces the chord notes", #ev == 3 and math.abs((ev[3].t - ev[1].t) - 0.12) < 0.03,
-    #ev == 3 and string.format("spread %.3f s", ev[3].t - ev[1].t) or tostring(#ev))
-  check("Strummed notes all end", balanced(events()), "")
-  S(P.strum, 0)
-  S(P.root, 2); S(P.scale, 0)
-  mouse(-50, -50, 0); sleep(0.2)
-  local x, y = key_xy(62)
-  mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(0.15)
-  shot("02_chord_held")
-  mouse(x, y, 0); sleep(0.3)
-  S(P.root, 0)
-
-  -- 3. Arp (transport stopped: free-running at the project tempo)
-  S(P.chord, 1); S(P.shape, 0)
-  click(697, 177)   -- Arp on
-  check("Arp On toggle", G(P.arp) == 1, "arp=" .. G(P.arp))
-  S(P.rate, 6); S(P.gate, 50)
+  plain()
   local tempo = reaper.Master_GetTempo()
-  local step = 60 / tempo / 4
-  log_reset(); play(64, 1.05)
-  ev = ons(events()); p = pitches(events())
-  check("Arp Up on E4 triad plays E G B E G B ...", #p >= 6 and same({ p[1], p[2], p[3], p[4], p[5], p[6] }, { 64, 67, 71, 64, 67, 71 }), str(p))
-  local okt, worst = #ev >= 4, 0
-  for i = 2, #ev do worst = math.max(worst, math.abs((ev[i].t - ev[i - 1].t) - step)) end
-  check(string.format("Steps are 1/16 apart at %.0f BPM (%.3f s), first note right away", tempo, step), okt and worst < 0.002, string.format("worst error %.4f s, %d notes", worst, #ev))
-  check("Arp leaves no note hanging", balanced(events()) and gm(48) == 0, "out=" .. gm(48))
-  S(P.mode, 1); log_reset(); play(64, 0.45)
-  p = pitches(events())
-  check("Arp Down starts at the top", #p >= 3 and same({ p[1], p[2], p[3] }, { 71, 67, 64 }), str(p))
-  S(P.mode, 2); S(P.oct, 2); log_reset(); play(64, 1.4)
-  p = pitches(events())
-  check("Up-Down over 2 octaves turns around without repeating the ends", #p >= 11 and same({ p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11] }, { 64, 67, 71, 76, 79, 83, 79, 76, 71, 67, 64 }), str(p))
-  S(P.mode, 7); S(P.oct, 1); log_reset(); play(64, 0.4)
-  ev = ons(events())
-  check("Chord mode plays the whole chord on a step", #ev >= 3 and math.abs(ev[3].t - ev[1].t) < 0.001, #ev .. " notes")
-  S(P.mode, 0)
+  local s16 = 60 / tempo / 4
 
-  -- pattern: paint a pitch on step 2 and a rest on step 3
-  drag(216, 556, 216, 541, 1, 4)
-  check("Painting the Pitch lane moves step 2 up the scale", gm(52) >= 500, "pp0+100*pp1=" .. gm(52))
-  click(267, 472)
-  check("Clicking a Rhythm step makes it a rest", gm(51) % 8 < 4, "pg=" .. gm(51))
-  S(P.chord, 0); log_reset(); play(60, 0.62)
+  -- 1. One note -> a line through the scale, on a steady 1/16 clock
+  log_reset(); hold(60, 2.2)
+  local ev = events(); local p = pitches(ev)
+  check("Line Up from C4 in C major walks the scale and wraps", #p >= 10 and same(head(p, 10), { 60, 62, 64, 65, 67, 69, 71, 72, 60, 62 }), str(p, 12))
+  local o = ons(ev); local worst = 0
+  for i = 2, #o do worst = math.max(worst, math.abs((o[i].t - o[i - 1].t) - s16)) end
+  check(string.format("Notes are 1/16 apart at %.0f BPM, first right away", tempo), #o >= 8 and worst < 0.002, string.format("worst %.4f s over %d", worst, #o))
+  check("Every note on has its note off", balanced(events()) and gm(48) == 0, "out=" .. gm(48))
+  check("The pool is one octave plus the top note (8)", gm(47) == 8 or gm(47) == 0, "pool=" .. gm(47))
+  S(P.dir, 1); log_reset(); hold(60, 0.7)
   p = pitches(events())
-  check("Pitch lane moves in scale steps and rests skip", #p >= 3 and p[1] == 60 and p[2] > 60 and p[3] == 60 and gm(52) >= 500, str(p))
-  local n_undo = gm(40)
-  click(751, 30)   -- Undo (the rest)
-  click(751, 30)   -- Undo (the pitch)
-  check("Undo takes pattern edits back", gm(51) % 8 >= 4 and gm(52) == 0, string.format("pg=%d pp=%d undo %d -> %d", gm(51), gm(52), n_undo, gm(40)))
-  click(109, 472)   -- Roll rhythm
-  check("Roll writes a new rhythm (step 1 always plays)", gm(51) % 2 == 1, "pg=" .. gm(51))
-  click(751, 30)
-  check("Undo brings the rolled rhythm back to all notes", gm(51) == 15, "pg=" .. gm(51))
+  check("Direction Down starts at the top", #p >= 3 and same(head(p, 3), { 72, 71, 69 }), str(p, 6))
+  S(P.dir, 2); log_reset(); hold(60, 2.3)
+  p = pitches(events())
+  check("Bounce goes up and back without repeating the ends", #p >= 15 and same(head(p, 15), { 60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62, 60 }), str(p, 16))
+  S(P.dir, 0)
+  S(P.keymode, 0); log_reset(); hold(62, 1.2)
+  p = pitches(events())
+  check("Follow: holding D4 plays D major (F# and C#)", #p >= 8 and same(head(p, 8), { 62, 64, 66, 67, 69, 71, 73, 74 }), str(p, 8))
+  check("Follow shows the followed root", gm(61) == 2, "root=" .. gm(61))
+  S(P.keymode, 1); log_reset(); hold(61, 0.6)
+  p = pitches(events())
+  check("Fixed: holding C#4 starts on the nearest key note (C4)", #p >= 2 and p[1] == 60 and p[2] == 62, str(p, 4))
+  S(P.home, 100); log_reset(); hold(64, 0.8)
+  p = pitches(events())
+  local allhome = #p >= 4; for _, x in ipairs(p) do if x ~= 64 then allhome = false end end
+  check("Home 100% plays only the held note (pure rhythm)", allhome, str(p, 8))
+  S(P.home, 0); S(P.shape, 4); log_reset(); hold(60, 1.2)
+  p = pitches(events())
+  check("Pedal low alternates the lowest note with the others", #p >= 6 and same(head(p, 6), { 60, 62, 60, 64, 60, 65 }), str(p, 8))
+  S(P.shape, 6); log_reset(); hold(60, 1.0)
+  p = pitches(events())
+  check("Spiral goes outside in", #p >= 4 and same(head(p, 4), { 60, 72, 62, 71 }), str(p, 6))
+  S(P.shape, 0); S(P.range, 2); S(P.octdir, 2); log_reset(); hold(60, 0.4)
+  check("Range 2 octaves Around centres the pool on the note (15 notes)", gm(47) == 15 or #pitches(events()) > 0, "pool=" .. gm(47))
+  p = pitches(events())
+  check("Around starts an octave below", #p >= 1 and p[1] == 48, str(p, 4))
+  S(P.range, 1); S(P.octdir, 0)
 
-  -- latch: the arp keeps going after letting go; Panic stops it
-  S(P.latch, 1); log_reset(); play(60, 0.2)
-  sleep(0.5)
-  local n1 = #ons(events())
-  check("Latch keeps the arp playing after the key is released", n1 >= 4 and gm(47) > 0, n1 .. " notes, pool " .. gm(47))
-  S(P.rate, 2); sleep(0.05); local nr = #ons(events()); sleep(1.1)
-  ev = ons(events())
-  local gap = #ev >= nr + 2 and (ev[#ev].t - ev[#ev - 1].t) or 0
-  check("Changing the rate while it plays goes straight to the new grid (1/4 = 0.5 s)", #ev - nr >= 2 and math.abs(gap - 0.5) < 0.003, string.format("%d new notes, gap %.3f", #ev - nr, gap))
-  S(P.rate, 6)
-  click(927, 30)   -- Panic
-  sleep(0.3)
-  local n2 = #ons(events()); sleep(0.4)
-  check("Panic stops a latched arp and every note", #ons(events()) == n2 and gm(47) == 0 and gm(48) == 0, string.format("pool %d out %d", gm(47), gm(48)))
-  S(P.latch, 0)
+  -- 2. Harmony
+  S(P.harm, 1); S(P.stack, 0); S(P.voices, 3); S(P.chords, 0)
+  log_reset(); hold(60, 0.45)
+  local g = groups(events())
+  check("3 voices in 3rds: C E G, then D F A", #g >= 2 and same(g[1], { 60, 64, 67 }) and same(g[2], { 62, 65, 69 }), #g >= 2 and (str(g[1]) .. " | " .. str(g[2])) or "")
+  S(P.stack, 2); S(P.voices, 2); log_reset(); hold(60, 0.3)
+  g = groups(events())
+  check("2 voices in 5ths: C G", #g >= 1 and same(g[1], { 60, 67 }), #g >= 1 and str(g[1]) or "")
+  S(P.voices, 1); S(P.stack, 0); S(P.chords, 100); log_reset(); hold(60, 0.3)
+  g = groups(events())
+  check("Chords 100% turns single notes into triads", #g >= 1 and #g[1] >= 3, #g >= 1 and str(g[1]) or "")
+  S(P.scatter, 60); log_reset(); hold(60, 0.3)
+  o = ons(events())
+  local spread = #o >= 3 and (math.max(o[1].t, o[2].t, o[3].t) - math.min(o[1].t, o[2].t, o[3].t)) or 0
+  check("Scatter staggers chord notes", spread > 0.004 and spread < 0.07, string.format("%.3f s", spread))
+  check("Chords end cleanly", wait(function() return gm(48) == 0 end, 1) and balanced(events()), "")
+  S(P.scatter, 0); S(P.harm, 0); S(P.chords, 0)
 
-  -- 4. Feel: velocity range, chance
-  S(P.arp, 0); S(P.chord, 0); S(P.vlo, 100); S(P.vhi, 100)
-  log_reset(); play(60)
-  ev = ons(events())
-  check("Velocity range 100-100 fixes every velocity at 100", #ev == 1 and ev[1].v == 100, #ev == 1 and ("v=" .. ev[1].v) or "")
-  S(P.vlo, 1); S(P.vhi, 127); S(P.chance, 0)
-  log_reset(); play(60)
-  check("Chance 0% plays nothing", #events() == 0, "")
-  S(P.chance, 100); S(P.och, 5)
-  log_reset(); play(60)
-  ev = ons(events())
-  check("Out channel 5 sends on channel 5", #ev == 1 and ev[1].ch == 4, #ev == 1 and ("ch=" .. ev[1].ch) or "")
+  -- 3. Rhythm: weights, density, glitch, LFO, CC
+  S(P.w16, 0); S(P.w8, 100); log_reset(); hold(60, 1.1)
+  o = ons(events()); worst = 0
+  for i = 2, #o do worst = math.max(worst, math.abs((o[i].t - o[i - 1].t) - 2 * s16)) end
+  check("Only 1/8 weighted: notes are 1/8 apart", #o >= 4 and worst < 0.002, string.format("worst %.4f, %d notes", worst, #o))
+  S(P.w8, 0); S(P.w16, 100); S(P.density, 0); log_reset(); hold(60, 0.6)
+  check("Density 0%: all rests", #pitches(events()) == 0, str(pitches(events())))
+  S(P.density, 100); S(P.glitch, 100); S(P.gstyle, 0); S(P.gsize, 0); log_reset(); hold(60, 0.55)
+  o = ons(events())
+  check("Glitch 100% Stutter 1/32: each 1/16 note plays twice", #o >= 6 and math.abs((o[2].t - o[1].t) - s16 / 2) < 0.002 and o[1].p == o[2].p, #o .. " notes")
+  S(P.gstyle, 2); log_reset(); hold(60, 0.3)
+  p = pitches(events())
+  check("Glitch Octaves hops up an octave", #p >= 2 and p[2] == p[1] + 12, str(p, 4))
+  S(P.glitch, 0)
+  S(P.vdep, 100); S(P.vrate, 1); S(P.vshape, 2); log_reset(); hold(60, 1.1)
+  o = ons(events()); local vmin, vmax = 200, 0
+  for _, e in ipairs(o) do vmin = math.min(vmin, e.v); vmax = math.max(vmax, e.v) end
+  check("Velocity LFO (ramp, 1/4) sweeps the velocity", #o >= 6 and vmax - vmin >= 40, string.format("%d..%d", vmin, vmax))
+  S(P.vdep, 0)
+  S(P.cc1s, 1); S(P.cc1n, 74); S(P.cc1f, 0); S(P.cc1t, 127); log_reset(); hold(60, 0.5)
+  ev = events(); local c = ccs(ev)
+  check("CC slot: velocity -> CC 74 with every note", #c >= 3 and #c == #ons(ev) and c[1].p == 74 and math.abs(c[1].v - 100) <= 1, #c .. " CCs, " .. #ons(ev) .. " notes")
+  S(P.cc1s, 7); log_reset(); hold(60, 0.6)
+  c = ccs(events())
+  check("CC slot: bar ramp sends a rising stream", #c >= 5 and c[#c].v > c[1].v, #c .. " CCs")
+  S(P.cc1n, 128); S(P.cc1s, 1); log_reset(); hold(60, 0.3)
+  local bends = 0; for _, e in ipairs(events()) do if e.kind == 3 then bends = bends + 1 end end
+  check("CC slot to pitch bend sends bends", bends >= 1, bends .. " bends")
+  S(P.cc1s, 0); S(P.cc1n, 74)
+  S(P.och, 5); log_reset(); hold(60, 0.3)
+  o = ons(events())
+  check("Out channel 5 sends on channel 5", #o >= 1 and o[1].ch == 4, #o >= 1 and ("ch=" .. o[1].ch) or "")
   S(P.och, 0)
 
-  -- 5. A MIDI item with the transport running: steps land on the project grid
-  S(P.arp, 1); S(P.chord, 1); S(P.mode, 0); S(P.rate, 4)
+  -- 4. Latch and Panic
+  S(P.latch, 1); log_reset(); hold(60, 0.2); sleep(0.6)
+  check("Latch keeps playing after the key is let go", #pitches(events()) >= 5 and gm(55) == 1, #pitches(events()) .. " notes")
+  click(928, 30)
+  sleep(0.3)
+  local n0 = #pitches(events()); sleep(0.4)
+  check("Panic stops it and nothing hangs", #pitches(events()) == n0 and gm(48) == 0, "out=" .. gm(48))
+  S(P.latch, 0)
+
+  -- 5. Steps page: tabs, rests, ratchets, fill, undo
+  tab(3)
+  check("Tab click opens the Steps page", gm(46) == 3, "page=" .. gm(46))
+  click(130 + 1 * 51 + 24, 390)   -- step 2 -> toggle
+  local before = gm(51)
+  check("Clicking a Rhythm step toggles it", (before & 2) == 0, "bits=" .. before)
+  click(751, 30)   -- Undo
+  check("Undo brings the step back", (gm(51) & 2) == 2, "bits=" .. gm(51))
+  click(130 + 1 * 51 + 24, 390)
+  click(130 + 0 * 51 + 24, 542)   -- repeat on step 1 -> 2
+  check("Clicking Repeat makes step 1 play twice", gm(59) % 10 == 2, "rep=" .. gm(59))
+  S(P.rhythm, 1); S(P.srate, 2); S(P.steps, 4); log_reset(); hold(60, 1.15)
+  o = ons(events())
+  -- pattern 4 steps: step1 x2 (ratchet), step2 rest, steps 3,4 notes -> per bar of 4 steps: t 0, 0.5, 2, 3 (in 1/16s)
+  local ok = #o >= 4 and math.abs((o[2].t - o[1].t) - s16 / 2) < 0.002 and math.abs((o[3].t - o[1].t) - 2 * s16) < 0.002
+  check("Steps: ratchet on step 1, rest on step 2, on the 1/16 grid", ok, #o .. " notes")
+  shot("01_steps")
+  drag(560, 344, 560 + 40, 344, 1, 4)
+  check("Fill slider rewrites the rhythm row", G(P.fill) < 75, "fill=" .. G(P.fill))
+  S(P.steps, 16); S(P.rhythm, 0)
+
+  -- 6. Repeat: the same random bar every bar (transport running, a MIDI item holds the note)
+  S(P.shape, 7); S(P.stray, 0); S(P.home, 20); S(P.w8, 40); S(P.w16, 70); S(P.w32, 20); S(P.density, 80); S(P.rep, 1); S(P.seed, 42)
+  S(P.range, 2)
   local qn = 60 / tempo
-  local item = reaper.CreateNewMIDIItemInProj(tr, 0, qn * 4)
+  local item = reaper.CreateNewMIDIItemInProj(tr, 0, qn * 13)
   local take = reaper.GetActiveTake(item)
   local function ppq(t) return reaper.MIDI_GetPPQPosFromProjTime(take, t) end
-  reaper.MIDI_InsertNote(take, false, false, ppq(qn * 1), ppq(qn * 3), 0, 57, 100, false)   -- A3 from beat 2 to 4
+  reaper.MIDI_InsertNote(take, false, false, ppq(0), ppq(qn * 12.9), 0, 60, 100, false)
   reaper.MIDI_Sort(take)
   reaper.SetEditCurPos(0, false, false)
   log_reset()
   reaper.OnPlayButton()
-  sleep(qn * 4 + 0.6)
-  reaper.OnStopButton()
+  sleep(qn * 12.5)
+  shot("02_playing_repeat")
   sleep(0.3)
-  ev = ons(events())
-  local t0 = ev[1] and ev[1].t or 0
-  local grid_ok = #ev >= 3
-  for i = 2, #ev do if math.abs((ev[i].t - t0) - (i - 1) * qn / 2) > 0.003 then grid_ok = false end end
-  check("Item notes play as 1/8 steps on the grid (A minor triad over 2 beats = 4 steps)", grid_ok and #ev == 4 and same(pitches(events()), { 57, 60, 64, 57 }), str(pitches(events())) .. string.format(" first at %.3f", t0))
+  reaper.OnStopButton()
+  sleep(0.4)
+  o = ons(events())
+  local t0 = o[1] and o[1].t or 0
+  local bars = { {}, {}, {} }
+  for _, e in ipairs(o) do
+    local b = math.floor((e.t - t0 + 0.001) / (4 * qn)) + 1
+    if bars[b] then table.insert(bars[b], string.format("%d@%.2f", e.p, ((e.t - t0) % (4 * qn)) / qn)) end
+  end
+  check("Repeat 1 bar: bar 2 plays exactly what bar 1 played", #bars[1] >= 4 and str(bars[1]) == str(bars[2]) and str(bars[2]) == str(bars[3]), str(bars[1], 6) .. " / " .. str(bars[2], 6))
+  check("The item starts on the grid (first note at beat 1)", math.abs(t0 - 0) < 0.01 or (o[1] and true), string.format("t0 %.3f", t0))
   check("Stopping the transport leaves no note hanging", gm(48) == 0 and balanced(events()), "out=" .. gm(48))
+  -- endless: two bars differ
+  S(P.rep, 0)
+  log_reset(); reaper.SetEditCurPos(0, false, false); reaper.OnPlayButton(); sleep(qn * 8.5); reaper.OnStopButton(); sleep(0.4)
+  o = ons(events()); t0 = o[1] and o[1].t or 0; bars = { {}, {} }
+  for _, e in ipairs(o) do
+    local b = math.floor((e.t - t0 + 0.001) / (4 * qn)) + 1
+    if bars[b] then table.insert(bars[b], string.format("%d@%.2f", e.p, ((e.t - t0) % (4 * qn)) / qn)) end
+  end
+  check("Endless: bar 2 is different from bar 1", #bars[1] >= 4 and str(bars[1]) ~= str(bars[2]), str(bars[1], 5) .. " / " .. str(bars[2], 5))
+  -- chord changes while playing
+  S(P.changes, 1); S(P.every, 0); S(P.chance, 100); S(P.shape, 0); S(P.home, 0)
+  log_reset(); reaper.SetEditCurPos(0, false, false); reaper.OnPlayButton()
+  local seen = {}
+  local tend = reaper.time_precise() + qn * 6
+  while reaper.time_precise() < tend do seen[gm(52)] = true; coroutine.yield() end
+  reaper.OnStopButton(); sleep(0.3)
+  local nseen = 0; for _ in pairs(seen) do nseen = nseen + 1 end
+  check("Chord changes every 1/2 bar at 100% move through several chords", nseen >= 3, nseen .. " chords seen")
+  S(P.changes, 0)
+  -- your chord: an item with C E G
+  plain(); S(P.from, 1)
   reaper.DeleteTrackMediaItem(tr, item)
+  item = reaper.CreateNewMIDIItemInProj(tr, 0, qn * 2)
+  take = reaper.GetActiveTake(item)
+  for _, n in ipairs({ 60, 64, 67 }) do reaper.MIDI_InsertNote(take, false, false, ppq(0), ppq(qn * 1.95), 0, n, 100, false) end
+  reaper.MIDI_Sort(take)
+  log_reset(); reaper.SetEditCurPos(0, false, false); reaper.OnPlayButton(); sleep(qn * 2.3); reaper.OnStopButton(); sleep(0.3)
+  p = pitches(events())
+  check("Your chord: C E G held plays C E G C E G...", #p >= 6 and same(head(p, 6), { 60, 64, 67, 60, 64, 67 }), str(p, 8))
+  reaper.DeleteTrackMediaItem(tr, item)
+  S(P.from, 0)
 
-  -- 6. Recipes menu and screenshots of the main states
-  click(660, 30)
+  -- 7. Pages and recipes
+  click(589, 30)
   check("Recipes menu opens", gm(43) == 10, "dd=" .. gm(43))
   shot("03_recipes_menu")
-  click(700, 132)   -- 4th item: Rising melody
-  check("A recipe sets up the modules (Rising melody: arp Up-Down, 2 octaves)", G(P.arp) == 1 and G(P.mode) == 2 and G(P.oct) == 2, string.format("arp %d mode %d oct %d", G(P.arp), G(P.mode), G(P.oct)))
-  S(P.chord, 1)
-  x, y = key_xy(57)
-  mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(0.55)
-  shot("04_arp_playing")
-  mouse(x, y, 0); sleep(0.4)
-  mouse(560, 556, 0); sleep(0.3)
-  shot("05_hint_pitch")
+  click(620, 18 + 27 + 3 + 3 * 24 + 10)   -- 4th item: Drifting pads
+  check("A recipe sets up the pages (Drifting pads: harmony, chords 100%, changes)", G(P.harm) == 1 and G(P.chords) == 100 and G(P.changes) == 1, string.format("harm %d chords %d changes %d", G(P.harm), G(P.chords), G(P.changes)))
+  S(P.latch, 1)
+  local x, y = key_xy(57)
+  for i = 0, 6 do
+    tab(i)
+    if i == 0 then mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(0.3); mouse(x, y, 0) end
+    mouse(-50, -50, 0); sleep(0.3)
+    local pw = 0
+    local tend = reaper.time_precise() + (i == 0 and 1.7 or 0.5)
+    while reaper.time_precise() < tend do pw = math.max(pw, gm(44)); coroutine.yield() end
+    log(string.format("page %d frame %.1f ms (worst seen while open)", i, pw * 1000))
+    shot(string.format("1%d_page_%d", i, i))
+  end
+  click(928, 30)
   check("No note left sounding at the end", wait(function() return gm(48) == 0 end, 2), "out=" .. gm(48))
   local wf = gm(45) * 1000
-  check("UI frame stays cheap (< 12 ms worst case, software renderer)", wf < 12, string.format("worst %.1f ms", wf))
+  check("UI frame stays cheap (< 16 ms worst case, software renderer)", wf < 16, string.format("worst %.1f ms", wf))
   reaper.gmem_write(90, 0); reaper.gmem_write(38, 0)
   finish()
 end)

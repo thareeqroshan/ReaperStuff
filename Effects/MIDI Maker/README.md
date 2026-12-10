@@ -1,33 +1,43 @@
 # MIDI Maker
 
-**Four MIDI tools in one device: Key, Chord, Arp and Feel, chained left to right and all sharing one key and scale, so nothing you play can land on a wrong note.**
+**Hold one note and MIDI Maker plays an endless, ever-changing line from it: in key, in time with the project, with chords, grooves, glitches and CC movement you shape on seven small pages.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.1](https://img.shields.io/badge/version-1.1-8d8cf7?style=flat-square)
+![Version 2.0](https://img.shields.io/badge/version-2.0-8d8cf7?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/demo-hero.gif" alt="Picking a recipe, latching an A minor chord into the arp, rolling the pitch lane and the rhythm while it plays, switching modes" width="100%">
+  <img src="docs/media/demo-hero.gif" alt="Holding one note, switching the shape to Waterfall and Random, a new idea, turning on Harmony and Chords, then Glitch, while the note trail scrolls" width="100%">
 </p>
 
-**JS: MIDI Maker** sits on an instrument track, before the synth or sampler. Play one note and it can become a chord built from your scale, an arpeggio locked to the project grid, a melody drawn in scale steps, and a performance with human timing and dynamics. Every module knows the key, so the chord on the 2nd degree of C major is D minor, the arp's Pitch lane walks up the scale rather than in semitones, and Wander nudges notes to their neighbours in the key.
+**JS: MIDI Maker** is a MIDI generator. It sits on an instrument track, before the synth or sampler. Hold a single key (or a chord) and it keeps writing: it picks notes from the scale around that key, walks through them in a shape you choose, decides how long each one is from note values you weight, stacks harmonies, moves to other chords of the key, varies velocity and length, throws in stutters, and sends CCs to your synth so the sound moves too. Nothing is AI and nothing is a loop of fixed patterns: every choice comes from your settings and a seed, so you can let it wander forever or make it **repeat** a bar you like.
 
-> **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
+> **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Parameters & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
 ---
 
 ## Why MIDI Maker?
 
-- **One key for everything** — Set the root and scale once in **Key**. Chords are stacked from that scale, the Pitch lane moves in scale steps, Wander steps to neighbouring scale notes, and wrong notes from your keyboard move to the nearest, upper or lower scale note, or are dropped.
-- **Chords from the scale** — **Triad**, **7th**, **9th**, **6th**, **Sus2**, **Sus4**, **4ths** and **Power**, with **Close / Open / Wide** voicing, inversions, an added bass note and **Strum**. One finger plays a whole diatonic progression; the keyboard names each chord as you play it (`ii7`, `V`, `vi`...).
-- **An arp with a melody in it** — Eight modes (**Up**, **Down**, **Up-Down**, **Down-Up**, **Played**, **Random**, **Converge**, **Chord**), nine rates from 1/1 to 1/32 including triplets, **Gate**, **Swing**, **Octaves** and **Latch**. It locks to the project grid while playing and runs on its own clock when stopped.
-- **A 16-step pattern you can see** — Three lanes drive the arp: **Rhythm** (note, rest, tie), **Velocity** (accents) and **Pitch** (scale steps up or down). Paint them by dragging, set any length from 1 to 16 steps, and watch the playhead.
-- **Roll it while it plays** — Every lane has a **Roll** button that writes a new musical pattern (strong beats favoured, small melodic steps more likely than leaps) without stopping. Don't like it? **Ctrl+Z** brings the last one back.
-- **Feel** — Squeeze velocities into a range (or fix them), add timing and velocity humanize, let **Chance** drop notes for patterns that never repeat exactly, and let **Wander** move notes up and down the scale.
-- **See what happens** — A live keyboard shows the scale (keys outside it are greyed), the notes you play (amber dots) and the notes that come out (keys lit in a bright lavender). Click it to play without a MIDI keyboard.
-- **A device of its own** — Built on Maker Kit 3: the whole window is tinted in MIDI Maker's lavender, with pill-shaped buttons and switches, chunky knobs with a glow while you turn them, soft raised panels and rounded piano keys in a recessed bed.
-- **Start from a recipe** — **Plain arp**, **Chord stabs**, **Strummed chords**, **Rising melody**, **Bass walker**, **Human keys**, **Generative** and **Trance gate** set up every module in one click and keep your key.
-- **Safe to explore** — Undo/redo for every knob, switch and pattern edit (Roll included), **A/B** compare, **Panic**. Every module has its own **On** switch. It only makes live MIDI: nothing renders or writes files for you.
+- **One note is enough** — In **One note** mode the note you hold becomes the home of a melody drawn from the scale around it, over 1 to 4 octaves (up, down or around the note). In **Your chord** mode the chord you hold becomes the notes in play, repeated over the range, for an arpeggio that never plays the same way twice.
+- **Shapes, not just up and down** — Eight shapes (**Line**, **Leap**, **Fork**, **Waterfall**, **Pedal low**, **Pedal high**, **Spiral**, **Random**) and four directions (**Up**, **Down**, **Bounce**, **Flip**). **Home** brings the line back to the note you hold, **Stray** leaves the shape for a random note, **Jump** throws in octave leaps.
+- **Harmony from the key** — Stack 1 to 5 voices in **3rds**, **4ths**, **5ths**, **2nds**, **6ths**, **octaves** or a **mix**. **Chords** blends from single notes to full chords; **Spread** opens voicings, **Flux** re-voices them now and then, **Scatter** loosens their timing. **Chord changes** move the whole line to I, IV, V, vi, ii or iii every half bar to 4 bars, at the chance you set.
+- **A rhythm generator** — Weight **1/4**, **1/8**, **1/16** and **1/32** notes and **Triplets**; MIDI Maker picks every note value so it always lands on the grid. **Density** leaves rests, **Shuffle** swings, **Humanize** loosens.
+- **Or a step grid** — 16 steps at 1/4 to 1/32 (straight or triplet), each with **Chance**, **Velocity**, **Pitch** in scale steps and **Repeat** (ratchets of 2 to 4), ties, and a **Fill** slider that rewrites the rhythm in one move, strong beats first.
+- **Endless or repeating** — **Repeat** off, it never plays the same bar twice. Set it to 1, 2, 4 or 8 bars and the same random line loops exactly, even after you seek. **New idea** rolls another seed.
+- **Movement** — Velocity and note length each have a level, a random amount and a tempo-synced **LFO** (sine, triangle, ramps, square, random) from 1/8 note to 8 bars.
+- **Glitch** — Notes turn into fast bursts: **Stutter**, **Fade**, **Octaves**, **Reverse**, **Spray** or a **Mix**, at 1/32, 1/64 or triplet sizes, on the grid or loose.
+- **CC Out** — Four slots send velocity, length, pitch, randomness, either LFO, a bar ramp, chord changes or glitches to any CC, pitch bend or aftertouch, scaled into the range you drag.
+- **41 scales and a key that follows** — From Major to Hirajoshi to a **Custom** scale you click together. **Fixed** keeps one key and moves the notes you hold into it, so nothing can be out of key; **Follow** makes the note you hold the root.
+- **See it play** — A note trail shows the last two bars (single notes, chords and glitches in their own colours, rows of the key shaded); a live keyboard shows what you hold and what comes out; the Notes page lights the notes in play as they sound.
+- **Safe to explore** — Undo/redo for every control and step edit, **A/B**, **Recipes** that keep your key, **Panic**. It only makes live MIDI: nothing renders or writes files for you.
+
+### What a JSFX can't do
+
+MIDI Maker matches a full-featured generator plugin feature for feature where a REAPER JSFX can. A few things belong to REAPER rather than to a JSFX:
+
+- **Hosting your synth inside the plugin**: a JSFX can't load other plugins. Put your instrument after MIDI Maker in the FX chain instead; it works the same.
+- **Dragging MIDI out of the window**: a JSFX can't start a drag-and-drop. Record the result instead (see [Recording the result](docs/TUTORIAL.md#9-recording-the-result)): REAPER's *Record: output (MIDI)* captures exactly what MIDI Maker plays.
+- **Bundled synth presets or a sampler**: MIDI Maker makes MIDI only. For a sampler, see **Variation Maker** in this repository.
 
 ---
 
@@ -44,50 +54,66 @@ Then open **Browse packages**, install **`MIDI Maker`**, and click **Apply**.
 <summary>What gets installed</summary>
 
 - **JS: MIDI Maker** — the plugin, in REAPER's FX Browser, with the shared Maker Kit files `maker_kit.jsfx-inc` and `maker_undo.jsfx-inc`. No scripts and no background service: it's a self-contained MIDI effect.
+- Version 2.0 is a new plugin under the same name: a project saved with 1.x opens with 2.0's defaults.
 
 </details>
 
-### 2. Put it before your instrument
-1. On an instrument track, add **JS: MIDI Maker** **above** the synth or sampler in the FX chain (it changes the MIDI the instrument receives).
-2. Record-arm the track with monitoring on and play your MIDI keyboard, or play a MIDI item, or just click the keys in MIDI Maker's window.
+### 2. Put it before your instrument and hold a note
+1. On an instrument track, add **JS: MIDI Maker** **above** the synth or sampler in the FX chain.
+2. Record-arm the track with monitoring on and hold a key, or put a long note in a MIDI item and press play, or click a key in MIDI Maker's window (turn on **Latch** on the Notes page so it keeps going after you let go).
 3. Pick a **Recipe** in the header to hear what it can do, then change anything.
 
-### 3. Set the key
-Pick the **Root** and **Scale**. Keys outside the scale go grey on the keyboard. With **Key** on, a wrong note moves to a scale note (**Near**, **Up**, **Down**) or is not played (**Drop**).
+### 3. Notes: what it picks
+On the **Notes** page choose where the notes come from, the **Range**, a **Shape** and a **Direction**. Raise **Home** for a line that keeps returning to your note, **Stray** for surprises, **Jump** for octave leaps.
 
 <p align="center">
-  <img src="docs/media/demo-key.gif" alt="Wrong notes passing with Key off, snapping to C major with Key on, then A minor pentatonic with Near and Drop" width="100%">
+  <img src="docs/media/demo-notes.gif" alt="Clicking through the Leap, Fork, Pedal low and Spiral shapes while a line plays, then Down and Flip, three octaves, Home and Stray" width="100%">
 </p>
 
-### 4. Make chords
-Turn **Chord** on and play single notes: each becomes a chord built from the scale. The keyboard shows the chord's numeral and notes. Try **7th**, **Open** voicing and an inversion for smoother changes, and drag **Strum** for a guitar-like roll.
+### 4. Harmony: chords from one note
+Turn on **Harmony**, pick the **Voices** and what to **Stack in**, raise **Chords** to blend in full chords, and turn on **Chord changes** to move through the key.
 
 <p align="center">
-  <img src="docs/media/demo-chord.gif" alt="Playing a C F G A progression with one finger as triads, then as 7th chords, open voicing, first inversion and strum" width="100%">
+  <img src="docs/media/demo-harmony.gif" alt="Turning Harmony on, two voices in 5ths and 3rds, raising Chords, Spread and Flux, then Chord changes every bar" width="100%">
 </p>
 
-### 5. Arpeggiate
-Turn **Arp** on (or pick any mode) and hold a note or chord. Turn on **Latch** to keep it going when you let go. **Rate** follows the project tempo; **Octaves**, **Gate** and **Swing** shape it.
+### 5. Rhythm: how long each note is
+Drag the **note value** bars on the **Rhythm** page, lower **Density** for rests, raise **Shuffle** for swing. Set **Repeat** to loop the line you have; **New idea** gives another.
 
 <p align="center">
-  <img src="docs/media/demo-arp.gif" alt="A latched C major chord arpeggiated Up, Up-Down, Converge and Chord, then more octaves, a slower rate and swing" width="100%">
+  <img src="docs/media/demo-rhythm.gif" alt="Raising the 1/8, 1/32 and triplet weights, lowering Density, adding Shuffle, then Repeat 1 bar and New idea" width="100%">
 </p>
 
-### 6. Draw the pattern
-Click steps in **Rhythm** for rests (Shift-click or right-click to tie a step to the one before), drag across **Velocity** for accents and across **Pitch** for a melody in scale steps. Press **Roll** on any lane for a new idea while it plays.
+### 6. Steps: a grid when you want control
+On the **Steps** page, turn on **Steps** and drag **Fill**: steps appear and disappear, strong beats first. **Roll** gives new chances, accents, pitches and repeats; paint any lane by hand.
 
 <p align="center">
-  <img src="docs/media/demo-pattern.gif" alt="Painting rests, a tie, velocity accents and pitch steps into the pattern while the arp plays, then rolling velocity and pitch and shortening it to 13 steps" width="100%">
+  <img src="docs/media/demo-steps.gif" alt="Turning Steps on, dragging Fill down and up, Roll, painting velocity, pitch and a ratchet" width="100%">
 </p>
 
-### 7. Give it feel
-Squeeze the **Velocity** range, lower **Chance** for gaps that change every pass, raise **Wander** so the line drifts through the scale, and add **Timing** for a looser, played feel.
+### 7. Dynamics, Glitch and CC Out
+Give velocity and length an **LFO**, let notes **Glitch** into bursts, and send the movement to your synth as **CC**.
 
 <p align="center">
-  <img src="docs/media/demo-feel.gif" alt="Narrowing the velocity range on a running arp, lowering Chance, raising Wander and Timing" width="100%">
+  <img src="docs/media/demo-dynamics.gif" alt="Raising the velocity LFO depth, trying ramp, random and 1/4 rate, then a triangle LFO on length" width="100%">
 </p>
 
-Nothing is ever rendered for you: play, roll and audition live, then record the MIDI or render the instrument when you like what you hear.
+<p align="center">
+  <img src="docs/media/demo-glitch.gif" alt="Raising Glitch and trying the Stutter, Fade, Octaves, Reverse and Spray styles, then loose bursts" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/media/demo-cc.gif" alt="Sending the velocity LFO to CC 74 in slot 1 with a raised From, and velocity in slot 2" width="100%">
+</p>
+
+### 8. The key
+**Fixed** keeps one key; **Follow** makes the note you hold the root. Click a note chip to add or remove it from the scale (a **Custom** scale).
+
+<p align="center">
+  <img src="docs/media/demo-key.gif" alt="Fixed C major, then Follow playing D and G scales, back to Fixed in A minor, then adding a note to make a custom scale" width="100%">
+</p>
+
+Nothing is ever rendered for you: play, try ideas and audition live, then record the MIDI or render the instrument when you like what you hear.
 
 ---
 
@@ -95,14 +121,11 @@ Nothing is ever rendered for you: play, roll and audition live, then record the 
 
 | Section | Role |
 | --- | --- |
-| **Header** | The device name on a lavender badge, the key (`C Major`), the chain with the modules that are on lit up (`Key › Chord › Arp › Feel`), **Recipes**, **Undo** / **Redo**, the **A/B** pill, **Panic**. |
-| **Keyboard** | Five octaves of rounded keys in a recessed bed that follow what you play: grey keys are outside the scale, a lavender tab and the note name mark each root, amber dots are notes you hold, keys lit in lavender are notes coming out (their root tab and name turn dark so they stay readable). The legend chips above the keys repeat these colours. Top right: the last chord's numeral and notes. Click or drag on it to play; wheel to change octave. |
-| **Modules** | Each module (Key, Chord, Arp, Feel) has a caption with a dot that is lavender when it's on and grey when it's off, an **On** pill switch with a light, and a round connector to the next module that lights up while the module is on. A module that is off is veiled but stays editable. Groups of choices (Root, Shape, Mode, Voicing...) are lit pills in a recessed track. |
-| **Key** | Root (12 buttons), Scale menu, what happens to notes outside the key, and the notes of the scale. |
-| **Chord** | Shape, Voicing, Inversion, **+ Bass**, **Strum**. |
-| **Arp** | Mode, **Rate**, **Gate**, **Swing**, **Octaves**, **Latch**, and whether it is synced to the project or free-running. |
-| **Feel** | Velocity range (a pill with two round handles over a soft-to-hard wedge), **Chance**, **Wander**, **Timing**, **Vel ±**, and the **Out channel**. |
-| **Pattern** | Rhythm, Velocity and Pitch lanes with **Roll** buttons, **Roll all**, the length in steps, and the playhead. A note is a raised lavender block, a rest a dark dent, a tie a slim bar joining the step before; velocity and pitch are rounded bars (pitch in teal, above or below the centre line). Every other group of four steps is faintly shaded, the playing step glows as a soft column, and steps past the pattern length are dimmed. |
+| **Header** | The device name, the key (`C Major`) and where the notes and rhythm come from (`from one note · generator · repeating`), **Recipes**, **New idea** (a new seed), **Undo** / **Redo**, **A/B**, **Panic**. |
+| **Playing** | The note trail: the last two bars of what came out, scrolling left. Bright blocks are single notes, light blocks chords, amber blocks glitches; rows in the key are shaded, the root rows tinted. Top right: the recent chord changes (`I › IV › vi`) and how many notes are in play. With nothing held it says what to do. |
+| **Key** | **Follow** / **Fixed**, the 12 roots, the scale menu (41 scales), and 12 note chips that show the scale from its root: click one to add or remove it (a Custom scale). |
+| **Keyboard** | Five octaves: grey keys are outside the key, a tab and name mark each root, amber dots are notes you hold, lit keys are notes coming out. Click to play into MIDI Maker; wheel to change octave. |
+| **Tabs** | **Notes**, **Harmony**, **Rhythm**, **Steps**, **Dynamics**, **Glitch**, **CC Out**. A tab's dot is lit when that page is changing the sound (Harmony on, Glitch above 0, a CC slot in use...). Keys **1** to **7** switch pages. |
 | **Hint line** | What the control under the mouse does; on the right, how many notes are sounding. |
 
 ---
@@ -111,8 +134,8 @@ Nothing is ever rendered for you: play, roll and audition live, then record the 
 
 | Guide | What's Inside |
 | --- | --- |
-| **[Tutorial & Recipes](docs/TUTORIAL.md)** | Setting up with a keyboard or MIDI items, the key and scales, scale chords and voicings, the arp and its sync, drawing and rolling patterns, Feel, recording the result, and sound-design recipes |
-| **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** | Mouse and keyboard cheat sheet, all 26 parameters with ranges and defaults, scales and chord shapes, timing details, troubleshooting |
-| **[Developer Notes](dev/README.md)** | Architecture, the note pipeline and output queue, arp clock, memory map, UI test and GIF tooling |
+| **[Tutorial & Recipes](docs/TUTORIAL.md)** | Setting up, each page in depth, repeating and seeds, recording the result, and sound-design recipes |
+| **[Controls, Parameters & FAQ](docs/REFERENCE.md)** | Mouse and keyboard cheat sheet, all 68 parameters with ranges and defaults, scales, shapes, how a note is made, timing details, troubleshooting |
+| **[Developer Notes](dev/README.md)** | Architecture, the generator and its seeded random stream, the output queue, memory map, UI test and GIF tooling |
 
 <sub>GPL v3 · Part of <a href="../../README.md">tRoshan Scripts</a></sub>

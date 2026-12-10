@@ -36,7 +36,7 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | [Doppler Maker](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition sources, a draggable flight-path stage with undo and A/B, and timeline apex/variation companion scripts |
 | [Resonance Maker](Effects/Modal%20Forge/README.md) | Makes any sound ring like wood, metal, glass or stone: 28 modes of twin resonators with smooth glides and real hit dynamics, Shimmer and Tension, a playable Strike & Rub surface, MIDI strikes with Key Track, 4-corner Material Morph, paintable Modal Harp, material capture from timeline items, and surface-variation scripts |
 | [Macro Maker](Effects/Macro%20Maker/README.md) | Eight macro knobs that each drive any parameters on the track: map by touch, a range per target, 8 variation slots, a 4-corner morph pad, Rand with locks and Glide, plus the link service action that maps from its window |
-| [MIDI Maker](Effects/MIDI%20Maker/README.md) | Key, Chord, Arp and Feel in one MIDI device, all sharing one key and scale: scale snapping, chords stacked from the scale, a grid-locked arpeggiator with a 16-step Rhythm / Velocity / Pitch-in-scale-steps pattern you can Roll while it plays, humanize, Chance and Wander, and a live keyboard |
+| [MIDI Maker](Effects/MIDI%20Maker/README.md) | A MIDI generator: hold one note (or a chord) and it plays an endless, ever-changing line in key and in time. Eight shapes, harmony and chord changes, a note-value generator or a 16-step grid with chance and ratchets, velocity and length LFOs, glitch bursts, four CC outputs, repeatable loops from a seed, 41 scales |
 | [Distance Maker](Effects/Perspective%20Studio/README.md) | An interactive spatial-context, distance/occlusion, and post-production worldizer JSFX with a draggable top-down stage, real-time wall occlusion/diffraction paths, undo and A/B, distance-driven FDN space, 8 perspective scenes, scene-cut automation snapping, and Wwise/FMOD attenuation table export |
 
 ## Requirements
@@ -263,24 +263,25 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## MIDI Maker
 
-**Key, Chord, Arp and Feel in one MIDI device**, chained left to right and sharing one key and scale: wrong notes snap into the key, one finger plays chords built from the scale, the arpeggiator locks to the project grid and plays a 16-step pattern whose Pitch lane moves in scale steps, and **Roll** writes a new rhythm, accent or melody while it plays. Humanize, Chance and Wander make every pass a little different.
+**A MIDI generator for one finger.** Hold a note (or a chord) and MIDI Maker plays an endless, ever-changing line from it, in key and locked to the project grid: eight melodic shapes, stacked harmonies and chord changes through the key, a rhythm generator that weights note values (or a 16-step grid with per-step chance, pitch and ratchets and a Fill slider), velocity and length LFOs, glitch bursts, and four CC slots that move your synth with it. **Repeat** loops the same random line every 1 to 8 bars; **New idea** rolls another.
 
-> **[Product README & Quick Start](Effects/MIDI%20Maker/README.md)** · **[Tutorial & Sound Design Recipes](Effects/MIDI%20Maker/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/MIDI%20Maker/docs/REFERENCE.md)**
+> **[Product README & Quick Start](Effects/MIDI%20Maker/README.md)** · **[Tutorial & Sound Design Recipes](Effects/MIDI%20Maker/docs/TUTORIAL.md)** · **[Controls, Parameters & FAQ](Effects/MIDI%20Maker/docs/REFERENCE.md)**
 
 <p align="center">
   <a href="Effects/MIDI%20Maker/README.md">
-    <img src="Effects/MIDI%20Maker/docs/media/demo-hero.gif" alt="Picking a recipe, latching a chord into the arp and rolling the pattern while it plays" width="100%">
+    <img src="Effects/MIDI%20Maker/docs/media/demo-hero.gif" alt="Holding one note while MIDI Maker plays a line, changing its shape, adding harmony and glitches" width="100%">
   </a>
 </p>
 
 1. Add **JS: MIDI Maker** above the instrument on a MIDI track.
-2. Set the **Root** and **Scale**, then play: turn on **Chord** for scale chords and **Arp** for an arpeggio in time with the project (or pick a **Recipe**).
-3. Paint the **Rhythm**, **Velocity** and **Pitch** lanes, or press **Roll** on any of them; **Ctrl+Z** brings the last pattern back.
+2. Hold a note (keyboard, a MIDI item, or click a key with **Latch** on), or pick a **Recipe**.
+3. Shape it on the seven pages: **Notes**, **Harmony**, **Rhythm**, **Steps**, **Dynamics**, **Glitch**, **CC Out**. **Ctrl+Z** undoes anything.
 
 <details>
 <summary>Installed files</summary>
 
 - Installing **MIDI Maker** via ReaPack adds **JS: MIDI Maker** and its Maker Kit files. No scripts or background service are needed.
+- 2.0 replaces the 1.x Key/Chord/Arp/Feel device; a project saved with 1.x opens with 2.0's defaults.
 
 </details>
 
