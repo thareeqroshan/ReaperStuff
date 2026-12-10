@@ -104,28 +104,31 @@ local co = coroutine.create(function()
   -- every demo starts from the "Melody" mood (the defaults), latched, on the page it shows (7 = Play)
   local function neutral(page)
     panic()
-    quick(66, 301); quick(moodx(0), 377)  -- Play > Melody
+    quick(66, 301); quick(moodx(0), 383)  -- Play > Melody
     S(11, 1); S(32, 1)                    -- Latch on, seed 1
     if page ~= 7 then quick(177, 301); quick(tabx(page), 301) end
     mouse(-50, -50, 0); sleep(2.1)        -- let the "Mood: ..." hint fade
   end
 
-  -- hero: the Play page. Hold one note, try moods, open and close the chord, a new idea, repeat
+  -- hero: the Play page. Hold one note, try moods, open and close the chord, a new idea, repeat, hold a knob and roll the rest
   neutral(7)
   mouse(-50, -50, 0); frame("hero", 6)
   hold("hero", 60, 2)
   wait_frames("hero", 6)
-  tap("hero", moodx(3), 377, 8)                 -- Chordal
+  tap("hero", moodx(3), 383, 8)                 -- Chordal
   vdrag("hero", 334, 480, -110, 6)              -- Notes down to one note
   wait_frames("hero", 3)
   vdrag("hero", 334, 480, 175, 8)               -- and back up to the whole chord
   wait_frames("hero", 4)
-  tap("hero", moodx(1), 377, 7)                 -- Sparse
-  tap("hero", moodx(6), 377, 8)                 -- Glitchy
-  tap("hero", 902, 483, 6)                      -- New idea
-  tap("hero", 162, 515, 8)                      -- Repeat every 2 bars
+  tap("hero", moodx(1), 383, 7)                 -- Sparse
+  tap("hero", moodx(6), 383, 8)                 -- Glitchy
+  tap("hero", 902, 470, 6)                      -- New idea
+  tap("hero", 162, 523, 8)                      -- Repeat every 2 bars
+  tap("hero", 448, 542, 3)                      -- hold Density
+  tap("hero", 902, 539, 6)                      -- Roll knobs
+  tap("hero", 902, 539, 6)                      -- and again
   vdrag("hero", 676, 480, 30, 4)                -- Swing
-  tap("hero", moodx(4), 377, 10)                -- Dreamy
+  tap("hero", moodx(4), 383, 10)                -- Dreamy
   panic(); frame("hero", 4)
 
   -- notes: shapes and directions, home and stray, range

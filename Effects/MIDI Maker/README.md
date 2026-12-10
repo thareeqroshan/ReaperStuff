@@ -3,11 +3,11 @@
 **Hold one note and MIDI Maker plays an endless, ever-changing line from it: in key, in time with the project, with chords, grooves, glitches and CC movement you shape on seven small pages.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 2.1](https://img.shields.io/badge/version-2.2-8d8cf7?style=flat-square)
+![Version 2.1](https://img.shields.io/badge/version-2.3-8d8cf7?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/demo-hero.gif" alt="On the Play page: holding one note, picking the Chordal mood, sweeping Notes from one note to the whole chord, then the Sparse and Glitchy moods, a new idea, Repeat every 2 bars, Swing and the Dreamy mood, while the note trail scrolls" width="100%">
+  <img src="docs/media/demo-hero.gif" alt="On the Play page: holding one note, picking the Chordal mood, sweeping Notes from one note to the whole chord, then the Sparse and Glitchy moods, a new idea, Repeat every 2 bars, locking Density and rolling the other knobs, Swing and the Dreamy mood, while the note trail scrolls" width="100%">
 </p>
 
 **JS: MIDI Maker** is a MIDI generator. It sits on an instrument track, before the synth or sampler. Hold a single key (or a chord) and it keeps writing: it picks notes from the scale around that key, walks through them in a shape you choose, decides how long each one is from note values you weight, stacks harmonies, moves to other chords of the key, varies velocity and length, throws in stutters, and sends CCs to your synth so the sound moves too. Nothing is AI and nothing is a loop of fixed patterns: every choice comes from your settings and a seed, so you can let it wander forever or make it **repeat** a bar you like.
@@ -18,7 +18,7 @@
 
 ## Why MIDI Maker?
 
-- **One page to play** — The window opens on **Play**: ten **moods** (Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated, Ratchet) that each set everything at once, then the few controls you actually play: **Plays from**, **Repeat**, **Notes**, **Density**, **Range**, **Swing**, **Length** and a big **New idea**. Every detail is still there, one click away under **More**.
+- **One page to play** — The window opens on **Play**: ten **moods** (Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated, Ratchet) that each set everything at once, then the few controls you actually play: **Plays from**, **Repeat**, **Notes**, **Density**, **Range**, **Swing**, **Length** and a big **New idea**. **Lock** any of the five knobs and moods and **Roll knobs** leave it alone, so you can keep the density you like while you try everything else. Every detail is still there, one click away under **More**.
 - **One note is enough** — In **One note** mode the note you hold becomes the home of a melody drawn from the scale around it, over 1 to 4 octaves (up, down or around the note). In **Your chord** mode the chord you hold becomes the notes in play, repeated over the range, for an arpeggio that never plays the same way twice.
 - **Shapes, not just up and down** — Eight shapes (**Line**, **Leap**, **Fork**, **Waterfall**, **Pedal low**, **Pedal high**, **Spiral**, **Random**) and four directions (**Up**, **Down**, **Bounce**, **Flip**). **Home** brings the line back to the note you hold, **Stray** leaves the shape for a random note, **Jump** throws in octave leaps.
 - **Harmony from the key** — Stack 1 to 5 voices in **3rds**, **4ths**, **5ths**, **2nds**, **6ths**, **octaves** or a **mix**. **Notes** is one control from a single note to the whole chord (every note of the chord you hold, or all the voices): automate it or modulate it with an LFO to open and close the chord; **Spread** opens voicings, **Flux** re-voices them now and then, **Scatter** loosens their timing. **Chord changes** move the whole line to I, IV, V, vi, ii or iii every half bar to 4 bars, at the chance you set.
@@ -65,7 +65,7 @@ Then open **Browse packages**, install **`MIDI Maker`**, and click **Apply**.
 3. Pick a **mood** on the **Play** page to hear what it can do, then shape it with the knobs below it. **More** opens every detail page.
 
 ### 3. Play: moods and the main knobs
-The **Play** page is all most parts need. Click a **mood** to set everything at once (your key and seed stay), then shape it: **Notes** opens a single line into chords and back (it turns Harmony on for you), **Density** thins it out, **Range** widens it, **Swing** and **Length** set the feel. **Repeat** makes it loop like a written part, and **New idea** writes another one with the same settings.
+The **Play** page is all most parts need. Click a **mood** to set everything at once (your key and seed stay), then shape it: **Notes** opens a single line into chords and back (it turns Harmony on for you), **Density** thins it out, **Range** widens it, **Swing** and **Length** set the feel. **Repeat** makes it loop like a written part, and **New idea** writes another one with the same settings. **Roll knobs** throws new values at the five knobs; click **Lock** under a knob to keep it through rolls and moods.
 
 The hero GIF at the top shows it. The sections below are the pages under **More**, for when you want to go deeper.
 
@@ -132,7 +132,7 @@ Nothing is ever rendered for you: play, try ideas and audition live, then record
 | **Key** | **Follow** / **Fixed**, the 12 roots, the scale menu (41 scales), and 12 note chips that show the scale from its root: click one to add or remove it (a Custom scale). |
 | **Keyboard** | Five octaves: grey keys are outside the key, a tab and name mark each root, amber dots are notes you hold, lit keys are notes coming out. Click to play into MIDI Maker; wheel to change octave. |
 | **Play / More** | **Play** is the main page (key **0**). **More** opens the detail pages: **Notes**, **Harmony**, **Rhythm**, **Steps**, **Dynamics**, **Glitch**, **CC Out** (keys **1** to **7**); it comes back to the last one you used. A tab's dot is lit when that page is changing the sound; on Play, the line next to More names those pages (`Also shaping under More: Harmony, Glitch`). |
-| **Play page** | **Mood** (ten buttons; the one you picked stays lit, and turns to an outline once you've shaped it), **Plays from** (One note / Your chord), **Repeat** (Endless, 1, 2, 4, 8 bars), knobs **Notes**, **Density**, **Range**, **Swing**, **Length**, and **New idea** with the current seed. |
+| **Play page** | **Mood** (ten buttons, each with a small picture of how it plays; the one you picked stays lit and turns to an outline once you've shaped it, and the line above says what it does), **Plays from** (One note / Your chord), **Repeat** (Endless, 1, 2, 4, 8 bars), knobs **Notes**, **Density**, **Range**, **Swing**, **Length**, each with a **Lock**, then **New idea** (with the current seed) and **Roll knobs**. |
 | **Hint line** | What the control under the mouse does; on the right, how many notes are sounding. |
 
 ---
