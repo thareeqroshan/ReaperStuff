@@ -4,12 +4,12 @@
 --   reaper-sandbox --script "Effects/MIDI Maker/dev/gif_scenario.lua" \
 --     --env MD_GIF_MANIFEST=/tmp/mdgif/manifest.txt --shots-dir /tmp/mdgif/frames --timeout 1500
 --   python3 "Effects/MIDI Maker/dev/make_gifs.py" /tmp/mdgif/manifest.txt /tmp/mdgif/frames "Effects/MIDI Maker/docs/media"
--- MD_GIF_ONLY=<demo> records just one demo. MD_GIF_TEMPO sets the project tempo (default 60): frames are taken
--- about twice a second, so a slow tempo keeps the arp's playhead readable in the GIF.
+-- MD_GIF_ONLY=<demo> records just one demo. MD_GIF_TEMPO sets the project tempo (default 70): frames are taken
+-- about twice a second, so a slow tempo keeps the note trail readable in the GIF.
 local OUT = os.getenv("REAPER_SANDBOX_OUT")
 local MANIFEST = os.getenv("MD_GIF_MANIFEST") or "/tmp/mdgif/manifest.txt"
 local ONLY = os.getenv("MD_GIF_ONLY")
-local TEMPO = tonumber(os.getenv("MD_GIF_TEMPO") or "60")
+local TEMPO = tonumber(os.getenv("MD_GIF_TEMPO") or "70")
 
 local function sleep(s) local t = reaper.time_precise() + s repeat coroutine.yield() until reaper.time_precise() >= t end
 local function wait(fn, timeout)
@@ -45,6 +45,7 @@ local co = coroutine.create(function()
   local cur = { x = -50, y = -50, cap = 0 }
   local n = {}
   local function mouse(x, y, cap)
+    x, y = math.floor(x), math.floor(y)
     cur.x, cur.y, cur.cap = x, y, cap or 0
     reaper.gmem_write(91, x); reaper.gmem_write(92, y); reaper.gmem_write(93, cap or 0); reaper.gmem_write(90, 1)
   end
@@ -79,13 +80,13 @@ local co = coroutine.create(function()
     for _, p in ipairs(pts) do mouse(p[1], p[2], cap or 1); frame(demo) end
     mouse(pts[#pts][1], pts[#pts][2], 0); frame(demo, 2)
   end
-  -- keyboard (kb_lo = 36 = C2)
-  local WK = 936 / 35
+  -- keyboard (kb_lo = 36 = C2): 35 white keys over 940 px from x = 20
+  local WK = 940 / 35
   local NW = { [0] = 0, [2] = 1, [4] = 2, [5] = 3, [7] = 4, [9] = 5, [11] = 6 }
   local function key_xy(k)
     local oc, pc = math.floor((k - 36) / 12), (k - 36) % 12
-    if NW[pc] then return math.floor(22 + (oc * 7 + NW[pc] + 0.5) * WK), 136 end
-    return math.floor(22 + (oc * 7 + NW[pc - 1] + 1) * WK), 104
+    if NW[pc] then return math.floor(20 + (oc * 7 + NW[pc] + 0.5) * WK), 262 end
+    return math.floor(20 + (oc * 7 + NW[pc - 1] + 1) * WK), 236
   end
   local function hold(demo, k, frames)
     local x, y = key_xy(k)
@@ -94,123 +95,155 @@ local co = coroutine.create(function()
     for _ = 1, frames do frame(demo) end
     mouse(x, y, 0); frame(demo)
   end
-  local function panic() mouse(927, 30, 0); sleep(0.1); mouse(927, 30, 1); sleep(0.1); mouse(927, 30, 0); sleep(0.2) end
-  local function neutral()
+  local function wait_frames(demo, k) for _ = 1, k do frame(demo) end end
+  local function quick(x, y) mouse(x, y, 0); sleep(0.1); mouse(x, y, 1); sleep(0.1); mouse(x, y, 0); sleep(0.2) end
+  local function tabx(i) return math.floor(12 + (i + 0.5) * 956 / 7) end
+  local function panic() quick(928, 30) end
+  -- every demo starts from the "Endless melody" recipe (the defaults), latched, on the page it shows
+  local function neutral(page)
     panic()
-    -- Recipes > Plain arp resets the pattern (rhythm all notes, soft accents, no pitch steps)
-    for _, p in ipairs({ { 660, 30 }, { 700, 60 } }) do
-      mouse(p[1], p[2], 0); sleep(0.12); mouse(p[1], p[2], 1); sleep(0.12); mouse(p[1], p[2], 0); sleep(0.2)
-    end
-    mouse(-50, -50, 0); sleep(2.1)   -- let the "Recipe: ..." hint fade
-    local d = { [0] = 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 60, 0, 1, 16, 0, 1, 1, 127, 100, 0, 0, 0, 0 }
-    for i = 0, 25 do S(i, d[i]) end
-    sleep(0.2)
+    quick(564, 30); quick(600, 60)        -- Recipes > Endless melody
+    S(11, 1); S(32, 1)                    -- Latch on, seed 1
+    quick(tabx(page or 0), 301)
+    mouse(-50, -50, 0); sleep(2.1)        -- let the "Recipe: ..." hint fade
   end
-  local step_x = function(i) return 140 + 51 * i + 24 end
 
-  -- hero: a recipe, a chord into the arp, rolling the melody while it plays
-  neutral()
+  -- hero: hold one note, it keeps going; change the shape, a new idea, harmony, glitch
+  neutral(0)
   mouse(-50, -50, 0); frame("hero", 6)
-  tap("hero", 660, 30, 2)                       -- Recipes
-  tap("hero", 700, 60 + 3 * 24, 3)              -- Rising melody
-  tap("hero", 399, 177, 1)                      -- Chord on
-  tap("hero", 491, 387, 1)                      -- Latch
-  hold("hero", 57, 6)                           -- A3: A minor chord, arpeggiated
-  for _ = 1, 4 do frame("hero") end
-  tap("hero", 97, 556, 5)                       -- Roll pitch
-  tap("hero", 97, 556, 5)
-  tap("hero", 551, 252, 5)                      -- Random
-  tap("hero", 97, 472, 6)                       -- Roll rhythm
-  hold("hero", 53, 6)                           -- F3 replaces the latched chord
-  tap("hero", 685, 252, 6)                      -- Chord mode
-  tap("hero", 618, 226, 6)                      -- back to Up-Down
+  hold("hero", 60, 2)
+  wait_frames("hero", 8)
+  tap("hero", 312 + 3 * 92 + 44, 387, 6)        -- Waterfall
+  tap("hero", 312 + 3 * 92 + 44, 461, 6)        -- Random
+  tap("hero", 670, 30, 6)                       -- New idea
+  tap("hero", tabx(1), 301, 1)                  -- Harmony
+  tap("hero", 84, 347, 6)                       -- Harmony on
+  vdrag("hero", 418, 398, 40, 5)                -- Chords up
+  wait_frames("hero", 6)
+  tap("hero", tabx(5), 301, 1)                  -- Glitch
+  vdrag("hero", 120, 416, 30, 4)
+  wait_frames("hero", 8)
   panic(); frame("hero", 4)
 
-  -- key: wrong notes pass, then snap into the key; change the key
-  neutral()
-  S(0, 0); sleep(0.1)
-  mouse(-50, -50, 0); frame("key", 4)
-  hold("key", 61, 3); hold("key", 66, 3); hold("key", 70, 3)
-  tap("key", 185, 177, 2)                       -- Key on
-  hold("key", 61, 3); hold("key", 66, 3); hold("key", 70, 3)
-  tap("key", 131, 252, 2)                       -- root A
-  tap("key", 115, 302, 3)                       -- scale menu
-  tap("key", 140, 248 + 3 + 10 * 24 + 12, 3)     -- Minor Pentatonic
-  for k = 57, 72 do local x, y = key_xy(k); mouse(x, y, 1); sleep(0.05); frame("key"); end
-  mouse(cur.x, cur.y, 0); frame("key", 2)
-  tap("key", 184, 354, 2)                       -- Drop
-  for k = 57, 72 do local x, y = key_xy(k); mouse(x, y, 1); sleep(0.05); frame("key"); end
-  mouse(cur.x, cur.y, 0); frame("key", 4)
-  tap("key", 46, 354, 2)                        -- Near
+  -- notes: shapes and directions, home and stray, range
+  neutral(0)
+  S(9, 0); S(8, 0); sleep(0.1)
+  mouse(-50, -50, 0); frame("notes", 3)
+  hold("notes", 60, 2)
+  wait_frames("notes", 6)
+  for _, i in ipairs({ 1, 2, 4, 6 }) do tap("notes", 312 + (i % 4) * 92 + 44, 387 + math.floor(i / 4) * 74, 6) end
+  tap("notes", 312 + 0 * 92 + 44, 387, 2)      -- Line
+  tap("notes", 312 + 1 * 91 + 45, 537, 5)       -- Down
+  tap("notes", 312 + 3 * 91 + 45, 537, 5)       -- Flip
+  tap("notes", 24 + 2 * 48 + 24, 461, 5)        -- 3 octaves
+  vdrag("notes", 736, 394, 30, 4)               -- Home
+  wait_frames("notes", 4)
+  vdrag("notes", 826, 394, 30, 4)               -- Stray
+  wait_frames("notes", 5)
+  tap("notes", 225, 367, 2)                     -- Your chord (shows the other source)
+  wait_frames("notes", 2)
+  tap("notes", 91, 367, 2)
+  panic(); frame("notes", 3)
 
-  -- chord: a progression from single keys, then 7ths, open voicing, strum
-  neutral()
-  mouse(-50, -50, 0); frame("chord", 4)
-  tap("chord", 399, 177, 2)                     -- Chord on
-  for _, k in ipairs({ 60, 65, 67, 69 }) do hold("chord", k, 3) end
-  tap("chord", 305, 226, 2)                     -- 7th
-  for _, k in ipairs({ 62, 67, 60, 69 }) do hold("chord", k, 3) end
-  tap("chord", 328, 302, 2)                     -- Open
-  tap("chord", 306, 354, 2)                     -- 1st inversion
-  hold("chord", 65, 3); hold("chord", 60, 3)
-  vdrag("chord", 374, 387, 70, 6)               -- Strum
-  hold("chord", 64, 4); hold("chord", 69, 4)
-  panic(); frame("chord", 3)
+  -- harmony: interval harmony, stacks, chords, flux, chord changes
+  neutral(1)
+  mouse(-50, -50, 0); frame("harmony", 3)
+  hold("harmony", 60, 2)
+  wait_frames("harmony", 3)
+  tap("harmony", 84, 347, 2)                    -- Harmony on
+  tap("harmony", 24 + 1 * 45 + 22, 459, 5)      -- 2 voices
+  tap("harmony", 24 + 2 * 45 + 22, 405, 5)      -- 5ths
+  tap("harmony", 24 + 0 * 45 + 22, 405, 2)      -- 3rds
+  vdrag("harmony", 418, 398, 25, 4)             -- Chords
+  vdrag("harmony", 548, 398, 25, 4)             -- Spread
+  vdrag("harmony", 418, 506, 25, 4)             -- Flux
+  tap("harmony", 740, 353, 2)                   -- Chord changes
+  tap("harmony", 662 + 1 * 70.5 + 35, 409, 12)  -- every bar
+  panic(); frame("harmony", 3)
 
-  -- arp: modes, rate, octaves, swing
-  neutral()
-  S(4, 1); S(17, 1); sleep(0.1)
-  mouse(-50, -50, 0); frame("arp", 3)
-  tap("arp", 697, 177, 1)                       -- Arp on
-  hold("arp", 60, 4)
-  for _ = 1, 4 do frame("arp") end
-  tap("arp", 618, 226, 5)                       -- Up-Down
-  tap("arp", 618, 252, 5)                       -- Converge
-  tap("arp", 685, 252, 5)                       -- Chord
-  tap("arp", 484, 226, 3)                       -- Up
-  vdrag("arp", 685, 320, 40, 5)                 -- Octaves
-  for _ = 1, 4 do frame("arp") end
-  vdrag("arp", 484, 320, -24, 4)                -- Rate down
-  for _ = 1, 4 do frame("arp") end
-  vdrag("arp", 618, 320, 40, 5)                 -- Swing
-  for _ = 1, 4 do frame("arp") end
-  panic(); frame("arp", 3)
+  -- rhythm: note value weights, density, shuffle, repeat
+  neutral(2)
+  mouse(-50, -50, 0); frame("rhythm", 3)
+  hold("rhythm", 60, 2)
+  wait_frames("rhythm", 4)
+  vdrag("rhythm", 110, 520, 80, 6)              -- more 1/8
+  wait_frames("rhythm", 4)
+  vdrag("rhythm", 230, 545, 60, 5)              -- some 1/32
+  vdrag("rhythm", 290, 548, 50, 5)              -- triplets
+  wait_frames("rhythm", 5)
+  vdrag("rhythm", 384, 454, -30, 4)             -- density down
+  vdrag("rhythm", 474, 454, 30, 4)              -- shuffle up
+  tap("rhythm", 774, 367, 10)                   -- repeat 1 bar
+  tap("rhythm", 843, 447, 10)                   -- New idea
+  panic(); frame("rhythm", 3)
 
-  -- pattern: paint rests and ties, accents, a melody in scale steps, Roll, length
-  neutral()
-  S(4, 1); S(10, 1); S(17, 1); sleep(0.1)
-  mouse(-50, -50, 0); frame("pattern", 3)
-  hold("pattern", 57, 3)
-  path("pattern", { { step_x(2), 472 }, { step_x(3), 472 } })        -- rests
-  path("pattern", { { step_x(6), 472 } })
-  tap("pattern", step_x(10), 472, 2, 9)          -- Shift-click: tie
-  path("pattern", { { step_x(1), 500 }, { step_x(5), 506 }, { step_x(7), 512 }, { step_x(9), 500 }, { step_x(11), 512 }, { step_x(13), 506 }, { step_x(15), 512 } })
-  path("pattern", { { step_x(4), 545 } })
-  path("pattern", { { step_x(8), 549 } })
-  path("pattern", { { step_x(12), 541 } })
-  path("pattern", { { step_x(14), 565 } })
-  for _ = 1, 4 do frame("pattern") end
-  tap("pattern", 97, 510, 4)                    -- Roll velocity
-  tap("pattern", 97, 556, 4)                    -- Roll pitch
-  vdrag("pattern", 918, 432, 30, 4)              -- Steps
-  for _ = 1, 5 do frame("pattern") end
-  panic(); frame("pattern", 3)
+  -- steps: hand the rhythm to the grid, fill, roll, paint
+  neutral(3)
+  mouse(-50, -50, 0); frame("steps", 3)
+  hold("steps", 60, 2)
+  tap("steps", 72, 344, 4)                      -- Steps on
+  path("steps", { { 700, 344 }, { 650, 344 }, { 600, 344 }, { 580, 344 } })
+  wait_frames("steps", 3)
+  path("steps", { { 620, 344 }, { 680, 344 }, { 720, 344 } })
+  wait_frames("steps", 3)
+  tap("steps", 918, 344, 6)                     -- Roll
+  path("steps", { { 130 + 2 * 51 + 24, 470 }, { 130 + 6 * 51 + 24, 460 }, { 130 + 10 * 51 + 24, 470 } })
+  path("steps", { { 130 + 5 * 51 + 24, 486 } })
+  path("steps", { { 130 + 9 * 51 + 24, 516 } })
+  tap("steps", 130 + 3 * 51 + 24, 542, 2)       -- ratchet
+  tap("steps", 130 + 3 * 51 + 24, 542, 6)
+  panic(); frame("steps", 3)
 
-  -- feel: velocity range, chance and wander on a running arp
-  neutral()
-  S(4, 1); S(10, 1); S(17, 1); S(15, 2); sleep(0.1)
-  mouse(-50, -50, 0); frame("feel", 3)
-  hold("feel", 60, 3)
-  path("feel", { { 753, 226 }, { 790, 226 }, { 830, 226 }, { 850, 226 } })   -- velocity low end
-  path("feel", { { 954, 226 }, { 930, 226 }, { 910, 226 } })                -- high end
-  for _ = 1, 3 do frame("feel") end
-  vdrag("feel", 775, 290, 30, 4)                -- Chance down
-  for _ = 1, 4 do frame("feel") end
-  vdrag("feel", 827, 290, -30, 4)               -- Wander up
-  for _ = 1, 5 do frame("feel") end
-  vdrag("feel", 879, 290, -20, 3)               -- Timing
-  for _ = 1, 3 do frame("feel") end
-  panic(); frame("feel", 3)
+  -- dynamics: velocity random, LFO depth and shapes, length
+  neutral(4)
+  mouse(-50, -50, 0); frame("dynamics", 3)
+  hold("dynamics", 60, 2)
+  vdrag("dynamics", 220, 390, 40, 5)            -- velocity LFO depth
+  tap("dynamics", 24 + 2 * 73.5 + 36, 474, 5)   -- ramp up
+  tap("dynamics", 24 + 5 * 73.5 + 36, 474, 5)   -- random
+  tap("dynamics", 24 + 1 * 63 + 31, 444, 5)     -- 1/4
+  vdrag("dynamics", 699, 390, 35, 5)            -- length LFO depth
+  tap("dynamics", 503 + 1 * 73.5 + 36, 474, 6)  -- triangle
+  panic(); frame("dynamics", 3)
+
+  -- glitch: amount and styles
+  neutral(5)
+  mouse(-50, -50, 0); frame("glitch", 3)
+  hold("glitch", 60, 2)
+  vdrag("glitch", 120, 416, 35, 5)
+  wait_frames("glitch", 4)
+  for _, i in ipairs({ 0, 1, 2, 3, 4 }) do tap("glitch", 262 + (i % 3) * 146 + 71, 387 + math.floor(i / 3) * 74, 5) end
+  tap("glitch", 628, 537, 6)                    -- loose
+  panic(); frame("glitch", 3)
+
+  -- cc: a slot sends the velocity LFO to cutoff, another the velocity to the mod wheel
+  neutral(6)
+  S(41, 60); sleep(0.1)
+  mouse(-50, -50, 0); frame("cc", 3)
+  hold("cc", 60, 2)
+  tap("cc", 24 + 112, 395, 2)                   -- slot 1 Send menu
+  tap("cc", 24 + 112, 153 + 5 * 24, 5)          -- Velocity LFO (the menu opens upward)
+  path("cc", { { 24 + 12 + 8, 502 }, { 70, 502 }, { 90, 502 } })     -- From up
+  wait_frames("cc", 4)
+  tap("cc", 256 + 112, 395, 2)                  -- slot 2 Send menu
+  tap("cc", 256 + 112, 153 + 1 * 24, 6)         -- Velocity
+  panic(); frame("cc", 3)
+
+  -- key: fixed and follow, a scale, a custom note
+  neutral(0)
+  S(8, 0); S(9, 0); S(11, 0); sleep(0.1)
+  mouse(-50, -50, 0); frame("key", 3)
+  hold("key", 60, 5); hold("key", 62, 5)
+  tap("key", 843, 74, 2)                       -- Follow
+  hold("key", 62, 5); hold("key", 67, 5)
+  tap("key", 918, 74, 2)                       -- Fixed
+  tap("key", 892, 102, 2)         -- root A
+  tap("key", 800, 132, 2)                       -- scale menu
+  tap("key", 800, 186, 2)              -- Minor
+  hold("key", 57, 6)
+  tap("key", 816, 161, 3)         -- add a note: custom scale
+  hold("key", 57, 6)
+  panic(); frame("key", 3)
 
   mf:close()
   reaper.gmem_write(90, 0)
