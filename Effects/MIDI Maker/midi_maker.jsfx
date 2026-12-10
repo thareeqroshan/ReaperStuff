@@ -1,16 +1,11 @@
 desc:MIDI Maker
 //author: tRoshan
 //tags: midi generator melody arpeggiator chord sequencer random glitch groove scale cc
-//version: 2.0
+//version: 2.1
 //changelog:
-//  Rebuilt from scratch as a melody and rhythm generator: hold one note (or a chord) and it plays an endless, ever-changing line in key and in time
-//  Notes: two sources (one note or your chord), eight shapes with four directions, range, home, stray and octave jumps
-//  Harmony: stacked voices in 3rds, 4ths, 5ths, 2nds, 6ths or octaves, a single-note-to-chord blend, spread, flux and scatter, plus chord changes that move through the key
-//  Rhythm: a note-value generator with weights, triplets, density, shuffle and humanize, or a 16-step grid with per-step chance, velocity, pitch and repeats and a Fill slider
-//  Dynamics: velocity and length with randomness and a tempo-synced LFO each; Glitch: stutters, fades, octave hops, reverse runs and sprays
-//  CC Out: four slots send velocity, length, pitch, randomness, LFOs, a bar ramp, chord changes or glitches to any CC, pitch bend or aftertouch
-//  41 scales including a custom one, a key that follows the note you hold or stays fixed, repeatable loops from a seed, a live note trail
-//  Projects saved with 1.x open with the new defaults: the parameters are all new
+//  Harmony: the Chords knob is now Notes, one control from a single note to the whole chord. In Your chord mode 100% plays every note of the chord you hold; in One note mode it plays all the Voices
+//  Notes moves smoothly when automated or modulated (the part between two counts is the chance of one more note), so an LFO can open and close the chord
+//  In Your chord mode the extra notes are the chord's own notes, stacked up from the note the shape picked
 //provides:
 //  maker_kit.jsfx-inc
 //  maker_undo.jsfx-inc
@@ -39,7 +34,7 @@ slider12:0<0,1,1{Off,On}>-Latch
 slider13:0<0,1,1{Off,On}>-Harmony On
 slider14:0<0,6,1{3rds,4ths,5ths,2nds,6ths,Octaves,Mixed}>-Stack
 slider15:3<1,5,1>-Voices
-slider16:0<0,100,1>-Chords (%)
+slider16:100<0,100,1>-Notes (%)
 slider17:0<0,100,1>-Spread (%)
 slider18:0<0,100,1>-Flux (%)
 slider19:0<0,120,1>-Scatter (ms)
@@ -129,6 +124,7 @@ CCL  = 1660;   // last value sent per CC slot (4)
 CCV  = 1670;   // last value per CC slot for the UI (4)
 PH   = 1680;   // chord change history (8)
 UTMPA = 1700;  // audio scratch (4)
+CPC  = 1710;   // chord tones by pitch class (12)
 QT = 2000; QM1 = 2600; QM2 = 3200; QM3 = 3800; QS = 4400;   // output queue (500)
 ACTSER = 5000;   // 16 ch x 128: serial of the sounding note (0 = silent)
 OUTON = 7100;    // sounding notes per pitch (any channel), for the keyboard
@@ -445,20 +441,37 @@ function a_walk() local(n, i, shape, dir, cyc, cl, idx, q) (
 );
 
 // ---------- harmony: the note (or the held chord) -> CT[0..cnt-1], sorted ----------
-function a_harmony(n) local(cnt, v, st, k, j, tmp, m, x, op, isch, fixed) (
-  CT[0] = n; cnt = 1; isch = 0;
+function a_harmony(n) local(cnt, v, st, k, j, tmp, m, x, op, fixed, full, f, p, g) (
+  CT[0] = n; cnt = 1;
   slider13 >= 0.5 ? (
-    v = max(1, min(5, floor(slider15 + 0.5)));
-    st = floor(slider14 + 0.5);
-    st = st == 6 ? (a_rnd() < 0.34 ? 2 : a_rnd() < 0.5 ? 3 : 4) : mi_stack_steps(st, a_n);
-    isch = a_rnd() * 100 < slider16;
-    isch && slider4 >= 0.5 ? (
-      // chord step from your chord: the held notes, moved by the chord change
-      fixed = slider3 >= 0.5; cnt = 0; k = 0;
-      loop(32, HN_U[k] && cnt < 12 ? ( x = fixed ? a_snap(HN_P[k]) : HN_P[k]; CT[cnt] = a_shift(x, prog_deg); cnt += 1; ); k += 1; );
+    // Notes: how many notes each step plays, from 1 to the whole chord. The fraction is a chance of one more,
+    // so automating or modulating it moves smoothly between counts.
+    slider4 >= 0.5 ? (
+      // your chord: the chord tones (moved into the key when Fixed, and by the chord change), stacked up from the note
+      fixed = slider3 >= 0.5; k = 0; loop(12, CPC[k] = 0; k += 1; ); full = 0; k = 0;
+      loop(32,
+        HN_U[k] ? (
+          x = a_shift(fixed ? a_snap(HN_P[k]) : HN_P[k], prog_deg);
+          x = ((x % 12) + 12) % 12; !CPC[x] ? ( CPC[x] = 1; full += 1; );
+        );
+        k += 1;
+      );
     ) : (
-      isch ? v = max(3, v);
-      k = 1; loop(v - 1, CT[cnt] = a_shift(n, k * st); cnt += 1; k += 1; );
+      v = max(1, min(5, floor(slider15 + 0.5))); full = v;
+      st = floor(slider14 + 0.5);
+      st = st == 6 ? (a_rnd() < 0.34 ? 2 : a_rnd() < 0.5 ? 3 : 4) : mi_stack_steps(st, a_n);
+    );
+    f = 1 + slider16 / 100 * (max(1, full) - 1); k = floor(f + 0.000001);
+    a_rnd() < f - k ? k += 1;
+    k = min(full, k);
+    slider4 >= 0.5 ? (
+      p = n;
+      loop(k - 1,
+        p += 1; g = 0; while (!CPC[((p % 12) + 12) % 12] && g < 12) ( p += 1; g += 1; );
+        CT[cnt] = p; cnt += 1;
+      );
+    ) : (
+      j = 1; loop(k - 1, CT[cnt] = a_shift(n, j * st); cnt += 1; j += 1; );
     );
     // spread: voices jump up an octave
     slider17 > 0 ? ( k = 1; loop(cnt - 1, a_rnd() * 100 < slider17 ? CT[k] += 12; k += 1; ); );
@@ -475,7 +488,7 @@ function a_harmony(n) local(cnt, v, st, k, j, tmp, m, x, op, isch, fixed) (
   loop(cnt - 1, tmp = CT[k]; j = k - 1; while (j >= 0 && CT[j] > tmp) ( CT[j + 1] = CT[j]; j -= 1; ); CT[j + 1] = tmp; k += 1; );
   m = 0; k = 0;
   loop(cnt, x = CT[k]; x >= 0 && x <= 127 && (m == 0 || CT[m - 1] != x) ? ( CT[m] = x; m += 1; ); k += 1; );
-  a_is_chord = isch && m > 1;
+  a_is_chord = m > 1;
   m;
 );
 
@@ -1390,10 +1403,10 @@ function mi_page_harmony() local(y, i, on, x, k, d, n) (
   loop(5,
     sprintf(#mu_t, "%d", i + 1);
     u_seg_cell(24 + i * 45, y + 112, 45, 26, #mu_t, mi_iv(15) == i + 1, K_ACC) ? ( mi_set(15, i + 1); !on ? mi_set(13, 1); );
-    u_in(24 + i * 45, y + 112, 45, 26) ? sprintf(#hint_str, i == 0 ? "1 voice: single notes (chords still happen at Chords %%)" : "%d voices on every note: %s", i + 1, i == 1 ? "an interval harmony" : "a chord");
+    u_in(24 + i * 45, y + 112, 45, 26) ? sprintf(#hint_str, i == 0 ? "1 voice: single notes" : "%d voices in the full chord (%s) · Notes sets how many of them play", i + 1, i == 1 ? "an interval harmony" : "a chord");
     i += 1;
   );
-  u_text(258, y + 118, "on every note", 4, K_SUB, 1);
+  u_text(258, y + 118, mi_on(4) ? "(your chord sets it)" : "in the full chord", 4, K_SUB, 1);
   // last chord
   mi_cap(24, y + 150, "Last notes");
   u_inset(24, y + 168, 316, 66, R_CTRL, K_WELL);
@@ -1409,11 +1422,11 @@ function mi_page_harmony() local(y, i, on, x, k, d, n) (
     u_text_c(24, y + 174, 316, 30, #mu_t, 6, K_TXT, 1);
     u_text_c(24, y + 204, 316, 24, n > 1 ? "a chord" : "a single note", 4, K_SUB, 1);
   ) : u_text_c(24, y + 168, 316, 66, "Hold a note to hear it", 4, K_DIM, 1);
-  mi_veil(24, y + 40, 316, 100, on);
+  mi_veil(24, y + 40, 316, 100, on && !mi_on(4));
   // shaping knobs
   mi_cap(368, y, "Shape the chords");
-  sprintf(#mu_v, "%d%%", slider16);
-  mi_kn(1016, 418, y + 64, 24, "Chords", 16, 0, 100, 0, 1) ? sprintf(#hint_str, "Chords %d%%: how often a step plays a full chord instead of single notes (%s)", slider16, mi_on(4) ? "the chord you hold" : "stacked from the scale");
+  mi_on(4) ? sprintf(#mu_v, "%d%%", slider16) : sprintf(#mu_v, "%.1f of %d", 1 + slider16 / 100 * (mi_iv(15) - 1), mi_iv(15));
+  mi_kn(1016, 418, y + 64, 24, "Notes", 16, 0, 100, 100, 1) ? sprintf(#hint_str, "Notes %d%%: how many notes each step plays, from 1 (0%%) to the whole chord (100%%: %s) · Automate or modulate it to open and close the chord", slider16, mi_on(4) ? "every note of the chord you hold" : "all the voices");
   sprintf(#mu_v, "%d%%", slider17);
   mi_kn(1017, 548, y + 64, 24, "Spread", 17, 0, 100, 0, 1) ? sprintf(#hint_str, "Spread %d%%: how often a chord voice jumps an octave up, for wider voicings", slider17);
   sprintf(#mu_v, "%d%%", slider18);
@@ -1928,7 +1941,7 @@ mu_now = time_precise();
   mu_kb_note = -1; mu_init = 1;
   k = 1; loop(NSL, UDEF[k] = slider(k); k += 1; );   // filled below with the declared defaults
   UDEF[3] = 1; UDEF[4] = 0; UDEF[5] = 0; UDEF[6] = 2; UDEF[7] = 2; UDEF[8] = 0; UDEF[9] = 20; UDEF[10] = 15; UDEF[11] = 0; UDEF[12] = 0;
-  UDEF[13] = 0; UDEF[14] = 0; UDEF[15] = 3; UDEF[16] = 0; UDEF[17] = 0; UDEF[18] = 0; UDEF[19] = 0; UDEF[20] = 0; UDEF[21] = 1; UDEF[22] = 60;
+  UDEF[13] = 0; UDEF[14] = 0; UDEF[15] = 3; UDEF[16] = 100; UDEF[17] = 0; UDEF[18] = 0; UDEF[19] = 0; UDEF[20] = 0; UDEF[21] = 1; UDEF[22] = 60;
   UDEF[23] = 0; UDEF[24] = 10; UDEF[25] = 40; UDEF[26] = 70; UDEF[27] = 5; UDEF[28] = 0; UDEF[29] = 85; UDEF[30] = 0; UDEF[31] = 0; UDEF[32] = 0;
   UDEF[34] = 2; UDEF[35] = 16; UDEF[36] = 75; UDEF[37] = 100; UDEF[38] = 20; UDEF[39] = 0; UDEF[40] = 70; UDEF[41] = 20; UDEF[42] = 0;
   UDEF[43] = 3; UDEF[44] = 0; UDEF[45] = 0; UDEF[46] = 4; UDEF[47] = 0; UDEF[48] = 0; UDEF[49] = 5; UDEF[50] = 0; UDEF[51] = 1;

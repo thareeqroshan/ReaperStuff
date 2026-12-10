@@ -169,23 +169,37 @@ local co = coroutine.create(function()
   check("Around starts an octave below", #p >= 1 and p[1] == 48, str(p, 4))
   S(P.range, 1); S(P.octdir, 0)
 
-  -- 2. Harmony
-  S(P.harm, 1); S(P.stack, 0); S(P.voices, 3); S(P.chords, 0)
+  -- 2. Harmony: Notes sweeps from one note to the whole chord
+  S(P.harm, 1); S(P.stack, 0); S(P.voices, 3); S(P.chords, 100)
   log_reset(); hold(60, 0.45)
   local g = groups(events())
-  check("3 voices in 3rds: C E G, then D F A", #g >= 2 and same(g[1], { 60, 64, 67 }) and same(g[2], { 62, 65, 69 }), #g >= 2 and (str(g[1]) .. " | " .. str(g[2])) or "")
+  check("Notes 100%, 3 voices in 3rds: C E G, then D F A", #g >= 2 and same(g[1], { 60, 64, 67 }) and same(g[2], { 62, 65, 69 }), #g >= 2 and (str(g[1]) .. " | " .. str(g[2])) or "")
   S(P.stack, 2); S(P.voices, 2); log_reset(); hold(60, 0.3)
   g = groups(events())
   check("2 voices in 5ths: C G", #g >= 1 and same(g[1], { 60, 67 }), #g >= 1 and str(g[1]) or "")
-  S(P.voices, 1); S(P.stack, 0); S(P.chords, 100); log_reset(); hold(60, 0.3)
+  S(P.stack, 0); S(P.voices, 5); S(P.chords, 0); log_reset(); hold(60, 0.6)
+  g = groups(events()); local one = #g >= 4; for _, x in ipairs(g) do if #x ~= 1 then one = false end end
+  check("Notes 0%: single notes even with 5 voices", one, #g .. " steps")
+  S(P.chords, 50); log_reset(); hold(60, 2.2)
+  g = groups(events()); local tot, mn, mx = 0, 9, 0
+  for _, x in ipairs(g) do tot = tot + #x; mn = math.min(mn, #x); mx = math.max(mx, #x) end
+  check("Notes 50% of 5 voices: about 3 notes a step, 3 or 4", #g >= 12 and mn >= 3 and mx <= 4 and math.abs(tot / #g - 3) < 0.6, string.format("%d steps, avg %.2f, %d..%d", #g, tot / math.max(1, #g), mn, mx))
+  -- automate Notes from 0 to 100% while it plays: the count rises, nothing hangs
+  S(P.chords, 0)
+  local x0, y0 = key_xy(60)
+  log_reset(); mouse(x0, y0, 0); sleep(0.08); mouse(x0, y0, 1)
+  for i = 0, 20 do S(P.chords, i * 5); sleep(0.1) end
+  mouse(x0, y0, 0); sleep(0.4)
   g = groups(events())
-  check("Chords 100% turns single notes into triads", #g >= 1 and #g[1] >= 3, #g >= 1 and str(g[1]) or "")
+  check("Sweeping Notes 0 to 100% goes from 1 note to all 5", #g >= 10 and #g[1] == 1 and #g[#g] == 5, #g >= 1 and (#g[1] .. " -> " .. #g[#g]) or "")
+  check("Sweeping Notes leaves no note hanging", wait(function() return gm(48) == 0 end, 1) and balanced(events()), "out=" .. gm(48))
+  S(P.voices, 3); S(P.chords, 100)
   S(P.scatter, 60); log_reset(); hold(60, 0.3)
   o = ons(events())
   local spread = #o >= 3 and (math.max(o[1].t, o[2].t, o[3].t) - math.min(o[1].t, o[2].t, o[3].t)) or 0
   check("Scatter staggers chord notes", spread > 0.004 and spread < 0.07, string.format("%.3f s", spread))
   check("Chords end cleanly", wait(function() return gm(48) == 0 end, 1) and balanced(events()), "")
-  S(P.scatter, 0); S(P.harm, 0); S(P.chords, 0)
+  S(P.scatter, 0); S(P.harm, 0)
 
   -- 3. Rhythm: weights, density, glitch, LFO, CC
   S(P.w16, 0); S(P.w8, 100); log_reset(); hold(60, 1.1)
@@ -307,6 +321,13 @@ local co = coroutine.create(function()
   log_reset(); reaper.SetEditCurPos(0, false, false); reaper.OnPlayButton(); sleep(qn * 2.3); reaper.OnStopButton(); sleep(0.3)
   p = pitches(events())
   check("Your chord: C E G held plays C E G C E G...", #p >= 6 and same(head(p, 6), { 60, 64, 67, 60, 64, 67 }), str(p, 8))
+  S(P.harm, 1); S(P.chords, 100); log_reset(); reaper.SetEditCurPos(0, false, false); reaper.OnPlayButton(); sleep(qn * 1.2); reaper.OnStopButton(); sleep(0.3)
+  g = groups(events())
+  check("Your chord, Notes 100%: every step plays the whole chord, stacked up from the picked note", #g >= 3 and same(g[1], { 60, 64, 67 }) and same(g[2], { 64, 67, 72 }) and same(g[3], { 67, 72, 76 }), #g >= 3 and (str(g[1]) .. " | " .. str(g[2]) .. " | " .. str(g[3])) or "")
+  S(P.chords, 50); log_reset(); reaper.SetEditCurPos(0, false, false); reaper.OnPlayButton(); sleep(qn * 1.9); reaper.OnStopButton(); sleep(0.3)
+  g = groups(events()); local c2 = 0; for _, x in ipairs(g) do if #x == 2 then c2 = c2 + 1 end end
+  check("Your chord, Notes 50% of 3: two notes a step", #g >= 6 and c2 == #g, c2 .. " of " .. #g)
+  S(P.harm, 0)
   reaper.DeleteTrackMediaItem(tr, item)
   S(P.from, 0)
 

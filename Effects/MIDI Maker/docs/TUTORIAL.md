@@ -88,9 +88,9 @@ A shape is the path through the notes in play. Each card draws its path, and the
 
 Turn on **Harmony** (or click any Stack or Voices button, which turns it on).
 
-- **Voices**: how many notes each step plays, 1 to 5. Two voices make an interval harmony (a third or a fifth above every note), three or more a chord.
-- **Stack in**: the interval between voices, counted in scale steps so it stays in key: **3rds** (classic chords: C E G, then D F A...), **4ths**, **5ths**, **2nds** (clusters), **6ths**, **8ves** (doubling), or **Mix** (3rds, 4ths or 5ths, picked for every chord).
-- **Chords**: how often a step becomes a full chord. In One note mode the chord is stacked from the scale (at least three voices); in Your chord mode it's the chord you hold. At 0% you get single notes (with Voices), at 100% chords on every step, in between a mix of arpeggio and chord hits.
+- **Notes**: how many notes each step plays, from **one note** (0%) to **the whole chord** (100%). In One note mode the whole chord is all the **Voices**; in Your chord mode it is every note of the chord you hold, stacked up from the note the shape picked (so with C E G held you hear C E G, then E G C, then G C E as the line moves). Between two counts, the rest is the chance of one more note: at 50% of a 4-note chord each step plays 2 or 3 notes, half and half. Automate it, or modulate it with LFO Maker or REAPER's parameter modulation (*Notes (%)*), to open and close the chord while it plays.
+- **Voices** (One note mode): how many notes the whole chord has, 1 to 5. With Notes at 100%, two voices make an interval harmony (a third or a fifth above every note), three or more a chord.
+- **Stack in** (One note mode): the interval between voices, counted in scale steps so it stays in key: **3rds** (classic chords: C E G, then D F A...), **4ths**, **5ths**, **2nds** (clusters), **6ths**, **8ves** (doubling), or **Mix** (3rds, 4ths or 5ths, picked for every chord). In Your chord mode the chord you hold sets the notes, so Voices and Stack are greyed out.
 - **Spread**: how often a chord voice jumps up an octave, for open voicings.
 - **Flux**: how often a chord changes shape: the lowest note moves up an octave (an inversion), a voice drops out, or a voice moves a step.
 - **Scatter**: chord notes start up to this many milliseconds apart, in a random order, like a loose strum.
@@ -237,9 +237,9 @@ With **Repeat** on, record one pass of the loop and you have a fixed part to edi
 | **Endless melody** | One note, Line Bounce over 2 octaves, mostly 1/16 and 1/8 | A starting point; leads and plucks |
 | **Chord shuffle** | Your chord, Random over 2 octaves, 1/16 heavy | Arpeggios from a held chord that never repeat |
 | **Rolling bass** | Pedal low, 1 octave down, 1/8 and 1/16, shuffle 30% | Basslines that keep returning to the root |
-| **Drifting pads** | Harmony 4 voices, Chords 100%, Spread, Flux, Scatter, changes every 2 bars, long 1/4 notes | Evolving pads and keys |
+| **Drifting pads** | Harmony 4 voices, Notes 100%, Spread, Flux, Scatter, changes every 2 bars, long 1/4 notes | Evolving pads and keys |
 | **Glitch keys** | Random, 2 voices in 4ths, 1/16 and 1/32, Glitch 30% Mix | Glitchy plucks, IDM textures |
-| **Gated chords (steps)** | Steps 1/16, chords 100%, Home 100% | Trance-style gated chords |
+| **Gated chords (steps)** | Steps 1/16, Notes 100%, Home 100% | Trance-style gated chords |
 | **Lazy groove** | Fork, Density 70%, Shuffle 60%, Humanize 12 ms, more randomness | Laid-back keys and guitars |
 | **Sparkle** | Random over 3 octaves, Jump 30%, 1/16 and 1/32, velocity LFO | Bells, arps, sparkly top lines |
 | **Two-bar riff (repeats)** | Leap Flip, Repeat 2 bars, a little triplet and shuffle | A loopable riff; press New idea until you like one |
@@ -249,7 +249,8 @@ With **Repeat** on, record one pass of the loop and you have a fixed part to edi
 ### More ideas
 - **Drums from one note**: Home 100% on a drum sampler, generator rhythm, Glitch Stutter at 1/32 for rolls, CC Out Random to the sampler's pitch or decay.
 - **Call and answer**: two tracks with MIDI Maker fed by the same item, one on Repeat 2 bars, one Endless.
-- **Conducted harmony**: a MIDI item with one note per bar (the chord roots), Follow key, Harmony 3 voices, Chords 50%.
+- **Conducted harmony**: a MIDI item with one note per bar (the chord roots), Follow key, Harmony 3 voices, Notes 50%.
+- **Breathing chords**: Your chord, Harmony on, and an LFO Maker (or REAPER parameter modulation) sine on *Notes (%)* over 2 bars: the part opens from single notes to full chords and closes again.
 - **Ambient**: Range 4 Around, Random, 1/4 weights only, Density 50%, Length 180%, Scatter 80 ms, Chord changes every 4 bars.
 
 ---
