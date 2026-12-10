@@ -63,8 +63,8 @@ All 68 parameters are automatable and part of undo, A/B and REAPER presets (the 
 | 12 | Latch | Off, On | Off | Notes |
 | 13 | Harmony On | Off, On | Off | Harmony |
 | 14 | Stack | 3rds, 4ths, 5ths, 2nds, 6ths, Octaves, Mixed | 3rds | Harmony |
-| 15 | Voices | 1 – 5 | 3 | Harmony |
-| 16 | Chords | 0 – 100 % | 0 | Harmony |
+| 15 | Voices (One note: size of the whole chord) | 1 – 5 | 3 | Harmony |
+| 16 | Notes | 0 – 100 % (1 note → the whole chord) | 100 | Harmony |
 | 17 | Spread | 0 – 100 % | 0 | Harmony |
 | 18 | Flux | 0 – 100 % | 0 | Harmony |
 | 19 | Scatter | 0 – 120 ms | 0 | Harmony |
@@ -170,6 +170,10 @@ For step `i` over `n` notes in play (index 0 = lowest), in the Up direction:
 
 Down mirrors the index (`n − 1 − index`); Bounce mirrors every other cycle of `n` steps; Flip mirrors a cycle at random. Then Home (to home), else Stray (to a random index), then Jump (±12).
 
+### Notes (note count)
+
+Notes per step = `1 + Notes% × (whole − 1)`, where *whole* is Voices (One note) or the number of different notes in the chord you hold (Your chord). The whole part always plays; the fraction is the chance of one more note, drawn from the seeded stream (so Repeat still repeats). In Your chord mode the extra notes are the chord's notes above the picked note, in order, wrapping into the next octave. The control is read on every step, so automation and parameter modulation take effect on the next note; every note still has its own note-off.
+
 ### Timing details
 
 - **Grid**: playing, the clock is REAPER's beat position, so every note value lines up with the project grid and loops/seeks realign at once. Stopped, MIDI Maker runs on its own clock, started so the first note plays the moment you press a key; it follows tempo changes.
@@ -189,6 +193,8 @@ Down mirrors the index (`n − 1 − index`); Bounce mirrors every other cycle o
 **My synth ignores the CC slots.** MIDI-learn the parameter in the synth while the slot sends, or set the CC number in the slot to what the synth listens to. Make sure the synth receives on the channel MIDI Maker sends on (Out channel).
 
 **Can I use it on a drum track?** Yes: set Home to 100% (one pitch) for rhythms on one drum, or use Your chord with several drum keys held (or in an item) and Random.
+
+**Can I modulate the number of notes?** Yes: **Notes** (*Notes (%)*, slider 16) goes from one note to the whole chord. Link it to LFO Maker, REAPER's parameter modulation, or automation.
 
 **What happened to Key / Chord / Arp / Feel from 1.x?** 2.0 is a rebuild as a generator. Scale snapping (Fixed key), scale chords (Harmony), the arpeggiator (Your chord + Line/Spiral + a 1/16 rhythm) and humanize/velocity range (Dynamics and Rhythm) all have a place in it. A 1.x project opens with 2.0's defaults.
 

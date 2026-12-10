@@ -118,7 +118,9 @@ local co = coroutine.create(function()
   tap("hero", 670, 30, 6)                       -- New idea
   tap("hero", tabx(1), 301, 1)                  -- Harmony
   tap("hero", 84, 347, 6)                       -- Harmony on
-  vdrag("hero", 418, 398, 40, 5)                -- Chords up
+  vdrag("hero", 418, 398, -45, 5)               -- Notes down to one note
+  wait_frames("hero", 3)
+  vdrag("hero", 418, 398, 45, 6)                -- and back up to the whole chord
   wait_frames("hero", 6)
   tap("hero", tabx(5), 301, 1)                  -- Glitch
   vdrag("hero", 120, 416, 30, 4)
@@ -154,7 +156,12 @@ local co = coroutine.create(function()
   tap("harmony", 24 + 1 * 45 + 22, 459, 5)      -- 2 voices
   tap("harmony", 24 + 2 * 45 + 22, 405, 5)      -- 5ths
   tap("harmony", 24 + 0 * 45 + 22, 405, 2)      -- 3rds
-  vdrag("harmony", 418, 398, 25, 4)             -- Chords
+  tap("harmony", 24 + 3 * 45 + 22, 459, 4)      -- 4 voices
+  vdrag("harmony", 418, 398, -50, 6)            -- Notes: down to one note
+  wait_frames("harmony", 3)
+  vdrag("harmony", 418, 398, 25, 5)             -- halfway: 2 or 3 notes
+  wait_frames("harmony", 3)
+  vdrag("harmony", 418, 398, 25, 5)             -- the whole chord
   vdrag("harmony", 548, 398, 25, 4)             -- Spread
   vdrag("harmony", 418, 506, 25, 4)             -- Flux
   tap("harmony", 740, 353, 2)                   -- Chord changes

@@ -16,7 +16,7 @@ How MIDI Maker 2 works inside and how to test it. Read this before changing the 
 |---|---|
 | `midi_maker.jsfx` | The plugin and the ReaPack package (version, changelog, `provides:`) |
 | `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc` | Byte-identical copies of `Effects/Maker Kit/` (`.agents/sync-maker-kit.sh`; never edit here) |
-| `dev/ui_test.lua` | UI + MIDI regression (48 checks, ~2.5 min) |
+| `dev/ui_test.lua` | UI + MIDI regression (53 checks, ~3 min) |
 | `dev/gif_scenario.lua`, `dev/make_gifs.py` | Records and assembles the docs GIFs |
 
 ## Development workflow
@@ -74,7 +74,8 @@ choice of the engine uses it (UI-side randomness such as Roll uses `rand()`). `a
 
 ### One event (`a_event`)
 `a_pool()` → `a_walk()` (shape index, direction, Home / Stray / Jump) → step pitch (`a_shift`) → `a_harmony()`
-(voices, chord step, Spread, Flux; sorted, clamped, deduped into `CT`) → velocity (level or level × held velocity, LFO,
+(note count from Notes: stacked voices, or chord tones `CPC` above the note in Your chord mode; Spread, Flux; sorted,
+clamped, deduped into `CT`) → velocity (level or level × held velocity, LFO,
 random, step velocity) → length factor (level, LFO, random; 0.03..4) → humanize and per-voice scatter `CTD` → glitch
 draw → per-note CC slots (`a_cc_note`) → history `LNH` for Reverse → queue: a glitch burst (`nh` hits of `s` beats,
 style per hit) or `rep` repeats of the event, each through `a_emit` (note-on/off pairs + trail entries).
@@ -114,7 +115,7 @@ and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
 | 1000 – 1231 | held notes `HN_U`, `HN_P`, `HN_CH`, `HN_ORD`, `HN_DN`, `HN_VEL` (32 each) |
 | 1300 / 1400 / 1500 | `HS` held sorted / `PO` pool / `UPO` pool copy for the UI |
 | 1600 / 1620 / 1640 | `LNH` last notes / `CT` chord / `CTD` voice delays |
-| 1660 / 1670 / 1680 / 1700 | `CCL` last CC sent / `CCV` for the UI / `PH` chord history / `UTMPA` audio scratch |
+| 1660 / 1670 / 1680 / 1700 / 1710 | `CCL` last CC sent / `CCV` for the UI / `PH` chord history / `UTMPA` audio scratch / `CPC` chord tones |
 | 2000 – 4899 | queue `QT`, `QM1`, `QM2`, `QM3`, `QS` (500 each, 600 apart) |
 | 5000 | `ACTSER` 16 × 128 sounding serials |
 | 7100 / 7300 | `OUTON` / `INON` per pitch |
@@ -137,7 +138,8 @@ and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
 ## Tests and GIFs
 - `dev/ui_test.lua` plays through the window keyboard and MIDI items and checks the logged output: shapes (Line, Down,
   Bounce, Pedal low, Spiral), Follow vs Fixed keys, Home 100%, Around range, harmony stacks and Chords, Scatter, note
-  values and timing (≤ 2 ms), Density, Glitch Stutter/Octaves, the velocity LFO, CC slots (per-note, bar ramp, pitch
+  values and timing (≤ 2 ms), the Notes count (0%, 50%, a live 0→100% sweep with no hanging notes, Your chord at
+  100% and 50%), Density, Glitch Stutter/Octaves, the velocity LFO, CC slots (per-note, bar ramp, pitch
   bend), Out channel, Latch and Panic, steps with a rest and a ratchet, Fill, undo of a step edit, Repeat 1 bar replays
   bars exactly, Endless differs, chord changes, Your chord from an item, recipes, no hanging notes, frame budget.
 - GIFs: `MD_GIF_TEMPO` (default 70 BPM) keeps the trail readable at ~2 frames per second of capture.

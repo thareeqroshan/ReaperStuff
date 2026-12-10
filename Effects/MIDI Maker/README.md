@@ -3,11 +3,11 @@
 **Hold one note and MIDI Maker plays an endless, ever-changing line from it: in key, in time with the project, with chords, grooves, glitches and CC movement you shape on seven small pages.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 2.0](https://img.shields.io/badge/version-2.0-8d8cf7?style=flat-square)
+![Version 2.1](https://img.shields.io/badge/version-2.1-8d8cf7?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
-  <img src="docs/media/demo-hero.gif" alt="Holding one note, switching the shape to Waterfall and Random, a new idea, turning on Harmony and Chords, then Glitch, while the note trail scrolls" width="100%">
+  <img src="docs/media/demo-hero.gif" alt="Holding one note, switching the shape to Waterfall and Random, a new idea, turning on Harmony and sweeping Notes from one note to the whole chord, then Glitch, while the note trail scrolls" width="100%">
 </p>
 
 **JS: MIDI Maker** is a MIDI generator. It sits on an instrument track, before the synth or sampler. Hold a single key (or a chord) and it keeps writing: it picks notes from the scale around that key, walks through them in a shape you choose, decides how long each one is from note values you weight, stacks harmonies, moves to other chords of the key, varies velocity and length, throws in stutters, and sends CCs to your synth so the sound moves too. Nothing is AI and nothing is a loop of fixed patterns: every choice comes from your settings and a seed, so you can let it wander forever or make it **repeat** a bar you like.
@@ -20,7 +20,7 @@
 
 - **One note is enough** — In **One note** mode the note you hold becomes the home of a melody drawn from the scale around it, over 1 to 4 octaves (up, down or around the note). In **Your chord** mode the chord you hold becomes the notes in play, repeated over the range, for an arpeggio that never plays the same way twice.
 - **Shapes, not just up and down** — Eight shapes (**Line**, **Leap**, **Fork**, **Waterfall**, **Pedal low**, **Pedal high**, **Spiral**, **Random**) and four directions (**Up**, **Down**, **Bounce**, **Flip**). **Home** brings the line back to the note you hold, **Stray** leaves the shape for a random note, **Jump** throws in octave leaps.
-- **Harmony from the key** — Stack 1 to 5 voices in **3rds**, **4ths**, **5ths**, **2nds**, **6ths**, **octaves** or a **mix**. **Chords** blends from single notes to full chords; **Spread** opens voicings, **Flux** re-voices them now and then, **Scatter** loosens their timing. **Chord changes** move the whole line to I, IV, V, vi, ii or iii every half bar to 4 bars, at the chance you set.
+- **Harmony from the key** — Stack 1 to 5 voices in **3rds**, **4ths**, **5ths**, **2nds**, **6ths**, **octaves** or a **mix**. **Notes** is one control from a single note to the whole chord (every note of the chord you hold, or all the voices): automate it or modulate it with an LFO to open and close the chord; **Spread** opens voicings, **Flux** re-voices them now and then, **Scatter** loosens their timing. **Chord changes** move the whole line to I, IV, V, vi, ii or iii every half bar to 4 bars, at the chance you set.
 - **A rhythm generator** — Weight **1/4**, **1/8**, **1/16** and **1/32** notes and **Triplets**; MIDI Maker picks every note value so it always lands on the grid. **Density** leaves rests, **Shuffle** swings, **Humanize** loosens.
 - **Or a step grid** — 16 steps at 1/4 to 1/32 (straight or triplet), each with **Chance**, **Velocity**, **Pitch** in scale steps and **Repeat** (ratchets of 2 to 4), ties, and a **Fill** slider that rewrites the rhythm in one move, strong beats first.
 - **Endless or repeating** — **Repeat** off, it never plays the same bar twice. Set it to 1, 2, 4 or 8 bars and the same random line loops exactly, even after you seek. **New idea** rolls another seed.
@@ -71,10 +71,10 @@ On the **Notes** page choose where the notes come from, the **Range**, a **Shape
 </p>
 
 ### 4. Harmony: chords from one note
-Turn on **Harmony**, pick the **Voices** and what to **Stack in**, raise **Chords** to blend in full chords, and turn on **Chord changes** to move through the key.
+Turn on **Harmony**, pick the **Voices** and what to **Stack in**, set **Notes** anywhere from one note to the whole chord, and turn on **Chord changes** to move through the key.
 
 <p align="center">
-  <img src="docs/media/demo-harmony.gif" alt="Turning Harmony on, two voices in 5ths and 3rds, raising Chords, Spread and Flux, then Chord changes every bar" width="100%">
+  <img src="docs/media/demo-harmony.gif" alt="Turning Harmony on, two voices in 5ths and 3rds, four voices, sweeping Notes from one note to the whole chord, Spread and Flux, then Chord changes every bar" width="100%">
 </p>
 
 ### 5. Rhythm: how long each note is
