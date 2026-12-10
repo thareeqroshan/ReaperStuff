@@ -3,3 +3,4 @@ ReaProject
 ReaProject/RP-dearpygui/app.py
 /.bundle/
 /vendor/bundle/
+/Extensions/build/

@@ -1,6 +1,6 @@
 # AI Agent Guide — thareeqroshan/ReaperStuff
 
-This repository contains REAPER 7 ReaScripts (`ReaScripts/`) and JSFX plugins (`Effects/`), distributed via ReaPack.
+This repository contains REAPER 7 ReaScripts (`ReaScripts/`) and JSFX plugins (`Effects/`), distributed via ReaPack, plus native C++ extensions (`Extensions/`). Skip `Extensions/` unless the task is C++: read `Extensions/README.md` first, then use `reaper-ext test <name>` (toolchain is fetched on first use).
 
 ## Git & GitHub Policy (Required)
 - **Author identity:** Always commit as `thareeqroshan <thareeqroshan@gmail.com>` via the connected GitHub account (`gh`). Never use any other email or `noreply` address.
@@ -16,7 +16,7 @@ The cloud environment (`.agents/environment.json` -> `.agents/setup-cloud-reaper
 - Native Linux extensions in `~/.local/share/reaper-cloud/UserPlugins/`:
   - `reaper_js_ReaScriptAPI64.so`
   - `reaper_imgui-x86_64.so` (renders via Mesa software OpenGL under `Xvfb`)
-- CLI commands on `PATH`: `reaper-check`, `reaper-sandbox`, `sync-lfo-gen`
+- CLI commands on `PATH`: `reaper-check`, `reaper-sandbox`, `sync-lfo-gen`, `reaper-ext` (C++ only)
 
 ### Tier 1 — Instant checks (<2s, run before every commit)
 ```bash
