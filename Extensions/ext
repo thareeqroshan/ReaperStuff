@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# ext: build and test REAPER C++ extensions. Quiet by default: one line per step.
+#   ext build <name> [linux|win|all]   compile Extensions/<name>/*.cpp (default: linux)
+#   ext test  <name>                   build linux .so, load it in headless REAPER, run <name>/test.lua
+#   ext new   <name>                   copy the hello extension as a starting point
+#   ext setup [win] [--update]         fetch the SDK (and the Windows cross compiler) into the cache
+# Nothing here runs unless called: JSFX/Lua work never pays for the C++ toolchain.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+OUT="$HERE/build"
+SDK="${REAPER_EXT_SDK:-${XDG_CACHE_HOME:-$HOME/.cache}/reaper-ext-sdk}"
+RAW=https://raw.githubusercontent.com/justinfrankel
+SDK_FILES=(
+  "reaper-sdk/main/sdk/reaper_plugin.h sdk/reaper_plugin.h"
+  "reaper-sdk/main/sdk/reaper_plugin_functions.h sdk/reaper_plugin_functions.h"
+  "WDL/main/WDL/swell/swell.h WDL/swell/swell.h"
+  "WDL/main/WDL/swell/swell-types.h WDL/swell/swell-types.h"
+  "WDL/main/WDL/swell/swell-functions.h WDL/swell/swell-functions.h"
+  "WDL/main/WDL/swell/swell-modstub-generic.cpp WDL/swell/swell-modstub-generic.cpp"
+)
+WIN_CXX=x86_64-w64-mingw32-g++-posix
+CXXFLAGS=(-std=c++17 -O2 -fPIC -fvisibility=hidden -Wall -Wno-unused-function -fmax-errors=5 -fdiagnostics-color=never)
+
+die() { echo "ext: $*" >&2; exit 1; }
+
+# Show only diagnostics (file:line: error/warning) so failures cost few tokens.
+quiet() {
+  local log; log="$(mktemp)"
+  if "$@" >"$log" 2>&1; then rm -f "$log"; return 0; fi
+  grep -E ': (fatal )?error|: warning|undefined reference|ld:' "$log" | sed "s|$HERE/||" | head -15 || head -15 "$log"
+  rm -f "$log"; return 1
+}
+
+setup_sdk() {
+  [[ -f "$SDK/.ok" && "${1:-}" != "--update" ]] && return 0
+  mkdir -p "$SDK/sdk" "$SDK/WDL/swell"
+  for pair in "${SDK_FILES[@]}"; do
+    set -- $pair
+    curl -sfL --retry 3 -o "$SDK/$2.tmp" "$RAW/$1" || die "SDK download failed: $1"
+    mv "$SDK/$2.tmp" "$SDK/$2"
+  done
+  date -u +%F > "$SDK/.ok"
+  echo "sdk: fetched to $SDK"
+}
+
+setup_win() {
+  command -v "$WIN_CXX" >/dev/null && return 0
+  echo "win: installing mingw-w64 (once per container, ~10s)"
+  local sudo=""; [[ $EUID -ne 0 ]] && sudo=sudo
+  quiet $sudo apt-get update -qq || true
+  quiet $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends g++-mingw-w64-x86-64-posix \
+    || die "could not install mingw-w64"
+}
+
+srcs() { ls "$HERE/$1"/*.cpp 2>/dev/null || die "no .cpp files in Extensions/$1"; }
+
+build_linux() {
+  local name=$1 so="$OUT/reaper_troshan_$1-x86_64.so" t=$SECONDS
+  mkdir -p "$OUT"
+  quiet g++ "${CXXFLAGS[@]}" -shared -DSWELL_PROVIDED_BY_APP -I"$SDK/sdk" -I"$SDK/WDL/swell" \
+    $(srcs "$name") "$SDK/WDL/swell/swell-modstub-generic.cpp" -o "$so" -ldl \
+    || die "linux build failed"
+  echo "linux: ${so#$HERE/} ($((SECONDS - t))s)"
+}
+
+build_win() {
+  local name=$1 dll="$OUT/reaper_troshan_$1-x64.dll" t=$SECONDS
+  setup_win; mkdir -p "$OUT"
+  local flags=(); for f in "${CXXFLAGS[@]}"; do [[ $f == -fPIC ]] || flags+=("$f"); done
+  quiet "$WIN_CXX" "${flags[@]}" -shared -DWIN32_LEAN_AND_MEAN -I"$SDK/sdk" \
+    $(srcs "$name") -o "$dll" -static -static-libgcc -static-libstdc++ -s \
+    || die "win build failed"
+  echo "win:   ${dll#$HERE/} ($((SECONDS - t))s)"
+}
+
+cmd=${1:-}; shift || true
+case "$cmd" in
+  setup)
+    setup_sdk "${2:-${1:-}}"
+    [[ "${1:-}" == win ]] && setup_win
+    echo "ok" ;;
+  build)
+    name=${1:?usage: ext build <name> [linux|win|all]}; target=${2:-linux}
+    setup_sdk
+    [[ $target == linux || $target == all ]] && build_linux "$name"
+    [[ $target == win || $target == all ]] && build_win "$name"
+    true ;;
+  test)
+    name=${1:?usage: ext test <name>}
+    [[ -f "$HERE/$name/test.lua" ]] || die "missing Extensions/$name/test.lua"
+    setup_sdk; build_linux "$name"
+    plugins="$(mktemp -d)"
+    cp "${REAPER_PLUGINS_DIR:-$HOME/.local/share/reaper-cloud/UserPlugins}"/*.so "$plugins/" 2>/dev/null || true
+    cp "$OUT/reaper_troshan_$name-x86_64.so" "$plugins/"
+    log="$(mktemp)"; t=$SECONDS
+    set +e
+    reaper-sandbox --script "$HERE/$name/test.lua" --plugins-dir "$plugins" --timeout 60 >"$log" 2>&1
+    rc=$?; set -e
+    grep -E '^\s+(PASS|FAIL)|\[summary\]|status: [^d]|error' "$log" | sed 's/^ *//'
+    echo "reaper: $((SECONDS - t))s"
+    rm -rf "$plugins" "$log"; exit $rc ;;
+  new)
+    name=${1:?usage: ext new <name>}
+    [[ $name =~ ^[a-z0-9_]+$ ]] || die "use lowercase letters, digits, _"
+    [[ -e "$HERE/$name" ]] && die "Extensions/$name exists"
+    cp -r "$HERE/hello" "$HERE/$name"
+    echo "new: Extensions/$name (rename _TROSHAN_HELLO and tRoshan_HelloExt before shipping)" ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

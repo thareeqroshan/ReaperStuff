@@ -96,6 +96,8 @@ chmod +x \
 ln -sfn "$REPO_ROOT/Effects/LFO Maker/dev/sandbox.py" "$HOME/.local/bin/reaper-sandbox"
 ln -sfn "$REPO_ROOT/Effects/LFO Maker/dev/sync_gen.py" "$HOME/.local/bin/sync-lfo-gen"
 ln -sfn "$REPO_ROOT/.agents/reaper-check.sh" "$HOME/.local/bin/reaper-check"
+# C++ extensions CLI: only a link; it fetches its SDK/compilers on first use.
+[ -f "$REPO_ROOT/Extensions/ext" ] && ln -sfn "$REPO_ROOT/Extensions/ext" "$HOME/.local/bin/reaper-ext"
 
 # Install repo-local AI skills into ~/.agents/skills for cloud agent discovery
 if [ -d "$REPO_ROOT/.agents/skills" ]; then
