@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="8ed4faa2181b5a21353d6a2a5137e478f61571b5">
+<index version="1" name="tRoshan Scripts" commit="4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -148,6 +148,19 @@ The audio passes through untouched; a Follow lane is one audio block behind the 
         <source main="main" type="script" file="tRoshan_Maker Service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/d462f8e77a9f9370c27e8bd9ee51b89f227c6187/Effects/LFO%20Maker/tRoshan_Maker%20Service.lua</source>
         <source main="main" type="script" file="tRoshan_Maker Service - Start with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/d462f8e77a9f9370c27e8bd9ee51b89f227c6187/Effects/LFO%20Maker/tRoshan_Maker%20Service%20-%20Start%20with%20REAPER.lua</source>
         <source type="script" file="Functions/Maker Service autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/d462f8e77a9f9370c27e8bd9ee51b89f227c6187/Effects/LFO%20Maker/Functions/Maker%20Service%20autostart.lua</source>
+      </version>
+      <version name="1.5" author="tRoshan" time="2026-12-10T02:41:50Z">
+        <changelog><![CDATA[New look: LFO Maker now matches the other Makers (Maker Kit 3): rose-tinted panels, pill buttons and segments, chunky knobs, rounded menus and a name badge, with each lane keeping its colour
+Larger, higher-contrast text in the system font (Segoe UI on Windows, Helvetica Neue on macOS)
+Nothing else changes: controls, links and sound work exactly as before]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4/Effects/LFO%20Maker/lfo_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4/Effects/LFO%20Maker/maker_kit.jsfx-inc</source>
+        <source main="main" type="script" file="tRoshan_LFO Maker - Link service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Link%20service.lua</source>
+        <source main="main" type="script" file="tRoshan_LFO Maker - Start link service with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4/Effects/LFO%20Maker/tRoshan_LFO%20Maker%20-%20Start%20link%20service%20with%20REAPER.lua</source>
+        <source type="script" file="Functions/LFO Maker autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4/Effects/LFO%20Maker/Functions/LFO%20Maker%20autostart.lua</source>
+        <source main="main" type="script" file="tRoshan_Maker Service.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4/Effects/LFO%20Maker/tRoshan_Maker%20Service.lua</source>
+        <source main="main" type="script" file="tRoshan_Maker Service - Start with REAPER.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4/Effects/LFO%20Maker/tRoshan_Maker%20Service%20-%20Start%20with%20REAPER.lua</source>
+        <source type="script" file="Functions/Maker Service autostart.lua">https://github.com/thareeqroshan/ReaperStuff/raw/4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4/Effects/LFO%20Maker/Functions/Maker%20Service%20autostart.lua</source>
       </version>
     </reapack>
   </category>
