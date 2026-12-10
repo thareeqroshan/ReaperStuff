@@ -3,7 +3,7 @@
 **An 8-lane visual modulator for REAPER — drive EQs, delays, synths, and other LFOs with exact timeline lock.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 1.4](https://img.shields.io/badge/version-1.4-72a4c4?style=flat-square)
+![Version 1.4](https://img.shields.io/badge/version-1.5-ee74b0?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -11,6 +11,8 @@
 </p>
 
 **JS: LFO Maker** puts eight independent LFOs (`Out 1`–`Out 8`) in one clean window. Modulate any plugin parameter on the same track in a single click — or route LFOs into each other — with zero-delay timing and deterministic renders.
+
+It wears the **Maker Kit** look of the other tRoshan Makers: its own rose-tinted device surfaces, pill buttons, chunky knobs and large, high-contrast text in your system's UI font (Segoe UI on Windows), while every lane keeps its own colour.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Shortcuts & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
@@ -87,7 +89,7 @@ One LFO can drive multiple parameters across different plugins on the same track
 
 | # | Section | Role |
 | :-: | --- | --- |
-| **1** | **Top Bar** | View (`One lane` / `All lanes`), lane `On/Off`, 5 `Modes`, tempo `Sync`, clock, and `Trigger` (`Free` / `Timeline` / `MIDI`). |
+| **1** | **Top Bar** | View (`One lane` / `All lanes`), the `LFO MAKER` badge (when there is room), lane `On/Off`, 5 `Modes`, tempo `Sync`, clock, and `Trigger` (`Free` / `Timeline` / `MIDI`). |
 | **2** | **Lane Rail** | Active LFOs with mini-waveforms, power switches, right-click menu, and **`+ Add LFO`** (up to 8). |
 | **3** | **Main Graph** | Scrolling waveform (dimmed future on right) or interactive **Envelope** / **Steps** editor, with linked plugin units on the right axis. |
 | **4** | **Output Meter** | Live level bar, peak-hold tick, and `Low`–`High` range indicator. |

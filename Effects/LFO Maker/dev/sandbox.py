@@ -460,6 +460,9 @@ def run_single_sandbox(
         lfo_pkg = repo_root / "Effects" / "LFO Maker"
         if (lfo_pkg / "lfo_maker.jsfx").exists():
             shutil.copy2(lfo_pkg / "lfo_maker.jsfx", fx_dir / "lfo_maker.jsfx")
+            # the Maker Kit copy it imports (ReaPack installs it next to the JSFX)
+            for inc in lfo_pkg.glob("*.jsfx-inc"):
+                shutil.copy2(inc, fx_dir / inc.name)
         if (lfo_dev / "fixtures" / "lfo_maker_v3.jsfx").exists():
             shutil.copy2(lfo_dev / "fixtures" / "lfo_maker_v3.jsfx", fx_dir / "lfo_maker_v3.jsfx")
         if (lfo_pkg / "tRoshan_LFO Maker - Link service.lua").exists():
@@ -561,7 +564,8 @@ def run_single_sandbox(
         ]
         (app / "reaper.ini").write_text("\n".join(ini_lines), encoding="ascii")
 
-        xvfb_proc, display = start_xvfb()
+        # SANDBOX_SCREEN (e.g. 2600x1400x24) gives the virtual screen room for several windows side by side (docs media)
+        xvfb_proc, display = start_xvfb(os.environ.get("SANDBOX_SCREEN", "1280x900x24"))
         env = os.environ.copy()
         env.update(
             {
