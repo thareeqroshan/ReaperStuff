@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="4c56e9c6dcf05b1ef7c24c1c418fb5bd617066a4">
+<index version="1" name="tRoshan Scripts" commit="57d4a43328b7f67b31992d0c9e1eac2e82b71645">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -347,6 +347,19 @@ Fixed: Roll on the Velocity lane could write accents above 100%]]></changelog>
         <source>https://github.com/thareeqroshan/ReaperStuff/raw/d0ccbb4c4783fad9be0b49f97aecb284956a35d3/Effects/MIDI%20Maker/midi_maker.jsfx</source>
         <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/d0ccbb4c4783fad9be0b49f97aecb284956a35d3/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
         <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/d0ccbb4c4783fad9be0b49f97aecb284956a35d3/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
+      </version>
+      <version name="2.0" author="tRoshan" time="2026-12-10T18:53:52Z">
+        <changelog><![CDATA[Rebuilt from scratch as a melody and rhythm generator: hold one note (or a chord) and it plays an endless, ever-changing line in key and in time
+Notes: two sources (one note or your chord), eight shapes with four directions, range, home, stray and octave jumps
+Harmony: stacked voices in 3rds, 4ths, 5ths, 2nds, 6ths or octaves, a single-note-to-chord blend, spread, flux and scatter, plus chord changes that move through the key
+Rhythm: a note-value generator with weights, triplets, density, shuffle and humanize, or a 16-step grid with per-step chance, velocity, pitch and repeats and a Fill slider
+Dynamics: velocity and length with randomness and a tempo-synced LFO each; Glitch: stutters, fades, octave hops, reverse runs and sprays
+CC Out: four slots send velocity, length, pitch, randomness, LFOs, a bar ramp, chord changes or glitches to any CC, pitch bend or aftertouch
+41 scales including a custom one, a key that follows the note you hold or stays fixed, repeatable loops from a seed, a live note trail
+Projects saved with 1.x open with the new defaults: the parameters are all new]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/57d4a43328b7f67b31992d0c9e1eac2e82b71645/Effects/MIDI%20Maker/midi_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/57d4a43328b7f67b31992d0c9e1eac2e82b71645/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/57d4a43328b7f67b31992d0c9e1eac2e82b71645/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
       </version>
     </reapack>
   </category>
