@@ -110,7 +110,11 @@ local co = coroutine.create(function()
     local x, y = key_xy(n)
     mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(secs); mouse(x, y, 0); sleep(0.3)
   end
-  local function tab(i) click(math.floor(12 + (i + 0.5) * 956 / 7), 301) end
+  -- tabs: Play | More, then (under More) the 7 pages from x 244 to 968
+  local function tab(i)
+    if gm(46) == 7 then click(177, 301) end
+    click(math.floor(244 + (i + 0.5) * 724 / 7), 301)
+  end
 
   -- a plain, predictable setup: Line Up over one octave, 1/16 only, everything played, no randomness
   local function plain()
@@ -124,7 +128,7 @@ local co = coroutine.create(function()
 
   mouse(-50, -50, 0); sleep(0.3)
   reaper.gmem_write(45, 0)
-  check("Opens on the Notes page", gm(46) == 0, "page=" .. gm(46))
+  check("Opens on the Play page", gm(46) == 7, "page=" .. gm(46))
   shot("00_default")
   plain()
   local tempo = reaper.Master_GetTempo()
@@ -331,16 +335,31 @@ local co = coroutine.create(function()
   reaper.DeleteTrackMediaItem(tr, item)
   S(P.from, 0)
 
-  -- 7. Pages and recipes
-  click(589, 30)
-  check("Recipes menu opens", gm(43) == 10, "dd=" .. gm(43))
-  shot("03_recipes_menu")
-  click(620, 18 + 27 + 3 + 3 * 24 + 10)   -- 4th item: Drifting pads
-  check("A recipe sets up the pages (Drifting pads: harmony, chords 100%, changes)", G(P.harm) == 1 and G(P.chords) == 100 and G(P.changes) == 1, string.format("harm %d chords %d changes %d", G(P.harm), G(P.chords), G(P.changes)))
+  -- 7. Play page: moods, the Notes knob, More
+  log(string.format("worst frame before the Play page checks %.1f ms", gm(45) * 1000))
+  click(66, 301)
+  check("Play tab opens the Play page", gm(46) == 7, "page=" .. gm(46))
+  S(P.harm, 0); sleep(0.2)
+  mouse(334, 480, 0); sleep(0.1); mouse(334, 480, 1); sleep(0.1)
+  for k = 1, 5 do mouse(334, 480 - k * 10, 1); sleep(0.06) end
+  mouse(334, 430, 0); sleep(0.2)
+  check("Play page Notes knob turns Harmony on and sets Notes (~29%)", G(P.harm) == 1 and G(P.chords) >= 20 and G(P.chords) <= 40, string.format("harm %d notes %d", G(P.harm), G(P.chords)))
+  S(P.latch, 1); sleep(0.1)
+  click(442, 377)   -- 5th mood: Dreamy
+  check("A mood keeps Latch on", G(P.latch) == 1, "latch=" .. G(P.latch))
+  log(string.format("worst frame so far %.1f ms (after a mood click)", gm(45) * 1000))
+  check("A mood sets up the pages (Dreamy: harmony, notes 100%, changes, CC 74)", gm(62) == 4 and G(P.harm) == 1 and G(P.chords) == 100 and G(P.changes) == 1 and G(P.cc1s) == 5,
+    string.format("mood %d harm %d notes %d changes %d cc1 %d", gm(62), G(P.harm), G(P.chords), G(P.changes), G(P.cc1s)))
+  click(751, 30)   -- Undo
+  check("Undo takes the whole mood back in one step", G(P.changes) == 0 and G(P.cc1s) == 0, string.format("changes %d cc1 %d", G(P.changes), G(P.cc1s)))
+  click(442, 377)
+  click(177, 301)
+  check("More opens the last detail page", gm(46) >= 0 and gm(46) <= 6, "page=" .. gm(46))
+  click(66, 301)
   S(P.latch, 1)
   local x, y = key_xy(57)
-  for i = 0, 6 do
-    tab(i)
+  for i = 0, 7 do
+    if i == 7 then click(66, 301) else tab(i) end
     if i == 0 then mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(0.3); mouse(x, y, 0) end
     mouse(-50, -50, 0); sleep(0.3)
     local pw = 0

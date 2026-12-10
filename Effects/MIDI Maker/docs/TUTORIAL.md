@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · **[Controls, Parameters & FAQ](REFERENCE.md)** · **[Developer Notes](../dev/README.md)**
 
-This guide walks through MIDI Maker page by page, from one held note to a moving, harmonised, glitching part, then gives recipes for common jobs. Everything is live: you hear each change on the next note, and nothing renders until you render.
+This guide starts on the **Play** page, then walks through every page under **More**, from one held note to a moving, harmonised, glitching part, then gives recipes for common jobs. Everything is live: you hear each change on the next note, and nothing renders until you render.
 
 ---
 
@@ -12,10 +12,25 @@ This guide walks through MIDI Maker page by page, from one held note to a moving
 2. Give it a note, any of three ways:
    - **A MIDI keyboard**: record-arm the track, set its input to your keyboard (or *All MIDI inputs*) and turn monitoring on. Hold a key.
    - **A MIDI item** on the track: draw one long note (or a chord) and press play. A held note in an item works exactly like a held key, so an item can "conduct" MIDI Maker: a C for four bars, then an F for four bars.
-   - **The window's keyboard**: click a key. Turn on **Latch** (Notes page) first, so it keeps going after you let go.
-3. Pick a **Recipe** in the header to start from a sound, or keep the defaults (*Endless melody*).
+   - **The window's keyboard**: click a key. Turn on **Latch** (More › Notes) first, so it keeps going after you let go.
+3. Pick a **mood** on the **Play** page to start from a sound, or keep the defaults (*Melody*).
 
 > **Tip:** the window works at any size. Drag its edge and every control and line of text is redrawn bigger and sharp.
+
+### The Play page
+The window opens on **Play**, the one page you need while you play. Everything on it is also somewhere under **More**; Play just puts the important controls in one place.
+
+- **Mood**: ten starting points. Each one sets every page at once (shape, harmony, rhythm, steps, dynamics, glitch, CC Out); your key, your seed, Latch and the out channel stay (a latched note keeps playing while you try moods), and **Ctrl+Z** takes the whole mood back in one step. The mood you picked stays lit; once you change something it turns to an outline (*shaped by you*), and clicking it again starts over from the mood.
+- **Plays from**: **One note** (a line from the key around the note you hold) or **Your chord** (only the notes you hold).
+- **Repeat**: **Endless** never repeats; **1**, **2**, **4** or **8** bars loops the same random line exactly.
+- **Notes**: from one note to the whole chord. Raising it from one note turns Harmony on for you. With Harmony off it reads *1 note*.
+- **Density**: how many notes play; the rest are rests (generator rhythm; greyed out when Steps run the rhythm).
+- **Range**: 1 to 4 octaves for the line to travel.
+- **Swing**: off-beats come late; 100% is a full triplet feel (the Rhythm page calls it Shuffle).
+- **Length**: how long each note rings, 5% to 200% of its value.
+- **New idea**: a new seed, so the same settings play a different line. It shows the seed.
+
+The line next to **More** tells you which detail pages are also shaping the sound (`Also shaping under More: Harmony, Glitch`). Key **0** comes back to Play; keys **1** to **7** open the pages under More, and **More** itself reopens the last one you used.
 
 ### How a note is made
 Every time the rhythm says "now" (the **Rhythm** generator or the **Steps** grid), MIDI Maker:
@@ -221,30 +236,37 @@ With **Repeat** on, record one pass of the loop and you have a fixed part to edi
 
 ---
 
-## 10. Undo, A/B, Recipes, Panic
+## 10. Undo, A/B, Moods, Panic
 
-- **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y): every knob, switch, menu pick, step edit, Fill, Roll, New idea and recipe. Playing notes doesn't fill the list.
+- **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y): every knob, switch, menu pick, step edit, Fill, Roll, New idea and mood. Playing notes doesn't fill the list.
 - **A/B**: two complete setups. Click to switch, right-click to copy the current one to the other slot.
-- **Recipes**: set every page to a starting point. Your key (Root, Scale, Follow/Fixed) and your seed stay.
+- **Moods** (Play page): set every page to a starting point. Your key (Root, Scale, Follow/Fixed) and your seed stay.
 - **Panic**: stops every note and forgets held and latched notes.
 
 ---
 
-## 11. Sound design recipes
+## 11. Moods and sound design recipes
 
-| Recipe | Pages | Good for |
+The ten moods on the Play page, and what each one sets:
+
+| Mood | What it sets | Good for |
 | --- | --- | --- |
-| **Endless melody** | One note, Line Bounce over 2 octaves, mostly 1/16 and 1/8 | A starting point; leads and plucks |
-| **Chord shuffle** | Your chord, Random over 2 octaves, 1/16 heavy | Arpeggios from a held chord that never repeat |
-| **Rolling bass** | Pedal low, 1 octave down, 1/8 and 1/16, shuffle 30% | Basslines that keep returning to the root |
-| **Drifting pads** | Harmony 4 voices, Notes 100%, Spread, Flux, Scatter, changes every 2 bars, long 1/4 notes | Evolving pads and keys |
-| **Glitch keys** | Random, 2 voices in 4ths, 1/16 and 1/32, Glitch 30% Mix | Glitchy plucks, IDM textures |
-| **Gated chords (steps)** | Steps 1/16, Notes 100%, Home 100% | Trance-style gated chords |
-| **Lazy groove** | Fork, Density 70%, Shuffle 60%, Humanize 12 ms, more randomness | Laid-back keys and guitars |
+| **Melody** | The defaults: one note, Line Bounce over 2 octaves, mostly 1/16 and 1/8 | A starting point; leads and plucks |
+| **Sparse** | Random over 3 octaves, Stray 30%, Jump 20%, Density 45%, mostly 1/8 and 1/4, long notes, Humanize 6 ms | Space, ambient lines, piano doodles |
+| **Rolling** | Pedal low, 1 octave down, 1/8 and 1/16, Swing 30% | Basslines that keep returning to the root |
+| **Chordal** | Harmony 4 voices in 3rds, Notes 60%, Spread, Flux, Scatter, chord changes every bar | Keys and comping that open and close |
+| **Dreamy** | Harmony 4 voices, Notes 100%, chord changes every 2 bars, long 1/4 notes, a slow velocity LFO sent to CC 74 | Evolving pads with a moving filter |
+| **Groove** | Fork, Density 70%, Swing 60%, Humanize 12 ms, more randomness | Laid-back keys and guitars |
+| **Glitchy** | Random, 2 voices in 4ths at Notes 50%, 1/16 and 1/32, Glitch 30% Mix | Glitchy plucks, IDM textures |
 | **Sparkle** | Random over 3 octaves, Jump 30%, 1/16 and 1/32, velocity LFO | Bells, arps, sparkly top lines |
-| **Two-bar riff (repeats)** | Leap Flip, Repeat 2 bars, a little triplet and shuffle | A loopable riff; press New idea until you like one |
-| **Moving filter (CC 74)** | Velocity and length LFOs; slot 1 sends the velocity LFO to CC 74, slot 2 velocity to CC 1 | Lines whose tone moves with them |
-| **Ratchet steps** | Steps with ratchets on 4 and 12 and chance on the off-beats | Techno and trap hats or plucks |
+| **Gated** | Steps 1/16, 3-voice chords at Notes 100%, Home 100% | Trance-style gated chords |
+| **Ratchet** | Steps with ratchets on 4 and 12 and chance on the off-beats | Techno and trap hats or plucks |
+
+Starting points that are one or two clicks from a mood:
+
+- **Chord shuffle**: Melody, then **Your chord** and Shape **Random** (More › Notes). Arpeggios from a held chord that never repeat.
+- **Two-bar riff**: any mood, **Repeat 2**, then **New idea** until you like one.
+- **Moving filter**: Dreamy already sends a slow velocity LFO to CC 74; on any mood, set it up in More › CC Out.
 
 ### More ideas
 - **Drums from one note**: Home 100% on a drum sampler, generator rhythm, Glitch Stutter at 1/32 for rolls, CC Out Random to the sampler's pitch or decay.

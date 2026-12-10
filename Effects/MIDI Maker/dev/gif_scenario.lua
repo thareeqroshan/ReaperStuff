@@ -97,34 +97,35 @@ local co = coroutine.create(function()
   end
   local function wait_frames(demo, k) for _ = 1, k do frame(demo) end end
   local function quick(x, y) mouse(x, y, 0); sleep(0.1); mouse(x, y, 1); sleep(0.1); mouse(x, y, 0); sleep(0.2) end
-  local function tabx(i) return math.floor(12 + (i + 0.5) * 956 / 7) end
+  -- the tab row: Play | More, then (under More) the 7 pages from x 244 to 968
+  local function tabx(i) return math.floor(244 + (i + 0.5) * 724 / 7) end
+  local function moodx(i) return math.floor(24 + i * 938 / 10) + 43 end
   local function panic() quick(928, 30) end
-  -- every demo starts from the "Endless melody" recipe (the defaults), latched, on the page it shows
+  -- every demo starts from the "Melody" mood (the defaults), latched, on the page it shows (7 = Play)
   local function neutral(page)
     panic()
-    quick(564, 30); quick(600, 60)        -- Recipes > Endless melody
+    quick(66, 301); quick(moodx(0), 377)  -- Play > Melody
     S(11, 1); S(32, 1)                    -- Latch on, seed 1
-    quick(tabx(page or 0), 301)
-    mouse(-50, -50, 0); sleep(2.1)        -- let the "Recipe: ..." hint fade
+    if page ~= 7 then quick(177, 301); quick(tabx(page), 301) end
+    mouse(-50, -50, 0); sleep(2.1)        -- let the "Mood: ..." hint fade
   end
 
-  -- hero: hold one note, it keeps going; change the shape, a new idea, harmony, glitch
-  neutral(0)
+  -- hero: the Play page. Hold one note, try moods, open and close the chord, a new idea, repeat
+  neutral(7)
   mouse(-50, -50, 0); frame("hero", 6)
   hold("hero", 60, 2)
-  wait_frames("hero", 8)
-  tap("hero", 312 + 3 * 92 + 44, 387, 6)        -- Waterfall
-  tap("hero", 312 + 3 * 92 + 44, 461, 6)        -- Random
-  tap("hero", 670, 30, 6)                       -- New idea
-  tap("hero", tabx(1), 301, 1)                  -- Harmony
-  tap("hero", 84, 347, 6)                       -- Harmony on
-  vdrag("hero", 418, 398, -45, 5)               -- Notes down to one note
-  wait_frames("hero", 3)
-  vdrag("hero", 418, 398, 45, 6)                -- and back up to the whole chord
   wait_frames("hero", 6)
-  tap("hero", tabx(5), 301, 1)                  -- Glitch
-  vdrag("hero", 120, 416, 30, 4)
-  wait_frames("hero", 8)
+  tap("hero", moodx(3), 377, 8)                 -- Chordal
+  vdrag("hero", 334, 480, -110, 6)              -- Notes down to one note
+  wait_frames("hero", 3)
+  vdrag("hero", 334, 480, 175, 8)               -- and back up to the whole chord
+  wait_frames("hero", 4)
+  tap("hero", moodx(1), 377, 7)                 -- Sparse
+  tap("hero", moodx(6), 377, 8)                 -- Glitchy
+  tap("hero", 902, 483, 6)                      -- New idea
+  tap("hero", 162, 515, 8)                      -- Repeat every 2 bars
+  vdrag("hero", 676, 480, 30, 4)                -- Swing
+  tap("hero", moodx(4), 377, 10)                -- Dreamy
   panic(); frame("hero", 4)
 
   -- notes: shapes and directions, home and stray, range
