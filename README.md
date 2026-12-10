@@ -269,13 +269,13 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 <p align="center">
   <a href="Effects/MIDI%20Maker/README.md">
-    <img src="Effects/MIDI%20Maker/docs/media/demo-hero.gif" alt="Holding one note while MIDI Maker plays a line, changing its shape, adding harmony and glitches" width="100%">
+    <img src="Effects/MIDI%20Maker/docs/media/demo-hero.gif" alt="The Play page: holding one note while MIDI Maker plays a line, trying moods, opening and closing the chord with Notes, a new idea and Repeat" width="100%">
   </a>
 </p>
 
 1. Add **JS: MIDI Maker** above the instrument on a MIDI track.
-2. Hold a note (keyboard, a MIDI item, or click a key with **Latch** on), or pick a **Recipe**.
-3. Shape it on the seven pages: **Notes**, **Harmony**, **Rhythm**, **Steps**, **Dynamics**, **Glitch**, **CC Out**. **Ctrl+Z** undoes anything.
+2. Hold a note (keyboard, a MIDI item, or click a key with **Latch** on).
+3. On the **Play** page pick a **mood** (Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated, Ratchet), then shape it with **Notes**, **Density**, **Range**, **Swing**, **Length**, **Repeat** and **New idea**. **More** opens every detail: **Notes**, **Harmony**, **Rhythm**, **Steps**, **Dynamics**, **Glitch**, **CC Out**. **Ctrl+Z** undoes anything.
 
 <details>
 <summary>Installed files</summary>

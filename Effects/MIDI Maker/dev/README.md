@@ -16,7 +16,7 @@ How MIDI Maker 2 works inside and how to test it. Read this before changing the 
 |---|---|
 | `midi_maker.jsfx` | The plugin and the ReaPack package (version, changelog, `provides:`) |
 | `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc` | Byte-identical copies of `Effects/Maker Kit/` (`.agents/sync-maker-kit.sh`; never edit here) |
-| `dev/ui_test.lua` | UI + MIDI regression (53 checks, ~3 min) |
+| `dev/ui_test.lua` | UI + MIDI regression (57 checks, ~3 min) |
 | `dev/gif_scenario.lua`, `dev/make_gifs.py` | Records and assembles the docs GIFs |
 
 ## Development workflow
@@ -30,7 +30,7 @@ How MIDI Maker 2 works inside and how to test it. Read this before changing the 
 ## Parameter layout (param index = slider − 1)
 See [docs/REFERENCE.md](../docs/REFERENCE.md#parameters). Append new sliders only; never reorder. `NSL` (68) is the
 slider count: undo/A-B snapshot sliders `1..NSL` plus memory `SG..` (96 floats: the five step lanes and the fill rank)
-and `CSC` (12, the custom scale). Recipes reset sliders 4..NSL except 33 (seed) to the defaults in `UDEF` (filled on the
+and `CSC` (12, the custom scale). Moods (`mi_mood`) reset sliders 4..NSL except 12 (Latch), 33 (seed) and 68 (out channel) to the defaults in `UDEF` (filled on the
 first frame; keep it in step with the slider defaults).
 
 ## Threads
@@ -95,9 +95,12 @@ style per hit) or `rep` repeats of the event, each through `a_emit` (note-on/off
   Panic safe: no hanging or prematurely cut notes.
 
 ## UI thread (`@gfx 980 620`)
-Layout: header, `TL_*` trail panel, `KP_*` key panel, `KB_*` keyboard, `TB_*` tabs, `PG_*` page; step grid `SGX`/`SGW`
+Layout: header, `TL_*` trail panel, `KP_*` key panel, `KB_*` keyboard, `TB_*` tab row (Play | More at x 12..232, the
+seven page tabs from x 244 when More is open), `PG_*` page; step grid `SGX`/`SGW`
 and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
-- Pages are functions `mi_page_*`; `mu_page` (saved) is the open one. Knobs go through `mi_kn` (slider-bound, records
+- Pages are functions `mi_page_*`; `mu_page` (saved) is the open one: 0..6 the pages under More, 7 the Play page
+  (`mi_page_play`; new instances and 2.0/2.1 projects open on it, `ser_v` 3). `mu_last_pg` is where More returns.
+  `mi_sum` fingerprints sliders and steps so a picked mood shows *shaped by you* once anything changes. Knobs go through `mi_kn` (slider-bound, records
   `UKLO`/`UKHI` so Alt-click typing via `mi_te_apply` clamps right: control ids are `1000 + slider`).
 - `mi_trail(x, y, w, h, span, mode)` draws the note trail (0 piano roll, 1 rhythm, 2 glitches stand out); the pitch
   range follows the notes and the pool with hysteresis.
@@ -141,7 +144,8 @@ and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
   values and timing (≤ 2 ms), the Notes count (0%, 50%, a live 0→100% sweep with no hanging notes, Your chord at
   100% and 50%), Density, Glitch Stutter/Octaves, the velocity LFO, CC slots (per-note, bar ramp, pitch
   bend), Out channel, Latch and Panic, steps with a rest and a ratchet, Fill, undo of a step edit, Repeat 1 bar replays
-  bars exactly, Endless differs, chord changes, Your chord from an item, recipes, no hanging notes, frame budget.
+  bars exactly, Endless differs, chord changes, Your chord from an item, the Play page (opens on it, Notes knob turns
+  Harmony on, a mood sets every page, one undo takes it back, More), no hanging notes, frame budget.
 - GIFs: `MD_GIF_TEMPO` (default 70 BPM) keeps the trail readable at ~2 frames per second of capture.
   ```
   reaper-sandbox --script "Effects/MIDI Maker/dev/gif_scenario.lua" \

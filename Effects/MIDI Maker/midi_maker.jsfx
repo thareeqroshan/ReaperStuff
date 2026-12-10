@@ -1,11 +1,12 @@
 desc:MIDI Maker
 //author: tRoshan
 //tags: midi generator melody arpeggiator chord sequencer random glitch groove scale cc
-//version: 2.1
+//version: 2.2
 //changelog:
-//  Harmony: the Chords knob is now Notes, one control from a single note to the whole chord. In Your chord mode 100% plays every note of the chord you hold; in One note mode it plays all the Voices
-//  Notes moves smoothly when automated or modulated (the part between two counts is the chance of one more note), so an LFO can open and close the chord
-//  In Your chord mode the extra notes are the chord's own notes, stacked up from the note the shape picked
+//  New Play page, where the window opens: the controls you play with on one page (Mood, Plays from, Repeat, Notes, Density, Range, Swing, Length and a big New idea). Every other page sits under More
+//  Ten moods replace the Recipes menu: Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated and Ratchet. Each one sets every page at once and keeps your key, seed, Latch and out channel; Ctrl+Z takes it back
+//  The Play page's Notes knob turns Harmony on as soon as you raise it from one note
+//  Key 0 opens Play; keys 1 to 7 open the pages under More
 //provides:
 //  maker_kit.jsfx-inc
 //  maker_undo.jsfx-inc
@@ -96,8 +97,10 @@ import maker_undo.jsfx-inc
 
 @init
 ext_noinit = 1;
+mu_page = 7;         // UI opens on the Play page (a saved project keeps its page)
 K_ACC = 0x8d8cf7;    // MIDI Maker accent (periwinkle)
 NSL = 68;            // sliders
+NMOOD = 10;          // moods on the Play page
 
 // ---------- memory map (everything below 20000; undo snapshots from 20000) ----------
 SCL   = 100;   // 41 scales x 12 intervals (row 40 = Custom, built from CSC)
@@ -739,18 +742,20 @@ function a_input(i) local(m1, st, ch, n, v, t, k) (
 );
 
 @serialize
-ser_v = 2;
+ser_v = 3;
 file_var(0, ser_v);
 ser_v >= 2 ? (
   file_mem(0, SG, 96);
   file_mem(0, CSC, 12);
   file_var(0, kb_lo);
   file_var(0, mu_page);
+  ser_v < 3 ? mu_page = 7;   // 2.0/2.1 projects open on the new Play page
+  ser_v = 3;
 ) : (
   // a 1.x project: its pattern block and keyboard view; the steps keep their defaults
   file_mem(0, UTMP, 56);
   file_var(0, kb_lo);
-  ser_v = 2;
+  ser_v = 3;
 );
 
 @block
@@ -970,6 +975,7 @@ function mi_veil(x, y, w, h, on) ( !on ? mi_fill_a(x, y, w, h, R_CTRL, K_SURF, 0
 function mi_te_apply(id, v) local(sl) (
   id >= 1000 && id < 1100 ? (
     sl = id - 1000;
+    sl == 16 && mu_page == 7 && !mi_on(13) ? mi_set(13, 1);
     mi_set(sl, max(UKLO[sl], min(UKHI[sl], sl == 31 ? floor(v * 2 + 0.5) / 2 : floor(v + 0.5))));
   );
 );
@@ -1018,9 +1024,6 @@ function mi_header() local(x, y, rx, tw2) (
   rx -= 12 + 92;
   u_flat_btn(rx, y + 8, 92, 24, "New idea", mu_now - mu_reroll_t < 0.25, K_ACC) ? ( mi_set(33, floor(rand(9999)) + 1); mu_reroll_t = mu_now; );
   u_in(rx, y + 8, 92, 24) ? strcpy(#hint_str, "New idea: a new random seed, so the same settings play a different line · Ctrl+Z goes back to the last one");
-  rx -= 8 + 104;
-  u_dropdown(10, rx, y + 8, 104, 24, "Recipes", K_ACC);
-  u_in(rx, y + 8, 104, 24) ? strcpy(#hint_str, "Recipes: a ready setup to start from (keeps your key) · Ctrl+Z takes it back");
 );
 
 // ---------- live clock for the displays ----------
@@ -1263,21 +1266,41 @@ function mi_tab_hint(i) (
   : i == 5 ? "Glitch: stutters, fades, octave hops, reverse runs and sprays"
   : "CC Out: send the randomness to your synth as CC, pitch bend or aftertouch";
 );
-function mi_tabs() local(i, x, cw, act, lit, tw, hv, bg) (
-  cw = (W - 2 * MG) / 7;
-  u_seg_bg(MG, TB_Y, W - 2 * MG, TB_H);
-  i = 0;
-  loop(7,
-    x = MG + i * cw; act = mu_page == i; lit = mi_tab_lit(i);
-    hv = u_in(x, TB_Y, cw, TB_H);
-    act || hv ? u_soft(x + 2, TB_Y + 2, cw - 4, TB_H - 4, (TB_H - 4) * 0.5, act ? u_blk(K_ACC) : K_SURF2);
-    tw = u_text_w(mi_tab_name(i), 3);
-    u_text(floor(x + (cw - tw) * 0.5 + 5 + 0.5), floor(TB_Y + (TB_H - u_text_h(3)) * 0.5 + 0.5), mi_tab_name(i), 3, act ? mk_ink(u_blk(K_ACC)) : hv ? K_TXT : K_SUB, 1);
-    u_colh(act ? mk_ink(u_blk(K_ACC)) : lit ? K_ACC : K_DIM, lit ? 1 : 0.6);
-    g_circ(x + (cw - tw) * 0.5 - 4, TB_Y + TB_H * 0.5, lit ? 3.5 : 2.5, 1);
-    hv ? ( strcpy(#hint_str, mi_tab_hint(i)); u_cursor(32649); );
-    hv && m_click ? ( mu_page = i; m_click = 0; );
+function mi_more_hint() local(i, n) (
+  strcpy(#mu_more, ""); n = 0; i = 1;
+  loop(6,
+    i != 2 && mi_tab_lit(i) ? ( strcat(#mu_more, n ? ", " : "Also shaping under More: "); strcat(#mu_more, mi_tab_name(i)); n += 1; );
     i += 1;
+  );
+  !n ? strcpy(#mu_more, "Shape, harmony, rhythm, steps, dynamics, glitch and CC Out live under More");
+);
+function mi_tabs() local(i, x, cw, act, lit, tw, hv, more, x0) (
+  more = mu_page < 7;
+  u_seg_bg(MG, TB_Y, 220, TB_H);
+  u_seg_cell(MG, TB_Y, 110, TB_H, "Play", !more, K_ACC) ? mu_page = 7;
+  u_seg_cell(MG + 110, TB_Y, 110, TB_H, more ? "More" : "More  ›", more, K_ACC) ? mu_page = mu_last_pg;
+  u_in(MG, TB_Y, 110, TB_H) ? strcpy(#hint_str, "Play: the controls you play with, and the moods (press 0)");
+  u_in(MG + 110, TB_Y, 110, TB_H) ? strcpy(#hint_str, "More: every detail, page by page (press 1 to 7)");
+  x0 = MG + 232; cw = (W - MG - x0) / 7;
+  more ? (
+    mu_last_pg = mu_page;
+    u_seg_bg(x0, TB_Y, W - MG - x0, TB_H);
+    i = 0;
+    loop(7,
+      x = x0 + i * cw; act = mu_page == i; lit = mi_tab_lit(i);
+      hv = u_in(x, TB_Y, cw, TB_H);
+      act || hv ? u_soft(x + 2, TB_Y + 2, cw - 4, TB_H - 4, (TB_H - 4) * 0.5, act ? u_blk(K_ACC) : K_SURF2);
+      tw = u_text_w(mi_tab_name(i), 3);
+      u_text(floor(x + (cw - tw) * 0.5 + 5 + 0.5), floor(TB_Y + (TB_H - u_text_h(3)) * 0.5 + 0.5), mi_tab_name(i), 3, act ? mk_ink(u_blk(K_ACC)) : hv ? K_TXT : K_SUB, 1);
+      u_colh(act ? mk_ink(u_blk(K_ACC)) : lit ? K_ACC : K_DIM, lit ? 1 : 0.6);
+      g_circ(x + (cw - tw) * 0.5 - 4, TB_Y + TB_H * 0.5, lit ? 3.5 : 2.5, 1);
+      hv ? ( strcpy(#hint_str, mi_tab_hint(i)); u_cursor(32649); );
+      hv && m_click ? ( mu_page = i; m_click = 0; );
+      i += 1;
+    );
+  ) : (
+    mi_more_hint();
+    u_text(x0 + 4, floor(TB_Y + (TB_H - u_text_h(4)) * 0.5 + 0.5), #mu_more, 4, K_SUB, 1);
   );
 );
 
@@ -1841,66 +1864,152 @@ function mi_page_cc() local(y, k, x, src, num, on, cw, v) (
   u_text(288, y + 224, "Other MIDI you send in (pedals, wheels) passes through on the same channel.", 4, K_SUB, 1);
 );
 
-// ---------- recipes ----------
+// ---------- moods ----------
 function mi_defaults() local(k) (
-  // every setting except the key and the seed back to its default
-  k = 4; loop(NSL - 3, k != 33 ? mi_set(k, UDEF[k]); k += 1; );
+  // every setting back to its default, except the key, Latch, the seed and the out channel
+  k = 4; loop(NSL - 3, k != 33 && k != 12 && k != 68 ? mi_set(k, UDEF[k]); k += 1; );
 );
-function mi_recipe(r) local(i) (
+function mi_sum() local(k, t) ( t = 0; k = 4; loop(NSL - 3, k != 33 && k != 12 && k != 68 ? t += slider(k) * (k * 7 + 3); k += 1; ); k = 0; loop(96, t += SG[k] * (k + 1); k += 1; ); t; );
+
+function mi_mood(r) local(i) (
   mi_defaults();
-  r == 0 ? (   // Endless melody: the defaults
+  r == 0 ? (   // Melody: the defaults
     0;
-  ) : r == 1 ? (   // Chord shuffle
-    mi_set(4, 1); mi_set(5, 7); mi_set(7, 2); mi_set(10, 0); mi_set(9, 10); mi_set(24, 0); mi_set(25, 30); mi_set(26, 90); mi_set(27, 0);
-    mi_set(29, 90); mi_set(40, 60);
-  ) : r == 2 ? (   // Rolling bass
+  ) : r == 1 ? (   // Sparse: few, long, wide notes
+    mi_set(5, 7); mi_set(7, 3); mi_set(10, 30); mi_set(11, 20); mi_set(29, 45);
+    mi_set(24, 40); mi_set(25, 60); mi_set(26, 15); mi_set(27, 0);
+    mi_set(40, 130); mi_set(41, 30); mi_set(38, 35); mi_set(31, 6); mi_set(19, 10);
+  ) : r == 2 ? (   // Rolling: a driving bass line
     mi_set(5, 4); mi_set(6, 0); mi_set(7, 1); mi_set(8, 1); mi_set(9, 35); mi_set(10, 10);
     mi_set(24, 0); mi_set(25, 70); mi_set(26, 50); mi_set(27, 0); mi_set(29, 92); mi_set(30, 30); mi_set(40, 80); mi_set(41, 10);
-  ) : r == 3 ? (   // Drifting pads
+  ) : r == 3 ? (   // Chordal: chords that open, close and move
+    mi_set(13, 1); mi_set(14, 0); mi_set(15, 4); mi_set(16, 60); mi_set(17, 20); mi_set(18, 30); mi_set(19, 15);
+    mi_set(20, 1); mi_set(21, 1); mi_set(22, 50);
+    mi_set(24, 30); mi_set(25, 60); mi_set(26, 20); mi_set(27, 0); mi_set(29, 80); mi_set(40, 90);
+  ) : r == 4 ? (   // Dreamy: slow pads with a moving filter
     mi_set(13, 1); mi_set(14, 0); mi_set(15, 4); mi_set(16, 100); mi_set(17, 40); mi_set(18, 30); mi_set(19, 40);
     mi_set(20, 1); mi_set(21, 2); mi_set(22, 70);
     mi_set(24, 100); mi_set(25, 10); mi_set(26, 0); mi_set(27, 0); mi_set(29, 100); mi_set(40, 160); mi_set(41, 0);
-    mi_set(37, 80); mi_set(38, 10);
-  ) : r == 4 ? (   // Glitch keys
+    mi_set(37, 80); mi_set(38, 10); mi_set(42, 40); mi_set(43, 4);
+    mi_set(52, 5); mi_set(53, 74); mi_set(54, 30); mi_set(55, 110);
+  ) : r == 5 ? (   // Groove: lazy, swung, loose
+    mi_set(5, 2); mi_set(7, 2); mi_set(29, 70); mi_set(30, 60); mi_set(31, 12); mi_set(38, 40); mi_set(41, 35);
+    mi_set(24, 20); mi_set(25, 60); mi_set(26, 40); mi_set(27, 0);
+  ) : r == 6 ? (   // Glitchy
     mi_set(5, 7); mi_set(7, 2); mi_set(48, 30); mi_set(49, 5); mi_set(26, 80); mi_set(27, 20); mi_set(25, 30); mi_set(24, 0);
-    mi_set(13, 1); mi_set(15, 2); mi_set(14, 1);
-  ) : r == 5 ? (   // Gated chords (steps)
+    mi_set(13, 1); mi_set(15, 2); mi_set(14, 1); mi_set(16, 50);
+  ) : r == 7 ? (   // Sparkle: high, quick, bright
+    mi_set(5, 7); mi_set(7, 3); mi_set(11, 30); mi_set(26, 60); mi_set(27, 40); mi_set(25, 10); mi_set(24, 0);
+    mi_set(42, 50); mi_set(43, 3); mi_set(40, 35); mi_set(19, 20);
+  ) : r == 8 ? (   // Gated: chords on a step pattern
     mi_set(13, 1); mi_set(15, 3); mi_set(16, 100); mi_set(23, 1); mi_set(34, 2); mi_set(40, 45); mi_set(41, 0); mi_set(9, 100);
     i = 0; loop(16, SG[i] = (i % 4) != 2 || i == 14 ? 1 : 0; SCH[i] = 1; SV[i] = (i % 4) == 0 ? 1 : 0.7; SPP[i] = 0; SRP[i] = 1; i += 1; );
     SG[1] = 0; SG[9] = 0;
-  ) : r == 6 ? (   // Lazy groove
-    mi_set(5, 2); mi_set(7, 2); mi_set(29, 70); mi_set(30, 60); mi_set(31, 12); mi_set(38, 40); mi_set(41, 35);
-    mi_set(24, 20); mi_set(25, 60); mi_set(26, 40); mi_set(27, 0);
-  ) : r == 7 ? (   // Sparkle
-    mi_set(5, 7); mi_set(7, 3); mi_set(11, 30); mi_set(26, 60); mi_set(27, 40); mi_set(25, 10); mi_set(24, 0);
-    mi_set(42, 50); mi_set(43, 3); mi_set(40, 35); mi_set(19, 20);
-  ) : r == 8 ? (   // Two-bar riff (repeating)
-    mi_set(5, 1); mi_set(6, 3); mi_set(32, 2); mi_set(28, 15); mi_set(30, 20);
-  ) : r == 9 ? (   // Moving filter
-    mi_set(42, 40); mi_set(43, 3); mi_set(45, 50); mi_set(46, 4);
-    mi_set(52, 5); mi_set(53, 74); mi_set(54, 30); mi_set(55, 110);
-    mi_set(56, 1); mi_set(57, 1); mi_set(58, 0); mi_set(59, 100);
-  ) : r == 10 ? (   // Ratchet steps
+  ) : r == 9 ? (   // Ratchet: steps with rolls
     mi_set(23, 1); mi_set(34, 2); mi_set(5, 0); mi_set(6, 2);
     i = 0; loop(16, SG[i] = 1; SCH[i] = (i % 4) == 3 ? 0.6 : 1; SV[i] = (i % 4) == 0 ? 1 : 0.65; SPP[i] = 0; SRP[i] = (i == 3 || i == 11) ? 3 : (i == 7 || i == 15) ? 2 : 1; i += 1; );
     SG[6] = 0; SG[13] = 0;
   );
-  mu_recipe = r; mu_recipe_t = mu_now;
+  mu_mood = r; mu_mood_t = mu_now; mu_mood_sum = mi_sum();
 );
-function mi_recipe_name(r) (
-  r == 0 ? "Endless melody" : r == 1 ? "Chord shuffle" : r == 2 ? "Rolling bass" : r == 3 ? "Drifting pads"
-  : r == 4 ? "Glitch keys" : r == 5 ? "Gated chords (steps)" : r == 6 ? "Lazy groove" : r == 7 ? "Sparkle"
-  : r == 8 ? "Two-bar riff (repeats)" : r == 9 ? "Moving filter (CC 74)" : "Ratchet steps";
+function mi_mood_name(r) (
+  r == 0 ? "Melody" : r == 1 ? "Sparse" : r == 2 ? "Rolling" : r == 3 ? "Chordal" : r == 4 ? "Dreamy"
+  : r == 5 ? "Groove" : r == 6 ? "Glitchy" : r == 7 ? "Sparkle" : r == 8 ? "Gated" : "Ratchet";
+);
+function mi_mood_hint(r) (
+  r == 0 ? "Melody: a flowing line in key, mostly 16ths (the starting point)"
+  : r == 1 ? "Sparse: few, long notes with wide leaps and space between them"
+  : r == 2 ? "Rolling: a driving low line that keeps coming back to the root"
+  : r == 3 ? "Chordal: four-voice chords that open, close and move through the key"
+  : r == 4 ? "Dreamy: slow, wide pads, chord changes and a slow filter move on CC 74"
+  : r == 5 ? "Groove: lazy swing, loose timing and uneven velocity"
+  : r == 6 ? "Glitchy: random leaps, two-note stacks and a mix of glitches"
+  : r == 7 ? "Sparkle: quick high notes with a pulsing velocity"
+  : r == 8 ? "Gated: full chords cut into a 16-step pattern"
+  : "Ratchet: a step line with rolls on the off-beats";
+);
+
+// ---------- PLAY page ----------
+function mi_notes_knob(cx, cy, r) local(on, sh, n, nv, whole) (
+  on = mi_on(13); sh = on ? slider16 : 0;
+  whole = mi_iv(15);
+  !on ? strcpy(#mu_v, "1 note")
+  : mi_on(4) ? sprintf(#mu_v, "%d%%", slider16)
+  : sprintf(#mu_v, "%.1f of %d", 1 + slider16 / 100 * (whole - 1), whole);
+  UKLO[16] = 0; UKHI[16] = 100;
+  n = u_pp_knob(1016, cx, cy, r, "Notes", #mu_v, sh / 100, 1, K_ACC, -1);
+  nv = max(0, min(100, floor(n * 100 + 0.5)));
+  nv != sh ? ( !on ? mi_set(13, 1); mi_set(16, nv); );
+  u_in_circle(cx, cy, r + 8) ? sprintf(#hint_str, "Notes: one note at the bottom, the whole chord at the top (%s) · Automate or modulate it to open and close the chord",
+    mi_on(4) ? "every note you hold" : "the voices set under More › Harmony");
+);
+function mi_page_play() local(y, i, x, bw, hv, act, bg, ink, cw, gen, shaped, kx, ky) (
+  y = PG_Y + 12;
+  // moods
+  mi_cap(24, y, "Mood");
+  shaped = mu_mood >= 0 && mi_sum() != mu_mood_sum;
+  u_text(68, y, mu_mood < 0 ? "pick one to set everything at once, then shape it below" : shaped ? "shaped by you · click it again to start over" : "set · now shape it below", 4, K_DIM, 1);
+  cw = (W - 48 + 6) / NMOOD;
+  i = 0;
+  loop(NMOOD,
+    x = floor(24 + i * cw); bw = floor(cw - 6);
+    act = mu_mood == i; hv = u_in(x, y + 20, bw, 46);
+    bg = act ? (shaped ? K_SURF2 : u_blk(K_ACC)) : hv ? K_SURF2 : K_CTRL;
+    act && !shaped ? u_glow(x, y + 20, bw, 46, 12, K_ACC, 0.25);
+    u_soft(x, y + 20, bw, 46, 12, bg);
+    act && shaped ? ( u_colh(K_ACC, 0.9); g_rrect(x, y + 20, bw - 1, 45, 12); );
+    ink = act && !shaped ? mk_ink(bg) : act || hv ? K_TXT : K_SUB;
+    u_text_c(x, y + 20, bw, 46, mi_mood_name(i), 6, ink, 1);
+    hv ? ( strcpy(#hint_str, mi_mood_hint(i)); u_cursor(32649); );
+    hv && m_click ? ( mi_mood(i); m_click = 0; );
+    i += 1;
+  );
+  // plays from + repeat
+  y += 84;
+  mi_cap(24, y, "Plays from");
+  u_seg_bg(24, y + 18, 236, 30);
+  u_seg_cell(24, y + 18, 118, 30, "One note", !mi_on(4), K_ACC) ? mi_set(4, 0);
+  u_seg_cell(142, y + 18, 118, 30, "Your chord", mi_on(4), K_ACC) ? mi_set(4, 1);
+  u_in(24, y + 18, 118, 30) ? strcpy(#hint_str, "One note: hold a note and MIDI Maker builds a line from the key around it");
+  u_in(142, y + 18, 118, 30) ? strcpy(#hint_str, "Your chord: hold a chord and MIDI Maker plays only its notes, in many shapes");
+  mi_cap(24, y + 64, "Repeat (bars)");
+  u_seg_bg(24, y + 82, 236, 30);
+  i = 0; x = 24;
+  loop(5,
+    bw = i == 0 ? 80 : 39;
+    u_seg_cell(x, y + 82, bw, 30, i == 0 ? "Endless" : i == 1 ? "1" : i == 2 ? "2" : i == 3 ? "4" : "8", mi_iv(32) == i, K_ACC) ? mi_set(32, i);
+    u_in(x, y + 82, bw, 30) ? strcpy(#hint_str, i == 0 ? "Endless: the line never repeats" : "Repeat: the line loops every 1, 2, 4 or 8 bars, like a written part · New idea writes another one");
+    x += bw; i += 1;
+  );
+  u_text(24, y + 120, mi_iv(32) == 0 ? "every bar is new" : "bars repeat from the seed", 4, K_DIM, 1);
+  // the knobs
+  ky = y + 62; kx = 334;
+  mi_notes_knob(kx, ky, 30);
+  gen = !mi_on(23);
+  sprintf(#mu_v, "%d%%", slider29);
+  mi_kn(1029, kx + 114, ky, 30, "Density", 29, 0, 100, 85, 1) ? sprintf(#hint_str, gen ? "Density %d%%: how many notes play; the rest become rests" : "Density works with the generator · Steps are on, so the step grid sets the rhythm", slider29);
+  mi_veil(kx + 74, ky - 40, 80, 100, gen);
+  sprintf(#mu_v, "%d oct", slider7);
+  mi_kn(1007, kx + 228, ky, 30, "Range", 7, 1, 4, 2, 1) ? sprintf(#hint_str, "Range %d octave%s: how far the line can travel", slider7, slider7 > 1 ? "s" : "");
+  sprintf(#mu_v, "%d%%", slider30);
+  mi_kn(1030, kx + 342, ky, 30, "Swing", 30, 0, 100, 0, 1) ? sprintf(#hint_str, "Swing %d%%: off-beats come late · 100%% is a full triplet feel", slider30);
+  sprintf(#mu_v, "%d%%", slider40);
+  mi_kn(1040, kx + 456, ky, 30, "Length", 40, 5, 200, 70, 1) ? sprintf(#hint_str, "Length %d%%: how long each note rings, from staccato to legato and over", slider40);
+  // new idea
+  x = 848; bw = 108;
+  hv = u_in(x, y + 18, bw, 94);
+  bg = hv ? u_mixc(u_blk(K_ACC), 0xffffff, 0.12) : u_blk(K_ACC);
+  mu_now - mu_reroll_t < 0.25 ? u_glow(x, y + 18, bw, 94, 14, K_ACC, 0.4);
+  u_soft(x, y + 18, bw, 94, 14, bg);
+  u_text_c(x, y + 28, bw, 40, "New idea", 6, mk_ink(bg), 1);
+  sprintf(#mu_t, "seed %d", slider33);
+  u_text_c(x, y + 62, bw, 30, #mu_t, 4, mk_ink(bg), 0.8);
+  hv ? ( strcpy(#hint_str, "New idea: same settings, a different line (a new seed) · Ctrl+Z brings the last one back"); u_cursor(32649); );
+  hv && m_click ? ( mi_set(33, floor(rand(9999)) + 1); mu_reroll_t = mu_now; m_click = 0; );
 );
 
 // ---------- menus (drawn last) ----------
 function mi_menus() local(i, k) (
-  dd_open == 10 ? (
-    dd_w = 220;
-    u_menu_begin(11);
-    i = 0; loop(11, u_menu_item(i, mi_recipe_name(i), 0) ? mi_recipe(i); i += 1; );
-    u_menu_end();
-  );
   dd_open == 20 ? (
     dd_w = 300;
     u_menu_begin(21);
@@ -1938,7 +2047,7 @@ function mi_menus() local(i, k) (
 // ================= frame =================
 mu_now = time_precise();
 !mu_init ? (
-  mu_kb_note = -1; mu_init = 1;
+  mu_kb_note = -1; mu_init = 1; mu_mood = -1;
   k = 1; loop(NSL, UDEF[k] = slider(k); k += 1; );   // filled below with the declared defaults
   UDEF[3] = 1; UDEF[4] = 0; UDEF[5] = 0; UDEF[6] = 2; UDEF[7] = 2; UDEF[8] = 0; UDEF[9] = 20; UDEF[10] = 15; UDEF[11] = 0; UDEF[12] = 0;
   UDEF[13] = 0; UDEF[14] = 0; UDEF[15] = 3; UDEF[16] = 100; UDEF[17] = 0; UDEF[18] = 0; UDEF[19] = 0; UDEF[20] = 0; UDEF[21] = 1; UDEF[22] = 60;
@@ -1948,7 +2057,8 @@ mu_now = time_precise();
   UDEF[52] = 0; UDEF[53] = 74; UDEF[54] = 0; UDEF[55] = 127; UDEF[56] = 0; UDEF[57] = 1; UDEF[58] = 0; UDEF[59] = 127;
   UDEF[60] = 0; UDEF[61] = 71; UDEF[62] = 0; UDEF[63] = 127; UDEF[64] = 0; UDEF[65] = 10; UDEF[66] = 0; UDEF[67] = 127; UDEF[68] = 0;
 );
-mu_page = max(0, min(6, floor(mu_page + 0.5)));
+mu_page = max(0, min(7, floor(mu_page + 0.5)));
+mu_last_pg = max(0, min(6, floor(mu_last_pg + 0.5)));
 mu_k = 0; mu_m = 0; mi_iv(2) == SC_CUSTOM ? ( loop(12, CSC[mu_k] ? mu_m += 2 ^ mu_k; mu_k += 1; ); mu_m |= 1; );
 mu_built != (mu_m * 41 + mi_iv(2)) * 12 + mi_cur_root() ? mi_ubuild(mi_cur_root());
 u_scale(W, H);
@@ -1964,8 +2074,9 @@ mk_un_frame_begin(m_click || m_rclick || m_wheel != 0 || (k_ch > 0 && k_ch != 26
 k_ch == 26 ? ((m_cap & 8) ? mk_redo() : mk_undo(); k_ch = 0;);
 k_ch == 25 ? (mk_redo(); k_ch = 0;);
 k_ch == 27 ? ( dd_open = 0; k_ch = 0; );
-// number keys 1-7 switch pages (when no field is open)
+// number keys: 0 = Play, 1-7 = the pages under More (when no field is open)
 k_ch >= '1' && k_ch <= '7' && te_id < 0 ? ( mu_page = k_ch - '1'; k_ch = 0; );
+k_ch == '0' && te_id < 0 ? ( mu_page = 7; k_ch = 0; );
 mi_clock();
 
 mu_mx = mx; mu_my = my;
@@ -1978,7 +2089,8 @@ mi_key_panel();
 mi_keyboard();
 mi_tabs();
 u_soft(MG, PG_Y, W - 2 * MG, PG_H, R_PANEL, K_SURF);
-mu_page == 0 ? mi_page_notes()
+mu_page == 7 ? mi_page_play()
+: mu_page == 0 ? mi_page_notes()
 : mu_page == 1 ? mi_page_harmony()
 : mu_page == 2 ? mi_page_rhythm()
 : mu_page == 3 ? mi_page_steps()
@@ -1991,8 +2103,8 @@ mi_menus();
 mk_te_draw();
 
 mu_now - mk_un_msg_t < 1.2 ? sprintf(#hint_str, "%s · %d undo / %d redo step%s left", #mk_un_msg, mku_n, mku_rd, mku_rd == 1 ? "" : "s");
-mu_now - mu_recipe_t < 2 ? sprintf(#hint_str, "Recipe: %s · Your key stays · Ctrl+Z takes it back", mi_recipe_name(mu_recipe));
-strlen(#hint_str) == 0 ? strcpy(#hint_str, "Hold a note: MIDI Maker plays an endless line from it · Pages: click a tab or press 1 to 7");
+mu_now - mu_mood_t < 2 ? sprintf(#hint_str, "Mood: %s · Your key stays · Ctrl+Z takes it back", mi_mood_name(mu_mood));
+strlen(#hint_str) == 0 ? strcpy(#hint_str, "Hold a note: MIDI Maker plays an endless line from it · Pick a mood, then shape it · More has every detail");
 mu_k = 0; mu_out_n = 0; loop(128, mu_out_n += OUTON[mu_k]; mu_k += 1; );
 mu_now - a_alive_t > 1 ? strcpy(#mu_status, "Audio is stopped: start REAPER's audio to hear MIDI Maker")
 : mu_out_n > 0 ? sprintf(#mu_status, "%d note%s out", mu_out_n, mu_out_n == 1 ? "" : "s") : strcpy(#mu_status, "");
@@ -2005,6 +2117,6 @@ gmem[39] >= 0.5 ? (
   gmem[46] = mu_page; gmem[47] = upo_n; gmem[48] = mu_out_n; gmem[49] = kb_lo; gmem[50] = q_n;
   gmem[51] = SG[0] + 2 * SG[1] + 4 * SG[2] + 8 * SG[3]; gmem[52] = prog_deg; gmem[53] = te_id;
   gmem[54] = mu_kb_note; gmem[55] = a_run; gmem[56] = a_step_i; gmem[57] = upo_home; gmem[58] = a_ev_n;
-  gmem[59] = SRP[0] + 10 * SCH[0]; gmem[60] = mu_n; gmem[61] = a_root;
+  gmem[59] = SRP[0] + 10 * SCH[0]; gmem[60] = mu_n; gmem[61] = a_root; gmem[62] = mu_mood;
 );
 mk_un_frame_end((m_cap & 3) || te_id >= 0 || mu_now - mu_wheel_t < 0.45);

@@ -11,7 +11,10 @@
 | Keyboard | Click / hold | Play that note into MIDI Maker (lower on the key = louder) |
 | | Drag across keys | Move the held note |
 | | Wheel | Shift the view an octave (it also follows the notes you play) |
-| Tabs | Click, or keys **1** to **7** | Switch page (Notes, Harmony, Rhythm, Steps, Dynamics, Glitch, CC Out) |
+| **Play** / **More** | Click, or key **0** for Play | Play: the main page. More: the detail pages, back to the last one you used |
+| Page tabs (under More) | Click, or keys **1** to **7** | Switch page (Notes, Harmony, Rhythm, Steps, Dynamics, Glitch, CC Out); keys work from Play too |
+| **Mood** buttons (Play) | Click | Set every page to that mood (your key and seed stay); click again to start over after shaping |
+| **Notes** knob (Play) | Drag up/down | One note → the whole chord; raising it from one note turns Harmony on |
 | Segmented buttons, shape and style cards | Click | Choose (acts on mouse-down). Picking a Stack or Voices turns Harmony on; picking an Every turns Chord changes on; picking a Glitch style with Glitch at 0 sets it to 25% |
 | Knobs | Drag up/down | Change (Shift = fine) |
 | | Wheel | Nudge |
@@ -31,8 +34,7 @@
 | Repeat lane | Click / drag up-down | Cycle 1 → 4 / set; double-click = 1 |
 | CC range bar | Drag an end | Set From (teal) or To (bright); double-click = 0 to 127 |
 | **Roll** | Click | New step order, velocities, chances, pitches and repeats |
-| **New idea** | Click | A new random seed |
-| **Recipes** | Click | Starting points (your key and seed stay) |
+| **New idea** (header, Play, Rhythm) | Click | A new random seed |
 | **A/B** | Click / right-click | Switch setup / copy this setup to the other slot |
 | **Panic** | Click | All notes off; forget held and latched notes |
 | Anywhere | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo |
@@ -44,6 +46,8 @@
 ## Detailed Reference
 
 ### Parameters
+
+The **Play** page shows parameters 4 (Plays From), 7 (Range), 16 (Notes), 29 (Density), 30 (Shuffle, shown as *Swing*), 32 (Repeat), 33 (Seed, via New idea) and 40 (Length); a mood sets 4 to 67 except 12 (Latch) and 33 (Seed), so a latched note keeps playing while you try moods.
 
 All 68 parameters are automatable and part of undo, A/B and REAPER presets (the step grid and the custom scale are saved with the project, presets and A/B too). Param index = slider − 1.
 
@@ -197,6 +201,8 @@ Notes per step = `1 + Notes% × (whole − 1)`, where *whole* is Voices (One not
 **Can I modulate the number of notes?** Yes: **Notes** (*Notes (%)*, slider 16) goes from one note to the whole chord. Link it to LFO Maker, REAPER's parameter modulation, or automation.
 
 **What happened to Key / Chord / Arp / Feel from 1.x?** 2.0 is a rebuild as a generator. Scale snapping (Fixed key), scale chords (Harmony), the arpeggiator (Your chord + Line/Spiral + a 1/16 rhythm) and humanize/velocity range (Dynamics and Rhythm) all have a place in it. A 1.x project opens with 2.0's defaults.
+
+**Where did the Recipes menu go?** It became the ten **moods** on the Play page. *Endless melody* is now **Melody**, *Drifting pads* and *Moving filter* became **Dreamy**, *Glitch keys* is **Glitchy**, *Lazy groove* is **Groove**, *Gated chords* is **Gated**, *Ratchet steps* is **Ratchet**; **Sparse** and **Chordal** are new. *Chord shuffle* and *Two-bar riff* are now one click from any mood (Your chord, Repeat 2): see the Tutorial, section 11.
 
 **Does it use the GPU?** No. JSFX draws with REAPER's software renderer; the window is kept light (the UI test checks the frame time).
 
