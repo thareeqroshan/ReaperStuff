@@ -345,14 +345,29 @@ local co = coroutine.create(function()
   mouse(334, 430, 0); sleep(0.2)
   check("Play page Notes knob turns Harmony on and sets Notes (~29%)", G(P.harm) == 1 and G(P.chords) >= 20 and G(P.chords) <= 40, string.format("harm %d notes %d", G(P.harm), G(P.chords)))
   S(P.latch, 1); sleep(0.1)
-  click(442, 377)   -- 5th mood: Dreamy
+  click(442, 383)   -- 5th mood: Dreamy
   check("A mood keeps Latch on", G(P.latch) == 1, "latch=" .. G(P.latch))
   log(string.format("worst frame so far %.1f ms (after a mood click)", gm(45) * 1000))
   check("A mood sets up the pages (Dreamy: harmony, notes 100%, changes, CC 74)", gm(62) == 4 and G(P.harm) == 1 and G(P.chords) == 100 and G(P.changes) == 1 and G(P.cc1s) == 5,
     string.format("mood %d harm %d notes %d changes %d cc1 %d", gm(62), G(P.harm), G(P.chords), G(P.changes), G(P.cc1s)))
   click(751, 30)   -- Undo
   check("Undo takes the whole mood back in one step", G(P.changes) == 0 and G(P.cc1s) == 0, string.format("changes %d cc1 %d", G(P.changes), G(P.cc1s)))
-  click(442, 377)
+  -- Lock: a held knob survives a mood and Roll knobs
+  S(P.density, 33); sleep(0.15)
+  click(448, 542)   -- Density's Lock
+  check("Lock holds Density", gm(63) == 2, "locks=" .. gm(63))
+  click(442, 383)
+  check("A mood leaves a held knob alone (Density 33%)", G(P.density) == 33 and G(P.changes) == 1, string.format("density %d changes %d", G(P.density), G(P.changes)))
+  local before = { G(P.chords), G(P.range), G(P.shuffle), G(P.len) }
+  local moved = 0
+  for _ = 1, 4 do
+    click(902, 539)  -- Roll knobs
+    local now = { G(P.chords), G(P.range), G(P.shuffle), G(P.len) }
+    for k = 1, 4 do if now[k] ~= before[k] then moved = moved + 1 end end
+  end
+  check("Roll knobs changes the free knobs and skips the held one", G(P.density) == 33 and moved >= 3, string.format("density %d, %d changes", G(P.density), moved))
+  click(448, 542)   -- let go
+  check("Clicking Lock again lets go", gm(63) == 0, "locks=" .. gm(63))
   click(177, 301)
   check("More opens the last detail page", gm(46) >= 0 and gm(46) <= 6, "page=" .. gm(46))
   click(66, 301)

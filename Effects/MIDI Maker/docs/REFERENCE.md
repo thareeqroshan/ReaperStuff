@@ -15,6 +15,8 @@
 | Page tabs (under More) | Click, or keys **1** to **7** | Switch page (Notes, Harmony, Rhythm, Steps, Dynamics, Glitch, CC Out); keys work from Play too |
 | **Mood** buttons (Play) | Click | Set every page to that mood (your key and seed stay); click again to start over after shaping |
 | **Notes** knob (Play) | Drag up/down | One note → the whole chord; raising it from one note turns Harmony on |
+| **Lock** (under each Play knob) | Click | Hold that knob: moods and Roll knobs leave it alone; click again to let go |
+| **Roll knobs** (Play) | Click | New values for the five Play knobs, skipping held ones |
 | Segmented buttons, shape and style cards | Click | Choose (acts on mouse-down). Picking a Stack or Voices turns Harmony on; picking an Every turns Chord changes on; picking a Glitch style with Glitch at 0 sets it to 25% |
 | Knobs | Drag up/down | Change (Shift = fine) |
 | | Wheel | Nudge |
@@ -47,7 +49,7 @@
 
 ### Parameters
 
-The **Play** page shows parameters 4 (Plays From), 7 (Range), 16 (Notes), 29 (Density), 30 (Shuffle, shown as *Swing*), 32 (Repeat), 33 (Seed, via New idea) and 40 (Length); a mood sets 4 to 67 except 12 (Latch) and 33 (Seed), so a latched note keeps playing while you try moods.
+The **Play** page shows parameters 4 (Plays From), 7 (Range), 16 (Notes), 29 (Density), 30 (Shuffle, shown as *Swing*), 32 (Repeat), 33 (Seed, via New idea) and 40 (Length); a mood sets 4 to 67 except 12 (Latch), 33 (Seed) and any knob you hold with **Lock**, so a latched note keeps playing while you try moods. **Roll knobs** sets 16 (and Harmony On when Notes is above 0), 29, 7, 30 and 40 unless held. Locks are saved with the project.
 
 All 68 parameters are automatable and part of undo, A/B and REAPER presets (the step grid and the custom scale are saved with the project, presets and A/B too). Param index = slider − 1.
 

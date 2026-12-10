@@ -1,12 +1,12 @@
 desc:MIDI Maker
 //author: tRoshan
 //tags: midi generator melody arpeggiator chord sequencer random glitch groove scale cc
-//version: 2.2
+//version: 2.3
 //changelog:
-//  New Play page, where the window opens: the controls you play with on one page (Mood, Plays from, Repeat, Notes, Density, Range, Swing, Length and a big New idea). Every other page sits under More
-//  Ten moods replace the Recipes menu: Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated and Ratchet. Each one sets every page at once and keeps your key, seed, Latch and out channel; Ctrl+Z takes it back
-//  The Play page's Notes knob turns Harmony on as soon as you raise it from one note
-//  Key 0 opens Play; keys 1 to 7 open the pages under More
+//  Play page: every mood button carries a small picture of how it plays, and the line above the moods says what the picked mood does
+//  Lock under each Play knob (Notes, Density, Range, Swing, Length): a held knob keeps its value when you pick a mood or roll
+//  New Roll knobs button: new settings for the five Play knobs, skipping the held ones (one undo step)
+//  Calmer tab row: the open page under More is a tinted tab with an underline, and pages that aren't shaping the sound are dimmed
 //provides:
 //  maker_kit.jsfx-inc
 //  maker_undo.jsfx-inc
@@ -138,6 +138,10 @@ DUE  = 9000;     // queue entries due this block
 TR_T = 9600; TR_P = 9900; TR_L = 10200; TR_V = 10500; TR_F = 10800;   // note trail ring (256)
 MU_ROLL = 11200; // UI: flash times
 UTMP = 11300;    // UI scratch
+UMG = 11700;     // UI: mood pictures, 10 x 8 steps (0..4 height, 5 chord, -1 rest)
+// Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated, Ratchet
+#mu_mg = "012343212..4.0..002010305.5.55.55555..551.21.31.44403.314243414355.55.5511131133";
+mu_k = 0; loop(80, mu_c = str_getchar(#mu_mg, mu_k); UMG[mu_k] = mu_c == '.' ? -1 : mu_c - '0'; mu_k += 1; );
 
 // ---------- scales (intervals from the root) ----------
 function mi_scl(s, n, a, b, c, d, e, f, g, h, i, j, k, l) (
@@ -742,7 +746,7 @@ function a_input(i) local(m1, st, ch, n, v, t, k) (
 );
 
 @serialize
-ser_v = 3;
+ser_v = 4;
 file_var(0, ser_v);
 ser_v >= 2 ? (
   file_mem(0, SG, 96);
@@ -750,12 +754,13 @@ ser_v >= 2 ? (
   file_var(0, kb_lo);
   file_var(0, mu_page);
   ser_v < 3 ? mu_page = 7;   // 2.0/2.1 projects open on the new Play page
-  ser_v = 3;
+  ser_v >= 4 ? file_var(0, mu_lock) : mu_lock = 0;   // held Play knobs (2.3)
+  ser_v = 4;
 ) : (
   // a 1.x project: its pattern block and keyboard view; the steps keep their defaults
   file_mem(0, UTMP, 56);
   file_var(0, kb_lo);
-  ser_v = 3;
+  ser_v = 4;
 );
 
 @block
@@ -1289,10 +1294,12 @@ function mi_tabs() local(i, x, cw, act, lit, tw, hv, more, x0) (
     loop(7,
       x = x0 + i * cw; act = mu_page == i; lit = mi_tab_lit(i);
       hv = u_in(x, TB_Y, cw, TB_H);
-      act || hv ? u_soft(x + 2, TB_Y + 2, cw - 4, TB_H - 4, (TB_H - 4) * 0.5, act ? u_blk(K_ACC) : K_SURF2);
+      // the page tab sits one level below Play | More: a tinted pill, not a solid one
+      act || hv ? u_soft(x + 2, TB_Y + 2, cw - 4, TB_H - 4, (TB_H - 4) * 0.5, act ? u_mixc(K_SURF2, K_ACC, 0.32) : K_SURF2);
+      act ? ( u_colh(K_ACC, 0.9); g_rect(x + cw * 0.5 - 12, TB_Y + TB_H - 3, 24, 2); );
       tw = u_text_w(mi_tab_name(i), 3);
-      u_text(floor(x + (cw - tw) * 0.5 + 5 + 0.5), floor(TB_Y + (TB_H - u_text_h(3)) * 0.5 + 0.5), mi_tab_name(i), 3, act ? mk_ink(u_blk(K_ACC)) : hv ? K_TXT : K_SUB, 1);
-      u_colh(act ? mk_ink(u_blk(K_ACC)) : lit ? K_ACC : K_DIM, lit ? 1 : 0.6);
+      u_text(floor(x + (cw - tw) * 0.5 + 5 + 0.5), floor(TB_Y + (TB_H - u_text_h(3)) * 0.5 + 0.5), mi_tab_name(i), 3, act || hv ? K_TXT : lit ? K_SUB : K_DIM, 1);
+      u_colh(lit ? K_ACC : K_DIM, lit ? 1 : 0.6);
       g_circ(x + (cw - tw) * 0.5 - 4, TB_Y + TB_H * 0.5, lit ? 3.5 : 2.5, 1);
       hv ? ( strcpy(#hint_str, mi_tab_hint(i)); u_cursor(32649); );
       hv && m_click ? ( mu_page = i; m_click = 0; );
@@ -1865,13 +1872,15 @@ function mi_page_cc() local(y, k, x, src, num, on, cw, v) (
 );
 
 // ---------- moods ----------
+function mi_lk(i) ( (mu_lock & (2 ^ i)) != 0; );
 function mi_defaults() local(k) (
   // every setting back to its default, except the key, Latch, the seed and the out channel
   k = 4; loop(NSL - 3, k != 33 && k != 12 && k != 68 ? mi_set(k, UDEF[k]); k += 1; );
 );
 function mi_sum() local(k, t) ( t = 0; k = 4; loop(NSL - 3, k != 33 && k != 12 && k != 68 ? t += slider(k) * (k * 7 + 3); k += 1; ); k = 0; loop(96, t += SG[k] * (k + 1); k += 1; ); t; );
 
-function mi_mood(r) local(i) (
+function mi_mood(r) local(i, v0, v1, v2, v3, v4, h) (
+  v0 = slider16; h = slider13; v1 = slider29; v2 = slider7; v3 = slider30; v4 = slider40;
   mi_defaults();
   r == 0 ? (   // Melody: the defaults
     0;
@@ -1910,6 +1919,9 @@ function mi_mood(r) local(i) (
     i = 0; loop(16, SG[i] = 1; SCH[i] = (i % 4) == 3 ? 0.6 : 1; SV[i] = (i % 4) == 0 ? 1 : 0.65; SPP[i] = 0; SRP[i] = (i == 3 || i == 11) ? 3 : (i == 7 || i == 15) ? 2 : 1; i += 1; );
     SG[6] = 0; SG[13] = 0;
   );
+  // held knobs keep their values
+  mi_lk(0) ? ( mi_set(13, h); mi_set(16, v0); );
+  mi_lk(1) ? mi_set(29, v1); mi_lk(2) ? mi_set(7, v2); mi_lk(3) ? mi_set(30, v3); mi_lk(4) ? mi_set(40, v4);
   mu_mood = r; mu_mood_t = mu_now; mu_mood_sum = mi_sum();
 );
 function mi_mood_name(r) (
@@ -1943,69 +1955,117 @@ function mi_notes_knob(cx, cy, r) local(on, sh, n, nv, whole) (
   u_in_circle(cx, cy, r + 8) ? sprintf(#hint_str, "Notes: one note at the bottom, the whole chord at the top (%s) · Automate or modulate it to open and close the chord",
     mi_on(4) ? "every note you hold" : "the voices set under More › Harmony");
 );
-function mi_page_play() local(y, i, x, bw, hv, act, bg, ink, cw, gen, shaped, kx, ky) (
+// the Play knobs that Lock can hold: 0 Notes, 1 Density, 2 Range, 3 Swing, 4 Length
+function mi_lock_pill(i, cx, y) local(x, on, hv, col) (
+  x = cx - 28; on = mi_lk(i); hv = u_in(x, y, 56, 20);
+  on ? ( u_soft(x, y, 56, 20, 10, u_mixc(K_SURF, K_ACC, 0.22)); u_colh(K_ACC, 0.9); g_rrect(x, y, 55, 19, 10); )
+     : hv ? u_soft(x, y, 56, 20, 10, K_SURF2);
+  col = on ? K_ACC : hv ? K_TXT : K_DIM;
+  // padlock: a shackle (open when unlocked) over a body
+  u_colh(col, 1);
+  g_rect(x + 12, y + 9, 8, 6);
+  g_rect(x + 13, y + 5, 1, 4); g_rect(x + 18, y + (on ? 5 : 3), 1, on ? 4 : 3); g_rect(x + 13, y + 4, 6, 1);
+  u_text(x + 24, floor(y + (20 - u_text_h(4)) * 0.5 + 0.5), on ? "Held" : "Lock", 4, col, 1);
+  hv ? ( sprintf(#hint_str, on ? "Held: moods and Roll leave this knob alone · Click to let go" : "Lock: moods and Roll leave this knob alone · You can still turn it"); u_cursor(32649); );
+  hv && m_click ? ( mu_lock = on ? mu_lock - 2 ^ i : mu_lock + 2 ^ i; m_click = 0; mu_lock_t = mu_now; );
+);
+function mi_roll_play() local(v) (
+  !mi_lk(0) ? ( v = floor(rand(5)) * 25; v > 0 && !mi_on(13) ? mi_set(13, 1); mi_set(16, v); );
+  !mi_lk(1) ? mi_set(29, 45 + floor(rand(12)) * 5);
+  !mi_lk(2) ? mi_set(7, 1 + floor(rand(3)));
+  !mi_lk(3) ? mi_set(30, rand() < 0.5 ? 0 : 15 * (1 + floor(rand(4))));
+  !mi_lk(4) ? mi_set(40, 30 + floor(rand(13)) * 10);
+  mu_rollk_t = mu_now;
+);
+// a tiny picture of each mood: 8 steps, 0..4 = height, 5 = a chord, -1 = a rest
+function mi_glyph(m, x, y, bw, col, a) local(i, v, cw, gx, k) (
+  cw = floor((bw - 24) / 8);
+  gx = x + floor((bw - cw * 8) * 0.5);
+  u_colh(col, a);
+  i = 0;
+  loop(8,
+    v = UMG[m * 8 + i];
+    v == 5 ? ( k = 0; loop(3, g_rect(gx + i * cw + 1, y + 12 - k * 5, cw - 2, 3); k += 1; ); )
+    : v >= 0 ? g_rect(gx + i * cw + 1, y + 12 - v * 3, cw - 2, 3);
+    i += 1;
+  );
+);
+function mi_page_play() local(y, i, x, bw, hv, act, bg, ink, cw, gen, shaped, kx, ky, ny) (
   y = PG_Y + 12;
   // moods
   mi_cap(24, y, "Mood");
   shaped = mu_mood >= 0 && mi_sum() != mu_mood_sum;
-  u_text(68, y, mu_mood < 0 ? "pick one to set everything at once, then shape it below" : shaped ? "shaped by you · click it again to start over" : "set · now shape it below", 4, K_DIM, 1);
+  mu_mood < 0 ? strcpy(#mu_t, "pick one to set everything at once, then shape it below")
+  : ( strcpy(#mu_t, mi_mood_hint(mu_mood)); shaped ? strcat(#mu_t, "  ·  shaped by you"); );
+  u_text(68, y, #mu_t, 4, mu_mood < 0 ? K_DIM : K_SUB, 1);
+  mu_lock > 0 ? u_text_r(W - 24, y, "Held knobs stay put", 4, K_ACC, 0.9);
   cw = (W - 48 + 6) / NMOOD;
   i = 0;
   loop(NMOOD,
     x = floor(24 + i * cw); bw = floor(cw - 6);
-    act = mu_mood == i; hv = u_in(x, y + 20, bw, 46);
+    act = mu_mood == i; hv = u_in(x, y + 20, bw, 58);
     bg = act ? (shaped ? K_SURF2 : u_blk(K_ACC)) : hv ? K_SURF2 : K_CTRL;
-    act && !shaped ? u_glow(x, y + 20, bw, 46, 12, K_ACC, 0.25);
-    u_soft(x, y + 20, bw, 46, 12, bg);
-    act && shaped ? ( u_colh(K_ACC, 0.9); g_rrect(x, y + 20, bw - 1, 45, 12); );
+    act && !shaped ? u_glow(x, y + 20, bw, 58, 12, K_ACC, 0.25);
+    act && mu_now - mu_mood_t < 0.18 ? bg = u_mixc(bg, 0xffffff, 0.25);
+    u_soft(x, y + 20, bw, 58, 12, bg);
+    act && shaped ? ( u_colh(K_ACC, 0.9); g_rrect(x, y + 20, bw - 1, 57, 12); );
     ink = act && !shaped ? mk_ink(bg) : act || hv ? K_TXT : K_SUB;
-    u_text_c(x, y + 20, bw, 46, mi_mood_name(i), 6, ink, 1);
-    hv ? ( strcpy(#hint_str, mi_mood_hint(i)); u_cursor(32649); );
+    u_text_c(x, y + 22, bw, 26, mi_mood_name(i), 6, ink, 1);
+    mi_glyph(i, x, y + 50, bw, act && !shaped ? ink : K_ACC, act || hv ? 0.95 : 0.55);
+    hv ? ( strcpy(#hint_str, mi_mood_hint(i)); mu_lock > 0 ? strcat(#hint_str, " · Held knobs stay"); u_cursor(32649); );
     hv && m_click ? ( mi_mood(i); m_click = 0; );
     i += 1;
   );
   // plays from + repeat
-  y += 84;
+  y += 94;
   mi_cap(24, y, "Plays from");
   u_seg_bg(24, y + 18, 236, 30);
   u_seg_cell(24, y + 18, 118, 30, "One note", !mi_on(4), K_ACC) ? mi_set(4, 0);
   u_seg_cell(142, y + 18, 118, 30, "Your chord", mi_on(4), K_ACC) ? mi_set(4, 1);
   u_in(24, y + 18, 118, 30) ? strcpy(#hint_str, "One note: hold a note and MIDI Maker builds a line from the key around it");
   u_in(142, y + 18, 118, 30) ? strcpy(#hint_str, "Your chord: hold a chord and MIDI Maker plays only its notes, in many shapes");
-  mi_cap(24, y + 64, "Repeat (bars)");
-  u_seg_bg(24, y + 82, 236, 30);
+  mi_cap(24, y + 62, "Repeat (bars)");
+  u_seg_bg(24, y + 80, 236, 30);
   i = 0; x = 24;
   loop(5,
     bw = i == 0 ? 80 : 39;
-    u_seg_cell(x, y + 82, bw, 30, i == 0 ? "Endless" : i == 1 ? "1" : i == 2 ? "2" : i == 3 ? "4" : "8", mi_iv(32) == i, K_ACC) ? mi_set(32, i);
-    u_in(x, y + 82, bw, 30) ? strcpy(#hint_str, i == 0 ? "Endless: the line never repeats" : "Repeat: the line loops every 1, 2, 4 or 8 bars, like a written part · New idea writes another one");
+    u_seg_cell(x, y + 80, bw, 30, i == 0 ? "Endless" : i == 1 ? "1" : i == 2 ? "2" : i == 3 ? "4" : "8", mi_iv(32) == i, K_ACC) ? mi_set(32, i);
+    u_in(x, y + 80, bw, 30) ? strcpy(#hint_str, i == 0 ? "Endless: the line never repeats" : "Repeat: the line loops every 1, 2, 4 or 8 bars, like a written part · New idea writes another one");
     x += bw; i += 1;
   );
-  u_text(24, y + 120, mi_iv(32) == 0 ? "every bar is new" : "bars repeat from the seed", 4, K_DIM, 1);
-  // the knobs
-  ky = y + 62; kx = 334;
+  u_text(24, y + 116, mi_iv(32) == 0 ? "every bar is new" : "bars repeat from the seed", 4, K_DIM, 1);
+  // the knobs, each with a Lock
+  ky = y + 52; kx = 334; ny = ky + 52;
+  u_inset(296, y - 4, 536, 156, R_PANEL, u_mixc(K_SURF, K_WELL, 0.35));
   mi_notes_knob(kx, ky, 30);
+  mi_lock_pill(0, kx, ny);
   gen = !mi_on(23);
   sprintf(#mu_v, "%d%%", slider29);
   mi_kn(1029, kx + 114, ky, 30, "Density", 29, 0, 100, 85, 1) ? sprintf(#hint_str, gen ? "Density %d%%: how many notes play; the rest become rests" : "Density works with the generator · Steps are on, so the step grid sets the rhythm", slider29);
-  mi_veil(kx + 74, ky - 40, 80, 100, gen);
+  mi_veil(kx + 74, ky - 40, 80, 88, gen);
+  mi_lock_pill(1, kx + 114, ny);
   sprintf(#mu_v, "%d oct", slider7);
   mi_kn(1007, kx + 228, ky, 30, "Range", 7, 1, 4, 2, 1) ? sprintf(#hint_str, "Range %d octave%s: how far the line can travel", slider7, slider7 > 1 ? "s" : "");
+  mi_lock_pill(2, kx + 228, ny);
   sprintf(#mu_v, "%d%%", slider30);
   mi_kn(1030, kx + 342, ky, 30, "Swing", 30, 0, 100, 0, 1) ? sprintf(#hint_str, "Swing %d%%: off-beats come late · 100%% is a full triplet feel", slider30);
+  mi_lock_pill(3, kx + 342, ny);
   sprintf(#mu_v, "%d%%", slider40);
   mi_kn(1040, kx + 456, ky, 30, "Length", 40, 5, 200, 70, 1) ? sprintf(#hint_str, "Length %d%%: how long each note rings, from staccato to legato and over", slider40);
-  // new idea
+  mi_lock_pill(4, kx + 456, ny);
+  // new idea + roll
   x = 848; bw = 108;
-  hv = u_in(x, y + 18, bw, 94);
+  hv = u_in(x, y - 4, bw, 92);
   bg = hv ? u_mixc(u_blk(K_ACC), 0xffffff, 0.12) : u_blk(K_ACC);
-  mu_now - mu_reroll_t < 0.25 ? u_glow(x, y + 18, bw, 94, 14, K_ACC, 0.4);
-  u_soft(x, y + 18, bw, 94, 14, bg);
-  u_text_c(x, y + 28, bw, 40, "New idea", 6, mk_ink(bg), 1);
+  mu_now - mu_reroll_t < 0.25 ? ( u_glow(x, y - 4, bw, 92, 14, K_ACC, 0.45); bg = u_mixc(bg, 0xffffff, 0.2); );
+  u_soft(x, y - 4, bw, 92, 14, bg);
+  u_text_c(x, y + 8, bw, 40, "New idea", 6, mk_ink(bg), 1);
   sprintf(#mu_t, "seed %d", slider33);
-  u_text_c(x, y + 62, bw, 30, #mu_t, 4, mk_ink(bg), 0.8);
+  u_text_c(x, y + 40, bw, 30, #mu_t, 4, mk_ink(bg), 0.8);
   hv ? ( strcpy(#hint_str, "New idea: same settings, a different line (a new seed) · Ctrl+Z brings the last one back"); u_cursor(32649); );
   hv && m_click ? ( mi_set(33, floor(rand(9999)) + 1); mu_reroll_t = mu_now; m_click = 0; );
+  u_flat_btn(x, y + 96, bw, 30, "Roll knobs", mu_now - mu_rollk_t < 0.25, K_ACC) ? mi_roll_play();
+  u_in(x, y + 96, bw, 30) ? strcpy(#hint_str, "Roll knobs: new settings for the five knobs, skipping the ones you hold · Ctrl+Z takes it back");
 );
 
 // ---------- menus (drawn last) ----------
@@ -2117,6 +2177,6 @@ gmem[39] >= 0.5 ? (
   gmem[46] = mu_page; gmem[47] = upo_n; gmem[48] = mu_out_n; gmem[49] = kb_lo; gmem[50] = q_n;
   gmem[51] = SG[0] + 2 * SG[1] + 4 * SG[2] + 8 * SG[3]; gmem[52] = prog_deg; gmem[53] = te_id;
   gmem[54] = mu_kb_note; gmem[55] = a_run; gmem[56] = a_step_i; gmem[57] = upo_home; gmem[58] = a_ev_n;
-  gmem[59] = SRP[0] + 10 * SCH[0]; gmem[60] = mu_n; gmem[61] = a_root; gmem[62] = mu_mood;
+  gmem[59] = SRP[0] + 10 * SCH[0]; gmem[60] = mu_n; gmem[61] = a_root; gmem[62] = mu_mood; gmem[63] = mu_lock;
 );
 mk_un_frame_end((m_cap & 3) || te_id >= 0 || mu_now - mu_wheel_t < 0.45);

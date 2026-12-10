@@ -20,7 +20,7 @@ This guide starts on the **Play** page, then walks through every page under **Mo
 ### The Play page
 The window opens on **Play**, the one page you need while you play. Everything on it is also somewhere under **More**; Play just puts the important controls in one place.
 
-- **Mood**: ten starting points. Each one sets every page at once (shape, harmony, rhythm, steps, dynamics, glitch, CC Out); your key, your seed, Latch and the out channel stay (a latched note keeps playing while you try moods), and **Ctrl+Z** takes the whole mood back in one step. The mood you picked stays lit; once you change something it turns to an outline (*shaped by you*), and clicking it again starts over from the mood.
+- **Mood**: ten starting points, each with a small picture of how it plays (a rising line, sparse dots, stacked chords, gated blocks...). Each one sets every page at once (shape, harmony, rhythm, steps, dynamics, glitch, CC Out); your key, your seed, Latch and the out channel stay (a latched note keeps playing while you try moods), and **Ctrl+Z** takes the whole mood back in one step. The mood you picked stays lit; once you change something it turns to an outline (*shaped by you* in the line above the moods), and clicking it again starts over from the mood.
 - **Plays from**: **One note** (a line from the key around the note you hold) or **Your chord** (only the notes you hold).
 - **Repeat**: **Endless** never repeats; **1**, **2**, **4** or **8** bars loops the same random line exactly.
 - **Notes**: from one note to the whole chord. Raising it from one note turns Harmony on for you. With Harmony off it reads *1 note*.
@@ -28,7 +28,9 @@ The window opens on **Play**, the one page you need while you play. Everything o
 - **Range**: 1 to 4 octaves for the line to travel.
 - **Swing**: off-beats come late; 100% is a full triplet feel (the Rhythm page calls it Shuffle).
 - **Length**: how long each note rings, 5% to 200% of its value.
+- **Lock** (under each knob): a held knob keeps its value when you pick a mood or roll. You can still turn it yourself. Click again to let go.
 - **New idea**: a new seed, so the same settings play a different line. It shows the seed.
+- **Roll knobs**: new values for Notes, Density, Range, Swing and Length, skipping the held ones, within musical ranges (Density 45 to 100%, Range 1 to 3 octaves, Length 30 to 150%...). One Ctrl+Z takes a roll back.
 
 The line next to **More** tells you which detail pages are also shaping the sound (`Also shaping under More: Harmony, Glitch`). Key **0** comes back to Play; keys **1** to **7** open the pages under More, and **More** itself reopens the last one you used.
 
