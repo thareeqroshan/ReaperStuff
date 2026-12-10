@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="093b9ce8e2f22d0499ae452a46010568df5d8b7e">
+<index version="1" name="tRoshan Scripts" commit="51ee25241e4ed364cc4f9dc32c7d99b9cd629aa4">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -368,6 +368,15 @@ In Your chord mode the extra notes are the chord's own notes, stacked up from th
         <source>https://github.com/thareeqroshan/ReaperStuff/raw/093b9ce8e2f22d0499ae452a46010568df5d8b7e/Effects/MIDI%20Maker/midi_maker.jsfx</source>
         <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/093b9ce8e2f22d0499ae452a46010568df5d8b7e/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
         <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/093b9ce8e2f22d0499ae452a46010568df5d8b7e/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
+      </version>
+      <version name="2.2" author="tRoshan" time="2026-12-10T20:43:57Z">
+        <changelog><![CDATA[New Play page, where the window opens: the controls you play with on one page (Mood, Plays from, Repeat, Notes, Density, Range, Swing, Length and a big New idea). Every other page sits under More
+Ten moods replace the Recipes menu: Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated and Ratchet. Each one sets every page at once and keeps your key, seed, Latch and out channel; Ctrl+Z takes it back
+The Play page's Notes knob turns Harmony on as soon as you raise it from one note
+Key 0 opens Play; keys 1 to 7 open the pages under More]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/51ee25241e4ed364cc4f9dc32c7d99b9cd629aa4/Effects/MIDI%20Maker/midi_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/51ee25241e4ed364cc4f9dc32c7d99b9cd629aa4/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/51ee25241e4ed364cc4f9dc32c7d99b9cd629aa4/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
       </version>
     </reapack>
   </category>
