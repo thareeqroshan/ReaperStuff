@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="51ee25241e4ed364cc4f9dc32c7d99b9cd629aa4">
+<index version="1" name="tRoshan Scripts" commit="d7da22d08a7ca80c53b3a7592eef8ba07e9c5648">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -377,6 +377,15 @@ Key 0 opens Play; keys 1 to 7 open the pages under More]]></changelog>
         <source>https://github.com/thareeqroshan/ReaperStuff/raw/51ee25241e4ed364cc4f9dc32c7d99b9cd629aa4/Effects/MIDI%20Maker/midi_maker.jsfx</source>
         <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/51ee25241e4ed364cc4f9dc32c7d99b9cd629aa4/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
         <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/51ee25241e4ed364cc4f9dc32c7d99b9cd629aa4/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
+      </version>
+      <version name="2.3" author="tRoshan" time="2026-12-10T21:14:19Z">
+        <changelog><![CDATA[Play page: every mood button carries a small picture of how it plays, and the line above the moods says what the picked mood does
+Lock under each Play knob (Notes, Density, Range, Swing, Length): a held knob keeps its value when you pick a mood or roll
+New Roll knobs button: new settings for the five Play knobs, skipping the held ones (one undo step)
+Calmer tab row: the open page under More is a tinted tab with an underline, and pages that aren't shaping the sound are dimmed]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/d7da22d08a7ca80c53b3a7592eef8ba07e9c5648/Effects/MIDI%20Maker/midi_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/d7da22d08a7ca80c53b3a7592eef8ba07e9c5648/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/d7da22d08a7ca80c53b3a7592eef8ba07e9c5648/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
       </version>
     </reapack>
   </category>
