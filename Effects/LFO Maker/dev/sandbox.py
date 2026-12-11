@@ -31,7 +31,8 @@ from pathlib import Path
 DEFAULT_REAPER_DIR = Path.home() / ".local/share/reaper-cloud/reaper_linux_x86_64/REAPER"
 DEFAULT_PLUGINS_DIR = Path.home() / ".local/share/reaper-cloud/UserPlugins"
 DEFAULT_LICENSE_PATH = Path.home() / ".local/share/reaper-cloud/reaper-license.rk"
-# A suite shard stops when one test has run this long (the slowest test takes about STALL_NOTE).
+# A suite shard stops when one test has run this long: the slowest test, t_xrate, takes about 80 s on a
+# 4-vCPU GitHub runner, so this leaves room for slower 2-vCPU VMs.
 DEFAULT_STALL_SEC = 240
 LOG_TAIL_LINES = 40
 DIALOG_TAIL_LINES = 20
@@ -865,7 +866,8 @@ def run_single_sandbox(
             detail = status
             if prog["running"]:
                 what = f"{prog['running']} finished"
-                if not status.startswith("stalled"):
+                # the loop's clock is right only if it saw this test start (not just the final read)
+                if running == prog["running"] and not status.startswith("stalled"):
                     detail += f"; it had been running {running_for:.0f}s"
             elif tests and not prog["began"]:
                 what = "runner.lua started"
