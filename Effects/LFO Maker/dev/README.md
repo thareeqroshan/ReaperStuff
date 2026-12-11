@@ -335,6 +335,10 @@ check passed.
   REAPER folder changed during the run.
 - The sandbox's `__startup.lua` runs the tests. The runner puts it back after each test if a test changed it
   (`t_autostart` changes it on purpose).
+- Besides `out\result.json` at the end, `runner.lua` appends `out\progress.jsonl` as it goes (each test's start and
+  end, every check and log line), so a run that hangs or crashes still shows how far it got. The Linux
+  `reaper-sandbox` (`dev/sandbox.py`) uses it to report the checks that finished, name the test that was running and
+  stop a shard whose test runs longer than `--stall` seconds.
 - `-Jsfx` / `-Service` test other copies of the files (default: this repository's), `-Previous` another old-version
   fixture, `-BlockSize` / `-SRate` set the dummy device (default 1024 at 44.1 kHz = 23.2 ms blocks), `-TimeoutSec`
   (default 100 s a test), `-Env @{ NAME = 'value' }` extra environment variables for the sandbox REAPER.
@@ -448,5 +452,5 @@ check passed.
 
 ## Starting a new session
 A first prompt for a coding agent: "I'm continuing development of LFO Maker, a REAPER JSFX
-(`Effects/LFO Maker/lfo_maker.jsfx`) and its Lua link service; read `Effects/LFO Maker/dev/README.md` first. Next
-task: …"
+(`Effects/LFO Maker/lfo_maker.jsfx`) and its Lua link service; read the "Code structure" and "EEL2 / JSFX pitfalls
+learned" sections of `Effects/LFO Maker/dev/README.md` first, and the other sections the task needs. Next task: …"

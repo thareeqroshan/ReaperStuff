@@ -838,7 +838,8 @@ def run_single_sandbox(
             status = "done"  # a complete result.json can land just as the deadline passes
             result_data = json.loads(result_file.read_text(encoding="utf-8"))
 
-        prog = attribute_progress(progress.events + progress.poll())
+        progress.poll()  # events written after the loop's last read
+        prog = attribute_progress(progress.events)
         report = {
             "labels": None,
             "log_labels": None,
