@@ -1,7 +1,14 @@
 -- LFO Maker sandbox test runner: run by the sandbox REAPER's __startup.lua. Each test file in LFO_TDIR returns
 -- function(T); tests run one after another inside a defer loop (T.sleep yields). Results go to LFO_OUT\result.json.
+-- LFO_OUT\progress.jsonl gets one JSON line per event as it happens (each test's start and end, every check and log
+-- line), so a run that hangs or crashes still shows how far it got.
 local OUT, TDIR = os.getenv("LFO_OUT"), os.getenv("LFO_TDIR")
 local checks, logs = {}, {}
+local enc -- the JSON encoder, defined further down
+local function progress(ev)
+  local f = io.open(OUT .. "\\progress.jsonl", "a")
+  if f then f:write(enc(ev), "\n"); f:close() end
+end
 local T = {}
 -- where sandbox.ps1 installs the package: where ReaPack puts it (repository "tRoshan Scripts", category "Effects/LFO Maker")
 T.JSFX_DIR = "tRoshan Scripts/Effects/LFO Maker"
@@ -10,8 +17,17 @@ T.SERVICE = reaper.GetResourcePath() .. "\\Scripts\\tRoshan Scripts\\Effects\\LF
 T.TOGGLE = reaper.GetResourcePath() .. "\\Scripts\\tRoshan Scripts\\Effects\\LFO Maker\\tRoshan_LFO Maker - Start link service with REAPER.lua"
 -- the sandbox's own __startup.lua (it runs this runner): t_autostart changes it, the runner puts it back after each test
 T.STARTUP = reaper.GetResourcePath() .. "\\Scripts\\__startup.lua"
-function T.log(...) local t = {} for i = 1, select("#", ...) do t[#t + 1] = tostring(select(i, ...)) end logs[#logs + 1] = table.concat(t, " ") end
-function T.check(name, ok, detail) checks[#checks + 1] = { name = name, ok = not not ok, detail = detail ~= nil and tostring(detail) or "" } return ok end
+function T.log(...)
+  local t = {} for i = 1, select("#", ...) do t[#t + 1] = tostring(select(i, ...)) end
+  logs[#logs + 1] = table.concat(t, " ")
+  progress({ ev = "log", line = logs[#logs] })
+end
+function T.check(name, ok, detail)
+  local c = { name = name, ok = not not ok, detail = detail ~= nil and tostring(detail) or "" }
+  checks[#checks + 1] = c
+  progress({ ev = "check", name = c.name, ok = c.ok, detail = c.detail })
+  return ok
+end
 function T.sleep(s) local t = reaper.time_precise() + s; repeat coroutine.yield() until reaper.time_precise() >= t end
 function T.wait(fn, timeout) local t = reaper.time_precise() + (timeout or 5); repeat if fn() then return true end coroutine.yield() until reaper.time_precise() >= t; return false end
 local shotn = 0
@@ -171,7 +187,7 @@ function T.lane(tr, fx, L, mode, low, high, p)
   for i = 0, 11 do reaper.TrackFX_SetParam(tr, fx, b + 4 + i, (p or {})[i + 1] or 0) end
 end
 
-local function enc(v, ind)
+function enc(v, ind) -- assigns the local `enc` declared at the top
   local t = type(v)
   if t == "table" then
     if #v > 0 or next(v) == nil then
@@ -196,6 +212,8 @@ local co = coroutine.create(function()
   T.log("audio running:", reaper.Audio_IsRunning(), "js api:", reaper.JS_Window_Find ~= nil, "reaper", reaper.GetAppVersion())
   local sf = assert(io.open(T.STARTUP, "rb")); local startup = sf:read("a"); sf:close()
   for name in (os.getenv("LFO_TESTS") or ""):gmatch("[^,]+") do
+    local t0 = reaper.time_precise()
+    progress({ ev = "start", test = name })
     local ok, err = pcall(function()
       local fn = assert(loadfile(TDIR .. "\\" .. name .. ".lua"))()
       fn(T)
@@ -204,6 +222,7 @@ local co = coroutine.create(function()
     T.clear()
     local f = io.open(T.STARTUP, "rb"); local now = f and f:read("a"); if f then f:close() end
     if now ~= startup then f = assert(io.open(T.STARTUP, "wb")); f:write(startup); f:close(); T.log(name, "left __startup.lua changed: restored") end
+    progress({ ev = "end", test = name, sec = reaper.time_precise() - t0 })
   end
 end)
 local function finish()
@@ -218,4 +237,5 @@ local function step()
   if coroutine.status(co) == "dead" then finish() return end
   reaper.defer(step)
 end
+progress({ ev = "begin", tests = os.getenv("LFO_TESTS") or "" })
 reaper.defer(step)

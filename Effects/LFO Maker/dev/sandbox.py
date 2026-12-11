@@ -8,6 +8,10 @@ installs this repository's JSFX/ReaScripts, and runs one of four modes:
   - Any JSFX check:    reaper-sandbox --jsfx Effects/.../my.jsfx --shot my_ui
   - Any ReaScript:     reaper-sandbox --reascript ReaScripts/my.lua --shot my_gui
   - Custom harness:    reaper-sandbox --script path/to/harness.lua
+
+Prints failed checks (with the suite test they came from), the logs that explain them and a summary;
+--verbose prints every check and log line. A run that times out, stalls (--stall) or loses REAPER prints
+what finished, the tail of reaper.log and dialogs.txt, and keeps its sandbox folder.
 """
 
 from __future__ import annotations
@@ -27,6 +31,11 @@ from pathlib import Path
 DEFAULT_REAPER_DIR = Path.home() / ".local/share/reaper-cloud/reaper_linux_x86_64/REAPER"
 DEFAULT_PLUGINS_DIR = Path.home() / ".local/share/reaper-cloud/UserPlugins"
 DEFAULT_LICENSE_PATH = Path.home() / ".local/share/reaper-cloud/reaper-license.rk"
+# A suite shard stops when one test has run this long (the slowest test takes about STALL_NOTE).
+DEFAULT_STALL_SEC = 240
+LOG_TAIL_LINES = 40
+DIALOG_TAIL_LINES = 20
+FAILED_LOG_LINES = 30
 
 JSON_LUA_HELPER = r"""
 local function _enc(v)
@@ -55,6 +64,82 @@ def find_repo_root(start: Path) -> Path:
         if (p / "Effects" / "LFO Maker" / "dev" / "runner.lua").exists():
             return p
     return cur
+
+
+class ProgressReader:
+    """Reads runner.lua's progress.jsonl (one JSON event per line) as it grows."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.pos = 0
+        self.buf = b""
+        self.events: list[dict] = []
+
+    def poll(self) -> list[dict]:
+        try:
+            with open(self.path, "rb") as f:
+                f.seek(self.pos)
+                data = f.read()
+        except OSError:
+            return []
+        self.pos += len(data)
+        *lines, self.buf = (self.buf + data).split(b"\n")
+        new: list[dict] = []
+        for line in lines:
+            try:
+                ev = json.loads(line.decode("utf-8", errors="replace"))
+            except ValueError:
+                continue
+            if isinstance(ev, dict):
+                new.append(ev)
+        self.events.extend(new)
+        return new
+
+
+def file_tail(path: Path, n: int) -> list[str]:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").splitlines()[-n:]
+    except OSError:
+        return []
+
+
+def attribute_progress(events: list[dict]) -> dict:
+    """Checks and log lines from progress events, each labelled with the test that was running."""
+    checks: list[dict] = []
+    check_labels: list[str | None] = []
+    logs: list[str] = []
+    log_labels: list[str | None] = []
+    started: list[str] = []
+    durations: list[tuple[str, float]] = []
+    cur: str | None = None
+    for ev in events:
+        kind = ev.get("ev")
+        if kind == "start":
+            cur = str(ev.get("test"))
+            started.append(cur)
+        elif kind == "end":
+            try:
+                sec = float(ev.get("sec") or 0)
+            except (TypeError, ValueError):
+                sec = 0.0
+            durations.append((str(ev.get("test")), sec))
+            cur = None
+        elif kind == "check":
+            checks.append({"name": ev.get("name"), "ok": bool(ev.get("ok")), "detail": ev.get("detail") or ""})
+            check_labels.append(cur)
+        elif kind == "log":
+            logs.append(str(ev.get("line", "")))
+            log_labels.append(cur)
+    return {
+        "checks": checks,
+        "check_labels": check_labels,
+        "logs": logs,
+        "log_labels": log_labels,
+        "started": started,
+        "durations": durations,
+        "running": cur,
+        "began": any(ev.get("ev") == "begin" for ev in events),
+    }
 
 
 def make_runner_cross_platform(src_text: str) -> str:
@@ -405,6 +490,7 @@ def run_single_sandbox(
     tag: str = "sandbox",
     label: str = "",
     sheet_name: str = "",
+    stall_sec: float = 0,
 ) -> dict:
     if not (reaper_dir / "reaper").exists():
         raise FileNotFoundError(
@@ -423,8 +509,10 @@ def run_single_sandbox(
     xvfb_proc = None
     wm_proc = None
     reaper_proc = None
+    launched = False
     status = "not started"
     result_data: dict = {"checks": [], "log": []}
+    report: dict = {}
 
     try:
         for d in [
@@ -599,16 +687,21 @@ def run_single_sandbox(
             stderr=subprocess.STDOUT,
         )
         reaper_log.close()
+        launched = True
 
         run_label = label or ", ".join(tests)
         print(f"[{tag}] REAPER pid {reaper_proc.pid} on {display} ({run_label})", flush=True)
 
-        deadline = time.monotonic() + timeout_sec
+        t_launch = time.monotonic()
+        deadline = t_launch + timeout_sec
         result_file = out / "result.json"
+        progress = ProgressReader(out / "progress.jsonl")
+        last_mark = t_launch  # REAPER's launch, then each test's start or end
+        running: str | None = None
         seen_dialogs: set[str] = set()
         pending_dialogs: dict[str, float] = {}
         used_answers: set[int] = set()
-        status = "timeout"
+        status = f"timeout after {timeout_sec}s"
 
         while time.monotonic() < deadline:
             if reaper_proc.poll() is not None:
@@ -616,6 +709,17 @@ def run_single_sandbox(
                 break
             if result_file.exists():
                 status = "done"
+                break
+
+            for ev in progress.poll():
+                if ev.get("ev") in ("start", "end"):
+                    last_mark = time.monotonic()
+                    running = str(ev.get("test")) if ev.get("ev") == "start" else None
+            if stall_sec > 0 and time.monotonic() - last_mark > stall_sec:
+                if running:
+                    status = f"stalled: {running} ran over {stall_sec:g}s (--stall)"
+                else:
+                    status = f"stalled: no test started within {stall_sec:g}s (--stall)"
                 break
 
             wins = list_windows(env)
@@ -728,8 +832,50 @@ def run_single_sandbox(
 
             time.sleep(0.1)
 
+        elapsed = time.monotonic() - t_launch
+        running_for = time.monotonic() - last_mark
         if result_file.exists():
+            status = "done"  # a complete result.json can land just as the deadline passes
             result_data = json.loads(result_file.read_text(encoding="utf-8"))
+
+        prog = attribute_progress(progress.events + progress.poll())
+        report = {
+            "labels": None,
+            "log_labels": None,
+            "durations": prog["durations"],
+            "running": None,
+            "not_run": [],
+            "elapsed": elapsed,
+            "diag": {},
+        }
+        if status == "done":
+            # result.json is the record; progress events only say which test each check and log line came from
+            if len(prog["checks"]) == len(result_data.get("checks", [])):
+                report["labels"] = prog["check_labels"]
+            if len(prog["logs"]) == len(result_data.get("log", [])):
+                report["log_labels"] = prog["log_labels"]
+        else:
+            # no result.json: report what finished before the run stopped
+            result_data = {"checks": prog["checks"], "log": prog["logs"]}
+            report["labels"] = list(prog["check_labels"])
+            report["log_labels"] = prog["log_labels"]
+            report["running"] = prog["running"]
+            report["not_run"] = [t for t in tests if t not in prog["started"]]
+            detail = status
+            if prog["running"]:
+                what = f"{prog['running']} finished"
+                if not status.startswith("stalled"):
+                    detail += f"; it had been running {running_for:.0f}s"
+            elif tests and not prog["began"]:
+                what = "runner.lua started"
+            else:
+                what = "sandbox run finished"
+            result_data["checks"].append({"name": what, "ok": False, "detail": detail})
+            report["labels"].append(prog["running"])
+            report["diag"] = {
+                "reaper.log": file_tail(out / "reaper.log", LOG_TAIL_LINES),
+                "dialogs.txt": file_tail(out / "dialogs.txt", DIALOG_TAIL_LINES),
+            }
 
         if shots_dir is not None:
             pngs = sorted(out.glob("*.png"))
@@ -740,8 +886,8 @@ def run_single_sandbox(
                 print(f"[{tag}] screenshots copied to {shots_dir}: {', '.join(p.name for p in pngs)}", flush=True)
                 if sheet_name:
                     sheet = shots_dir / f"{sheet_name}.png"
-                    status = make_contact_sheet([shots_dir / p.name for p in pngs if p.stem != sheet_name], sheet)
-                    print(f"[{tag}] contact sheet {sheet}: {status}", flush=True)
+                    sheet_status = make_contact_sheet([shots_dir / p.name for p in pngs if p.stem != sheet_name], sheet)
+                    print(f"[{tag}] contact sheet {sheet}: {sheet_status}", flush=True)
 
     finally:
         for p in (reaper_proc, wm_proc, xvfb_proc):
@@ -752,29 +898,87 @@ def run_single_sandbox(
                 except subprocess.TimeoutExpired:
                     p.kill()
                     p.wait(timeout=2)
+        # a run that didn't finish keeps its sandbox: out/ has reaper.log, dialogs.txt and progress.jsonl
+        kept = keep or (launched and status != "done")
         if keep:
             print(f"[{tag}] kept sandbox at {root}", flush=True)
-        else:
+        elif not kept:
             shutil.rmtree(root, ignore_errors=True)
 
-    return {"tag": tag, "status": status, "result": result_data}
+    return {"tag": tag, "status": status, "result": result_data, "kept": str(root) if kept else None, **report}
 
 
-def print_single_output(out: dict) -> int:
-    print(f"\n[{out['tag']}] status: {out['status']}")
-    checks = out["result"].get("checks", [])
-    passed = 0
-    failed = 0
-    for c in checks:
-        ok = bool(c.get("ok"))
-        passed += int(ok)
-        failed += int(not ok)
-        det = f"  -- {c['detail']}" if c.get("detail") else ""
-        print(f"  {'PASS' if ok else 'FAIL'} {c.get('name')}{det}")
-    for line in out["result"].get("log", []):
-        print(f"  [log] {line}")
-    print(f"\n[summary] {passed} passed, {failed} failed")
-    return 0 if out["status"] == "done" and failed == 0 else 1
+def print_report(outputs: list[dict], *, verbose: bool, suite: bool, n_tests: int = 0, jobs: int = 1) -> int:
+    """Failures, the logs that explain them and a summary; --verbose prints every check and log line.
+
+    A suite shard prints only the logs of tests that failed; the other modes print every log line (their few
+    log lines are the run's output: parameter values, frame times)."""
+    total_passed = 0
+    total_failed = 0
+    all_done = True
+    rerun: list[str] = []
+    for out in outputs:
+        status = out["status"]
+        all_done = all_done and status == "done"
+        checks = out["result"].get("checks", [])
+        logs = out["result"].get("log", [])
+        labels = out.get("labels") or [None] * len(checks)
+        log_labels = out.get("log_labels") or [None] * len(logs)
+
+        timing = []
+        if out.get("elapsed") is not None:
+            timing.append(f"{out['elapsed']:.0f}s")
+        if suite and out.get("durations"):
+            timing.append(", ".join(f"{t} {s:.0f}s" for t, s in out["durations"]))
+        print(f"\n[{out['tag']}] status: {status}" + "".join(f" | {t}" for t in timing))
+
+        failed_labels: set[str | None] = set()
+        for c, lab in zip(checks, labels):
+            ok = bool(c.get("ok"))
+            total_passed += int(ok)
+            total_failed += int(not ok)
+            if not ok:
+                failed_labels.add(lab)
+                if lab and lab not in rerun:
+                    rerun.append(lab)
+            if verbose or not ok:
+                det = f"  -- {c['detail']}" if c.get("detail") else ""
+                where = f"[{lab}] " if lab else ""
+                print(f"  {'PASS' if ok else 'FAIL'} {where}{c.get('name')}{det}")
+
+        if verbose or not suite:
+            shown = list(zip(log_labels, logs))
+        else:
+            shown = [(lab, line) for lab, line in zip(log_labels, logs)
+                     if lab in failed_labels or (lab is None and failed_labels)]
+            if len(shown) > FAILED_LOG_LINES:
+                print(f"  ({len(shown) - FAILED_LOG_LINES} earlier log lines of the failed tests hidden: --verbose shows them)")
+                shown = shown[-FAILED_LOG_LINES:]
+        for lab, line in shown:
+            print(f"  [log{' ' + lab if lab else ''}] {line}")
+
+        if status != "done":
+            for t in out.get("not_run", []):
+                if t not in rerun:
+                    rerun.append(t)
+            if out.get("not_run"):
+                print(f"  not run: {', '.join(out['not_run'])}")
+            for name, lines in out.get("diag", {}).items():
+                if not lines:
+                    print(f"  --- {name}: empty or missing ---")
+                    continue
+                print(f"  --- {name} (last {len(lines)} lines) ---")
+                for line in lines:
+                    print(f"  | {line}")
+            if out.get("kept"):
+                print(f"  sandbox kept for inspection (delete it when done): {out['kept']}")
+
+    extra = f" ({n_tests} test(s) across {jobs} shard(s))" if suite else ""
+    hint = "; --verbose lists the passes" if total_passed and not verbose else ""
+    print(f"\n[summary] {total_passed} passed, {total_failed} failed{extra}{hint}")
+    if suite and rerun:
+        print(f"[rerun] reaper-sandbox --tests {','.join(rerun)}")
+    return 0 if all_done and total_failed == 0 else 1
 
 
 def main() -> int:
@@ -796,11 +1000,17 @@ def main() -> int:
     parser.add_argument("--block-size", type=int, default=1024)
     parser.add_argument("--srate", type=int, default=44100)
     parser.add_argument("--timeout", type=int, default=0, help="Per-shard timeout in seconds")
+    parser.add_argument("--stall", type=float, default=None,
+                        help=f"LFO Maker suite: stop a shard when one test runs longer than this many seconds "
+                             f"(default {DEFAULT_STALL_SEC}, or --timeout when that is given; 0 = off)")
+    parser.add_argument("--verbose", "-v", action="store_true",
+                        help="Print every check and log line (default: failures, the failed tests' logs and a summary)")
     parser.add_argument("--shots-dir", default="", help="Directory to save PNG screenshots")
     parser.add_argument("--reaper-dir", default=str(DEFAULT_REAPER_DIR))
     parser.add_argument("--plugins-dir", default=str(DEFAULT_PLUGINS_DIR))
     parser.add_argument("--license", default=str(DEFAULT_LICENSE_PATH))
-    parser.add_argument("--keep", action="store_true", help="Keep temporary sandbox folder after run")
+    parser.add_argument("--keep", action="store_true",
+                        help="Keep temporary sandbox folder after run (a run that doesn't finish always keeps it)")
     parser.add_argument("--env", action="append", default=[], help="Extra KEY=VALUE env var for REAPER")
     args = parser.parse_args()
 
@@ -856,7 +1066,7 @@ def main() -> int:
             tag="jsfx",
             label=str(jsfx_path),
         )
-        return print_single_output(out)
+        return print_report([out], verbose=args.verbose, suite=False)
 
     # Mode 2: Generic ReaScript / ReaImGui test
     if args.reascript:
@@ -889,7 +1099,7 @@ def main() -> int:
             tag="reascript",
             label=str(script_path),
         )
-        return print_single_output(out)
+        return print_report([out], verbose=args.verbose, suite=False)
 
     # Mode 3: Raw custom harness script
     if args.script:
@@ -914,7 +1124,7 @@ def main() -> int:
             tag="script",
             label=str(script_path),
         )
-        return print_single_output(out)
+        return print_report([out], verbose=args.verbose, suite=False)
 
     # Mode 4: LFO Maker sandbox suite
     if args.tests:
@@ -925,6 +1135,10 @@ def main() -> int:
         tests = ["t_basic"]
 
     jobs = max(1, min(args.jobs, len(tests)))
+    if args.stall is not None:
+        stall = args.stall
+    else:
+        stall = args.timeout if args.timeout > 0 else DEFAULT_STALL_SEC
     shards: list[list[str]] = [[] for _ in range(jobs)]
     for idx, t in enumerate(tests):
         shards[idx % jobs].append(t)
@@ -948,6 +1162,7 @@ def main() -> int:
                 keep=args.keep,
                 extra_env=extra_env,
                 tag="shard-1",
+                stall_sec=stall,
             )
         )
     else:
@@ -972,31 +1187,14 @@ def main() -> int:
                         keep=args.keep,
                         extra_env=extra_env,
                         tag=f"shard-{i}",
+                        stall_sec=stall,
                     )
                 )
             for f in as_completed(futs):
                 outputs.append(f.result())
         outputs.sort(key=lambda x: x["tag"])
 
-    total_passed = 0
-    total_failed = 0
-    all_done = True
-    for out in outputs:
-        print(f"\n[{out['tag']}] status: {out['status']}")
-        if out["status"] != "done":
-            all_done = False
-        checks = out["result"].get("checks", [])
-        for c in checks:
-            ok = bool(c.get("ok"))
-            total_passed += int(ok)
-            total_failed += int(not ok)
-            det = f"  -- {c['detail']}" if c.get("detail") else ""
-            print(f"  {'PASS' if ok else 'FAIL'} {c.get('name')}{det}")
-        for line in out["result"].get("log", []):
-            print(f"  [log] {line}")
-
-    print(f"\n[summary] {total_passed} passed, {total_failed} failed ({len(tests)} test(s) across {jobs} shard(s))")
-    return 0 if all_done and total_failed == 0 else 1
+    return print_report(outputs, verbose=args.verbose, suite=True, n_tests=len(tests), jobs=jobs)
 
 
 if __name__ == "__main__":
