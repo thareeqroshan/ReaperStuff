@@ -47,7 +47,8 @@ The Maker Kit accepts 64 slider entries. MIDI Maker mirrors sliders 65–71 in `
 - UI → audio: the window keyboard pushes `(status, note, vel)` into the ring `AUDQ` (64; `aud_w` by the UI, `aud_r` by
   audio); **Panic** bumps `mi_panic_req`; sliders; the step lanes and `CSC` in memory.
 - Audio → UI (read only): `INON`/`OUTON` (held input / sounding output per pitch), `UPO`/`upo_n`/`upo_home` (the
-  pool), the note trail ring `TR_*` + `tr_w`, `a_now_s`/`a_now_b`/`a_now_tp` (clock for smooth scrolling),
+  pool), `WHY` and `why_w` with `ONBEAT`, `ONGATE` and `ONRUN` (emitted notes), `TR_*` and `tr_w` (Harmony readout),
+  `a_now_s`/`a_now_b`/`a_now_tp` (playhead clock),
   `a_lfo_v`/`a_lfo_g`, `PH`/`ph_n`/`prog_deg` (chord changes), `a_step_i`, `CCV`, `a_root`, `a_run`, `a_alive_t`.
 
 ## Engine (`@block`)
@@ -120,22 +121,30 @@ The audio thread builds each decision in `AWY`. When a note-on enters the queue,
 | 16–23 | Voice index and count, glitch, hit index and count, chord degree, chord input, direction |
 | 24–31 | Home, planned gate in seconds, chance or density percentage, ties, beat, stack, pool index and size |
 
-`a_skip` stores the latest skipped attack separately with its time, beat, mode, step, percentage and reason (1 Chance, 2 Density, 3 Tie, 4 Rest). `mi_live` checks the newest note against the active editor. It shows Out while `OUTON[pitch]` is positive and Last afterward, or a playing hint if the latest event belongs to the other editor. During playback a newer skip in the active editor takes precedence and can show the last pitch alongside the gap.
+The same ring index stores three more values before `why_w` advances. `ONBEAT` holds the actual onset in beats, `a_b0 + off * a_bps`. It includes shuffle, timing variation, individual voice delays and the sample offset. `ONGATE` converts the planned gate to beats at the send tempo. A retrigger or Panic can shorten the sound. `ONRUN` stores `a_phrase`, which advances on every `a_gen_start`. Comparing phrase IDs keeps previous runs out of the live bar after a restart or seek.
 
-Opening Why calls `mi_review` to copy up to six notes into `MU_HISTORY`, newest first, and save the current gap text. The snapshot stays fixed while new events arrive. `mi_describe` builds an explanation from the recorded values. The reported gate is the planned duration, which a retrigger or Panic can shorten.
+`a_skip` records a gap separately with its time, beat, mode, step, percentage and reason (1 Chance, 2 Density, 3 Tie, 4 Rest). `mi_live` prepares the browser text for the latest pitch, gap or input prompt. A newer skip can replace the timing readout in the wide roll while it follows playback.
 
 ## UI thread (`@gfx 980 620`)
 
-Both editors share `mi_header`, `mi_toolbar` and the Scale and Why dialogs. Logical size is 980 × 620 or 390 × 560 when `gfx_h > gfx_w`. Steps shows a row of 16 cells or two rows of eight in portrait. `mu_pick` is the selected step and `a_step_i` follows playback. Selection alone leaves the undo stack untouched.
+Both editors share `mi_header`, `mi_toolbar`, `mi_roll` and the Scale dialog. Portrait uses 390 × 694 logical pixels when `gfx_h > gfx_w`. Wide uses 980 × 620 plus `mu_pad`, the extra logical height available at the current width. The roll absorbs that height while the keyboard, tabs and controls move down. Steps shows a row of 16 cells or two rows of eight in portrait. `mu_pick` is the selected step and `a_step_i` follows playback. Selection alone leaves the undo stack untouched.
 
-- **X** switches editors, **K** opens Scale, **I** opens Why and **Esc** closes either panel. Left and Right select adjacent presets in Scale and adjacent notes in Why. The bracket keys change the root in Scale. **R** refreshes Why.
+### Roll data and selection
+
+- `mi_review` scans up to 64 emitted notes newest first, retaining only the active editor. It copies `WHY` to `MU_HISTORY` with parallel `MU_WHEN`, `MU_LENGTH` and `MU_PHRASE` arrays. A stopped audition uses its step index times 0.25 for placement.
+- `mi_plot_data` prepares one bar of events from the current phrase. Generator uses the project bar length during playback. Steps spans four quarter notes. Dim events ahead of the live playhead come from the preceding bar of that phrase. `mi_pitch_lanes` keeps every displayed pitch and adds intervening scale notes when space permits. The velocity lane shares the beat axis.
+- When idle, `mi_plan_steps` builds Pattern from the stored bar at C4, including ties, repeats, gate, velocity, transpose and scale. Zero-chance notes appear dim. Selecting a block sets `mu_pick`. Generator uses `mi_example` to illustrate the shape over four beats at C4, using Grid or the highest straight note weight. The illustration uses deterministic choices and caps the display at 64 hits and voices. Both previews use UI scratch memory and leave the audio random stream and played history untouched.
+- Clicking a played note calls `mi_pin` with its history index. **I** takes a fresh copy and pins the newest note, or releases an existing pin. While pinned, only the UI copy freezes. Left increases the index to select an older note, Right decreases it to select a newer note and **R** refreshes the copy. **Resume**, Enter or **Esc** returns to the live view. `mi_roll_status` uses `mi_describe` to explain the selected note from the recorded values.
+- **V** toggles `mu_big`, expanding the roll into the control area while keeping the keyboard and Generator tabs. Selecting a Generator tab restores the controls. **X** switches editors. **K** opens Scale, Left and Right change presets there, the bracket keys change the root and **Esc** closes it. Generator note chips in `mi_presets` start from `UINS`, edit `CSC` and select Custom on both layouts.
+
+### Generator controls
+
 - `mi_tabs` draws all eight Generator pages in one row or two rows of four. Keys **0–7** map to Moods, Notes, Harmony, Rhythm, Grid, Dynamics, Glitch and CC Out. The saved `mu_page` values stay compatible with old projects. Values 0–6 select Notes through CC Out and 7 selects Moods (`mi_page_play`), the default for new and pre-v3 serialization data.
 - The filled tab shows selection. `mi_tab_lit` underlines Notes, the active rhythm source (23), Harmony when enabled (13), Dynamics with LFO depth (42 or 45), Glitch with nonzero chance (48) and CC Out with an assigned source (52, 56, 60 or 64).
-- Wide Generator uses `TL_*` for the trail, `KP_*` for the key, `KB_*` for the keyboard, `TB_*` for tabs and `PG_*` for the page. Grid uses `SGX`/`SGW` and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
+- Wide Generator places `KB_*` below the roll and `TB_*` above the detail page. The 196-pixel page starts at `PG_Y = 396 + mu_pad`. Grid computes `SGX`/`SGW` and its five lane positions in `mi_page_steps`. CC Out uses four horizontal rows from source through range to live output.
 - Portrait Generator uses `mi_phone_generator` for Moods, `mi_phone_page` for detail pages and `mi_bar_piano` for the keyboard. `mu_ph_cell`, `mu_ph_len` and `mu_ph_cc` select the Grid cell, Dynamics target and CC slot. Each detail page has a short explanation.
-- `mu_lock` bits 0–4 protect Notes, Density, Range, Swing and Length from `mi_mood` and `mi_roll_play` and have been saved since `ser_v` 4. `UMG` holds 80 values derived from `#mu_mg` for the mood pictures. `mi_sum` fingerprints sliders and steps so a changed mood shows *shaped by you*. Knobs use `mi_kn` with IDs `1000 + slider`. `UKLO` and `UKHI` bound typed values in `mi_te_apply`.
-- `mi_trail(x, y, w, h, span, mode)` draws the note trail (0 piano roll, 1 rhythm, 2 glitches stand out); the pitch
-  range follows the notes and the pool with hysteresis.
+- `mu_lock` bits 0–4 protect Notes, Density, Range, Swing and Length from `mi_mood` and `mi_roll_play` and have been saved since `ser_v` 4. `UMG` holds 80 values derived from `#mu_mg` for the mood pictures. `mi_sum` fingerprints sliders and steps so an edited mood gets an outline. Knobs use `mi_kn` with IDs `1000 + slider`. `UKLO` and `UKHI` bound typed values in `mi_te_apply`.
+- Rhythm and Glitch share the main roll. Dynamics retains its small LFO previews and Harmony uses `TR_*` for recent note names.
 - Shape cards draw `mi_ui_idx` (the shape and direction over a 5-note pool), so they change with Direction.
 - Fill: `mi_fill_apply` lights the `round(fill × steps)` steps with the lowest rank `SFR`; Roll re-ranks (strong beats
   favoured) and redraws the other lanes.
@@ -165,15 +174,20 @@ Both editors share `mi_header`, `mi_toolbar` and the Scale and Why dialogs. Logi
 | 12500 – 14547 | `WHY` sent note decisions (64 × 32) |
 | 14548 – 14579 | `AWY` audio decision scratch |
 | 14600 / 14800 | `AUDINFO` audition ring (64 × 3) and `IN_AUD` block copy (250 × 3) |
+| 15600 / 15700 / 15800 | `ONBEAT`, `ONGATE` and `ONRUN` (64 values each, parallel to `WHY`) |
 | 20000 – 43655 | Maker Kit undo configuration and 68 snapshots of 346 values |
 | 45000 – 60999 | `QWHY` queued note decisions (500 × 32) |
-| 62000 – 62191 | `MU_HISTORY` UI snapshot (6 × 32) |
+| 62000 – 64047 | `MU_HISTORY` roll history for the active editor (64 × 32) |
+| 64100 / 64200 / 64300 | `MU_WHEN`, `MU_LENGTH` and `MU_PHRASE` (64 values each) |
+| 64500 / 64700 | `MU_LANE` pitch lookup and `MU_PITCHES` row order (128 each) |
+| 64900 / 65000 / 65100 / 65200 / 65300 | `MU_VIEW`, `MU_PHASE`, `MU_WIDTH`, `MU_ID`, `MU_DIM` (up to 96 displayed events) |
+| 66000 – 68047 | `MU_EXAMPLE` idle Steps pattern or Generator example (64 × 32) |
 
 `@serialize` writes `ser_v` 5, the unchanged v2.3 prefix (`SG` block of 96, `CSC` block of 12, `kb_lo`, `mu_page`, `mu_lock`), then 97 values at `DG`. REAPER stores sliders 69–71 as normal parameters. Loading an earlier version resets those three sliders to zero and restores the default bar, including when a legacy preset replaces a prior direct instance.
 
 ## gmem (`tRoshanMIDIMaker`)
 
-Test logging, test UI telemetry and the web bridge have separate enable flags. The MIDI worker opts into browser feedback by setting slot 94 to 1. Its `reportMidiUI` resolves the two EEL string handles through `api.read` in the same instance and sends a `midiUI` message when the state changes. The page exposes keyboard controls and announces navigation or requested explanations to screen readers. The live note stream uses a separate silent text region.
+Test logging, test UI telemetry and the web bridge have separate enable flags. The MIDI worker opts into browser feedback by setting slot 94 to 1. Its `reportMidiUI` resolves the two EEL string handles through `api.read` in the same instance and sends a `midiUI` message when the state changes. The page exposes keyboard controls and announces navigation and pinned notes to screen readers. The live note stream uses a separate silent text region.
 
 | Addr | Use |
 |---|---|
@@ -182,22 +196,24 @@ Test logging, test UI telemetry and the web bridge have separate enable flags. T
 | 40 – 61 | telemetry: undo/redo counts, A/B, open menu, frame time / worst, page, pool size, sounding notes, `kb_lo`, queue size, rhythm bits of steps 1–4, `prog_deg`, typed field, held window key, `a_run`, `a_step_i`, `upo_home`, event count, `SRP[0] + 10·SCH[0]`, notes in the scale, `a_root` |
 | 62 – 63 | Mood and lock mask |
 | 64 – 71 | Direct selection (zero based), pitch, state, transpose, velocity, repeats, gate and chance |
+| 72 – 74 | Test readback for panel state, expanded roll and selected history pitch (−1 if empty) |
 | 90 – 93 | kit mouse hook (enable, x, y, mouse_cap) in logical px |
 | 94 | Set to 1 to enable browser telemetry |
 | 95 | `mu_page` (0–6 Notes through CC Out, 7 Moods) |
-| 96 | `mu_panel` (0 closed, 1 Scale, 2 Why) |
+| 96 | `mu_panel` (0 normal, 1 Scale, 2 pinned roll) |
 | 97 | `mu_direct` (0 Generator, 1 Steps) |
 | 98 | `#mu_live` string handle for the current note, skip or prompt |
-| 99 | `#mu_detail` string handle for the explanation, including the selected snapshot row when Why has notes |
+| 99 | `#mu_detail` string handle for the note explanation, including the selected note while pinned |
 | 100 | Selected Steps cell, one-based |
 | 101 | Written MIDI pitch `DP[mu_pick]` before transposition or scale snapping |
 | 102 | Step state `DG[mu_pick]` (0 rest, 1 note, 2 tie) |
-| 103 – 104 | Selected history row (one-based, zero if empty) and snapshot count |
+| 103 – 104 | Selected history row (one-based, newest first, zero if empty) and active editor history count |
+| 105 | `mu_big` (0 normal, 1 expanded roll) |
 | 200 | log count; entries from 201, 4 floats each: `kind + 8·channel` (1 on, 0 off, 2 CC, 3 bend, 4 aftertouch), data 1, data 2, time in s |
 
 ## Tests and GIFs
 
-The bundled GIFs show the earlier Play and More navigation. Check the scenario coordinates against the visible Generator tabs before recording replacements.
+The bundled GIFs show the earlier note trail and Play and More navigation. Check the scenario coordinates against the new roll, keyboard, tabs and detail pages before recording replacements.
 
 - The direct checks use two full bars per case, verifying every note-on and note-off, pitch, channel, velocity and timing within 50 μs of the expected offsets. Cases include editing E4, muting the last step, Undo, transposition with a different scale, A/B, Latch, Panic and switching editors. The legacy checks pin the first six pitches and tick positions of the original seed-42 loop.
 - `dev/ui_test.lua` plays through the window keyboard and MIDI items and checks the logged output: shapes (Line, Down,

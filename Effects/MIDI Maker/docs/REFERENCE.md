@@ -13,10 +13,13 @@
 | Scale | Left / Right | Move to the adjacent preset |
 | Scale | `[` / `]` | Lower or raise the root by a semitone |
 | Scale | **Prev** / **Next** | Browse four banks of ten presets. Select a preset to hear it |
-| Header | **Why this note?** or **I** | Take a snapshot of up to six recent notes |
-| Why | Select a row or press Left / Right | Inspect a note. Left moves toward newer notes and Right toward older notes |
-| Why | **Refresh** or **R** | Replace the snapshot with the latest notes |
-| Scale or Why | **Done**, Enter, Esc or click outside | Close the panel |
+| Scale | **Done**, Enter, Esc or click outside | Close the scale picker |
+| Header | **Expand roll** or **V** | Enlarge the roll. **Restore**, **V** or choosing a Generator tab brings the controls back |
+| Pattern in Steps | Click a block | Select its step for editing |
+| Played notes | Click a note or press **I** | Pin the clicked note or use **I** to pin the latest one. Playback continues |
+| Pinned roll | Left / Right | Move to an older or newer note, respectively |
+| Pinned roll | **R** | Refresh the history and pin the latest note |
+| Pinned roll | **Resume**, **I**, Enter or Esc | Follow playback again |
 | Direct grid | Select a step, then tap a key or type A–G | Write that pitch to the selected step. Left / Right moves the selection |
 | Direct grid | Tap an empty step | Add a note with the stored pitch |
 | Direct grid | Tap the selected step again, press Space or Delete, or right-click | Toggle note / rest |
@@ -41,44 +44,59 @@
 | **Seed**, Grid length, CC number pills | Drag up/down / wheel / double-click / Alt-click | Change / nudge / default / type |
 | **Fill** slider | Drag / click / wheel / double-click | Rewrite the Rhythm row / jump / nudge / 75% |
 | Root buttons | Click | Set the root for the current editor. Generator switches to Fixed |
-| Wide Generator scale menu | Click / wheel | Pick a scale (*More scales ›* pages through all 41) / step through them |
-| Wide Generator note chips | Click | Add or remove that note to make a Custom scale |
+| Generator → Scale | Tap a note chip below the presets | Add or remove that note from the Custom scale. The root stays selected |
 | Rhythm lane | Click / drag | Note ↔ rest / paint |
 | | Shift-click or right-click | Tie to the step before (again: back to a note) |
 | Chance lane | Drag sideways | Set; double-click = 100% |
 | Velocity lane | Drag | Set and paint; double-click = 100% |
-| Pitch lane | Drag | Set and paint in scale steps (±7); double-click = 0 |
-| Repeat lane | Click / drag up-down | Cycle 1 → 4 / set; double-click = 1 |
+| Scale shift lane | Drag | Paint pitch offsets of up to seven scale steps in either direction. Double-click resets to zero |
+| Repeats lane | Click / drag up-down | Cycle 1 → 4 / set; double-click = 1 |
 | CC range bar | Drag an end | Set From (teal) or To (bright); double-click = 0 to 127 |
-| **Roll** | Click | New step order, velocities, chances, pitches and repeats |
+| **Roll grid** | Click | New step order, velocities, chances, pitches and repeats |
 | **New idea** (Moods, Rhythm) | Click | A new random seed |
 | **A/B** | Click / right-click | Switch setup / copy this setup to the other slot |
 | **Panic** | Click | All notes off; forget held and latched notes |
 | Anywhere | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo |
 | | Esc | Close a menu |
-| **Window edge** | Drag to resize | Switch to portrait when the window is taller than it is wide |
+| **Window edge** | Drag to resize | Increase roll height in a wide window. A window taller than it is wide switches to portrait |
 
 ---
 
 ## Reading the pilot
 
-The header keeps **Steps**, **Generator**, **Scale** and **Why this note?** available in both layouts. Give the instrument focus before using its shortcuts. In the web pilot, open **Parameters and browser controls** to switch editors, select a Generator page, focus **Scale settings** or request a note explanation for a screen reader.
+The header keeps **Steps**, **Generator**, **Scale** and **Expand roll** (**Expand** in portrait) available in both layouts. Give the instrument focus before using its shortcuts.
 
-### Playback and note history
+### Reading the piano roll
 
-**Out** identifies the latest pitch while it sounds. **Last** identifies it after release. During playback a newer rest, tie, failed chance roll or density gap appears on the live line. A tie extends the preceding note. The other three leave space.
+The roll spans one bar. The numbers along the top mark beats, and the fine vertical lines divide each quarter note into four. Read pitches from bottom to top. The left edge of a block marks the start of a note and its width represents the planned gate, clipped at the right edge of the bar. The height of the bar in **Vel** shows velocity. A retrigger or Panic can shorten the sound.
 
-Open **Why this note?** to pause the list while the music continues. Each row represents a MIDI note sent to the instrument, including individual chord voices, repeated hits and stopped previews. The newest note is first. Select a row to read its pitch, MIDI number, velocity, output channel and planned gate in milliseconds. A retrigger or Panic can end the sound early.
+| Roll label | What you see |
+| --- | --- |
+| **Example** | An illustration of the Generator shape for a C4 input. It uses Grid or the most heavily weighted straight note value. Hold a key to hear the actual random choices, chance and timing. |
+| **Pattern** | The Steps bar at C4 after transpose and scale snapping. A repeated step has one block per strike. A note with zero chance appears dim. Click any block to select its step. |
+| **Live** | MIDI notes as they are sent. The teal playhead travels across the bar. Dim notes ahead of it show the previous bar until the playhead reaches them. |
+| **Last bar** | The most recent bar of output after playback stops. Editing the part while stopped brings back Example or Pattern. |
+| **Resume** | The roll is pinned. Choose Resume to follow playback again. |
 
-- **Steps** shows the written pitch, transpose, held input and scale adjustment. A played step also shows chance, ties and the hit number.
-- **Generator** shows the input and key, how the shape, Home, Stray or Random picked a note, and the relevant changes from Grid, Jump, harmony or glitch.
-- **Last gap** records the latest skipped attack separately. **Refresh** updates the snapshot and selects its newest note.
+Purple blocks show the main line, blue marks extra chord voices and orange marks glitch hits. Teal highlights sounding notes. An amber marker at the left of a pitch row identifies held input. The roll fits the pitches used in the bar and includes intervening scale notes when space allows.
+
+### Inspecting a played note
+
+Click a played block to pin that note. Press **I** to pin the latest note. The selected block turns amber and gains a light outline. The roll holds that bar while MIDI continues. Left moves to an older note and Right to a newer note. **R** refreshes the history and selects the newest note. Choose **Resume**, press **I** again or press **Esc** to follow playback.
+
+The history includes notes from the current editor among the last 64 note-ons. Individual chord voices, repeated hits and stopped previews each count as one note. The idle Generator example and Steps pattern are separate from played history. The wide roll shows the MIDI number, velocity, planned gate in milliseconds and channel. In portrait, the pinned or expanded roll shows velocity and channel when space permits.
+
+- In **Steps**, read the step number, written pitch and result. The path shows any transposition, scale correction and repeat count. For example, hold C4 with C minor selected and the E4 on step 5 becomes D#4.
+- In **Generator**, follow the input through the shape, Home, Stray or Random to the output. A jump, Grid shift, stacked voices or a glitch can also appear in that path.
+- During playback the wide readout can explain a newer gap caused by a rest, tie, chance roll or density setting. A tie extends the preceding note. Gaps leave the note history unchanged.
+
+In the web pilot, open **Parameters and browser controls** to choose an editor, Generator page or scale settings. **Pin roll**, **Older note**, **Newer note** and **Refresh notes** let you review the output with a screen reader. Choose **Follow playback** when finished.
 
 ### Generator tabs and portrait controls
 
 The filled tab identifies the open page. An underline marks **Notes** and the active rhythm source, **Rhythm** for Weighted or **Grid** for the step pattern. Other marks appear when Harmony is on, either Dynamics LFO has depth, Glitch chance is above zero or a CC Out slot has a source. You can edit another page while those settings keep shaping playback.
 
-In portrait, all eight tabs fit in two rows of four. Tap a value marked **›** to cycle choices. Drag a slider across its track or a numbered field up and down. Both editors have octave buttons and **Hold C4** above the keyboard. Tap the line below it to open **Why?**.
+In portrait, all eight tabs fit in two rows of four. Tap a value marked **›** to cycle choices. Drag a slider across its track or a numbered field up and down. Both editors have octave buttons and **Hold C4** above the keyboard. The roll stays above the controls. Expanding it keeps the keyboard and any Generator tabs available.
 
 | Page | Portrait controls |
 | --- | --- |
@@ -91,7 +109,7 @@ In portrait, all eight tabs fit in two rows of four. Tap a value marked **›** 
 | Glitch | Raise the chance of a burst, pick its style and repeat spacing, then choose whether to stay on the grid. |
 | CC Out | Select a slot, source and destination or enter its number. Set the From and To range. Out channel applies to both editors. |
 
-The wide Generator also provides the full note trail, custom scale chips, painted Grid lanes, Fill and A/B comparison. The older illustrations and tutorial call Moods **Play**, group the other tabs under **More** and call Generator Grid **Steps**.
+The wide Generator puts a five-octave keyboard below the roll and keeps all tabs in one row. It also provides painted Grid lanes, Fill and A/B comparison. The older illustrations and tutorial call Moods **Play**, group the other tabs under **More** and call Generator Grid **Steps**.
 
 ## Detailed Reference
 
@@ -107,9 +125,9 @@ All 71 parameters support automation, undo, A/B and REAPER presets. Both pattern
 
 | # | Parameter | Range | Default | Page |
 | --- | --- | --- | --- | --- |
-| 1 | Root | C … B | C | Key |
-| 2 | Scale | 41 scales (see below) | Major | Key |
-| 3 | Key Mode | Follow note, Fixed | Fixed | Key |
+| 1 | Root | C … B | C | Generator → Scale |
+| 2 | Scale | 41 scales (see below) | Major | Generator → Scale |
+| 3 | Key Mode | Follow note, Fixed | Fixed | Generator → Scale |
 | 4 | Plays From | One note, Chord | One note | Notes |
 | 5 | Shape | Line, Leap, Fork, Waterfall, Pedal Low, Pedal High, Spiral, Random | Line | Notes |
 | 6 | Direction | Up, Down, Bounce, Flip | Bounce | Notes |
@@ -169,13 +187,13 @@ The keyboard writes **absolute** pitches. The newest held input note shifts the 
 
 With zero transpose, an E4 written on step 5 sounds as F#4 with D4 held and **As written** selected, even if Generator uses C minor. Hold C4 and set the Steps scale to C minor to hear D#4. The scale chooses the nearest available pitch and breaks ties downward. Return to **As written** to hear the saved E4.
 
-**Latch**, **Out Channel** and the random seed apply in both editors. Changing editors releases sounding notes. Generator keeps its harmony, rhythm, movement, glitch and controller settings. Its **Grid** pitch lane shifts generated notes in scale degrees.
+**Latch**, **Out Channel** and the random seed apply in both editors. Changing editors releases sounding notes. Generator keeps its harmony, rhythm, movement, glitch and controller settings. Its **Grid** page shifts generated notes in scale degrees using **Scale shift** (**Shift** in portrait).
 
 ### Scales
 
 Open **Scale** to see the notes of the selected key. Each editor remembers its own settings.
 
-- **Generator** uses Root, Scale and Key Mode (1–3). **Follow input** takes the root from the held note or the lowest note of a held chord. Choosing a root switches to **Fixed root**. Use the wide key panel to edit **Custom**.
+- **Generator** uses Root, Scale and Key Mode (1–3). **Follow input** takes the root from the held note or the lowest note of a held chord. Choosing a root switches to **Fixed root**. In either layout, toggle the note chips along the bottom of **Scale** to create a **Custom** scale from the selected preset. The root stays enabled.
 - **Steps** uses Step root and Step scale (70–71). The root affects snapping only when a preset is active. Scale changes leave the written pitches intact.
 
 The first column gives the raw value of Generator Scale. For Step scale, **0** is As written and **1–40** select rows **0–39** below. Custom belongs to Generator.
@@ -268,7 +286,7 @@ Notes per step = `1 + Notes% × (whole − 1)`, where *whole* is Voices (One not
 
 ## FAQ
 
-**Why doesn't the line change when I change a knob?** It does, on the next note. With Repeat on, a change can also change which random numbers go where, so the loop becomes a different (repeating) loop.
+**When does a knob change take effect?** On the next note. With Repeat on, a change can also change which random numbers go where, so the loop becomes a different (repeating) loop.
 
 **My synth ignores the CC slots.** MIDI-learn the parameter in the synth while the slot sends, or set the CC number in the slot to what the synth listens to. Make sure the synth receives on the channel MIDI Maker sends on (Out channel).
 

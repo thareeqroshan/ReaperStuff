@@ -16,7 +16,7 @@
 
 ---
 
-The GIFs and [Tutorial](docs/TUTORIAL.md) show the earlier Generator layout. In the pilot, **Play** is now **Moods**, the pages under **More** are always visible, and the old rhythm sequencer called **Steps** is **Generator → Grid**.
+The GIFs and [Tutorial](docs/TUTORIAL.md) show the earlier Generator layout. The pilot puts a full-width piano roll above both editors. **Play** is now **Moods**, the pages under **More** are always visible, and the old rhythm sequencer called **Steps** is **Generator → Grid**.
 
 ## Try the one-bar pilot
 
@@ -33,13 +33,19 @@ The selected step is purple and a teal line follows playback. An amber dot marks
 
 To try a different mood, choose **Generator → Moods**. Moods change untouched settings and keep your manual changes. For example, set **Density** to 33% and switch from **Sparse** to **Dreamy**. Density stays at 33%. **Undo** returns to the previous mood. Undoing the Density edit itself returns that control to the mood.
 
-### See what shaped a note
+### Read the piano roll
 
-The live line shows **Out** while the pitch sounds and **Last** afterward. When a step passes without a new note, it explains the rest, tie, chance roll or density setting. Open **Why this note?** (**Why?** in portrait) to freeze up to six recent notes, newest first. Pick a row to see its input, pitch, velocity, channel and planned gate. **Refresh** takes another snapshot while playback continues.
+The roll shows one bar from left to right. Higher blocks mean higher pitches, wider blocks mean longer gates and taller bars in the **Vel** lane mean stronger hits. In **Steps**, the idle **Pattern** shows the bar at C4. Click a block to select its step. In **Generator**, the idle **Example** illustrates the shape using C4. Hold a key to see the actual **Live** notes and timing.
 
-Use **X** to switch editors, **K** for Scale, **I** for note history and **Esc** to close. In Scale, use Left and Right for presets and `[` and `]` for the root. In history, Left selects a newer note, Right selects an older note and **R** refreshes the list. The web pilot also offers keyboard controls for the editor, page, scale settings and note explanations for screen readers.
+To check the E4 edit above, choose C minor in **Steps**, play the bar and click the D#4 block in **Live** or **Last bar**. The roll pins that note in amber. If the bar is playing, the music continues. The line above the roll shows how step 5 went from E4 through C minor to D#4. **Resume** follows playback again.
 
-## Why MIDI Maker?
+- **I** pins the latest note or releases the pin. While pinned, Left selects an older note, Right selects a newer one, **R** refreshes the notes and **Esc** returns to playback.
+- **V** expands or restores the roll. The keyboard stays available. Choosing a Generator tab also brings the controls back.
+- **X** switches editors. **K** opens Scale. Use Left and Right for presets and `[` and `]` for the root. **Esc** closes Scale.
+
+On the web, open **Parameters and browser controls** for keyboard and screen reader access to the editor, Generator pages, scales and pinned notes.
+
+## What you can shape
 
 - **Eight visible Generator tabs** — Choose **Moods** with **0**, or jump straight to **Notes**, **Harmony**, **Rhythm**, **Grid**, **Dynamics**, **Glitch** or **CC Out** with **1–7**. The filled tab shows your page. Small bars beneath tabs mark the controls shaping playback. In portrait, the same tabs wrap into two rows above the controls and a one-octave keyboard.
 - **Ten moods** — Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated and Ratchet adapt to your edits. Lock any of the five knobs to keep its setting when you roll the others.
@@ -53,7 +59,7 @@ Use **X** to switch editors, **K** for Scale, **I** for note history and **Esc**
 - **Glitch** — Notes turn into fast bursts: **Stutter**, **Fade**, **Octaves**, **Reverse**, **Spray** or a **Mix**, at 1/32, 1/64 or triplet sizes, on the grid or loose.
 - **CC Out** — Four slots send velocity, length, pitch, randomness, either LFO, a bar ramp, chord changes or glitches to any CC, pitch bend or aftertouch, scaled into the range you drag.
 - **A key for each editor** — Both editors offer 40 presets, from Major to Hirajoshi. Generator can follow the held note, keep a fixed root or use a custom scale. Steps leaves pitches **As written** by default. Choose a preset to hear the nearest in-scale pitch after transposition.
-- **See it play** — A note trail shows the last two bars (single notes, chords and glitches in their own colours, rows of the key shaded); a live keyboard shows what you hold and what comes out; the Notes page lights the notes in play as they sound.
+- **See it play** — The roll highlights sounding notes in teal. The keyboard shows held input and output, and the wide Notes page lights up the notes in play.
 - **Safe to explore** — Undo/redo for every control and step edit, **A/B**, **moods** that keep your key, **Panic**. It only makes live MIDI: nothing renders or writes files for you.
 
 ### What a JSFX can't do
@@ -115,7 +121,7 @@ Drag the **note value** bars on the **Rhythm** page, lower **Density** for rests
 </p>
 
 ### 7. Shape the generator rhythm
-Choose **Generator → Grid** and set the rhythm source to **Grid**. In the wide layout, drag **Fill** to add and remove steps, strong beats first. **Roll** gives new chances, accents, pitches and repeats. In portrait, tap a cell and edit its **Shift**, **Chance**, **Vel** and **Hits** below the grid.
+Choose **Generator → Grid** and set the rhythm source to **Grid**. In the wide layout, drag **Fill** to add and remove steps, strong beats first. **Roll grid** gives new chances, accents, pitches and repeats. In portrait, tap a cell and edit its **Shift**, **Chance**, **Vel** and **Hits** below the grid.
 
 <p align="center">
   <img src="docs/media/demo-steps.gif" alt="Turning Steps on, dragging Fill down and up, Roll, painting velocity, pitch and a ratchet" width="100%">
@@ -137,7 +143,7 @@ Give velocity and length an **LFO**, let notes **Glitch** into bursts, and send 
 </p>
 
 ### 9. The key
-Open **Scale** in Generator. **Fixed root** keeps the key you choose. **Follow input** makes the note you hold the root. In the wide Generator layout, click a note chip to add or remove it from a **Custom** scale.
+Open **Scale** in Generator. **Fixed root** keeps the key you choose. **Follow input** makes the note you hold the root. In either layout, tap the note chips at the bottom of **Scale** to build a **Custom** scale. The root stays selected.
 
 <p align="center">
   <img src="docs/media/demo-key.gif" alt="Fixed C major, then Follow playing D and G scales, back to Fixed in A minor, then adding a note to make a custom scale" width="100%">
@@ -152,9 +158,9 @@ Nothing is ever rendered for you: play, try ideas and audition live, then record
 | Section | Role |
 | --- | --- |
 | **Header** | **Steps** and **Generator** stay in the same positions. Switch between them without losing your edits. Both have **Undo**, **Redo** and **Panic**. **A/B** is available on wide screens. |
-| **Scale** | Choose a root and a preset for the open editor. The panel lists the notes in that key. |
-| **Why this note?** | Inspect a snapshot of recent notes and the last gap. In portrait you can also tap the live line below the keyboard. |
-| **Playing** | The wide Generator shows two bars of output. Bright blocks are single notes, light blocks are chords and amber blocks are glitches. Shaded rows show notes in the key. |
+| **Scale** | Choose a root and a preset for the open editor. Generator also lets you edit the notes in a custom scale here. |
+| **Piano roll** | Read the pitches, beat positions and velocities. Click a played note to pin its bar. **Resume** follows the latest output. |
+| **Expand roll** | Give the roll more space while keeping the keyboard. Choose **Restore** to return to editing. In a wide REAPER window, extra height goes to the roll. |
 | **Keyboard** | In wide Generator, play across five octaves and use the wheel to shift the view. In Steps and portrait Generator, use **–** and **+** to move the single octave. |
 | **Generator tabs** | An underline marks Notes, the active rhythm source, enabled Harmony, movement from a Dynamics LFO, a nonzero Glitch chance and assigned CC sources. |
 | **Moods** | Ten presets and five lockable knobs. The wide view also shows **Plays from**, **Repeat** and the current seed. |
