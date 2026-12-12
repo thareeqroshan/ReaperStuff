@@ -25,7 +25,7 @@ In the pilot build, choose **Steps** in the header. Four C4 notes sit on steps 1
 1. Select **5** and play **E4** on the keyboard. The next bar goes C4, E4, C4, C4.
 2. Select **13**, then choose **Rest** or tap 13 again. **Undo** brings back just the fourth note.
 3. Choose **Transpose** and tap D4 to raise the whole bar by two semitones. C4 resets the shift. Switch back to **Write** to edit individual notes.
-4. With the transpose reset and C4 held, open **Scale**, choose **C** and **Minor**, then **Done**. Step 5 still stores E4. You hear D#4 because E4 sits halfway between D#4 and F4 and the lower note wins. Choose **As written** to hear E4 again.
+4. With transpose reset, open **Scale**, choose **C** and **Minor**, then **Done**. Hold C4 to hear the result. Step 5 still stores E4. You hear D#4 because E4 sits halfway between D#4 and F4 and the lower note wins. Choose **As written** to hear E4 again.
 
 The selected step is purple and a teal line follows playback. An amber dot marks a held input key. Teal keys show the notes going to the instrument. **Panic** clears held notes and stops MIDI output. REAPER controls the project transport.
 
@@ -35,9 +35,9 @@ To try a different mood, choose **Generator → Moods**. Moods change untouched 
 
 ### See what shaped a note
 
-The live line shows **Out** while the pitch sounds and **Last** afterward. When a step passes without a new note, it explains the rest, tie, chance roll or density setting. Open **Why this note?** (**Why?** in portrait) to freeze the six most recent notes, newest first. Pick a row to see its input, pitch, velocity, channel and planned gate. **Refresh** takes another snapshot while playback continues.
+The live line shows **Out** while the pitch sounds and **Last** afterward. When a step passes without a new note, it explains the rest, tie, chance roll or density setting. Open **Why this note?** (**Why?** in portrait) to freeze up to six recent notes, newest first. Pick a row to see its input, pitch, velocity, channel and planned gate. **Refresh** takes another snapshot while playback continues.
 
-Use **X** to switch editors, **K** for Scale, **I** for note history and **Esc** to close. In Scale, use Left and Right for presets and **[** and **]** for the root. In history, Left selects a newer note, Right selects an older note and **R** refreshes the list. The web pilot also offers keyboard controls for the editor, page, scale settings and spoken note explanations.
+Use **X** to switch editors, **K** for Scale, **I** for note history and **Esc** to close. In Scale, use Left and Right for presets and `[` and `]` for the root. In history, Left selects a newer note, Right selects an older note and **R** refreshes the list. The web pilot also offers keyboard controls for the editor, page, scale settings and note explanations for screen readers.
 
 ## Why MIDI Maker?
 

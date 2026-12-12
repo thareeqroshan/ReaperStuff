@@ -10,13 +10,14 @@
 | --- | --- | --- |
 | Header | **Steps**, **Generator** or **X** | Switch editors while keeping both patterns |
 | Header | **Scale** or **K** | Open the scale picker for this editor |
-| Scale | Left / Right or **[** / **]** | Move to the adjacent preset or change the root by a semitone |
+| Scale | Left / Right | Move to the adjacent preset |
+| Scale | `[` / `]` | Lower or raise the root by a semitone |
 | Scale | **Prev** / **Next** | Browse four banks of ten presets. Select a preset to hear it |
 | Header | **Why this note?** or **I** | Take a snapshot of up to six recent notes |
 | Why | Select a row or press Left / Right | Inspect a note. Left moves toward newer notes and Right toward older notes |
 | Why | **Refresh** or **R** | Replace the snapshot with the latest notes |
 | Scale or Why | **Done**, Enter, Esc or click outside | Close the panel |
-| Direct grid | Select a step, then tap a key or type C–B | Write that pitch to the selected step. Left / Right moves the selection |
+| Direct grid | Select a step, then tap a key or type A–G | Write that pitch to the selected step. Left / Right moves the selection |
 | Direct grid | Tap an empty step | Add a note with the stored pitch |
 | Direct grid | Tap the selected step again, press Space or Delete, or right-click | Toggle note / rest |
 | Selected step | **Note**, **Tie** or **Rest** | Play, extend the preceding note or stay silent |
@@ -61,7 +62,7 @@
 
 ## Reading the pilot
 
-The header keeps **Steps**, **Generator**, **Scale** and **Why this note?** available in both layouts. Give the instrument focus before using its shortcuts. In the web pilot, the keyboard controls also let you switch editors, select a Generator page, focus **Scale settings** or request a note explanation for a screen reader.
+The header keeps **Steps**, **Generator**, **Scale** and **Why this note?** available in both layouts. Give the instrument focus before using its shortcuts. In the web pilot, open **Parameters and browser controls** to switch editors, select a Generator page, focus **Scale settings** or request a note explanation for a screen reader.
 
 ### Playback and note history
 
@@ -85,7 +86,7 @@ In portrait, all eight tabs fit in two rows of four. Tap a value marked **›** 
 | Notes | Choose a shape, direction and note source. Set octave range and direction, Home, Stray and Jump. |
 | Harmony | Enable Harmony, then choose the stack, voices and amount of chord. **Strum** sets the timing spread called Scatter. Set chord changes, interval and chance below. |
 | Rhythm | Choose Weighted or Grid. Weighted uses Density, the four note weights and Triplets. Swing, Humanize and Seed also shape Grid playback. |
-| Grid | Choose Grid to hear this pattern. Set Rate and Length. Tap a cell to select it and activate a rest. Tap it again to toggle on or off. Cycle Note, Tie and Rest, then edit Shift in scale degrees, Chance, Vel and Hits. |
+| Grid | Choose Grid to hear this pattern. Set Rate and Length. Tap a cell to select it. Tapping an empty cell adds a note. Tap it again to toggle on or off. Cycle Note, Tie and Rest, then edit Shift in scale degrees, Chance, Vel and Hits. |
 | Dynamics | Select Velocity or Length to edit its level, randomness, LFO depth, speed and shape. Follow playing affects velocity. |
 | Glitch | Raise the chance of a burst, pick its style and repeat spacing, then choose whether to stay on the grid. |
 | CC Out | Select a slot, source and destination or enter its number. Set the From and To range. Out channel applies to both editors. |
@@ -223,7 +224,9 @@ The first column gives the raw value of Generator Scale. For Step scale, **0** i
 | 39 | Chromatic | all 12 |
 | 40 | Custom | the note chips you light (the root is always in) |
 
-### How Generator builds the notes in play
+### How the notes in play are built
+
+Generator builds its pitch choices from the held input, key and octave range.
 
 - **One note, Fixed**: the held note moves to the nearest note of the key (ties go down), then the chord change moves it by that many scale steps. The notes in play are the scale from there: `Range × notes per scale + 1` notes going up, down, or split around it (Around puts half the range below).
 - **One note, Follow**: the same, but the held note is the root of the scale, so no snapping is needed.
