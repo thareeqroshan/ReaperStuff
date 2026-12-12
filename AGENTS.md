@@ -20,9 +20,9 @@ The cloud environment (`.agents/environment.json` -> `.agents/setup-cloud-reaper
 
 ### Tier 1 — Instant checks (<2s, run before every commit)
 ```bash
-reaper-check
+reaper-check            # --verbose also lists every passing regression test
 ```
-Runs:
+Runs (the regression step prints only FAIL lines and the summary):
 1. `luac5.4 -p` syntax check on all `.lua` files in `ReaScripts/`, `Effects/`, and `tests/`
 2. `sync-lfo-gen --check` (ensures LFO Maker's `u_` UI generator matches `a_`)
 3. `lua5.4 tests/reascript_regressions.lua` (mocked Lua 5.4 regression suite)
@@ -40,6 +40,8 @@ Run **any JSFX** in a real headless REAPER instance with Dummy Audio (44.1 kHz /
 reaper-sandbox --jsfx "Effects/LFO Maker/lfo_maker.jsfx" --param 8=0 --shot lfo_ui
 ```
 Screenshots are copied to `Effects/LFO Maker/dev/shots/` (git-ignored) unless `--shots-dir` is passed. Inspect them directly to verify `@gfx` or ReaImGui layout visually before finishing UI work.
+- Output: failed checks, log lines (in suite runs only those of failed tests, with each check's test named) and a `[summary]` line; add `--verbose` for every check. A suite run that fails ends with a `[rerun] reaper-sandbox --tests …` line.
+- A run that doesn't finish (timeout, `--stall`, REAPER exiting) still reports the checks that finished and names the test that was running, prints the tail of `reaper.log` and `dialogs.txt`, and keeps its sandbox folder (path printed; delete it when done) instead of making you rerun with `--keep`.
 - Add `--sheet sheet` to tile every shot of a run into one labelled half-size PNG: review that one image instead of opening each shot (much cheaper in tokens).
 - `--jsfx` fails the run if the window is narrower than the JSFX's `@gfx` width. A JSFX with a compile error still loads and exposes its sliders, but its window only shows the error text.
 - Scripted UI states: `Effects/Phase Sampler/dev/ui_shots.lua` loads generated samples through the real loader scripts and runs a scenario file (`--env PS_SCEN=/abs/path.lua`). It can set params, click and drag through the gmem mouse hook, and take shots. Copy that pattern for other JSFX.
@@ -56,10 +58,11 @@ Screenshots are copied to `Effects/LFO Maker/dev/shots/` (git-ignored) unless `-
 # Run targeted LFO Maker tests in parallel (2 shards recommended on a 2-vCPU cloud VM)
 reaper-sandbox --tests t_basic,t_timing --jobs 2
 
-# Run the entire 21-test LFO Maker suite across 2 parallel shards
+# Run the entire LFO Maker suite across 2 parallel shards
 reaper-sandbox --all --jobs 2
 ```
-For wider parallelism (4+ runners), dispatch the GitHub Actions workflow `.github/workflows/reaper-sandbox.yml` (`gh workflow run reaper-sandbox.yml`).
+A shard stops when one test runs longer than `--stall` seconds (default 240; it defaults to `--timeout` when that is given, so long recordings such as `--tests g_media --timeout 800` aren't cut short).
+For wider parallelism (4+ runners), dispatch the GitHub Actions workflow `.github/workflows/reaper-sandbox.yml` (`gh workflow run reaper-sandbox.yml`; `-f verbose=true` prints every check).
 
 ## Critical Repository Conventions & Gotchas
 
@@ -77,7 +80,7 @@ For wider parallelism (4+ runners), dispatch the GitHub Actions workflow `.githu
 ### JSFX (especially LFO Maker)
 - **Maker Kit:** the shared UI lives in `Effects/Maker Kit/` (`maker_kit.jsfx-inc`, `maker_undo.jsfx-inc`; read its README). Each plugin folder that imports it holds a byte-identical copy because ReaPack installs packages separately. Edit only the `Effects/Maker Kit/` source, then run `bash .agents/sync-maker-kit.sh`; list the copies in the plugin's `//provides:`.
 - **EEL2 names are case-insensitive:** `MKU_PEND` and `mku_pend`, or a local `shp` and a global `SHP`, are the same variable. Grep for case-only collisions when adding globals.
-- Read `Effects/LFO Maker/dev/README.md` before modifying `Effects/LFO Maker/lfo_maker.jsfx` or its link service.
+- Before modifying `Effects/LFO Maker/lfo_maker.jsfx` or its link service, read the sections of `Effects/LFO Maker/dev/README.md` the change needs, not the whole file (~73 KB): `grep -n '^##' "Effects/LFO Maker/dev/README.md"` lists them, then `view` a line range. Always read "Code structure" (the code map) and "EEL2 / JSFX pitfalls learned"; add "Parameter layout", "gmem protocol" (link service), "Undo", or "Tests" / "Writing tests" when the change touches them.
 - **Dual generator rule:** In `lfo_maker.jsfx`, edit only the `a_` (audio thread) functions, then run `sync-lfo-gen` to regenerate the `u_` (UI thread) copy. EEL2 locals are not thread-safe across `@block`/`@gfx`.
 - **Headless Dummy Audio:** Linux REAPER uses `linux_audio_mode=2` for Dummy Audio and `audiocloseinactive=0` so outputs do not freeze when the window isn't active.
 - **If JSFX outputs stay 0 or frozen:** Check for EEL2 compile errors first (REAPER loads uncompiled JSFX silently with dead outputs).
