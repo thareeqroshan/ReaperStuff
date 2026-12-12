@@ -4,3 +4,4 @@ ReaProject/RP-dearpygui/app.py
 /.bundle/
 /vendor/bundle/
 /Extensions/build/
+__pycache__/
