@@ -186,7 +186,7 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 | 7 | Helmet radio | `0.5 m`, `-70°` | Open (`Open`), `Head Shadow 85%` | Car Cabin `35%` | Helmet Comms `100%` | `6 m` |
 | 8 | Underwater | `7 m`, `-25°` | Across LOS (`Submerged`), `Air 60%` | Large Hall `70%` | Underwater `100%` | `20 m` |
 
-- **`Randomise` (`ui_dice`):** randomizes Listener, log-distributed Distance (`0.8..55 m`), Azimuth (`±75°` of facing), and wall regime (35% Clear LOS / 37% Edge Diffraction / 28% Solid Occlusion), picks Space `1..7` and 32% chance of Worldizer `1..6`, auto-frames `slider31`, and stores the result into Row 0 (`Custom`).
+- **`Randomise` (`ui_dice`):** randomizes Listener, log-distributed Distance (`0.8..55 m`), Azimuth (`±75°` of facing), and wall regime (35% Clear LOS / 37% Edge Diffraction / 28% Solid Occlusion), picks Space `1..7` and 32% chance of Worldizer `1..6`, auto-frames `slider31`, and leaves Row 0 intact until the user chooses **Save as custom**.
 
 ## Code structure & memory map
 
@@ -205,13 +205,13 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 - **`@block`:** `dsp_setup()` check → host scene recall → `a_calc()` → target DSP coeffs (snapped on `first_block`) → test signal triggers (`gmem[21]`, `ui_trig`, `Repeat`) → `gmem[0..18]` telemetry & `gmem[20]` reset → `ui_pk` / `ui_ts_on`.
 - **`@sample`:** per-sample smoothing (`sm` 25 ms, `sm_slow` 150 ms) → test signals → direct filter chain → reverb send → direct gain + narrowing + pan + head shadow + ITD → ER + allpass + Hadamard FDN → Effect Mix → Worldizer → Output Gain → NaN/runaway guard (`!(abs(y) < 64)` triggers `dsp_setup()`) → RMS/HF/peak accumulation.
 - **`@gfx 980 620`:** drawn with the shared **Maker Kit** (`maker_kit.jsfx-inc` + `maker_undo.jsfx-inc`, byte-identical copies of `Effects/Maker Kit/`; edit only the source there and run `bash .agents/sync-maker-kit.sh`).
-  1. Wide mode shows the map beside a distance graph, wall and room. Portrait mode stacks a distance slider, wall and room below the map. Both layouts keep the same audio state, test controls and undo history.
+  1. Wide mode shows the map beside a distance slider, a preview of the selected curve, wall and room. Portrait mode stacks a distance slider, wall and room below the map. Both layouts keep the same audio state, test controls and undo history.
   2. The stage well uses offscreen image 5. The wide view is 610 × 426 centred at (317, 275). Portrait uses 336 × 240 centred at (180, 219). The origin can shift at long range.
   3. `dz_compare_wall` clears the manual override and either opens the path or restores the previous material (wood on first use). If needed it moves the wall across the ray. The preset dropdown reads `SC_TAB`.
   4. `dz_path` reports acoustic state. `dz_more` draws the two Fine tune pages.
 
 ### UI gestures, undo and typed values
-- `dz_drag`: `1` source; `2` listener (keeps the source anchored in room coords unless **Shift** is held); `3` facing ring (`dl ∈ [15, 27]` px or the nose); `4` / `5` wall ends (anchor the opposite end); `6` wall body; `120` distance graph. Hit order: source → wall ends → ring → listener → wall body.
+- `dz_drag`: `1` source; `2` listener (keeps the source anchored in room coords unless **Shift** is held); `3` facing ring (`dl ∈ [15, 27]` px or the nose); `4` / `5` wall ends (anchor the opposite end); `6` wall body. Hit order: source → wall ends → ring → listener → wall body.
 - Stage projection: `ppm = SW_W / clamp(slider31, 6, 160)`, `sx = VP_CX + wx * ppm`, `sy = VP_CY - wy * ppm` (logical px).
 - Sliders are `u_hslider` with ids `400 + slider` (`412` Min block, `409` Length, `420` Reverb). **Alt+click** opens the typed field; `dz_te_apply` maps the id back to the slider and `dz_set` clamps it (`dz_lo` / `dz_hi`, with Min < Max kept apart).
 - **Undo / A/B:** `mk_un_init(1600000, 32)` over sliders `1..26` and `31..62` plus the Custom row `SC_TAB[0..54]`; the audition sliders `27..30` are left out. A gesture (click, wheel, key) opens a step and `mk_un_frame_end` pushes it only if something changed. After undo / redo / A-B, `dz_resync()` sets `last_scene = slider1` so `@block` does not re-apply the scene over the restored values, then reruns `u_calc()`.

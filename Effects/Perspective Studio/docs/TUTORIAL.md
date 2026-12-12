@@ -4,7 +4,7 @@
 
 ## Place a sound
 
-Start with **Across the room**. Press **Repeat** to hear a voice at 4.5 m. Press **Block path** to put the wood door in front of it. With the source still at 4.5 m, select **Glass** and then **Concrete**. Press **Clear path** to remove the wall.
+Start with **Across the room**. Press **Loop test** to hear a voice at 4.5 m. Press **Block path** to put the wood door in front of it. With the source still at 4.5 m, select **Glass** and then **Concrete**. Press **Clear path** to remove the wall.
 
 - **Drag the source:** Sets **Distance** (`0.5–80 m`) and **Azimuth** (`-180°..+180°`).
 - **Drag the Listener (`L`):** Moves the Listener while keeping the Source anchored in the room — hold **`Shift`** to drag Listener and Source rigidly together. Drag the **ring** around `L` (or its teal nose) to turn **Listener Facing** and hear head shadow + binaural micro-ITD shift smoothly across ears.
@@ -23,7 +23,7 @@ Use the mouse wheel over the stage to zoom or select **Fit** to see both endpoin
 
 ## Change how distance sounds
 
-Drag the graph to move the sound along its current bearing. The graph shows level loss with distance. The readouts below the map include the effect of the wall. Portrait mode uses a distance slider.
+Drag **Distance** to move the sound along its current bearing. The readouts below the map include the effect of the wall. On wide screens, the preview shows the selected curve before wall processing. Click it to edit that curve.
 
 Open **Fine tune → Falloff & wall**. **Start** sets where the drop begins, **End** where it stops, and **Max loss** how far the level falls.
 
@@ -35,13 +35,13 @@ Open **Fine tune → Falloff & wall**. **Start** sets where the drop begins, **E
 
 ## Make a passing voice lose its bass
 
-1. Start with **Across the room**. Press **Repeat**, then **Edit curves**.
+1. Start with **Across the room**. Press **Loop test**, then **Curves**.
 2. Select **High-pass**. Leave the first point at Off. Drag the 20 m point up to about 450 Hz. Set the last point to 800 Hz by selecting the value below the graph and typing 800.
-3. Sweep **Distance** from 1 to 25 m. Listen for the thinning of the voice. Choose **Smooth** to ease into each change.
-4. Choose **Spread**. Pull the near end up and leave the far end at zero. Move Distance again. A close voice fills more of the stereo image and settles toward its bearing as it recedes.
-5. Press **Done**, then choose **Save as custom** from the preset menu. The project keeps all five curves together.
+3. Sweep **Listen at** from 1 to 25 m. Listen for the thinning of the voice. Choose **Smooth** to ease into each change.
+4. Choose **Spread**. Pull the near end up and leave the far end at zero. Move **Listen at** again. A close voice fills more of the stereo image and settles toward its bearing as it recedes.
+5. Press **Map**, then choose **Save as custom** from the preset menu. The project keeps all five curves together.
 
-The built-in falloff stays active until you first edit that lane. At that point its four reference handles become editable breakpoints. Each point joins the next with a straight segment in the graph or a smooth transition. The scale gives nearby sources more room. Move a point horizontally to change its distance or vertically to change the value. Both end distances stay fixed.
+The built-in falloff stays active until you first edit that lane. At that point its four reference handles become editable breakpoints. Moving a point reshapes the adjoining segments. Unchanged pairs of reference points retain their original falloff. **Smooth** eases all segments in the selected curve. The scale gives nearby sources more room. Move a point horizontally to change its distance or vertically to change the value. Both end distances stay fixed.
 
 ## Choose the room and colour
 
@@ -51,7 +51,7 @@ The built-in falloff stays active until you first edit that lane. At that point 
 
 ## Recall a setup
 
-Open the menu at the top to recall a preset. Select **Save as custom** to store your changes with the project. **Randomise** replaces Custom. Press **Undo** to get your last setup back. Compare two positions using **A** and **B**.
+Open the menu at the top to recall a preset. Select **Save as custom** to store your changes with the project. **Randomise** lets you try a new position while keeping your saved Custom. Press **Undo** to get your last setup back. Compare two positions using **A** and **B**.
 
 | Preset | Distance | What to listen for |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`**:
 
 ## Test without a track
 
-**Test voice** or the space bar plays a short synthetic phrase. Use **Repeat** to loop it. For transients or continuous noise choose **Fine tune → Tone & mix → Test sound**. Turn off Repeat or stop the noise before rendering. To judge a sound in context, play your own mix alongside the track.
+**Test voice** or the space bar plays a short synthetic phrase. Use **Loop test** to loop it. For transients or continuous noise choose **Fine tune → Tone & mix → Test sound**. Stop the test loop or stop the noise before rendering. To judge a sound in context, play your own mix alongside the track.
 
 ## Sound Design Recipes
 
@@ -104,7 +104,7 @@ Run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`**:
 
 1. Play a dry footstep and choose **Across a field**.
 2. In **Fine tune**, select **S-curve** or **Log**. Set **Start** to 2 m and **End** to 80 m.
-3. Press **Done**. Drag along the curve to judge the range against your mix.
+3. Press **Back**. Move **Distance** to judge the range against your mix.
 4. Run **Export attenuation table** to copy the breakpoints.
 
 </details>

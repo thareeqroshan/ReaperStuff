@@ -4,7 +4,8 @@ desc:Distance Maker
 //version: 1.6
 //changelog:
 //  Edit Volume, Low-pass, High-pass, Spread and Reverb send as independent distance curves.
-//  Move the source or drag the distance curve. The stage, wall and room share one view.
+//  Switch between Map and Curves. Scrub distance separately from editing breakpoints.
+//  Preserve untouched factory segments, saved Custom settings and A/B identity on undo.
 //  Presets live in a menu. Fine tune holds detailed falloff, wall and tone settings.
 //  Removed Game Bed audio. Parameter slots 29 and 30 are reserved to keep automation aligned.
 //provides:
@@ -221,22 +222,44 @@ function a_dist_norm(dd) local(mn, mx) (
 function a_knot_x(p) ( max(0.5, min(80, floor((floor(p + 0.5) - 1) / 10001) / 10)); );
 function a_knot_y(p) ( max(0, min(1, ((floor(p + 0.5) - 1) % 10001) / 10000)); );
 function a_axis(d) ( sqrt(max(0, min(1, (d - 0.5) / 79.5))); );
-function a_points(lane, dd) local(i, j, p, x0, x1, y0, y1, t, found) (
+// A first edit only reshapes the two segments touching that point. Recognise
+// adjacent factory handles at storage precision, including the end of rolloff.
+// Deleting a handle intentionally joins its neighbours with a new segment.
+function a_anchor(lane) local(d) (
+  d = floor(slider15 * 10 + 0.5) / 10;
+  (lane == 0 || lane == 4) && d > 4.5 && d < 80 ? d : 20;
+);
+function a_reference(lane, d) (
+  lane == 0 ? 1 + a_stock_db(d) / 80 :
+  lane == 1 ? log(a_stock_fc(d) / 100) / log(200) :
+  lane == 4 ? 0.35 + 0.65 * a_dist_norm(d) : 0;
+);
+function a_intact(lane, d0, d1, y0, y1) local(mid) (
+  mid = a_anchor(lane);
+  (lane == 0 || lane == 1 || lane == 4) &&
+    ((d0 == 0.5 && d1 == 4.5) || (d0 == 4.5 && d1 == mid) || (d0 == mid && d1 == 80)) &&
+    floor(a_reference(lane, d0) * 10000 + 0.5) == floor(y0 * 10000 + 0.5) &&
+    floor(a_reference(lane, d1) * 10000 + 0.5) == floor(y1 * 10000 + 0.5);
+);
+function a_points(lane, dd) local(i, j, p, d0, d1, x0, x1, y0, y1, t, found, smooth) (
   i = 32 + lane * 6;
   p = slider(i);
-  x0 = a_axis(a_knot_x(p)); y0 = a_knot_y(p);
+  d0 = a_knot_x(p); x0 = a_axis(d0); y0 = a_knot_y(p);
   j = 1; found = 0;
   loop(5,
     !found ? (
       p = slider(i + j);
       p < 0.5 ? found = 1 : (
-        x1 = a_axis(a_knot_x(p)); y1 = a_knot_y(p);
-        dd <= a_knot_x(p) ? (
-          t = max(0, min(1, (a_axis(dd) - x0) / max(0.000001, x1 - x0)));
-          (floor(slider62 + 0.5) & (1 << lane)) ? t = t * t * (3 - 2 * t);
-          y0 += (y1 - y0) * t;
+        d1 = a_knot_x(p); x1 = a_axis(d1); y1 = a_knot_y(p);
+        dd <= d1 ? (
+          smooth = floor(slider62 + 0.5) & (1 << lane);
+          !smooth && a_intact(lane, d0, d1, y0, y1) ? y0 = a_reference(lane, dd) : (
+            t = max(0, min(1, (a_axis(dd) - x0) / max(0.000001, x1 - x0)));
+            smooth ? t = t * t * (3 - 2 * t);
+            y0 += (y1 - y0) * t;
+          );
           found = 1;
-        ) : (x0 = x1; y0 = y1;);
+        ) : (d0 = d1; x0 = x1; y0 = y1;);
       );
     );
     j += 1;
@@ -400,22 +423,44 @@ function u_dist_norm(dd) local(mn, mx) (
 function u_knot_x(p) ( max(0.5, min(80, floor((floor(p + 0.5) - 1) / 10001) / 10)); );
 function u_knot_y(p) ( max(0, min(1, ((floor(p + 0.5) - 1) % 10001) / 10000)); );
 function u_axis(d) ( sqrt(max(0, min(1, (d - 0.5) / 79.5))); );
-function u_points(lane, dd) local(i, j, p, x0, x1, y0, y1, t, found) (
+// A first edit only reshapes the two segments touching that point. Recognise
+// adjacent factory handles at storage precision, including the end of rolloff.
+// Deleting a handle intentionally joins its neighbours with a new segment.
+function u_anchor(lane) local(d) (
+  d = floor(slider15 * 10 + 0.5) / 10;
+  (lane == 0 || lane == 4) && d > 4.5 && d < 80 ? d : 20;
+);
+function u_reference(lane, d) (
+  lane == 0 ? 1 + u_stock_db(d) / 80 :
+  lane == 1 ? log(u_stock_fc(d) / 100) / log(200) :
+  lane == 4 ? 0.35 + 0.65 * u_dist_norm(d) : 0;
+);
+function u_intact(lane, d0, d1, y0, y1) local(mid) (
+  mid = u_anchor(lane);
+  (lane == 0 || lane == 1 || lane == 4) &&
+    ((d0 == 0.5 && d1 == 4.5) || (d0 == 4.5 && d1 == mid) || (d0 == mid && d1 == 80)) &&
+    floor(u_reference(lane, d0) * 10000 + 0.5) == floor(y0 * 10000 + 0.5) &&
+    floor(u_reference(lane, d1) * 10000 + 0.5) == floor(y1 * 10000 + 0.5);
+);
+function u_points(lane, dd) local(i, j, p, d0, d1, x0, x1, y0, y1, t, found, smooth) (
   i = 32 + lane * 6;
   p = slider(i);
-  x0 = u_axis(u_knot_x(p)); y0 = u_knot_y(p);
+  d0 = u_knot_x(p); x0 = u_axis(d0); y0 = u_knot_y(p);
   j = 1; found = 0;
   loop(5,
     !found ? (
       p = slider(i + j);
       p < 0.5 ? found = 1 : (
-        x1 = u_axis(u_knot_x(p)); y1 = u_knot_y(p);
-        dd <= u_knot_x(p) ? (
-          t = max(0, min(1, (u_axis(dd) - x0) / max(0.000001, x1 - x0)));
-          (floor(slider62 + 0.5) & (1 << lane)) ? t = t * t * (3 - 2 * t);
-          y0 += (y1 - y0) * t;
+        d1 = u_knot_x(p); x1 = u_axis(d1); y1 = u_knot_y(p);
+        dd <= d1 ? (
+          smooth = floor(slider62 + 0.5) & (1 << lane);
+          !smooth && u_intact(lane, d0, d1, y0, y1) ? y0 = u_reference(lane, dd) : (
+            t = max(0, min(1, (u_axis(dd) - x0) / max(0.000001, x1 - x0)));
+            smooth ? t = t * t * (3 - 2 * t);
+            y0 += (y1 - y0) * t;
+          );
           found = 1;
-        ) : (x0 = x1; y0 = y1;);
+        ) : (d0 = d1; x0 = x1; y0 = y1;);
       );
     );
     j += 1;
@@ -615,6 +660,10 @@ mk_un_init(1600000, 32);
 k = 1; loop(26, mk_un_slider(k); k += 1; );
 k = 31; loop(32, mk_un_slider(k); k += 1; );
 mk_un_mem(SC_TAB, SC_W);
+// Keep the active comparison slot and bypassed wall material with each undo state.
+DZ_HISTORY = 525;
+DZ_HISTORY[0] = 0; DZ_HISTORY[1] = 2;
+mk_un_mem(DZ_HISTORY, 2);
 mk_un_ready();
 dsp_setup();
 
@@ -1004,7 +1053,8 @@ function ui_dice() local(d, az, lx, ly, fc, mat, mode, mx_, my_, wlen, wang, sp,
   slider22 = wz > 0 ? (65 + floor(ui_rand() * 35)) : 100;
   span = max(abs(lx) + d, max(abs(mx_) + wlen * 0.5, 4)) * 2.55;
   slider31 = max(8, min(150, span));
-  ui_store_custom();
+  // Randomise is an unsaved variation. Only Save as custom replaces the stored row.
+  last_scene = 0; slider1 = 0; slider_automate(slider1);
   u_notify();
 );
 
@@ -1070,7 +1120,7 @@ function dz_edited() local(b, d, i) (
 );
 
 // after undo / redo / A-B put sliders back, keep the audio thread from re-applying the scene
-function dz_resync() ( last_scene = max(0, min(8, floor(slider1 + 0.5))); u_calc(); );
+function dz_resync() ( mk_ab = DZ_HISTORY[0]; last_scene = max(0, min(8, floor(slider1 + 0.5))); u_calc(); );
 
 // ---------- drawing helpers (logical px) ----------
 function dz_thick(x1, y1, x2, y2, t) local(dx, dy, len, nx, ny) (
@@ -1100,35 +1150,78 @@ function dz_ray(x1, y1, x2, y2, col, dashed) (
 );
 
 // ---------- header ----------
-function dz_header() local(k, rx, x, y, w, cur) (
-  k = 0;
-  loop(4,
-    u_colh(K_ACC, 1 - k * 0.18);
-    g_circ(29, 28, 3 + k * 4, k == 0);
-    k += 1;
+function dz_btn(x, y, w, h, label, active, acc) local(hv, bg) (
+  hv = u_in(x, y, w, h) && UIA == 1;
+  bg = active ? (hv ? u_mixc(acc, K_TXT, 0.13) : acc) : hv ? K_SURF2 : K_CTRL;
+  u_fill_rr(x, y, w, h, 7, bg);
+  u_text_c(x, y, w, h, label, 3, active ? mk_ink(bg) : hv ? K_TXT : K_SUB, 1);
+  hv ? u_cursor(32649);
+  hv && m_click;
+);
+function dz_menu(id, x, y, w, h, label, acc) local(hv, px, py) (
+  hv = u_in(x, y, w, h);
+  u_fill_rr(x, y, w, h, 7, hv || dd_open == id ? K_SURF2 : K_CTRL);
+  u_text(x + 11, y + (h - 16) * 0.5, label, 3, K_TXT, 1);
+  px = x + w - 17; py = y + h * 0.5;
+  u_colh(acc, 1);
+  dz_thick(px - 4, py - 2, px, py + 2, 1.8);
+  dz_thick(px, py + 2, px + 4, py - 2, 1.8);
+  hv ? u_cursor(32649);
+  hv && m_click ? (
+    dd_open = dd_open == id ? 0 : id;
+    dd_x = x; dd_y = y + h + 3; dd_w = max(108, w);
+    m_click = 0;
   );
-  u_text(56, 15, "Distance Maker", 5, K_TXT, 1);
-  cur = max(0, min(8, floor(slider1 + 0.5)));
-  x = dz_small ? 12 : 320; y = dz_small ? 56 : 12; w = dz_small ? 184 : 210;
-  !dz_small ? u_text(262, 21, "Preset", 3, K_SUB, 1);
-  sprintf(#dz_pres, "%s%s", dz_scene_name(cur), dz_edited() ? " *" : "");
-  u_dropdown(60, x, y, w, 34, #dz_pres, K_SUB);
-  u_in(x, y, w, 34) ? strcpy(#hint_str, "Recall a position or save your own. An asterisk marks edits.");
-  rx = dz_small ? 244 : 716;
-  UIA = mku_rd > 0 ? 1 : 0.48;
-  u_flat_btn(rx + 50, 14, 48, 30, "Redo", 0, K_ACC) ? ( mk_redo(); dz_resync(); );
-  UIA = mku_n > 0 ? 1 : 0.48;
-  u_flat_btn(rx, 14, 48, 30, "Undo", 0, K_ACC) ? ( mk_undo(); dz_resync(); );
-  UIA = 1;
-  rx = dz_small ? 207 : 824;
-  u_seg_bg(rx, y, 64, 34);
-  u_seg_cell(rx, y, 32, 34, "A", mk_ab == 0, K_ACC) ? ( mk_ab_select(0); dz_resync(); );
-  u_seg_cell(rx + 32, y, 32, 34, "B", mk_ab == 1, K_ACC) ? ( mk_ab_select(1); dz_resync(); );
-  u_in(rx, y, 64, 34) ? strcpy(#hint_str, "Compare two settings. Right-click A or B to copy the current setting to the other slot.");
-  u_in(rx, y, 64, 34) && m_rclick ? mk_ab_copy();
+);
+function dz_nav(x, y, w, h, label, active) local(hv) (
+  hv = u_in(x, y, w, h);
+  active || hv ? u_fill_rr(x, y, w, h, 6, active ? u_mixc(K_WELL, K_ACC, 0.19) : K_CTRL);
+  u_text_c(x, y, w, h, label, 1, active ? K_ACC : hv ? K_TXT : K_SUB, 1);
+  hv ? u_cursor(32649);
+  hv && m_click;
+);
+function dz_switch(page) (
+  page == 3 && dz_tab == 0 ? cv_focus = 1;
+  dz_tab = page; cv_drag = 0; cv_warn = 0; dz_drag = 0; m_click = 0;
+);
+function dz_header() local(k, rx, x, y, w, cur, h) (
   !dz_small ? (
-    dz_pk = max(ui_pk, dz_pk * 0.85);
-    u_meter(900, 23, 64, 12, dz_pk, dz_pk);
+    k = 0;
+    loop(4,
+      u_colh(K_ACC, 1 - k * 0.19);
+      g_circ(29, 28, 3 + k * 4, k == 0);
+      k += 1;
+    );
+    u_text(54, 15, "Distance Maker", 5, K_TXT, 1);
+  );
+  cur = max(0, min(8, floor(slider1 + 0.5)));
+  x = dz_small ? 12 : 240; y = dz_small ? 54 : 12; w = dz_small ? 180 : 204;
+  sprintf(#dz_pres, "%s%s", dz_scene_name(cur), dz_edited() ? " *" : "");
+  dz_menu(60, x, y, w, dz_small ? 38 : 34, #dz_pres, K_SUB);
+  u_in(x, y, w, 36) ? strcpy(#hint_str, "Recall a preset or save your settings as Custom. An asterisk marks edits.");
+  x = dz_small ? 12 : 466;
+  h = dz_small ? 40 : 36;
+  y = dz_small ? 7 : 11;
+  w = dz_small ? 102 : 104;
+  u_fill_rr(x, y, w * 2 + 6, h, 8, K_WELL);
+  dz_nav(x + 3, y + 2, w, h - 4, "Map", !dz_tab) ? dz_switch(0);
+  dz_nav(x + w + 3, y + 2, w, h - 4, "Curves", dz_tab == 3) ? dz_switch(3);
+  rx = dz_small ? 230 : 716;
+  w = dz_small ? 56 : 47;
+  UIA = mku_n > 0 ? 1 : 0.5;
+  dz_btn(rx, y, w, h, "Undo", 0, K_ACC) ? ( mk_undo(); dz_resync(); );
+  UIA = mku_rd > 0 ? 1 : 0.5;
+  dz_btn(rx + w + (dz_small ? 6 : 4), y, w, h, "Redo", 0, K_ACC) ? ( mk_redo(); dz_resync(); );
+  UIA = 1;
+  rx = dz_small ? 198 : 830;
+  w = dz_small ? 40 : 64;
+  y = dz_small ? 54 : 11;
+  u_fill_rr(rx, y, w * 2 + 6, h, 8, K_WELL);
+  dz_nav(rx + 3, y + 2, w, h - 4, "A", mk_ab == 0) ? ( mk_ab_select(0); DZ_HISTORY[0] = 0; dz_resync(); );
+  dz_nav(rx + 3 + w, y + 2, w, h - 4, "B", mk_ab == 1) ? ( mk_ab_select(1); DZ_HISTORY[0] = 1; dz_resync(); );
+  u_in(rx, y, w * 2 + 6, h) ? (
+    strcpy(#hint_str, "Compare two settings. Right-click A or B to copy this sound to the other slot.");
+    m_rclick ? mk_ab_copy();
   );
 );
 
@@ -1156,7 +1249,7 @@ function dz_round_mask(x, y, w, h, r, col) local(X, Y, W, H, R, i, dy, e, n, f) 
 // Stay inside both wall-centre automation ranges even at extreme azimuths.
 function dz_compare_wall(on) local(dx, dy, t) (
   slider12 = 0; slider_automate(slider12);
-  slider11 = on ? (dz_last_mat > 0 ? dz_last_mat : 2) : 0;
+  slider11 = on ? (DZ_HISTORY[1] > 0 ? DZ_HISTORY[1] : 2) : 0;
   slider_automate(slider11);
   u_calc();
   on && !u_occl ? (
@@ -1183,14 +1276,14 @@ function dz_stage() local(x, view, ppm, gstep, gx, gy, inw, wx, wy,
   ddx, ddy, nx1, ny1, nx2, ny2, edx, edy, rr, ci, a0, a1, cl, rdx, rdy, rlen, rux, ruy, rnx, rny, wi, wf, wxp, wyp,
   col, wdx, wdy, wlen, wux, wuy, wnx, wny, hp, fx, fy, rx, ry, ring, rip, rf, ty, tx, sb, near_t, hv) (
   dz_small ? (
-    dz_tab == 0 ? (u_flat_btn(282, 56, 66, 34, "Fit", 0, K_ACC) ? dz_fit(););
+    dz_tab == 0 ? (dz_btn(290, 54, 58, 40, "Fit", 0, K_ACC) ? dz_fit(););
   ) : (
-    u_flat_btn(484, 542, 36, 34, "-", 0, K_ACC) ? dz_zoom(1.25);
-    u_flat_btn(524, 542, 58, 34, "Fit", 0, K_ACC) ? dz_fit();
-    u_flat_btn(586, 542, 36, 34, "+", 0, K_ACC) ? dz_zoom(0.8);
+    dz_btn(484, 542, 36, 34, "-", 0, K_ACC) ? dz_zoom(1.25);
+    dz_btn(524, 542, 58, 34, "Fit", 0, K_ACC) ? dz_fit();
+    dz_btn(586, 542, 36, 34, "+", 0, K_ACC) ? dz_zoom(0.8);
     u_in(484, 542, 138, 34) ? strcpy(#hint_str, "Fit the source, listener and wall in the view. Scroll over the map to zoom.");
   );
-  u_fill_rr(SW_X, SW_Y, SW_W, SW_H, 12, K_WELL);
+  u_fill_rr(SW_X, SW_Y, SW_W, SW_H, 9, K_WELL);
   inw = u_in(SW_X, SW_Y, SW_W, SW_H);
   inw && m_wheel != 0 ? dz_zoom(m_wheel > 0 ? 0.87 : 1.15);
 
@@ -1295,8 +1388,8 @@ function dz_stage() local(x, view, ppm, gstep, gx, gy, inw, wx, wy,
   // Light pools and polar lines keep the source legible over the distance rings.
   col = dz_state_col();
   ci = 0;
-  loop(10,
-    u_colh(col, 0.018); g_circ(sx, sy, 172 - ci * 16, 1);
+  loop(6,
+    u_colh(col, 0.022); g_circ(sx, sy, 82 - ci * 11, 1);
     ci += 1;
   );
   gstep = view <= 10 ? 1 : view <= 24 ? 2 : view <= 55 ? 5 : view <= 110 ? 10 : 20;
@@ -1306,7 +1399,7 @@ function dz_stage() local(x, view, ppm, gstep, gx, gy, inw, wx, wy,
     gy = VP_CY - floor((VP_CY - SW_Y) / ppm / gstep) * ppm * gstep;
     while (gy < SW_Y + SW_H) (
       u_colh(K_SUB, 0.32);
-      g_rect(gx - 2, gy, 5, 1); g_rect(gx, gy - 2, 1, 5);
+      g_circ(gx, gy, 1, 1);
       gy += ppm * gstep;
     );
     gx += ppm * gstep;
@@ -1314,7 +1407,7 @@ function dz_stage() local(x, view, ppm, gstep, gx, gy, inw, wx, wy,
   ci = 1;
   loop(6,
     rr = ci * gstep * ppm;
-    u_colh(K_SUB, 0.14); g_circ(lx, ly, rr, 0);
+    u_colh(K_SUB, 0.11); g_circ(lx, ly, rr, 0);
     ci += 1;
   );
   // Wall shadow as seen by the listener. Clip the projected wedge at the well.
@@ -1336,7 +1429,7 @@ function dz_stage() local(x, view, ppm, gstep, gx, gy, inw, wx, wy,
 
   // listener's facing cone
   cl = min(130, max(54, u_d * ppm * 0.65));
-  u_colh(K_ACC, 0.12);
+  u_colh(K_ACC, 0.085);
   ci = 0;
   loop(6,
     a0 = fa - 0.72 + ci * 0.24; a1 = a0 + 0.24;
@@ -1429,11 +1522,11 @@ function dz_stage() local(x, view, ppm, gstep, gx, gy, inw, wx, wy,
 
   // source orb and its ripples (stronger while sound plays)
   col = dz_state_col();
-  rip = max(0.56, min(1, ui_pk * 2.2 + (ui_ts_on ? 0.6 : 0)));
+  rip = max(0.13, min(1, ui_pk * 2.2 + (ui_ts_on ? 0.6 : 0)));
   wi = 0;
   loop(4,
     rf = dz_anim * 0.28 + wi * 0.25; rf -= floor(rf);
-    u_colh(col, (1 - rf) * 0.42 * rip); g_circ(sx, sy, 16 + rf * 68, 0);
+    u_colh(col, (1 - rf) * 0.42 * rip); g_circ(sx, sy, 16 + rf * 46, 0);
     wi += 1;
   );
   u_colh(col, hv == 1 ? 0.55 : 0.25); g_circ(sx, sy, 16, 1);
@@ -1445,8 +1538,8 @@ function dz_stage() local(x, view, ppm, gstep, gx, gy, inw, wx, wy,
     ty < SW_Y + 4 ? ty = sy + 19;
     ty = min(SW_Y + SW_H - 26, ty);
     tx = max(SW_X + 6, min(SW_X + SW_W - 116, sx - 55));
-    sprintf(#dz_t, "Source   %.1f m", u_d);
-    u_fill_rr(tx, ty, 110, 22, 6, u_mixc(K_WELL, col, 0.15));
+    hv == 1 ? sprintf(#dz_t, "Source   %.1f m", u_d) : strcpy(#dz_t, "Source");
+    u_fill_rr(tx + (hv == 1 ? 0 : 24), ty, hv == 1 ? 110 : 62, 22, 6, u_mixc(K_WELL, col, 0.10));
     u_text_c(tx, ty, 110, 22, #dz_t, 2, col, 1);
   ) : (
     u_text_c(SW_X, SW_Y + SW_H - 28, SW_W, 24, "Source outside view. Try Fit.", 4, K_TXT, 1);
@@ -1460,9 +1553,7 @@ function dz_stage() local(x, view, ppm, gstep, gx, gy, inw, wx, wy,
     u_soft(SW_X + 10, SW_Y + 10, 170, 22, 11, u_blk(K_VIO));
     u_text_c(SW_X + 10, SW_Y + 10, 170, 22, #dz_t, 4, mk_ink(u_blk(K_VIO)), 1);
   );
-  // north and the scale bar
-  u_text(SW_X + SW_W - 20, SW_Y + 8, "N", 4, K_DIM, 1);
-  u_colh(K_DIM, 1); g_rect(SW_X + SW_W - 9, SW_Y + 8, 1, 12);
+  // scale bar
   sb = gstep * ppm;
   u_colh(K_SUB, 0.9);
   g_rect(SW_X + 12, SW_Y + SW_H - 15, sb, 1.5);
@@ -1496,22 +1587,27 @@ function dz_path() local(y, col) (
   );
 );
 
+function dz_test() (
+  slider27 == 3 ? (
+    slider27 = 0; slider28 = 0;
+    slider_automate(slider27); slider_automate(slider28);
+  ) : ui_trig += 1;
+);
 function dz_audition() local(y, mode, repeating) (
-  y = dz_small ? 520 : 542;
+  y = dz_small ? 516 : 542;
   mode = floor(slider27 + 0.5);
-  repeating = slider28 >= 0.5 || mode == 3;
-  u_flat_btn(12, y, dz_small ? 80 : 110, 36, mode == 3 ? "Stop noise" : mode == 2 ? "Test click" : "Test voice", ui_ts_on || mode == 3, K_ACC) ? (
-    mode == 3 ? (slider27 = 0; slider28 = 0; slider_automate(slider27); slider_automate(slider28);) : ui_trig += 1;
+  repeating = slider28 >= 0.5;
+  dz_btn(12, y, dz_small ? 104 : 110, dz_small ? 42 : 36, mode == 3 ? "Stop noise" : mode == 2 ? "Test click" : "Test voice", ui_ts_on || mode == 3, K_ACC) ? (
+    dz_test();
   );
-  u_in(12, y, 110, 36) ? strcpy(#hint_str, "Play a short test sound through the effect. Space also plays it.");
-  u_flat_btn(dz_small ? 98 : 130, y, dz_small ? 69 : 88, 36, repeating ? "Stop" : "Repeat", repeating, K_ACC) ? (
+  u_in(12, y, 110, 36) ? strcpy(#hint_str, mode == 3 ? "Stop the pink noise. Space also stops it." : "Play a short test sound through the effect. Space also plays it.");
+  mode != 3 && dz_btn(dz_small ? 122 : 130, y, dz_small ? 94 : 88, dz_small ? 42 : 36, repeating ? "Stop loop" : "Loop test", repeating, K_ACC) ? (
     slider28 = !repeating;
-    repeating && mode == 3 ? ( slider27 = 0; slider_automate(slider27); );
     slider28 && mode == 0 ? ( slider27 = 1; slider_automate(slider27); );
     slider28 ? ui_trig += 1;
     slider_automate(slider28);
   );
-  u_in(130, y, 88, 36) ? strcpy(#hint_str, "Loop the test sound while you move the source. Stop leaves track audio playing.");
+  mode != 3 && u_in(130, y, 88, 36) ? strcpy(#hint_str, "Loop the test sound while you move the source. Stop leaves track audio playing.");
 );
 
 // one labelled slider row; si is the slider number
@@ -1534,89 +1630,96 @@ function dz_set_distance(d) local(span) (
   span > slider31 * 0.45 ? dz_fit();
 );
 
+function cv_name(k) (
+  k == 0 ? "Volume" : k == 1 ? "Low-pass" : k == 2 ? "High-pass" : k == 3 ? "Spread" : "Reverb send";
+);
+function cv_tint(k) (
+  k == 0 ? K_ACC : k == 1 ? 0x7bcfff : k == 2 ? 0xffb57c : k == 3 ? 0xd2a1ff : 0xf3cb72;
+);
+function cv_unit(k, v) (
+  k == 0 ? 80 * (v - 1) : k == 1 ? 100 * 200 ^ v : k == 2 ? (v <= 0.00001 ? 0 : 20 * 500 ^ v) : v * 100;
+);
+function cv_norm(k, val) (
+  k == 0 ? 1 + val / 80 : k == 1 ? log(max(100, val) / 100) / log(200) :
+  k == 2 ? (val < 20 ? 0 : max(0.0001, log(val / 20) / log(500))) : val / 100;
+);
+function cv_value(k, d) (
+  slider(32 + 6 * k) > 0.5 ? u_points(k, d) : u_reference(k, d);
+);
+function cv_format(k, v, dst) local(val) (
+  val = cv_unit(k, v);
+  k == 0 ? sprintf(dst, "%.1f dB", val) :
+  k == 2 && val == 0 ? strcpy(dst, "Off") :
+  k == 1 || k == 2 ? dz_fmt_hz(val, dst) : sprintf(dst, "%.1f%%", val);
+  dst;
+);
 // Snap both edges of translucent fills to adjacent pixels without overdraw.
-function dz_bar(px, py, step, bottom) local(x0, x1) (
-  x0 = floor(px * UIS + 0.5); x1 = floor((px + step) * UIS + 0.5);
+function dz_bar(px, py, right, bottom) local(x0, x1) (
+  x0 = floor(px * UIS + 0.5); x1 = floor(right * UIS + 0.5);
   x1 > x0 && bottom > py ? gfx_rect(x0, floor(py * UIS + 0.5), x1 - x0, floor(bottom * UIS + 0.5) - floor(py * UIS + 0.5));
 );
 
-function dz_distance() local(x, y, w, h, i, d, loss, px, py, prevx, prevy, t, cx, cy, hot, lo, hi, norm, v) (
-  x = dz_small ? 118 : 656; w = dz_small ? 226 : 294;
-  y = dz_small ? 380 : 134; h = dz_small ? 24 : 114;
-  norm = sqrt(max(0, min(1, (slider2 - 0.5) / 79.5)));
+// The graph opens the last selected lane. Only the ruler moves the source.
+function dz_preview(k, x, y, w, h) local(i, t, d, px, py, prevx, prevy, hv, norm, v, col) (
+  hv = u_in(x - 9, y - 10, w + 18, h + 20);
+  col = cv_tint(k);
+  hv ? (
+    u_cursor(32649);
+    sprintf(#hint_str, "Open %s in Curves. Move the Distance slider above to listen.", cv_name(k));
+    m_click ? dz_switch(3);
+  );
+  u_fill_rr(x - 9, y - 10, w + 18, h + 20, 7, hv ? u_mixc(K_WELL, col, 0.1) : K_WELL);
+  sprintf(#dz_edit, "Edit %s", cv_name(k));
+  u_text(x, y, #dz_edit, 6, col, 1);
+  cv_format(k, cv_value(k, slider2), #dz_current);
+  u_text_r(x + w - 24, y, #dz_current, 3, K_SUB, 1);
+  u_colh(col, 1);
+  dz_thick(x + w - 7, y + 4, x + w - 3, y + 8, 1.8);
+  dz_thick(x + w - 3, y + 8, x + w - 7, y + 12, 1.8);
+  y += 26; h -= 26;
+  norm = u_axis(slider2);
+  i = 0;
+  loop(93,
+    t = i / 92; d = 0.5 + 79.5 * sqr(t);
+    px = x + w * t;
+    py = y + h * (1 - cv_value(k, d));
+    i < 92 ? (u_colh(col, 0.10); dz_bar(px, py, x + w * ((i + 1) / 92), y + h););
+    i ? (u_colh(col, 0.96); dz_thick(prevx, prevy, px, py, 1.8); g_line(prevx, prevy, px, py););
+    prevx = px; prevy = py; i += 1;
+  );
+  px = x + w * norm;
+  u_colh(K_TXT, 0.62); g_rect(px, y - 3, 1, h + 6);
+  u_colh(K_TXT, 1); g_circ(px, y + h * (1 - cv_value(k, slider2)), 3.5, 1);
+);
+function dz_distance() local(x, y, w, i, d, px, norm, v) (
+  x = dz_small ? 118 : 652; w = dz_small ? 226 : 302;
+  y = dz_small ? 374 : 119;
+  norm = u_axis(slider2);
   sprintf(#dz_metres, "%.1f m", slider2);
   dz_small ? (
     u_text(14, 370, "Distance", 4, K_SUB, 1);
     u_text(14, 385, #dz_metres, 5, K_ACC, 1);
-    v = u_hslider(402, x, y - 4, w, 34, norm, sqrt(4 / 79.5), K_ACC, #dz_metres);
-    abs(v - norm) > 0.000001 ? dz_set_distance(0.5 + 79.5 * sqr(v));
   ) : (
-    u_text(x, 78, "Distance", 5, K_TXT, 1);
-    u_text(x, 102, slider32 > 0.5 ? "Custom volume" : "Volume falloff", 4, K_DIM, 1);
-    u_text_r(x + w, 72, #dz_metres, 7, K_ACC, 1);
-    hot = u_in(x - 5, y - 8, w + 10, h + 18);
-    hot && m_click ? (
-      m_cap & 16 ? te_open(402, x + w - 80, 84, 76, #dz_metres)
-        : m_dclick ? dz_set_distance(4.5) : dz_drag = 120;
-      m_click = 0;
-    );
-    hot && m_wheel != 0 ? dz_set_distance(u_d * (m_wheel > 0 ? 1.08 : 0.925926));
-    dz_drag == 120 ? (
-      m_cap & 1 ? dz_set_distance(0.5 + 79.5 * sqr(max(0, min(1, (mx - x) / w)))) : dz_drag = 0;
-    );
-    hot || dz_drag == 120 ? (
-      u_cursor(32644);
-      strcpy(#hint_str, "Drag the curve to change distance. The line shows level loss before wall filtering. Alt-click to type.");
-    );
-    norm = sqrt(max(0, min(1, (slider2 - 0.5) / 79.5)));
-    u_fill_rr(x - 8, y - 9, w + 16, h + 18, 8, K_WELL);
+    u_text(656, 84, "Distance", 5, K_TXT, 1);
+    u_text_r(950, 75, #dz_metres, 7, K_ACC, 1);
     i = 0;
-    loop(4,
-      d = i == 0 ? 0.5 : i == 1 ? 10 : i == 2 ? 40 : 80;
-      px = x + w * sqrt((d - 0.5) / 79.5);
-      u_colh(K_LINE, 0.75); g_rect(px, y + 1, 1, h - 2);
+    loop(5,
+      d = i == 0 ? 0.5 : i == 1 ? 5 : i == 2 ? 20 : i == 3 ? 45 : 80;
+      px = 656 + 294 * u_axis(d);
+      u_colh(K_DIM, 0.55); g_rect(px, 147, 1, 4);
       sprintf(#dz_tick, "%g m", d);
-      u_text_c(max(x - 8, min(x + w - 38, px - 23)), y + h + 10, 46, 26, #dz_tick, 4, K_DIM, 1);
+      u_text_c(max(644, min(918, px - 22)), 154, 44, 18, #dz_tick, 4, K_DIM, 1);
       i += 1;
     );
-    i = 0;
-    loop(97,
-      t = i / 96;
-      px = x + w * t;
-      py = y + 6 - u_curve_db(0.5 + 79.5 * sqr(t)) / (slider32 > 0.5 ? 80 : max(24, slider16)) * (h - 12);
-      i < 96 ? (
-        u_colh(K_ACC, t < norm ? 0.17 : 0.045);
-        dz_bar(px, py, w / 96, y + h);
-      );
-      i > 0 ? (
-        u_colh(K_ACC, t <= norm + 0.005 ? 1 : 0.53);
-        dz_thick(prevx, prevy, px, py, 2.2); g_line(prevx, prevy, px, py);
-      );
-      prevx = px; prevy = py; i += 1;
-    );
-    slider32 > 0.5 ? (
-      i = 32;
-      loop(6,
-        slider(i) > 0.5 ? (
-          px = x + w * u_axis(u_knot_x(slider(i)));
-          py = y + 6 + (1 - u_knot_y(slider(i))) * (h - 12);
-          u_colh(K_ACC, 1); g_circ(px, py, 4, 1);
-          u_colh(K_WELL, 1); g_circ(px, py, 2, 1);
-        );
-        i += 1;
-      );
-    );
-    cx = x + w * norm;
-    cy = y + 6 - u_ddb / (slider32 > 0.5 ? 80 : max(24, slider16)) * (h - 12);
-    u_colh(K_ACC, 0.72); g_rect(cx, y, 1.5, h);
-    u_colh(K_ACC, 0.19); g_circ(cx, cy, hot ? 16 : 12, 1);
-    u_colh(K_ACC, 1); g_circ(cx, cy, 7, 1);
-    u_colh(K_WELL, 1); g_circ(cx, cy, 3, 1);
+    dz_preview(cv_lane, 665, 198, 276, 69);
   );
+  v = u_hslider(402, x, y, w, 36, norm, u_axis(4.5), K_ACC, #dz_metres);
+  abs(v - norm) > 0.000001 ? dz_set_distance(0.5 + 79.5 * sqr(v));
+  u_in(x, y, w, 36) ? strcpy(#hint_str, "Drag to move the source. Shift for fine changes, Alt-click to enter metres.");
 );
 
 function dz_main() local(x, y, w, wall, covered, col, room) (
-  !dz_small ? u_fill_rr(636, 62, 332, 464, 12, K_SURF);
+  !dz_small ? u_fill_rr(636, 62, 332, 464, 9, K_SURF);
   dz_distance();
   x = dz_small ? 12 : 656;
   y = dz_small ? 421 : 314;
@@ -1630,8 +1733,8 @@ function dz_main() local(x, y, w, wall, covered, col, room) (
     u_text_r(x + w, y + 2, covered ? "In the path" : wall ? "Off to the side" : "Off", 3, K_SUB, 1);
     y += 28;
   ) : u_text(x, y + 10, "Wall", 6, K_TXT, 1);
-  u_dropdown(63, dz_small ? 76 : x, y, dz_small ? 133 : 142, 36, dz_mat_name(wall), col);
-  u_flat_btn(x + w - (dz_small ? 130 : 142), y, dz_small ? 130 : 142, 36,
+  dz_menu(63, dz_small ? 76 : x, y, dz_small ? 133 : 142, dz_small ? 40 : 36, dz_mat_name(wall), col);
+  dz_btn(x + w - (dz_small ? 130 : 142), y, dz_small ? 130 : 142, dz_small ? 40 : 36,
       covered ? "Clear path" : "Block path", covered, C_OCC) ? (
     dz_compare_wall(!covered); m_click = 0;
   );
@@ -1639,12 +1742,12 @@ function dz_main() local(x, y, w, wall, covered, col, room) (
   !dz_small ? (
     u_colh(K_LINE, 1); g_rect(x, 398, w, 1);
     u_text(x, 425, "Room", 1, K_TXT, 1);
-    u_dropdown(61, x + 96, 416, w - 96, 36, dz_space_name(room), K_CYAN);
+    dz_menu(61, x + 96, 416, w - 96, 36, dz_space_name(room), K_CYAN);
     room ? dz_row(420, x, 477, w, "Reverb", 20, 100, "%.0f%%", "Reflections and reverb in the selected room")
       : u_text(x, 478, "Dry room. No reflections or reverb.", 3, K_SUB, 1);
   ) : (
     u_text(12, 477, "Room", 6, K_TXT, 1);
-    u_dropdown(61, 76, 467, 272, 36, dz_space_name(room), K_CYAN);
+    dz_menu(61, 76, 467, 272, 40, dz_space_name(room), K_CYAN);
   );
 );
 
@@ -1661,7 +1764,7 @@ function dz_more() local(x, w, y, i, a, b, step, c, mode) (
     slider32 > 0.5 ? (
       u_text(x, y + 4, "Using your volume curve", 1, K_TXT, 1);
       u_text(x, y + 33, "Reset Volume in Curves for the stock falloff.", 4, K_SUB, 1);
-      u_flat_btn(x, y + 72, w, 36, "Edit volume curve", 0, K_ACC) ? (
+      dz_btn(x, y + 72, w, 36, "Edit volume curve", 0, K_ACC) ? (
         dz_tab = 3; cv_lane = 0; cv_sel = 1; m_click = 0;
       );
       y += 51;
@@ -1688,7 +1791,7 @@ function dz_more() local(x, w, y, i, a, b, step, c, mode) (
   ) : (
     mode = floor(slider21 + 0.5);
     u_text(x, y + 8, "Colour", 3, K_SUB, 1);
-    u_dropdown(62, x + 88, y, w - 88, 34, dz_wz_name(mode), K_VIO);
+    dz_menu(62, x + 88, y, w - 88, 34, dz_wz_name(mode), K_VIO);
     y += 44;
     mode ? (dz_row(422, x, y, w, "Colour mix", 22, 100, "%.0f%%", "Blend the selected sound colour"); y += step;);
     dz_row(420, x, y, w, "Reverb", 20, 100, "%.0f%%", "Amount of room sound when the room is not dry");
@@ -1698,37 +1801,12 @@ function dz_more() local(x, w, y, i, a, b, step, c, mode) (
     dz_row(426, x, y + 4 * step, w, "Output", 26, 0, "%+.1f dB", "Output level");
     y += 5 * step;
     u_text(x, y + 9, "Test sound", 3, K_SUB, 1);
-    u_dropdown(64, x + 90, y, w - 90, 34, slider27 == 2 ? "Click" : slider27 == 3 ? "Pink noise" : "Voice", K_ACC);
+    dz_menu(64, x + 90, y, w - 90, 34, slider27 == 2 ? "Click" : slider27 == 3 ? "Pink noise" : "Voice", K_ACC);
   );
 );
 
 // Curves page. A dormant lane uses the original DSP directly. The first edit
 // samples its reference handles. Each edited lane owns a separate set of points.
-function cv_name(k) (
-  k == 0 ? "Volume" : k == 1 ? "Low-pass" : k == 2 ? "High-pass" : k == 3 ? "Spread" : "Reverb send";
-);
-function cv_tint(k) (
-  k == 0 ? K_ACC : k == 1 ? 0x7bcfff : k == 2 ? 0xffb57c : k == 3 ? 0xd2a1ff : 0xf3cb72;
-);
-function cv_unit(k, v) (
-  k == 0 ? 80 * (v - 1) : k == 1 ? 100 * 200 ^ v : k == 2 ? (v <= 0.00001 ? 0 : 20 * 500 ^ v) : v * 100;
-);
-function cv_norm(k, val) (
-  k == 0 ? 1 + val / 80 : k == 1 ? log(max(100, val) / 100) / log(200) :
-  k == 2 ? (val < 20 ? 0 : max(0.0001, log(val / 20) / log(500))) : val / 100;
-);
-function cv_value(k, d) (
-  slider(32 + 6 * k) > 0.5 ? u_points(k, d) :
-  k == 0 ? 1 + u_stock_db(d) / 80 : k == 1 ? cv_norm(1, u_stock_fc(d)) :
-  k == 4 ? 0.35 + 0.65 * u_dist_norm(d) : 0;
-);
-function cv_format(k, v, dst) local(val) (
-  val = cv_unit(k, v);
-  k == 0 ? sprintf(dst, "%.1f dB", val) :
-  k == 2 && val == 0 ? strcpy(dst, "Off") :
-  k == 1 || k == 2 ? dz_fmt_hz(val, dst) : sprintf(dst, "%.1f%%", val);
-  dst;
-);
 function cv_pack(d, v) ( 1 + floor(10 * max(0.5, min(80, d)) + 0.5) * 10001 + floor(10000 * max(0, min(1, v)) + 0.5); );
 function cv_size() local(i) (
   i = 0;
@@ -1738,7 +1816,7 @@ function cv_size() local(i) (
 function cv_handle(i) local(d, base) (
   base = 32 + 6 * cv_lane;
   slider(base) > 0.5 && slider(base + 1) > 0.5 ? floor(slider(base + i) + 0.5) : (
-    d = i == 0 ? 0.5 : i == 1 ? 4.5 : i == 2 ? 20 : 80;
+    d = i == 0 ? 0.5 : i == 1 ? 4.5 : i == 2 ? u_anchor(cv_lane) : 80;
     cv_pack(d, cv_value(cv_lane, d));
   );
 );
@@ -1764,9 +1842,11 @@ function cv_put(i, d, v) local(n) (
   n = cv_size();
   i == 0 ? d = 0.5 : i == n - 1 ? d = 80 :
     d = max(u_knot_x(cv_handle(i - 1)) + 0.1, min(u_knot_x(cv_handle(i + 1)) - 0.1, d));
-  cv_seed();
-  cv_write(i, cv_pack(d, v));
-  cv_dirty();
+  cv_handle(i) != cv_pack(d, v) ? (
+    cv_seed();
+    cv_write(i, cv_pack(d, v));
+    cv_dirty();
+  );
 );
 function cv_remove(i) local(n, j) (
   n = cv_size();
@@ -1775,24 +1855,35 @@ function cv_remove(i) local(n, j) (
     j = i;
     loop(n - i - 1, cv_write(j, cv_handle(j + 1)); j += 1; );
     cv_write(n - 1, 0);
-    cv_sel = max(0, i - 1); cv_drag = 0; cv_dirty();
+    cv_sel = max(0, i - 1); cv_drag = 0; cv_warn = 0; cv_dirty();
   );
 );
 function cv_add(d, v) local(n, i, j) (
   n = cv_size(); i = 1;
   d = floor(10 * d + 0.5) / 10;
   while (i < n - 1 && u_knot_x(cv_handle(i)) < d) (i += 1;);
-  d <= u_knot_x(cv_handle(i - 1)) ? cv_sel = i - 1 :
-  d >= u_knot_x(cv_handle(i)) ? cv_sel = i :
-  n >= 6 ? (cv_warn = dz_now; cv_sel = -1;) : (
+  // A tap on an existing distance selects it, even at capacity.
+  d <= u_knot_x(cv_handle(i - 1)) ? (cv_sel = i - 1; 0;) :
+  d >= u_knot_x(cv_handle(i)) ? (cv_sel = i; 0;) :
+  n >= 6 ? (cv_warn = dz_now; 0;) : (
     cv_seed(); j = n;
     loop(n - i, cv_write(j, cv_handle(j - 1)); j -= 1; );
     cv_sel = i;
+    cv_write(i, cv_pack(d, v)); cv_dirty();
+    1;
   );
-  cv_sel >= 0 ? cv_put(cv_sel, d, v);
+);
+function cv_nearest() local(i, delta, best) (
+  i = 0; best = 100;
+  loop(cv_size(),
+    delta = abs(u_knot_x(cv_handle(i)) - slider2);
+    delta < best ? (cv_sel = i; best = delta;);
+    i += 1;
+  );
+  cv_focus = 0;
 );
 function cv_choose(k) (
-  cv_lane = k; cv_sel = 1; cv_drag = 0; cv_warn = 0;
+  cv_lane = k; cv_nearest(); cv_drag = 0; cv_warn = 0;
   m_click = 0;
 );
 
@@ -1800,8 +1891,8 @@ function cv_plot(x, y, w, h, col) local(i, n, p, k, d, v, t, px, py, prevx, prev
   k = cv_lane;
   n = cv_size();
   cv_sel = max(0, min(n - 1, cv_sel));
-  over = u_in(x - 11, y - 12, w + 23, h + 24);
-  near = -1; best = dz_small ? 16 : 12;
+  over = u_in(x, y, w, h);
+  near = -1; best = dz_small ? 20 : 13;
   i = 0;
   loop(n,
     p = cv_handle(i);
@@ -1811,22 +1902,25 @@ function cv_plot(x, y, w, h, col) local(i, n, p, k, d, v, t, px, py, prevx, prev
     dist < best ? ( near = i; best = dist; );
     i += 1;
   );
+  over = over || (near >= 0 && u_in(x - 20, y - 20, w + 40, h + 40));
   !(m_cap & 1) ? cv_drag = 0;
   over && m_rclick && near >= 0 ? (cv_remove(near); m_rclick = 0;);
   over && m_click ? (
     t = max(0, min(1, (mx - x) / w));
     v = max(0, min(1, 1 - (my - y) / h));
-    near >= 0 ? cv_sel = near : cv_add(0.5 + 79.5 * sqr(t), v);
-    cv_drag = cv_sel >= 0;
+    cv_warn = 0;
+    near >= 0 ? (cv_sel = near; cv_drag = 1;) : cv_drag = cv_add(0.5 + 79.5 * sqr(t), v);
+    cv_gain = (m_cap & 8) ? 0.2 : 1;
     cv_mx = mx; cv_my = my;
     cv_drag ? (
       p = cv_handle(cv_sel);
       cv_x0 = u_axis(u_knot_x(p)); cv_y0 = u_knot_y(p);
-    ) : cv_sel = 1;
+    );
     m_click = 0;
   );
-  cv_drag && (abs(mx - cv_mx) + abs(my - cv_my) > 1) ? (
-    m = (m_cap & 8) ? 0.2 : 1;
+  cv_drag == 1 && sqr(mx - cv_mx) + sqr(my - cv_my) >= (dz_small ? 36 : 9) ? cv_drag = 2;
+  cv_drag == 2 ? (
+    m = cv_gain;
     t = max(0, min(1, cv_x0 + m * (mx - cv_mx) / w));
     v = max(0, min(1, cv_y0 - m * (my - cv_my) / h));
     cv_put(cv_sel, 0.5 + 79.5 * sqr(t), v);
@@ -1838,7 +1932,7 @@ function cv_plot(x, y, w, h, col) local(i, n, p, k, d, v, t, px, py, prevx, prev
     py = y + h * t;
     u_colh(K_LINE, 0.6); g_rect(x, py, w, 1);
     !dz_small || i % 2 == 0 ? (
-      k == 0 ? sprintf(#cv_tick, "%g dB", -80 * t + 0) :
+      k == 0 ? sprintf(#cv_tick, "%g dB", i == 0 ? 0 : -80 * t) :
       k >= 3 ? sprintf(#cv_tick, "%g%%", 100 * (1 - t)) :
       cv_format(k, 1 - t, #cv_tick);
       u_text_r(x - 12, py - 7, #cv_tick, 4, K_DIM, 1);
@@ -1857,8 +1951,8 @@ function cv_plot(x, y, w, h, col) local(i, n, p, k, d, v, t, px, py, prevx, prev
     px = x + w * t;
     py = y + h * (1 - cv_value(k, 0.5 + 79.5 * sqr(t)));
     i < 144 && py < y + h ? (
-      u_colh(col, t <= live ? 0.17 : 0.075);
-      dz_bar(px, py, w / 144, y + h);
+      u_colh(col, 0.09);
+      dz_bar(px, py, x + w * ((i + 1) / 144), y + h);
     );
     i ? (
       u_colh(col, 1); dz_thick(prevx, prevy, px, py, 2.4); g_line(prevx, prevy, px, py);
@@ -1880,7 +1974,8 @@ function cv_plot(x, y, w, h, col) local(i, n, p, k, d, v, t, px, py, prevx, prev
     );
     u_colh(K_WELL, 1); g_circ(px, py, 8, 1);
     u_colh(col, 1); g_circ(px, py, hit ? 7 : 6, 1);
-    u_colh(hit ? K_TXT : K_WELL, 1); g_circ(px, py, hit ? 3 : 3.7, 1);
+    !hit ? (u_colh(K_WELL, 1); g_circ(px, py, 3.7, 1););
+    abs(px - cx) < 2 && abs(py - cy) < 2 ? (u_colh(K_TXT, 1); g_circ(px, py, 2.8, 1););
     i += 1;
   );
 );
@@ -1889,18 +1984,42 @@ function cv_toggle() (
   slider62 = floor(slider62 + 0.5) + ((floor(slider62 + 0.5) & (1 << cv_lane)) ? -1 : 1) * (1 << cv_lane);
   slider_automate(slider62); cv_dirty();
 );
+// The canvas cannot summon a phone keypad. Scrub point fields horizontally
+// in portrait, keeping the desktop click-to-type path for hardware keyboards.
+function cv_field(id, x, y, w, label, col) local(hv, dx, p) (
+  !dz_small ? dz_btn(x, y, w, 34, label, 0, col) : (
+    hv = u_in(x, y, w, 38) && UIA == 1;
+    hv ? u_cursor(32644);
+    hv && m_click ? (
+      cv_scrub = id; cv_start = mx; cv_initial = cv_handle(cv_sel);
+      m_click = 0;
+    );
+    cv_scrub == id && (m_cap & 1) ? (
+      dx = mx - cv_start; p = cv_initial;
+      abs(dx) >= 4 ? cv_moved = 1;
+      cv_moved ? (
+        id == 550 ? cv_put(cv_sel, u_knot_x(p) + dx * 0.1, u_knot_y(p))
+          : cv_put(cv_sel, u_knot_x(p), u_knot_y(p) + dx / 300);
+      );
+    );
+    u_fill_rr(x, y, w, 38, 6, hv || cv_scrub == id ? K_SURF2 : K_CTRL);
+    u_text_c(x, y, w, 38, label, 3, col, 1);
+    0;
+  );
+);
 function cv_render() local(k, i, col, c, selected, hv, d, v, t, p, n, x, y, w, editable, smooth, stock, fw, show) (
+  cv_focus ? cv_nearest();
   k = cv_lane; col = cv_tint(k);
   smooth = floor(slider62 + 0.5) & (1 << k);
   stock = slider(32 + k * 6) < 0.5;
   dz_small ? (
-    u_dropdown(65, 12, 104, 170, 35, cv_name(k), col);
+    dz_menu(65, 12, 104, 170, 35, cv_name(k), col);
     cv_format(k, cv_value(k, slider2), #cv_live);
     u_text_r(344, 110, #cv_live, 5, col, 1);
     u_fill_rr(12, 147, 336, 219, 12, K_WELL);
     cv_plot(69, 167, 257, 157, col);
   ) : (
-    u_fill_rr(12, 62, 208, 404, 14, K_SURF);
+    u_fill_rr(12, 62, 208, 404, 9, K_SURF);
     u_text(30, 82, "Attenuation", 5, K_TXT, 1);
     i = 0;
     loop(5,
@@ -1919,11 +2038,13 @@ function cv_render() local(k, i, col, c, selected, hv, d, v, t, p, n, x, y, w, e
     k = cv_lane; col = cv_tint(k);
     smooth = floor(slider62 + 0.5) & (1 << k);
     stock = slider(32 + k * 6) < 0.5;
-    u_fill_rr(232, 62, 736, 404, 14, K_WELL);
+    u_fill_rr(232, 62, 736, 404, 9, K_WELL);
     u_text(254, 79, cv_name(k), 5, col, 1);
-    u_text(254, 109, "Drag a point or click the graph to add one.", 3, K_SUB, 1);
-    u_flat_btn(716, 79, 102, 34, "Smooth", smooth, col) ? cv_toggle();
-    u_flat_btn(826, 79, 122, 34, "Reset curve", 0, col) ? cv_reset();
+    u_text(254, 109, "Drag a point or click to add one. Shift for fine moves.", 3, K_SUB, 1);
+    dz_btn(716, 79, 102, 34, "Smooth", smooth, col) ? cv_toggle();
+    UIA = stock ? 0.45 : 1;
+    dz_btn(826, 79, 122, 34, "Reset curve", 0, col) ? cv_reset();
+    UIA = 1;
     cv_plot(330, 153, 600, 222, col);
   );
   n = cv_size();
@@ -1939,33 +2060,39 @@ function cv_render() local(k, i, col, c, selected, hv, d, v, t, p, n, x, y, w, e
   sprintf(#cv_dist, "%.1f m", d);
   cv_format(k, v, #cv_val);
   UIA = editable ? 1 : 0.55;
-  u_flat_btn(x, y, fw, 34, #cv_dist, 0, col) && editable ? (
+  cv_field(550, x, y, fw, #cv_dist, col) && editable ? (
     sprintf(#cv_in, "%.1f", d); te_open(550, x + 3, y + 7, fw - 6, #cv_in); m_click = 0;
   );
   UIA = 1;
   x += fw + 6;
-  u_flat_btn(x, y, fw + 8, 34, #cv_val, 0, col) ? (
+  cv_field(551, x, y, fw + 8, #cv_val, col) ? (
     sprintf(#cv_in, "%.1f", cv_unit(k, v)); te_open(551, x + 3, y + 7, fw + 2, #cv_in); m_click = 0;
   );
   x += fw + 14;
   UIA = editable ? 1 : 0.42;
-  u_flat_btn(x, y, dz_small ? 76 : 96, 34, "Remove", 0, col) && editable ? cv_remove(cv_sel);
+  editable && dz_btn(x, y, dz_small ? 76 : 96, dz_small ? 38 : 34, "Remove", 0, col) ? cv_remove(cv_sel);
   UIA = 1;
   show = cv_warn > 0 && dz_now - cv_warn < 2;
   dz_small ? (
-    u_flat_btn(264, 375, 84, 34, "Reset", 0, col) ? cv_reset();
-    u_flat_btn(12, 417, 89, 32, "Smooth", smooth, col) ? cv_toggle();
-    u_text(112, 426, show ? "Remove a point to add another." : "Drag a point or tap to add one.", 4, K_SUB, 1);
+    UIA = stock ? 0.45 : 1;
+    dz_btn(264, 375, 84, 38, "Reset", 0, col) ? cv_reset();
+    UIA = 1;
+    dz_btn(12, 419, 89, 36, "Smooth", smooth, col) ? cv_toggle();
+    u_text(112, 429, show ? "Remove a point to add another." : "Drag a point or tap to add one.", 4, show ? C_OCC : K_SUB, 1);
   ) : (
     sprintf(#cv_count, "%d / 6 points", n);
     u_text_r(942, 427, show ? "Remove a point to add another" : #cv_count, 3, show ? C_OCC : K_DIM, 1);
   );
-  x = dz_small ? 12 : 15; y = dz_small ? 462 : 481;
-  u_text(x, y + 8, "Distance", 1, K_TXT, 1);
   sprintf(#cv_metres, "%.1f m", slider2);
-  u_text_r(dz_small ? 345 : 956, y + 4, #cv_metres, 5, col, 1);
+  dz_small ? (
+    u_text(12, 462, "Listen at", 4, K_SUB, 1);
+    u_text(12, 479, #cv_metres, 6, K_TXT, 1);
+  ) : (
+    u_text(30, 489, "Listen at", 1, K_TXT, 1);
+    u_text_r(209, 485, #cv_metres, 5, K_TXT, 1);
+  );
   t = u_axis(slider2);
-  v = u_hslider(402, x + 84, y, dz_small ? 167 : 756, 36, t, u_axis(4.5), col, #cv_metres);
+  v = u_hslider(402, dz_small ? 65 : 326, dz_small ? 463 : 481, dz_small ? 265 : 608, 36, t, u_axis(4.5), K_TXT, #cv_metres);
   abs(t - v) > 0.000001 ? dz_set_distance(0.5 + 79.5 * sqr(v));
   !dz_small ? (
     strcpy(#hint_str, k == 0 ? "Volume before the wall. The white line follows the source. Select a point to type metres and dB." :
@@ -2013,7 +2140,7 @@ function dz_menus() local(i, cur, idx) (
     i = 0;
     loop(7,
       u_menu_item(i, dz_mat_name(i), u_mat == i) ? (
-        i > 0 ? dz_last_mat = i;
+        i > 0 ? DZ_HISTORY[1] = i;
         dz_compare_wall(i > 0);
       );
       i += 1;
@@ -2040,13 +2167,13 @@ function dz_te_apply(id, v) (
   id == 402 ? dz_set_distance(v) : id >= 400 && id < 500 ? dz_set(id - 400, v);
 );
 u_scale(W, H);
-K_BG = 0x11151c; K_SURF = 0x1b222d; K_WELL = 0x0b1119; K_CTRL = 0x2a3443;
-K_SURF2 = 0x3a485b; K_LINE = 0x334155; K_SUB = 0xd1dbe8; K_DIM = 0xa2b2c7;
+K_BG = 0x10171e; K_SURF = 0x1a232e; K_WELL = 0x0a1119; K_CTRL = 0x293543;
+K_SURF2 = 0x394b5e; K_LINE = 0x344453; K_SUB = 0xd4dfe8; K_DIM = 0xa5b7c8;
 SW_X = 12; SW_W = dz_small ? 336 : 610;
 SW_Y = dz_small ? 99 : 62; SW_H = dz_small ? 240 : 426;
 VP_CX = SW_X + SW_W * 0.5; VP_CY = SW_Y + SW_H * 0.5;
 dz_was_small != dz_small ? (
-  dd_open = 0; dz_drag = 0; cv_drag = 0; te_id = -1; ui_drag_id = -1;
+  dd_open = 0; dz_drag = 0; cv_drag = 0; cv_scrub = 0; cv_moved = 0; te_id = -1; ui_drag_id = -1;
 );
 u_fonts();
 gfx_setfont(3, #mk_face, 13 * mk_fcell * UIS);
@@ -2059,32 +2186,29 @@ u_calc();
 
 u_input_frame();
 mk_te_key(k_ch) ? k_ch = 0;
-te_done ? dz_te_apply(te_done_id, te_val);
 mk_te_click_outside();
 te_done ? dz_te_apply(te_done_id, te_val);
 m_wheel != 0 ? dz_wheel_t = dz_now;
-!(m_cap & 1) && dz_drag ? dz_drag = 0;
+!(m_cap & 1) ? (dz_drag = 0; cv_moved = 0; cv_scrub = 0;);
 
 // a gesture starts on a click, wheel or key (undo snapshots only cover the sound, not the audition bar)
 mk_un_frame_begin(m_click || m_rclick || m_wheel != 0 || (k_ch > 0 && k_ch != 26 && k_ch != 25 && k_ch != 32));
 k_ch == 26 ? ((m_cap & 8) ? mk_redo() : mk_undo(); dz_resync(); k_ch = 0;);
 k_ch == 25 ? (mk_redo(); dz_resync(); k_ch = 0;);
-k_ch == 32 ? ( ui_trig += 1; k_ch = 0; );
+k_ch == 32 ? ( dz_test(); k_ch = 0; );
 k_ch == 27 ? (dd_open ? dd_open = 0 : (dz_tab = 0; cv_drag = 0;););
 
 // widgets ignore the mouse while a menu is open (u_in), and the menu is drawn last, on top
 u_colh(K_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
 dz_header();
-u_mat > 0 ? dz_last_mat = u_mat;
-dz_tab == 0 ? (
-  u_flat_btn(dz_small ? 173 : 636, dz_small ? 520 : 542, dz_small ? 77 : 158, 36,
-             dz_small ? "Curves" : "Edit curves", 1, K_ACC) ? (
-    dz_tab = 3; cv_choose(cv_lane);
-  );
+u_mat > 0 ? DZ_HISTORY[1] = u_mat;
+dz_btn(dz_small ? 236 : 804, dz_small ? 516 : 542, dz_small ? 112 : 164, dz_small ? 42 : 36,
+       (dz_tab == 1 || dz_tab == 2) ? "Back" : "Fine tune", dz_tab == 1 || dz_tab == 2, K_ACC) ? (
+  dz_tab == 1 || dz_tab == 2 ? dz_switch(dz_prev) : (dz_prev = dz_tab; dz_switch(1););
 );
-u_flat_btn(dz_small ? (dz_tab ? 225 : 256) : 804, dz_small ? 520 : 542, dz_small ? (dz_tab ? 123 : 92) : 164, 36,
-           dz_tab ? "Done" : "Fine tune", dz_tab != 0, K_ACC) ? (
-  dz_tab = dz_tab ? 0 : 1; cv_drag = 0; m_click = 0;
+!dz_small ? (
+  dz_pk = max(ui_pk, dz_pk * 0.85);
+  u_meter(236, 554, 110, 11, dz_pk, dz_pk);
 );
 dz_tab == 3 ? cv_render() : (
   !dz_small || !dz_tab ? ( dz_stage(); dz_path(); );

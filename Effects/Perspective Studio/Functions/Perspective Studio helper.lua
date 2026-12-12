@@ -429,12 +429,29 @@ end
 
 -- Interpolate in the same display coordinates as the JSFX. Cutoff lanes
 -- convert the result to Hz after interpolation, preserving log frequency.
+local function reference(p, k, d)
+  if k == 0 then return 1 + M.eval_curve_db(d, p, true) / 80 end
+  if k == 1 then return math.log(M.eval_air_lpf_hz(d, p, true) / 100) / math.log(200) end
+  return 0.35 + 0.65 * M.eval_dist_norm(d, p)
+end
+
+-- Preserve the analytical falloff between untouched neighbour handles, as in a_intact.
+local function intact(p, k, a, b)
+  if k ~= 0 and k ~= 1 and k ~= 4 then return false end
+  local mid = round_int((p.max_dist or 40) * 10) / 10
+  if k == 1 or mid <= 4.5 or mid >= 80 then mid = 20 end
+  return ((a.d == 0.5 and b.d == 4.5) or (a.d == 4.5 and b.d == mid) or (a.d == mid and b.d == 80))
+    and round_int(reference(p, k, a.d) * 10000) == round_int(a.v * 10000)
+    and round_int(reference(p, k, b.d) * 10000) == round_int(b.v * 10000)
+end
+
 local function lane_at(p, k, d)
   local lane = p.lanes and p.lanes[k]
   if not lane then return nil end
   for i = 2, #lane do
     local a, b = lane[i - 1], lane[i]
     if d <= b.d then
+      if not lane.smooth and intact(p, k, a, b) then return reference(p, k, d) end
       local t = clamp((axis(d) - axis(a.d)) / math.max(1e-6, axis(b.d) - axis(a.d)), 0, 1)
       if lane.smooth then t = t * t * (3 - 2 * t) end
       return a.v + (b.v - a.v) * t
@@ -443,9 +460,9 @@ local function lane_at(p, k, d)
   return lane[#lane].v
 end
 
-function M.eval_curve_db(dist, params)
+function M.eval_curve_db(dist, params, stock)
   local p = params or M.default_curve_params()
-  local value = lane_at(p, 0, dist)
+  local value = not stock and lane_at(p, 0, dist)
   if value then return 80 * (value - 1) end
   local mn = math.max(0.5, p.min_dist)
   local mx = math.max(mn + 0.5, p.max_dist)
@@ -465,9 +482,9 @@ function M.eval_curve_db(dist, params)
   end
 end
 
-function M.eval_air_lpf_hz(dist, params)
+function M.eval_air_lpf_hz(dist, params, stock)
   local p = params or M.default_curve_params()
-  local value = lane_at(p, 1, dist)
+  local value = not stock and lane_at(p, 1, dist)
   if value then return 100 * 200 ^ value end
   local dd = math.max(0.0, dist)
   local fc = 20000.0 * (10.0 ^ (-(dd * (p.air_absorb or 100.0) / 100.0) / 80.0))

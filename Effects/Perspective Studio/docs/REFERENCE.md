@@ -18,15 +18,16 @@ The preset numbers remain stable in v1.6. REAPER names the preset parameter **Pe
 | | Drag the **ring** around `L` | Turn the listener's head (`-180°..+180°`) |
 | | Drag the **wall** · its **ends** | Move it · Stretch (`0.5–60 m`) and turn it |
 | | Mouse wheel or `-` / `+` | Zoom (`6 m – 160 m` across) |
-| **Distance graph** | Click or drag | Set the source's distance on the curve |
-| **Edit curves** | Drag a handle · Click empty graph space | Move a point · Add one, up to six per curve |
+| **Distance** or **Listen at** | Click or drag | Move the source along its bearing |
+| **Curve preview** | Click | Open the last selected curve without moving the source |
+| **Curves** | Drag a handle · Click empty graph space | Move a point · Add one, up to six per curve |
 | **Selected point** | Click a numeric field · **Remove** or right-click a handle | Type metres, dB, Hz or % · Delete an interior point |
-| **Curves** | **Smooth** · **Reset curve** · **Done** | Ease the segments · Return this curve to its built-in setting · Return to the map |
+| **Curves** | **Smooth** · **Reset curve** · **Map** | Ease the segments · Return this curve to its built-in setting · Return to the map |
 | **Sliders** | Drag horizontally · wheel · double-click · `Alt`+click | Adjust (`Shift` fine) · Step · Reset · Type a value |
 | **Fine tune** | **Falloff & wall** or **Tone & mix** | Edit the curve, obstruction, colour and output |
 | **Room / Wall** | Choose a room or material | Choosing a material puts the wall in the path |
 | **Header** | **A** / **B** · right-click **A/B** | Compare settings · Copy this slot to the other |
-| **Preset** | Choose a setup · **Save as custom** · **Randomise** | Recall · Store the current setup · Replace Custom with a random one |
+| **Preset** | Choose a setup · **Save as custom** · **Randomise** | Recall · Store the current setup · Try an unsaved variation |
 | **Window edge** | Drag to resize | Switch between wide and portrait layouts |
 
 ---
@@ -51,7 +52,7 @@ The preset numbers remain stable in v1.6. REAPER names the preset parameter **Pe
 | 20–21 | **Worldizer Profile / Mix (%)** | `Off` … `Underwater` (`0..7`), `0–100%` | `0:Off, 100%` | Post-space spectral/saturation coloration |
 | 22–23 | **Head Shadow / Far Narrowing (%)** | `0%` – `100%` each | `70%, 60%` | Off-ear LPF + 0.62 ms ITD / far M/S collapse |
 | 24–25 | **Effect Mix (%) / Output Gain (dB)** | `0–100%` · `-24..+12 dB` | `100%, 0 dB` | Not overwritten by Perspective Scenes |
-| 26–27 | **Test Signal / Repeat Test** | `0..3`, `0..1` | `0, 0` | Off, voice, click or continuous pink noise. Repeat loops voice or click. |
+| 26–27 | **Test Signal / Repeat Test** | `0..3`, `0..1` | `0, 0` | Off, voice, click or continuous pink noise. Loop test repeats the voice or click. |
 | 28–29 | **Reserved** | `0..3`, `-60..-12` | `0, -36` | Ignored legacy values |
 | 30 | **Stage View (m)** | `6.0` – `160.0 m` | `16.0 m` | Width of the stage view in metres |
 | 31–61 | **Curve storage** | Internal | Empty | Use the graph to edit these packed points and smoothing flags |
@@ -142,7 +143,7 @@ Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugi
 <details>
 <summary><strong>Does my <code>Custom</code> scene save with the REAPER project?</strong></summary>
 
-**Yes.** Clicking **`Save as custom`** (or choosing **Randomise**) stores the 24 scene values and all five curves as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
+**Yes.** Clicking **`Save as custom`** stores the 24 scene values and all five curves as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
 
 </details>
 

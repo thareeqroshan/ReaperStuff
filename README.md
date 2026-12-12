@@ -214,7 +214,7 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## Distance Maker
 
-Place a sound on a map, drag it along the distance curve and hear what changes when a wall blocks its path.
+Place a sound on a map, shape how it changes with distance and hear what happens when a wall blocks its path.
 
 > **[Product README & Quick Start](Effects/Perspective%20Studio/README.md)** · **[Tutorial & Sound Design Recipes](Effects/Perspective%20Studio/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/Perspective%20Studio/docs/REFERENCE.md)**
 

@@ -8,16 +8,16 @@ Place a sound in a room. Move a wall between the source and listener to hear wha
 
 ## Hear the difference
 
-1. Add **JS: Distance Maker** to a track. Play a dry sound, or press **Repeat** to use the built-in voice.
-2. Drag the green source on the map. Drag along the distance curve to move it straight toward or away from the listener.
+1. Add **JS: Distance Maker** to a track. Play a dry sound, or press **Loop test** to use the built-in voice.
+2. Drag the green source on the map. Move **Distance** to bring it closer or send it farther away without changing its direction.
 3. Press **Block path**, then **Clear path**. The source stays put. Switch between wood, glass and concrete to hear what gets through.
-4. Choose a **Room**. Adjust **Reverb** to blend in the reflections. Stop Repeat before rendering your track.
+4. Choose a **Room**. Adjust **Reverb** to blend in the reflections. Stop the test loop before rendering your track.
 
 The path turns green when clear, amber when sound bends around an edge, and pink when it goes through the wall. Drag either end of the wall to change its length and angle. Turn the ring around **L** to face the listener in a different direction.
 
 ## Draw the attenuation
 
-Open **Edit curves** (**Curves** in portrait). Start a loop or press **Repeat**, then select one property. The white line follows the source. Move **Distance** to listen along the curve without changing its shape.
+Open **Curves**. On a wide screen you can also click the preview under **Distance** to reopen your last curve. Start a loop or press **Loop test**, then select one property. The white line follows the source. Move **Listen at** to audition the curve without changing its shape.
 
 | Curve | What you hear |
 | --- | --- |
@@ -27,12 +27,12 @@ Open **Edit curves** (**Curves** in portrait). Start a loop or press **Repeat**,
 | Spread | How far the sound opens across stereo. Try a source on one side |
 | Reverb send | How strongly the source feeds the selected room. Choose a room other than Dry |
 
-Drag a point or tap empty space to add one. Select a point to type metres and a value, or choose **Remove**. **Smooth** rounds the transitions. **Reset curve** restores just that property. Each curve holds up to six points including its two ends.
+Drag a point or tap empty space to add one. Select a point and click a number to type its distance or value. On a phone, drag the number sideways. Choose **Remove** to delete an interior point. **Smooth** rounds the transitions. **Reset curve** restores just that property. Each curve holds up to six points including its two ends.
 
 ## Go further
 
-- **Fine tune** opens **Falloff & wall** for the shape of the curve, air loss and minimum obstruction. **Tone & mix** has the colour, stereo field, effect mix, output and test signal. **Done** takes you back.
-- **Preset** recalls a whole setup. Try **Behind a door** or **Down the hall**. An asterisk marks changes. Choose **Save as custom** to recall them later. **Randomise** replaces Custom with a new setup.
+- **Fine tune** opens **Falloff & wall** for the shape of the curve, air loss and minimum obstruction. **Tone & mix** has the colour, stereo field, effect mix, output and test signal. **Back** returns to the previous view.
+- The preset menu at the top recalls a whole setup. Try **Behind a door** or **Down the hall**. An asterisk marks changes. Choose **Save as custom** to recall them later. **Randomise** tries a new setup without replacing your saved Custom.
 - **A/B** compares two settings. Right-click A or B to copy the current setting into the other slot. Use **Undo** to back out of a drag or a preset change.
 - Narrow windows stack the controls below the map. Drag the distance slider to change range. Reverb is under **Fine tune** → **Tone & mix**.
 
