@@ -1,7 +1,7 @@
 -- @noindex
 -- Distance Maker UI regression. Drives the Maker Kit @gfx through the mouse test hook (gmem[90..93], logical
 -- 980x620 px) and reads its telemetry (gmem[39] = 1 turns it on: 40 undo, 41 redo, 42 A/B, 43 drag, 44-45 frame
--- time, 46 open menu, 47 last scene, 48 ray state, 49 typed field). Takes screenshots on the way.
+-- time, 46 open menu, 47 last scene, 48 ray state, 49 typed field, 50 panel, 51 source y). Takes screenshots on the way.
 --   reaper-sandbox --script "Effects/Perspective Studio/dev/ui_test.lua" --shots-dir /tmp/dzui --sheet sheet
 local OUT = os.getenv("REAPER_SANDBOX_OUT")
 local checks, logs = {}, {}
@@ -61,8 +61,8 @@ local co = coroutine.create(function()
     mouse(x1, y1, 0); sleep(0.5)
   end
   local function near(a, b, tol) return math.abs(a - b) <= (tol or 0.02) end
-  -- stage mapping (same as dz_stage): well centre (292, 257), 544 px across = Stage View metres
-  local function stage_xy(wx, wy) local ppm = 544 / G(31); return 292 + wx * ppm, 257 - wy * ppm end
+  -- stage mapping (same as dz_stage): well centre (317, 275), 610 px across = Stage View metres
+  local function stage_xy(wx, wy) local ppm = 610 / G(31); return 317 + wx * ppm, 275 - wy * ppm end
   local function source_world()
     local d, az = G(2), math.rad(G(3))
     return G(4) + d * math.sin(az), G(5) + d * math.cos(az)
@@ -73,8 +73,25 @@ local co = coroutine.create(function()
   check("Opens on Mid Room", near(G(1), 2, 0.01) and near(G(2), 4.5), string.format("scene %.0f dist %.2f", G(1), G(2)))
   shot("01_open")
 
+  -- Compare the path without moving the listener, source or changing distance.
+  click(368, 77)
+  check("Block path crosses the ray", gm(48) > 0 and gm(5) > 50 and near(G(2), 4.5) and near(G(3), -38))
+  shot("01_block")
+  click(275, 77)
+  check("No wall clears the path at the same distance", G(11) == 0 and near(gm(5), 0) and near(G(2), 4.5))
+  click(368, 77)
+  check("Block path restores wood", G(11) == 2 and gm(5) > 50)
+  for _ = 1, 3 do click(UNDO[1], UNDO[2]) end
+  check("Undo restores original wall", near(G(7), 4.2) and near(G(8), 2.2) and gm(40) == 0)
+  click(336, 160)
+  check("Empty stage places the source", near(G(2), 6, 0.1) and near(G(3), 0, 0.1))
+  click(UNDO[1], UNDO[2])
+  click(89, 480)
+  check("Live distance opens the curve", gm(50) == 3)
+  click(682, 76)
+
   -- scenes, undo, redo
-  click(911, 103)   -- Hallway
+  click(889, 237)   -- Hallway
   check("Clicking a scene card recalls it", near(G(1), 4, 0.01) and near(G(2), 24, 0.05), string.format("scene %.0f dist %.2f", G(1), G(2)))
   check("Scene change is one undo step", gm(40) == 1, "undo=" .. gm(40))
   shot("02_hallway")
@@ -101,37 +118,48 @@ local co = coroutine.create(function()
   check("Dragging the facing ring turns the head", math.abs(G(6)) > 20, string.format("facing %.1f", G(6)))
 
   -- wall material
-  click(828, 210)   -- Concrete
+  click(765, 76)
+  click(724, 256)   -- Concrete
   check("Wall material cell sets the material", near(G(11), 4, 0.01), string.format("material %.0f", G(11)))
 
   -- click the distance graph
-  click(776, 348)
+  click(847, 76)
+  click(806, 217)
   check("Clicking the distance graph sets the distance", near(G(2), 20, 0.8), string.format("dist %.2f", G(2)))
   shot("04_concrete_far")
 
   -- room dropdown and menu
-  click(683, 488)
+  click(927, 76)
+  click(830, 120)
   check("Room dropdown opens its menu", gm(46) == 61, "open=" .. gm(46))
   shot("05_room_menu")
-  click(683, 399)   -- Large Hall
+  click(830, 250)   -- Large Hall
   check("Picking from the menu sets the room", near(G(19), 4, 0.01) and gm(46) == 0, string.format("room %.0f open %d", G(19), gm(46)))
 
-  -- value pill
+  -- room slider
   local r0 = G(20)
-  drag(637, 520, 637, 480, 1, 8)
-  check("Dragging the Room pill up raises it", G(20) > r0 + 20, string.format("room amount %.1f -> %.1f", r0, G(20)))
+  drag(808, 211, 843, 211, 1, 8)
+  check("Dragging the Room slider right raises it", G(20) > r0 + 20, string.format("room amount %.1f -> %.1f", r0, G(20)))
 
   -- zoom
   local v0 = G(31)
-  click(551, 73)
+  click(604, 77)
   check("Zoom + narrows the stage view", near(G(31), v0 * 0.8, 0.2), string.format("view %.1f -> %.1f", v0, G(31)))
 
+  click(556, 77)
+  check("Fit brings the distant source back", G(31) > 40)
+  click(847, 76)
+  click(924, 120)
+  check("Exponential mode exposes both Air and Exponent", G(13) == 3 and gm(50) == 3)
+  shot("06_curve")
   -- A/B compare
+  click(682, 76)
   local dA = G(2)
   click(B[1], B[2])
   check("B selects the second slot", gm(42) == 1, "ab=" .. gm(42))
-  click(638, 133)   -- Exterior on B
+  click(723, 327)   -- Exterior on B
   check("A scene on B", near(G(1), 5, 0.01) and near(G(2), 62, 0.1), string.format("scene %.0f dist %.2f", G(1), G(2)))
+  check("Exterior keeps the source in view", gm(51) >= 119 and gm(51) < 430, "y=" .. gm(51))
   shot("06_b_exterior")
   click(A[1], A[2])
   check("A brings the first perspective back", gm(42) == 0 and near(G(2), dA, 0.05) and gm(47) == math.floor(G(1) + 0.5),
@@ -145,13 +173,14 @@ local co = coroutine.create(function()
 
   -- test sound
   local tc = gm(15)
-  click(154, 533)
-  check("Play fires the test sound", wait(function() return gm(15) > tc end, 2), string.format("trig %d -> %d", tc, gm(15)))
+  click(58, 551)
+  check("Test fires the test sound", wait(function() return gm(15) > tc end, 2), string.format("trig %d -> %d", tc, gm(15)))
 
   -- typed value on the Length slider
-  click(780, 264, 17)
+  click(765, 76)
+  click(780, 377, 17)
   check("Alt-click on a slider opens the typed field", gm(49) == 409, "te=" .. gm(49))
-  mouse(780, 264, 0); sleep(0.2)
+  mouse(780, 377, 0); sleep(0.2)
   shot("08_typed")
   click(300, 600)
   check("Clicking elsewhere closes it", gm(49) < 0, "te=" .. gm(49))

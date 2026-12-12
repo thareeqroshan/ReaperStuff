@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Distance Maker v1.3**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
+Quick-lookup reference for **Distance Maker v1.5**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
 
 ---
 
@@ -12,19 +12,19 @@ Quick-lookup reference for **Distance Maker v1.3**. Shortcuts are shown up front
 | --- | --- | --- |
 | **Anywhere** | `Ctrl+Z` · `Ctrl+Shift+Z` (or `Ctrl+Y`) | Undo · Redo (also the header buttons; the Audition panel is not recorded) |
 | | `Space` | Play the test sound |
-| | Hover anything | The hint bar at the bottom says what it does |
-| **Stage** | Drag the **source** | Set distance & direction |
+| | Hover a control | Wide windows show hints at the bottom |
+| **Stage** | Click an empty spot or drag the **source** | Set distance & direction |
 | | Drag the **listener (`L`)** · `Shift` + drag | Move the listener (the source stays put in the room) · Move both together |
 | | Drag the **ring** around `L` | Turn the listener's head (`-180°..+180°`) |
 | | Drag the **wall** · its **ends** | Move it · Stretch (`0.5–60 m`) and turn it |
 | | Mouse wheel or `-` / `+` | Zoom (`6 m – 160 m` across) |
 | **Distance graph** | Click or drag | Set the source's distance on the curve |
-| **Sliders** *(Block, Length, game bed Level)* | Drag · wheel · double-click · `Alt`+click | Adjust (`Shift` fine) · Step · Reset · Type a value |
-| **Pills** *(Min, Max, Drop, Air/Exp, Room, Shadow, Mix, Narrow, Wet, Out)* | Drag up/down · wheel · double-click · `Alt`+click | Adjust (`Shift` fine) · Step · Reset · Type a value |
+| **Sliders** | Drag horizontally · wheel · double-click · `Alt`+click | Adjust (`Shift` fine) · Step · Reset · Type a value |
+| **Readouts** | Click a value | Open the corresponding panel |
 | **Room / Worldizer** | Click | Open the menu of all 8 |
-| **Header** | **`Dice`** · **A** / **B** · right-click **A/B** | Roll a new perspective · Switch perspectives · Copy this slot to the other |
-| **Scene** | Click a scene · **`Custom`** · **`Save`** | Recall it · Recall your saved one · Save the current one as Custom |
-| **Window edge** | Drag to resize | Zoom the whole interface: every control and all text grow with the window and stay sharp |
+| **Header or portrait Scenes** | **`Dice`** · **A** / **B** · right-click **A/B** | Roll a new perspective · Switch perspectives · Copy this slot to the other |
+| **Scene** | Click a scene · **`Custom`** · **`Save as custom`** | Recall it · Recall your saved one · Save the current one as Custom |
+| **Window edge** | Drag to resize | Switch between wide and portrait layouts |
 
 ---
 
@@ -42,7 +42,7 @@ Quick-lookup reference for **Distance Maker v1.3**. Shortcuts are shown up front
 | 10 | **Wall Material** | `Open` … `Underwater` (`0..6`) | `2:Wood Door` | Transmission loss, LPF & body resonance |
 | 11 | **Occlusion Amount (%)** | `0%` – `100%` | `0%` | Manual override blend toward full wall occlusion |
 | 12 | **Rolloff Curve** | `Log`, `Linear`, `S-Curve`, `Custom Exp` | `0:Log` | Distance attenuation law |
-| 13–16 | **Min / Max Dist / Max Atten / Exp** | `0.5–20 m`, `2–80 m`, `6–80 dB`, `0.2–5` | `1, 40, 48, 2` | `Exp` replaces `Air` micro-slider when `Custom Exp` active |
+| 13–16 | **Min / Max Dist / Max Atten / Exp** | `0.5–20 m`, `2–80 m`, `6–80 dB`, `0.2–5` | `1, 40, 48, 2` | `Exponent` appears alongside `Air` in Exp mode |
 | 17 | **Air Absorption (%)** | `0%` – `200%` | `100%` | Distance LPF + 5 kHz air high-shelf |
 | 18–19 | **Space Type / Space Amount (%)** | `Dry` … `Tiled Bathroom` (`0..7`), `0–200%` | `2:Living Room, 100%` | Distance-driven ER + allpass + 4-line Hadamard FDN |
 | 20–21 | **Worldizer Profile / Mix (%)** | `Off` … `Underwater` (`0..7`), `0–100%` | `0:Off, 100%` | Post-space spectral/saturation coloration |
@@ -137,7 +137,7 @@ Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugi
 <details>
 <summary><strong>Does my <code>Custom</code> scene save with the REAPER project?</strong></summary>
 
-**Yes.** Clicking **`Save`** (or rolling **`Dice`**) stores all 24 scene parameters as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
+**Yes.** Clicking **`Save as custom`** (or rolling **`Dice`**) stores all 24 scene parameters as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
 
 </details>
 
@@ -165,7 +165,7 @@ Press `Ctrl+Z` (or click **Undo** in the header) as many times as you need, and 
 <details>
 <summary><strong>Why did my manual tweaks reset when playing past a scene-cut envelope point?</strong></summary>
 
-Whenever the **`Perspective Scene`** parameter (`slider1`) changes via automation, Distance Maker recalls all 24 parameters of that scene (leaving `Effect Mix`, `Output Gain`, and the Audition bar untouched). To automate a custom setup alongside scenes, save it as **`Custom`** (**`Save`**) and select `0` at that cut.
+Whenever the **`Perspective Scene`** parameter (`slider1`) changes via automation, Distance Maker recalls all 24 parameters of that scene (leaving `Effect Mix`, `Output Gain`, and the Audition bar untouched). To automate a custom setup alongside scenes, save it as **`Custom`** (**`Save as custom`**) and select `0` at that cut.
 
 </details>
 

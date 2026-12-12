@@ -89,13 +89,13 @@ local co = coroutine.create(function()
     mouse(cur.x, cur.y, 0); frame(demo, 3)
   end
 
-  local function scene_xy(s) local i = s - 1; return 638 + (i % 4) * 91, 103 + math.floor(i / 4) * 30 end
-  local function st(wx, wy) local ppm = 544 / G(31); return math.floor(292 + wx * ppm + 0.5), math.floor(257 - wy * ppm + 0.5) end
+  local function scene_xy(s) local i = s - 1; return 723 + (i % 2) * 166, 147 + math.floor(i / 2) * 90 end
+  local function st(wx, wy) local ppm = 610 / G(31); return math.floor(317 + wx * ppm + 0.5), math.floor(275 - wy * ppm + 0.5) end
   local function put_source(wx, wy)   -- source at a room position, by distance and azimuth from the listener
     local dx, dy = wx - G(4), wy - G(5)
     P(2, math.sqrt(dx * dx + dy * dy)); P(3, math.deg(math.atan(dx, dy)))
   end
-  local UNDO, REDO, A, B, DICE, PLAY = { 739, 30 }, { 789, 30 }, { 835, 30 }, { 861, 30 }, { 674, 30 }, { 154, 533 }
+  local UNDO, REDO, A, B, DICE, PLAY = { 739, 30 }, { 789, 30 }, { 835, 30 }, { 861, 30 }, { 674, 30 }, { 58, 551 }
 
   mouse(-50, -50, 0)
   still("ui-anatomy")
