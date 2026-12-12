@@ -14,7 +14,7 @@
 | Scale | `[` / `]` | Lower or raise the root by a semitone |
 | Scale | **Prev** / **Next** | Browse four banks of ten presets. Select a preset to hear it |
 | Scale | **Done**, Enter, Esc or click outside | Close the scale picker |
-| Header | **Expand roll** or **V** | Enlarge the roll. **Restore**, **V** or choosing a Generator tab brings the controls back |
+| Header | Four corners or **V** | Enlarge the roll. The same icon, **V** or choosing a Generator tab brings the controls back |
 | Pattern in Steps | Click a block | Select its step for editing |
 | Played notes | Click a note or press **I** | Pin the clicked note or use **I** to pin the latest one. Playback continues |
 | Pinned roll | Left / Right | Move to an older or newer note, respectively |
@@ -64,7 +64,7 @@
 
 ## Reading the pilot
 
-The header keeps **Steps**, **Generator**, **Scale** and **Expand roll** (**Expand** in portrait) available in both layouts. Give the instrument focus before using its shortcuts.
+The header keeps **Steps**, **Generator**, **Scale** and the corner icon for expansion available in both layouts. The curved arrows undo and redo edits. In Generator the **Note / Chord** switch beside Scale is available on every page, even while expanded. One block means a melody built from the scale around a key. Three blocks mean the pitches you hold together. The host calls this control **Plays From**. Give the instrument focus before using its shortcuts.
 
 ### Reading the piano roll
 
@@ -72,7 +72,7 @@ The roll spans one bar. The numbers along the top mark beats, and the fine verti
 
 | Roll label | What you see |
 | --- | --- |
-| **Example** | An illustration of the Generator shape for a C4 input. It uses Grid or the most heavily weighted straight note value. Hold a key to hear the actual random choices, chance and timing. |
+| **Example** | An illustration of the Generator shape for a C4 input or a sample chord. It uses Grid or the most heavily weighted straight note value. In Weighted mode, Density changes the number of example rests. Hold a key to hear the actual random choices, chance and timing. |
 | **Pattern** | The Steps bar at C4 after transpose and scale snapping. A repeated step has one block per strike. A note with zero chance appears dim. Click any block to select its step. |
 | **Live** | MIDI notes as they are sent. The teal playhead travels across the bar. Dim notes ahead of it show the previous bar until the playhead reaches them. |
 | **Last bar** | The most recent bar of output after playback stops. Editing the part while stopped brings back Example or Pattern. |
@@ -94,14 +94,14 @@ In the web pilot, open **Parameters and browser controls** to choose an editor, 
 
 ### Generator tabs and portrait controls
 
-The filled tab identifies the open page. An underline marks **Notes** and the active rhythm source, **Rhythm** for Weighted or **Grid** for the step pattern. Other marks appear when Harmony is on, either Dynamics LFO has depth, Glitch chance is above zero or a CC Out slot has a source. You can edit another page while those settings keep shaping playback.
+The filled tab identifies the open page. An underline marks **Notes** and the active rhythm source, **Rhythm** for Weighted or **Grid** for the step pattern. Other marks appear when Harmony or Chord changes is on, either Dynamics LFO has depth, Glitch chance is above zero or a CC Out slot has a source. Melody, Harmony and Glitch share symbols with the roll. Pinning a note shows its actual rhythm source and whether it used stacked voices, a chord shift or a burst. The Dynamics and CC Out marks continue to show current settings.
 
 In portrait, all eight tabs fit in two rows of four. Tap a value marked **›** to cycle choices. Drag a slider across its track or a numbered field up and down. Both editors have octave buttons and **Hold C4** above the keyboard. The roll stays above the controls. Expanding it keeps the keyboard and any Generator tabs available.
 
 | Page | Portrait controls |
 | --- | --- |
 | Moods | Pick one of ten moods, shape the five knobs, lock favorites and tap **Roll** to try new values. **Latch** keeps playing after release. |
-| Notes | Choose a shape, direction and note source. Set octave range and direction, Home, Stray and Jump. |
+| Notes | Choose a shape and direction. Set the number of octaves and their placement above, below or on both sides of the held note. Adjust Home, Stray and Jump. |
 | Harmony | Enable Harmony, then choose the stack, voices and amount of chord. **Strum** sets the timing spread called Scatter. Set chord changes, interval and chance below. |
 | Rhythm | Choose Weighted or Grid. Weighted uses Density, the four note weights and Triplets. Swing, Humanize and Seed also shape Grid playback. |
 | Grid | Choose Grid to hear this pattern. Set Rate and Length. Tap a cell to select it. Tapping an empty cell adds a note. Tap it again to toggle on or off. Cycle Note, Tie and Rest, then edit Shift in scale degrees, Chance, Vel and Hits. |
@@ -115,7 +115,7 @@ The wide Generator puts a five-octave keyboard below the roll and keeps all tabs
 
 ### Parameters
 
-The wide **Moods** page includes Plays From (4), Range (7), Notes (16), Density (29), Swing (30), Repeat (32), Seed (33) and Length (40). Moods keep manual edits, including changes made through host automation or the parameters panel. Notes, Harmony On and Voices stay together when you adjust Notes. The key, Latch, seed and output channel always stay in place. A manually edited generator grid also survives Gated and Ratchet.
+The wide **Moods** page includes Range (7), Notes (16), Density (29), Swing (30), Loop bars (Repeat, 32), Seed (33) and Length (40). Moods keep manual edits, including changes made through host automation or the parameters panel. Notes, Harmony On and Voices stay together when you adjust Notes. The key, Latch, seed and output channel always stay in place. A manually edited generator grid also survives Gated and Ratchet.
 
 **Undo** restores both values and the choice of which controls a mood can change. When you reopen a project, values that differ from their factory defaults are treated as edits. **Lock** also protects a knob during **Roll knobs** and is saved with the project.
 
@@ -128,7 +128,7 @@ All 71 parameters support automation, undo, A/B and REAPER presets. Both pattern
 | 1 | Root | C … B | C | Generator → Scale |
 | 2 | Scale | 41 scales (see below) | Major | Generator → Scale |
 | 3 | Key Mode | Follow note, Fixed | Fixed | Generator → Scale |
-| 4 | Plays From | One note, Chord | One note | Notes |
+| 4 | Plays From | One note, Chord | One note | Generator header |
 | 5 | Shape | Line, Leap, Fork, Waterfall, Pedal Low, Pedal High, Spiral, Random | Line | Notes |
 | 6 | Direction | Up, Down, Bounce, Flip | Bounce | Notes |
 | 7 | Range | 1 – 4 octaves | 2 | Notes |

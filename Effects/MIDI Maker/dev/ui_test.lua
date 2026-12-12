@@ -103,8 +103,8 @@ local co = coroutine.create(function()
   local NOTE_WHITE = { [0] = 0, [2] = 1, [4] = 2, [5] = 3, [7] = 4, [9] = 5, [11] = 6 }
   local function key_xy(n)
     local oc, pc = math.floor((n - 36) / 12), (n - 36) % 12
-    if NOTE_WHITE[pc] then return math.floor(20 + (oc * 7 + NOTE_WHITE[pc] + 0.5) * WK), 338 end
-    return math.floor(20 + (oc * 7 + NOTE_WHITE[pc - 1] + 1) * WK), 312
+    if NOTE_WHITE[pc] then return math.floor(20 + (oc * 7 + NOTE_WHITE[pc] + 0.5) * WK), 374 end
+    return math.floor(20 + (oc * 7 + NOTE_WHITE[pc - 1] + 1) * WK), 348
   end
   local function hold(n, secs)
     local x, y = key_xy(n)
@@ -112,7 +112,7 @@ local co = coroutine.create(function()
   end
   -- Moods and all seven Generator pages are always visible.
   local function tab(i)
-    click(math.floor(12 + (i + 1.5) * 956 / 8), 374)
+    click(math.floor(12 + (i + 1.5) * 956 / 8), 410)
     check("Visible Generator tab " .. (i + 1), gm(46) == i)
   end
 
@@ -130,24 +130,37 @@ local co = coroutine.create(function()
   reaper.gmem_write(45, 0)
   check("Opens on the Moods page", gm(46) == 7, "page=" .. gm(46))
   shot("00_default")
+  -- The header source stays reachable on every Generator page and in the expanded roll.
+  click(640, 30)
+  check("Stacked notes choose Chord input", G(P.from)==1)
+  click(703, 30); click(571, 30)
+  check("Single note input works with the roll expanded", G(P.from)==0 and gm(73)==1)
+  click(182, 574)
+  check("Notes restores its controls without changing source", gm(46)==0 and gm(73)==0 and G(P.from)==0)
+  click(754, 30)
+  check("Undo arrow restores Chord", G(P.from)==1)
+  click(807, 30)
+  check("Redo arrow restores Note", G(P.from)==0)
+  click(754, 30); click(754, 30)
+  click(66, 410)
   -- Before any edits, a mood still supplies a complete musical starting point.
-  click(442, 428)
+  click(442, 462)
   check("Dreamy sets untouched harmony, changes, density, length and filter", gm(62)==4 and
     G(P.harm)==1 and G(P.chords)==100 and G(P.changes)==1 and G(P.density)==100 and
     G(P.len)==160 and G(P.cc1s)==5)
-  click(163, 428)
+  click(163, 462)
   check("Sparse still changes untouched settings", gm(62)==1 and G(P.density)==45 and G(P.len)==130 and G(P.harm)==0)
   click(751, 30)
   check("Undo restores Dreamy and its selection", gm(62)==4 and G(P.density)==100 and G(P.len)==160)
   click(751, 30)
   check("Undo restores untouched generator", gm(62)==-1 and G(P.density)==85 and G(P.len)==70)
   -- A manually changed knob is protected even without Lock. Undo the gesture to free it again.
-  drag(448, 513, 448, 555)
+  drag(198, 541, 198, 583)
   local edited_density = G(P.density)
-  click(163, 428)
+  click(163, 462)
   check("A manual Density survives Sparse", edited_density ~= 85 and G(P.density)==edited_density and G(P.len)==130)
   click(751, 30); click(751, 30)
-  click(163, 428)
+  click(163, 462)
   check("Undoing a knob edit lets the mood control it again", G(P.density)==45)
   click(751, 30)
   plain()
@@ -271,13 +284,13 @@ local co = coroutine.create(function()
   -- 5. Steps page: tabs, rests, ratchets, fill, undo
   tab(3)
   check("Tab click opens the Generator Grid page", gm(46) == 3, "page=" .. gm(46))
-  click(130 + 1 * 51 + 24, 455)   -- step 2 -> toggle
+  click(130 + 1 * 51 + 24, 480)   -- step 2 -> toggle
   local before = gm(51)
   check("Clicking a Rhythm step toggles it", (before & 2) == 0, "bits=" .. before)
   click(751, 30)   -- Undo
   check("Undo brings the step back", (gm(51) & 2) == 2, "bits=" .. gm(51))
-  click(130 + 1 * 51 + 24, 455)
-  click(130 + 0 * 51 + 24, 574)   -- repeat on step 1 -> 2
+  click(130 + 1 * 51 + 24, 480)
+  click(130 + 0 * 51 + 24, 575)   -- repeat on step 1 -> 2
   check("Clicking Repeat makes step 1 play twice", gm(59) % 10 == 2, "rep=" .. gm(59))
   S(P.rhythm, 1); S(P.srate, 2); S(P.steps, 4); log_reset(); hold(60, 1.15)
   o = ons(events())
@@ -285,7 +298,7 @@ local co = coroutine.create(function()
   local ok = #o >= 4 and math.abs((o[2].t - o[1].t) - s16 / 2) < 0.002 and math.abs((o[3].t - o[1].t) - 2 * s16) < 0.002
   check("Steps: ratchet on step 1, rest on step 2, on the 1/16 grid", ok, #o .. " notes")
   shot("01_steps")
-  drag(560, 419, 560 + 40, 419, 1, 4)
+  drag(560, 451, 560 + 40, 451, 1, 4)
   check("Fill slider rewrites the rhythm row", G(P.fill) < 75, "fill=" .. G(P.fill))
   S(P.steps, 16); S(P.rhythm, 0)
 
@@ -359,12 +372,12 @@ local co = coroutine.create(function()
 
   -- 7. Moods page: moods, the Notes knob, detail tabs
   log(string.format("worst frame before the Moods page checks %.1f ms", gm(45) * 1000))
-  click(66, 374)
+  click(66, 410)
   check("Moods tab opens the Moods page", gm(46) == 7, "page=" .. gm(46))
   S(P.harm, 0); sleep(0.2)
-  mouse(334, 513, 0); sleep(0.1); mouse(334, 513, 1); sleep(0.1)
-  for k = 1, 5 do mouse(334, 513 - k * 10, 1); sleep(0.06) end
-  mouse(334, 463, 0); sleep(0.2)
+  mouse(82, 541, 0); sleep(0.1); mouse(82, 541, 1); sleep(0.1)
+  for k = 1, 5 do mouse(82, 541 - k * 10, 1); sleep(0.06) end
+  mouse(82, 491, 0); sleep(0.2)
   check("Moods page Notes knob turns Harmony on and sets Notes (~29%)", G(P.harm) == 1 and G(P.chords) >= 20 and G(P.chords) <= 40, string.format("harm %d notes %d", G(P.harm), G(P.chords)))
   S(P.latch, 1); S(P.density, 33); S(P.range, 4); S(P.shuffle, 26); S(P.len, 121)
   S(P.from, 1); S(P.rep, 2); S(P.vel, 84); S(P.glitch, 13); sleep(0.2)
@@ -373,10 +386,10 @@ local co = coroutine.create(function()
     return G(P.harm)==1 and G(P.chords)==saved_notes and G(P.voices)==saved_voices and G(P.density)==33 and G(P.range)==4 and
       G(P.shuffle)==26 and G(P.len)==121 and G(P.from)==1 and G(P.rep)==2 and G(P.vel)==84 and G(P.glitch)==13
   end
-  click(442, 428)
+  click(442, 462)
   check("A mood keeps Latch on", G(P.latch) == 1, "latch=" .. G(P.latch))
   check("Dreamy preserves the Notes gesture and host edits", gm(62)==4 and edits_kept())
-  click(534, 428)
+  click(534, 462)
   check("Groove also preserves manual edits", gm(62)==5 and edits_kept())
   click(751, 30)
   check("One Undo restores Dreamy with user edits", gm(62)==4 and edits_kept())
@@ -390,27 +403,27 @@ local co = coroutine.create(function()
   check("Steps and Generator switches work repeatedly", G(68)==0 and edits_kept())
   -- Lock: a held knob survives a mood and Roll knobs
   S(P.density, 33); sleep(0.15)
-  click(448, 573)   -- Density's Lock
+  click(241, 537)   -- Density's Lock
   check("Lock holds Density", gm(63) == 2, "locks=" .. gm(63))
-  click(442, 428)
+  click(442, 462)
   check("A mood leaves a held knob alone (Density 33%)", G(P.density) == 33 and gm(62)==4, string.format("density %d mood %d", G(P.density), gm(62)))
   local before = { G(P.chords), G(P.range), G(P.shuffle), G(P.len) }
   local moved = 0
   for _ = 1, 4 do
-    click(902, 550)  -- Roll knobs
+    click(898, 563)  -- Roll knobs
     local now = { G(P.chords), G(P.range), G(P.shuffle), G(P.len) }
     for k = 1, 4 do if now[k] ~= before[k] then moved = moved + 1 end end
   end
   check("Roll knobs changes the free knobs and skips the held one", G(P.density) == 33 and moved >= 3, string.format("density %d, %d changes", G(P.density), moved))
-  click(448, 573)   -- let go
+  click(241, 537)   -- let go
   check("Clicking Lock again lets go", gm(63) == 0, "locks=" .. gm(63))
-  click(177, 374)
+  click(177, 410)
   check("Notes opens directly from Moods", gm(46) == 0, "page=" .. gm(46))
-  click(66, 374)
+  click(66, 410)
   S(P.latch, 1)
   local x, y = key_xy(57)
   for i = 0, 7 do
-    if i == 7 then click(66, 374) else tab(i) end
+    if i == 7 then click(66, 410) else tab(i) end
     if i == 0 then mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(0.3); mouse(x, y, 0) end
     mouse(-50, -50, 0); sleep(0.3)
     local pw = 0
@@ -482,10 +495,10 @@ local co = coroutine.create(function()
     shot("22_presets")
     click(623, 84)
     direct_bar("C minor snaps E4 down", {60, 63, 60, 60})
-    click(648, 30); click(308, 144)
+    click(703, 30); click(308, 144)
     check("Expanded roll pins the emitted D#4 on beat two", gm(73)==1 and gm(72)==2 and gm(74)==63)
     shot("23_pinned")
-    click(62, 72); click(648, 30)
+    click(62, 72); click(703, 30)
     check("Resume follows the live roll and restores the editor", gm(72)==0 and gm(73)==0)
     click(748, 30)
     check("Inspecting notes leaves Undo on the preset", G(70) == 0)

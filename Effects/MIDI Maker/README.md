@@ -35,7 +35,9 @@ To try a different mood, choose **Generator → Moods**. Moods change untouched 
 
 ### Read the piano roll
 
-The roll shows one bar from left to right. Higher blocks mean higher pitches, wider blocks mean longer gates and taller bars in the **Vel** lane mean stronger hits. In **Steps**, the idle **Pattern** shows the bar at C4. Click a block to select its step. In **Generator**, the idle **Example** illustrates the shape using C4. Hold a key to see the actual **Live** notes and timing.
+The roll shows one bar from left to right. Higher blocks mean higher pitches, wider blocks mean longer gates and taller bars in the **Vel** lane mean stronger hits. In **Steps**, the idle **Pattern** shows the bar at C4. Click a block to select its step. In **Generator**, the switch beside Scale selects **Note** (one block) or **Chord** (three stacked blocks). Note uses the scale around the key you hold. Chord uses the pitches you hold together. The idle **Example** illustrates a single key or a sample chord. Move Density to see gaps in the weighted rhythm. Play to see the actual **Live** notes and timing.
+
+Look for the same symbols above the roll and on the tabs. Rising steps mark the melody, stacked blue blocks mark harmony and a row of short orange hits marks a burst. Underlines show active sections. Pin a note to see which rhythm source, chord and burst settings contributed. The corner icon expands the roll. Curved arrows undo and redo edits. A closed padlock keeps a knob in place when you roll new values.
 
 To check the E4 edit above, choose C minor in **Steps**, play the bar and click the D#4 block in **Live** or **Last bar**. The roll pins that note in amber. If the bar is playing, the music continues. The line above the roll shows how step 5 went from E4 through C minor to D#4. **Resume** follows playback again.
 
