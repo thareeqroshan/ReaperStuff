@@ -2,24 +2,15 @@
 
 [← Overview](../README.md) · [Shortcuts & Reference →](REFERENCE.md)
 
-**Jump to:** [Stage & Occlusion](#1-the-stage--ray-wall-acoustics) · [Distance Curves & Air Absorption](#2-distance-rolloff-curves--air-absorption) · [Scenes, Space & Worldizer](#3-perspective-scenes-space--worldizer) · [Companion Actions & Export](#4-companion-actions--wwisefmod-export) · [Auditioning in Mix Context](#5-auditioning-in-mix-context) · [Recipes](#6-sound-design-recipes)
+## Place a sound
 
----
-
-## 1. The Stage & Ray-Wall Acoustics
-
-Start with **Mid Room** and select **Repeat**. Tap **Block path**, then **No wall**. Both keep the source and listener in place and reset manual occlusion. Select **Block path** again, drag the wall out of the way and listen as the sound rounds its edge.
-
-The recordings below show the earlier interface. In 1.5 the stage and controls share a single window with tabs.
-
-<p align="center">
-  <img src="media/hero-overview.gif" alt="Sweeping the source behind a concrete wall: green clear path, amber round the edge, rose through the wall" width="100%">
-</p>
+Start with **Across the room**. Press **Repeat** to hear a voice at 4.5 m. Press **Block path** to put the wood door in front of it. With the source still at 4.5 m, select **Glass** and then **Concrete**. Press **Clear path** to remove the wall.
 
 - **Drag the source:** Sets **Distance** (`0.5–80 m`) and **Azimuth** (`-180°..+180°`).
 - **Drag the Listener (`L`):** Moves the Listener while keeping the Source anchored in the room — hold **`Shift`** to drag Listener and Source rigidly together. Drag the **ring** around `L` (or its teal nose) to turn **Listener Facing** and hear head shadow + binaural micro-ITD shift smoothly across ears.
 - **Drag the Wall / Door:** Drag the **center body** to slide the wall, or drag either **end handle** to resize (`0.5–60 m`) and rotate it.
-- **Zoom (`Stage View`):** Scroll the mouse wheel over the stage or click **`-`** / **`+`** in the Stage title bar (`6 m` tight room to `160 m` exterior field).
+
+Use the mouse wheel over the stage to zoom or select **Fit** to see both endpoints.
 
 ### Three Continuous Acoustic States
 
@@ -27,29 +18,14 @@ The recordings below show the earlier interface. In 1.5 the stage and controls s
 | :-: | :-: | :-: |
 | Unobstructed direct path + distance rolloff + air absorption | Source grazing or just behind a wall edge — sound bends around the corner (`-6 dB` at grazing, progressive darkening) | Ray passes solidly through the wall — material transmission loss, occlusion LPF, and low-mid body resonance dominate |
 
-<details>
-<summary>Visual comparison: Clear LOS, Edge Diffraction & Solid Concrete Occlusion</summary>
+- **7 Wall Materials:** `Open`, `Glass` (`-14 dB`, 5 kHz), `Wood` (`-20 dB`, 1.5 kHz), `Drywall` (`-26 dB`, 950 Hz), `Concrete` (`-42 dB`, 380 Hz), `Steel` (`-48 dB`, 300 Hz, +8 dB metallic resonance), and `Water` (`-22 dB`, 650 Hz).
+- **Fine tune → Min block (`0–100%`):** Manually blends toward full material occlusion even if the ray isn't hitting the wall — handy when automating cover states directly.
 
-<p align="center">
-  <img src="media/state-clear-los.png" alt="Clear line-of-sight state in Mid Room (green path)" width="100%">
-</p>
-<p align="center">
-  <img src="media/state-diffracted.png" alt="Sound bending round the edge of a concrete wall (amber path)" width="100%">
-</p>
-<p align="center">
-  <img src="media/state-occluded-wall.png" alt="Behind a 14 m concrete wall (rose path, low tone filter, lots of room)" width="100%">
-</p>
+## Change how distance sounds
 
-</details>
+Drag the graph to move the sound along its current bearing. The graph shows level loss with distance. The readouts below the map include the effect of the wall. Portrait mode uses a distance slider.
 
-- **7 Wall Materials:** `Open`, `Glass` (`-14 dB`, 5 kHz), `Wood` (`-20 dB`, 1.5 kHz), `Drywall` (`-26 dB`, 950 Hz), `Concrete` (`-42 dB`, 380 Hz), `Steel` (`-48 dB`, 300 Hz, +8 dB metallic resonance), and `Water` (`-22 dB`, 650 Hz). The Wall title shows the picked material's loss and filter.
-- **`Block` (`0–100%`):** Manually blends toward full material occlusion even if the ray isn't hitting the wall — handy when automating cover states directly.
-
----
-
-## 2. Distance Rolloff Curves & Air Absorption
-
-The **Distance** panel lets you shape attenuation exactly like a game engine ShareSet; click or drag on the graph to audition any distance:
+Open **Fine tune → Falloff & wall**. **Start** sets where the drop begins, **End** where it stops, and **Max loss** how far the level falls.
 
 - **`Log` (Logarithmic / Inverse):** Classic inverse-distance rolloff — fast drop-off up close, gradual tail at distance.
 - **`Linear`:** Amplitude-linear falloff reaching `Max Attenuation` at `Max Distance`.
@@ -57,41 +33,37 @@ The **Distance** panel lets you shape attenuation exactly like a game engine Sha
 - **`Exp` (Custom Exponential):** Arbitrary power curve (`0.2` convex to `5.0` steep concave — the Exponent slider appears below Air).
 - **Air Absorption (`0–200%`):** Combines a Cytomic LPF (`20 kHz → 700 Hz`, plus rear-head darkening down to `385 Hz` behind the Listener) with a 5 kHz high-shelf air-damping filter (up to `-12 dB`).
 
----
-
-## 3. Perspective Scenes, Space & Worldizer
-
-Click any of the **8 scenes** to recall a complete stage, wall, curve, space, and worldizer setup — or click **`Save as custom`** to keep your current settings as **`Custom`** (saved with your project). *edited* next to the Scene title means you've changed the picked scene since you clicked it:
-
-<p align="center">
-  <img src="media/demo-scenes-walkthrough.gif" alt="Stepping through all 8 built-in Perspective Scenes" width="100%">
-</p>
+## Choose the room and colour
 
 - **Distance-Driven Space:** Eight rooms (*Dry*, *Small Room*, *Living Room*, *Hallway*, *Large Hall*, *Exterior*, *Car Cabin*, *Tiled Bathroom*) built on 8-tap early reflections + 2-stage allpass diffusion + a 4-line Hadamard FDN tail. The wet/dry ratio increases naturally as the Source moves away from the Listener.
-- **8 Worldizer Color Profiles:** Post-space spectral/saturation coloring (*Off*, *Small Speaker*, *Phone / Radio*, *Car Cabin*, *Helmet Comms*, *Megaphone / PA*, *TV Next Room*, and *Underwater* with a slow 0.7 Hz LPF wobble):
 
-<p align="center">
-  <img src="media/scene-helmet-comms.png" alt="Helmet / Comms scene with active Worldizer profile and live audition burst" width="100%">
-</p>
+**Fine tune → Tone & mix** lets you add the sound of a small speaker, phone, car cabin, helmet, megaphone, distant TV or underwater source. Use **Colour mix** to blend it with the original sound.
 
-- **Dice, Undo and A/B:** **`Dice`** rolls a whole new perspective (and keeps it as `Custom`). `Ctrl+Z` / **Undo** takes back any change, including a scene pick or a Dice roll. Click **B** to try another perspective while **A** keeps the current one; right-click **A/B** to copy one slot to the other.
+## Recall a setup
 
-<p align="center">
-  <img src="media/demo-dice-undo.gif" alt="Rolling Dice, undoing it, and comparing two perspectives with A/B" width="100%">
-</p>
+Open the menu at the top to recall a preset. Select **Save as custom** to store your changes with the project. **Randomise** replaces Custom. Press **Undo** to get your last setup back. Compare two positions using **A** and **B**.
+
+| Preset | Distance | What to listen for |
+| --- | --- | --- |
+| Close whisper | 0.8 m | A voice close to one ear |
+| Across the room | 4.5 m | Reflections from the living room |
+| Behind a door | 7.5 m | A wood door cutting the highs |
+| Down the hall | 24 m | A grazing path in a corridor |
+| Across a field | 62 m | Long-range air loss |
+| Through car glass | 5.5 m | A glass barrier and cabin reflections |
+| Helmet radio | 0.5 m | Narrow-band speech |
+| Underwater | 7 m | Damped highs and a moving filter |
 
 - **One-lane automation:** Automating **`Perspective Scene` (`slider1`)** smoothly recalls all 24 scene parameters cleanly without creating 24 competing envelopes.
 
----
-
-## 4. Companion Actions & Wwise/FMOD Export
+## Companion Actions & Wwise/FMOD Export
 
 Both companion actions install automatically with Distance Maker in REAPER's Action List:
 
 ### Snap Perspective to Scene Cuts
 Run **`Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua`**:
 1. Place REAPER **markers** or **regions** at your picture cuts (works great right after running **Video Scene Detect**).
-2. Name cuts descriptively (`Intimate`, `Next Room`, `Hallway`, `Exterior`, `Car`, `Helmet`, `Underwater`, or explicit numbers like `3 - Door`).
+2. Name cuts descriptively (`Close whisper`, `Behind a door`, `Down the hall`, `Across a field`, `Through car glass`, `Helmet`, `Underwater`, or explicit numbers like `3 - Door`).
 3. Run the action on your track: it opens a compact ReaImGui review table where you can adjust any cut's assigned scene (or applies directly if ReaImGui isn't installed) and writes clean **square-step** automation points on `Perspective Scene` in a single undo step.
 
 ### Export Attenuation Table (Wwise / FMOD)
@@ -100,54 +72,47 @@ Run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`**:
 - Computes exact breakpoints (`0 m`, `Min Distance`, 10 log-spaced steps to `Max Distance`) with **`Distance_m`**, **`Gain_dB`**, **`Air_LPF_Hz`**, **`Wwise_LPF_Pct`** (`0% = 20 kHz`, `100% = 200 Hz`), **`Reverb_Wet_Pct`**, and **`FMOD_Linear_Gain`**.
 - Auto-copies a **TSV** table to the clipboard for pasting into spreadsheets/Wwise notes, with one-click **Copy CSV**, **Copy Markdown**, and **Save CSV** (`Perspective_Studio_Attenuation.csv` in the project folder).
 
----
+## Test without a track
 
-## 5. Auditioning in Mix Context
+**Test voice** or the space bar plays a short synthetic phrase. Use **Repeat** to loop it. For transients or continuous noise choose **Fine tune → Tone & mix → Test sound**. Turn off Repeat or stop the noise before rendering. To judge a sound in context, play your own mix alongside the track.
 
-The **Audition** panel helps verify whether a distant, occluded, or worldized asset still reads in a real game mix:
-
-- **`Play` (or `Space`) & the test sound:** Injects a synthesized 4-syllable **Dialogue Burst**, a sharp **Transient Click**, or continuous **Pink Ambience** *before* spatialization so you can design perspectives on an empty track.
-- **`Repeat`:** Repeats the selected Voice burst (`0.42 s`) or Click (`0.11 s`) continuously while you drag the Source and Wall hands-free.
-- **Game bed (`Room` / `Battle` / `Crowd` + `Level`):** Adds a non-spatialized mix bed *after* Output Gain so you can test intelligibility against room tone, explosions/crackles, or crowd walla without affecting the spatialized asset's own settings (set it back to **`Off`** before rendering stems).
-
----
-
-## 6. Sound Design Recipes
+## Sound Design Recipes
 
 <details>
-<summary><strong>Recipe 1:</strong> Dialogue Cut from Inside a Room to Behind a Closed Door</summary>
+<summary><strong>Recipe 1</strong> · Dialogue Cut from Inside a Room to Behind a Closed Door</summary>
 
 1. Add **JS: Distance Maker** to your dialogue track.
-2. Drop a marker named **`Intimate`** at the close-up cut and **`Next Room Door`** where the camera moves outside the door.
+2. Drop a marker named **`Close whisper`** at the close-up cut and **`Behind a door`** where the camera moves outside the door.
 3. Run **`Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua`** and click **Write Square-Step Automation**.
 4. Fine-tune **`Wood`** vs **`Drywall`** if you want the muffled door bleed tighter or darker.
 
 </details>
 
-<details>
-<summary><strong>Recipe 2:</strong> Designing & Exporting a Wwise Gunshot Attenuation Curve</summary>
 
-1. Put a dry gunshot transient on a track with **JS: Distance Maker** and click **`Exterior`** (`5`).
-2. Switch the curve to **`S`** or **`Log`**, set **`Min = 2.0 m`**, **`Max = 80 m`**, **`Drop = 48 dB`**, **`Air = 120%`**, **Room = `Exterior` (`Room 100%`)**.
-3. Turn on the **`Battle`** game bed at `-28 dB` and drag along the Distance graph from `2 m` to `80 m` to verify the shot still cuts through at `40 m`.
-4. Switch the bed back to **`Off`** and run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`** to save the exact Wwise LPF % and gain breakpoints.
+<details>
+<summary><strong>Recipe 2</strong> · Export a Wwise attenuation curve</summary>
+
+1. Play a dry footstep and choose **Across a field**.
+2. In **Fine tune**, select **S-curve** or **Log**. Set **Start** to 2 m and **End** to 80 m.
+3. Press **Done**. Drag along the curve to judge the range against your mix.
+4. Run **Export attenuation table** to copy the breakpoints.
 
 </details>
 
 <details>
-<summary><strong>Recipe 3:</strong> Radio / Helmet Comms Shout with Live Occlusion</summary>
+<summary><strong>Recipe 3</strong> · Radio / Helmet Comms Shout with Live Occlusion</summary>
 
-1. Recall **`Helmet`** (`7`) — loads `Helmet Comms` worldizer (`280 Hz–4.2 kHz`, `+9 dB` nasal peak, `0.60` saturation) and tight `Car Cabin` early reflections.
-2. Set **Space → World mix** to `75–90%` to keep natural voice weight alongside the comms crunch.
+1. Recall **`Helmet radio`** (`7`) — loads `Helmet Comms` worldizer (`280 Hz–4.2 kHz`, `+9 dB` nasal peak, `0.60` saturation) and tight `Car Cabin` early reflections.
+2. Set **Fine tune → Tone & mix → Colour mix** to `75–90%` to keep natural voice weight alongside the comms crunch.
 3. Automate **`Wet`** (`slider25`) or **`Scene`** when the character removes their visor.
 
 </details>
 
 <details>
-<summary><strong>Recipe 4:</strong> Underwater Submersion Transition</summary>
+<summary><strong>Recipe 4</strong> · Underwater Submersion Transition</summary>
 
 1. Recall **`Underwater`** (`8`) — engages `Submerged` occlusion wall, `Large Hall` diffuse wash, and the `Underwater` worldizer with a slow 0.7 Hz LPF wobble.
-2. Automate **`Block`** (`slider12`) and the **`World mix`** (`slider22`) from `0% → 100%` over 0.4 s as the camera dips below the surface.
+2. Automate **`Min block`** (`slider12`) and the **`Colour mix`** (`slider22`) from `0% → 100%` over 0.4 s as the camera dips below the surface.
 
 </details>
 

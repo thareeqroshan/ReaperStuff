@@ -67,32 +67,33 @@ local co = coroutine.create(function()
     local d, az = G(2), math.rad(G(3))
     return G(4) + d * math.sin(az), G(5) + d * math.cos(az)
   end
-  local UNDO, REDO, A, B, DICE = { 739, 30 }, { 789, 30 }, { 835, 30 }, { 861, 30 }, { 674, 30 }
+  local UNDO, REDO, A, B = { 739, 30 }, { 789, 30 }, { 835, 30 }, { 861, 30 }
 
   mouse(-50, -50, 0); sleep(0.3)
-  check("Opens on Mid Room", near(G(1), 2, 0.01) and near(G(2), 4.5), string.format("scene %.0f dist %.2f", G(1), G(2)))
+  check("Opens on Across the room", near(G(1), 2, 0.01) and near(G(2), 4.5), string.format("scene %.0f dist %.2f", G(1), G(2)))
   shot("01_open")
 
   -- Compare the path without moving the listener, source or changing distance.
-  click(368, 77)
+  click(876, 359)
   check("Block path crosses the ray", gm(48) > 0 and gm(5) > 50 and near(G(2), 4.5) and near(G(3), -38))
   shot("01_block")
-  click(275, 77)
-  check("No wall clears the path at the same distance", G(11) == 0 and near(gm(5), 0) and near(G(2), 4.5))
-  click(368, 77)
+  click(876, 359)
+  check("Clear path removes the wall at the same distance", G(11) == 0 and near(gm(5), 0) and near(G(2), 4.5))
+  click(876, 359)
   check("Block path restores wood", G(11) == 2 and gm(5) > 50)
   for _ = 1, 3 do click(UNDO[1], UNDO[2]) end
   check("Undo restores original wall", near(G(7), 4.2) and near(G(8), 2.2) and gm(40) == 0)
   click(336, 160)
   check("Empty stage places the source", near(G(2), 6, 0.1) and near(G(3), 0, 0.1))
   click(UNDO[1], UNDO[2])
-  click(89, 480)
-  check("Live distance opens the curve", gm(50) == 3)
-  click(682, 76)
+  check("Main view opens without an editor", gm(50) == 0)
 
   -- scenes, undo, redo
-  click(889, 237)   -- Hallway
-  check("Clicking a scene card recalls it", near(G(1), 4, 0.01) and near(G(2), 24, 0.05), string.format("scene %.0f dist %.2f", G(1), G(2)))
+  click(400, 29)
+  check("Preset list opens", gm(46) == 60)
+  shot("01_presets")
+  click(400, 136)   -- Down the hall
+  check("Choosing a preset recalls it", near(G(1), 4, 0.01) and near(G(2), 24, 0.05), string.format("scene %.0f dist %.2f", G(1), G(2)))
   check("Scene change is one undo step", gm(40) == 1, "undo=" .. gm(40))
   shot("02_hallway")
   click(UNDO[1], UNDO[2])
@@ -118,48 +119,47 @@ local co = coroutine.create(function()
   check("Dragging the facing ring turns the head", math.abs(G(6)) > 20, string.format("facing %.1f", G(6)))
 
   -- wall material
-  click(765, 76)
-  click(724, 256)   -- Concrete
+  click(714, 360)
+  click(714, 492)   -- Concrete
   check("Wall material cell sets the material", near(G(11), 4, 0.01), string.format("material %.0f", G(11)))
 
   -- click the distance graph
-  click(847, 76)
-  click(806, 217)
+  click(802, 200)
   check("Clicking the distance graph sets the distance", near(G(2), 20, 0.8), string.format("dist %.2f", G(2)))
   shot("04_concrete_far")
 
   -- room dropdown and menu
-  click(927, 76)
-  click(830, 120)
+  click(830, 432)
   check("Room dropdown opens its menu", gm(46) == 61, "open=" .. gm(46))
   shot("05_room_menu")
-  click(830, 250)   -- Large Hall
+  click(830, 341)   -- Large Hall
   check("Picking from the menu sets the room", near(G(19), 4, 0.01) and gm(46) == 0, string.format("room %.0f open %d", G(19), gm(46)))
 
   -- room slider
   local r0 = G(20)
-  drag(808, 211, 843, 211, 1, 8)
+  drag(808, 487, 843, 487, 1, 8)
   check("Dragging the Room slider right raises it", G(20) > r0 + 20, string.format("room amount %.1f -> %.1f", r0, G(20)))
 
   -- zoom
   local v0 = G(31)
-  click(604, 77)
+  click(604, 558)
   check("Zoom + narrows the stage view", near(G(31), v0 * 0.8, 0.2), string.format("view %.1f -> %.1f", v0, G(31)))
 
-  click(556, 77)
-  check("Fit brings the distant source back", G(31) > 40)
-  click(847, 76)
-  click(924, 120)
-  check("Exponential mode exposes both Air and Exponent", G(13) == 3 and gm(50) == 3)
+  click(556, 558)
+  check("Fit brings the distant source back", G(31) > v0 * 0.8)
+  click(890, 558)
+  click(917, 145)
+  check("Exponential mode exposes both Air and Exponent", G(13) == 3 and gm(50) == 1)
   shot("06_curve")
   -- A/B compare
-  click(682, 76)
+  click(890, 558)
   local dA = G(2)
   click(B[1], B[2])
   check("B selects the second slot", gm(42) == 1, "ab=" .. gm(42))
-  click(723, 327)   -- Exterior on B
+  click(400, 29)
+  click(400, 160)   -- Across a field on B
   check("A scene on B", near(G(1), 5, 0.01) and near(G(2), 62, 0.1), string.format("scene %.0f dist %.2f", G(1), G(2)))
-  check("Exterior keeps the source in view", gm(51) >= 119 and gm(51) < 430, "y=" .. gm(51))
+  check("Exterior keeps the source in view", gm(51) >= 79 and gm(51) < 471, "y=" .. gm(51))
   shot("06_b_exterior")
   click(A[1], A[2])
   check("A brings the first perspective back", gm(42) == 0 and near(G(2), dA, 0.05) and gm(47) == math.floor(G(1) + 0.5),
@@ -167,8 +167,9 @@ local co = coroutine.create(function()
 
   -- dice
   local d0 = G(2)
-  click(DICE[1], DICE[2])
-  check("Dice rolls a new perspective and keeps it as Custom", near(G(1), 0, 0.01) and not near(G(2), d0, 0.01), string.format("scene %.0f dist %.2f", G(1), G(2)))
+  click(400, 29)
+  click(400, 304)
+  check("Randomise rolls a new perspective and keeps it as Custom", near(G(1), 0, 0.01) and not near(G(2), d0, 0.01), string.format("scene %.0f dist %.2f", G(1), G(2)))
   shot("07_dice")
 
   -- test sound
@@ -177,14 +178,27 @@ local co = coroutine.create(function()
   check("Test fires the test sound", wait(function() return gm(15) > tc end, 2), string.format("trig %d -> %d", tc, gm(15)))
 
   -- typed value on the Length slider
-  click(765, 76)
-  click(780, 377, 17)
+  click(890, 558)
+  click(780, 409, 17)
   check("Alt-click on a slider opens the typed field", gm(49) == 409, "te=" .. gm(49))
-  mouse(780, 377, 0); sleep(0.2)
+  mouse(780, 409, 0); sleep(0.2)
   shot("08_typed")
   click(300, 600)
   check("Clicking elsewhere closes it", gm(49) < 0, "te=" .. gm(49))
 
+  click(878, 90)
+  check("Tone and mix opens", gm(50) == 2)
+  shot("09_tone")
+  click(890, 558)
+  check("Done restores the map", gm(50) == 0)
+  -- Old projects can still write these two indices. They cannot inject audio.
+  reaper.TrackFX_SetParam(tr, fx, 28, 2)
+  reaper.TrackFX_SetParam(tr, fx, 29, -12)
+  reaper.TrackFX_SetParam(tr, fx, 30, 32)
+  sleep(2.4)
+  reaper.gmem_write(20, 1)
+  sleep(0.35)
+  check("Legacy slots are silent and zoom has its original index", gm(10) < 0.0001 and near(G(31), 32), "peak=" .. gm(10))
   -- frame cost
   reaper.gmem_write(45, 0)
   for _ = 1, 8 do mouse(292 + math.random(-120, 120), 257 + math.random(-80, 80), 0); sleep(0.06) end

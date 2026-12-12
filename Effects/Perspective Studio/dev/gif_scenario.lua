@@ -89,20 +89,23 @@ local co = coroutine.create(function()
     mouse(cur.x, cur.y, 0); frame(demo, 3)
   end
 
-  local function scene_xy(s) local i = s - 1; return 723 + (i % 2) * 166, 147 + math.floor(i / 2) * 90 end
+  local function scene(s)
+    click(400, 29)
+    click(400, 64 + 24 * (s - 1))
+  end
   local function st(wx, wy) local ppm = 610 / G(31); return math.floor(317 + wx * ppm + 0.5), math.floor(275 - wy * ppm + 0.5) end
   local function put_source(wx, wy)   -- source at a room position, by distance and azimuth from the listener
     local dx, dy = wx - G(4), wy - G(5)
     P(2, math.sqrt(dx * dx + dy * dy)); P(3, math.deg(math.atan(dx, dy)))
   end
-  local UNDO, REDO, A, B, DICE, PLAY = { 739, 30 }, { 789, 30 }, { 835, 30 }, { 861, 30 }, { 674, 30 }, { 58, 551 }
+  local UNDO, REDO, A, B, DICE, PLAY = { 739, 30 }, { 789, 30 }, { 835, 30 }, { 861, 30 }, { 400, 304 }, { 58, 551 }
 
   mouse(-50, -50, 0)
   still("ui-anatomy")
 
-  -- the hero geometry: Mid Room with a concrete wall between the source's path and the listener
+  -- the hero geometry: Across the room with a concrete wall between the source's path and the listener
   local function hero_setup()
-    click(scene_xy(2)); sleep(0.3)
+    scene(2); sleep(0.3)
     P(11, 4); P(7, 1.5); P(8, 1.0); P(9, 14); P(10, 0); P(31, 20)
     put_source(-6.5, -0.8)
   end
@@ -111,7 +114,7 @@ local co = coroutine.create(function()
   still("state-clear-los")
   put_source(-4.5, 3.0); still("state-diffracted")
   put_source(1.5, 4.5); still("state-occluded-wall")
-  click(scene_xy(7)); P(27, 1); P(28, 1); mouse(-50, -50, 0); sleep(0.6)
+  scene(7); P(27, 1); P(28, 1); mouse(-50, -50, 0); sleep(0.6)
   still("scene-helmet-comms")
   P(28, 0)
 
@@ -130,29 +133,29 @@ local co = coroutine.create(function()
   P(28, 0)
 
   -- 2. scenes
-  click(scene_xy(2)); P(27, 1); P(28, 1)
+  scene(2); P(27, 1); P(28, 1)
   mouse(500, 470, 0); frame("scenes-walkthrough", 2)
-  local x0, y0 = scene_xy(1)
-  glide("scenes-walkthrough", 500, 470, x0, y0, 0, 4)
   for s = 1, 8 do
-    local x, y = scene_xy(s)
-    if s > 1 then glide("scenes-walkthrough", cur.x, cur.y, x, y, 0, 2) end
-    tap("scenes-walkthrough", x, y, 3)
+    tap("scenes-walkthrough", 400, 29, 2)
+    tap("scenes-walkthrough", 400, 64 + 24 * (s - 1), 3)
   end
   frame("scenes-walkthrough", 4)
   P(28, 0); P(27, 0)
 
   -- 3. dice, undo, A/B
-  click(scene_xy(2))
+  scene(2)
   mouse(500, 300, 0); frame("dice-undo", 2)
-  glide("dice-undo", 500, 300, DICE[1], DICE[2], 0, 4)
-  for _ = 1, 3 do tap("dice-undo", DICE[1], DICE[2], 3) end
+  for _ = 1, 3 do
+    tap("dice-undo", 400, 29, 2)
+    tap("dice-undo", DICE[1], DICE[2], 3)
+  end
   glide("dice-undo", cur.x, cur.y, UNDO[1], UNDO[2], 0, 3)
   tap("dice-undo", UNDO[1], UNDO[2], 3)
   tap("dice-undo", UNDO[1], UNDO[2], 3)
   glide("dice-undo", cur.x, cur.y, B[1], B[2], 0, 3)
   tap("dice-undo", B[1], B[2], 2)
-  local hx, hy = scene_xy(4)
+  tap("dice-undo", 400, 29, 2)
+  local hx, hy = 400, 136
   glide("dice-undo", cur.x, cur.y, hx, hy, 0, 4)
   tap("dice-undo", hx, hy, 3)
   glide("dice-undo", cur.x, cur.y, A[1], A[2], 0, 4)

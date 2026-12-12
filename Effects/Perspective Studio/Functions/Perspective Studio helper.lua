@@ -39,21 +39,20 @@ M.PARAM = {
   OUTPUT_GAIN     = 25, -- slider26: -24..12 (dB)
   TEST_SIGNAL     = 26, -- slider27: 0..3
   VOICE_SPAM      = 27, -- slider28: 0..1
-  BG_BED          = 28, -- slider29: 0..3
-  BED_LEVEL       = 29, -- slider30: -60..-12 (dB)
+  -- Indices 28 and 29 are reserved for projects saved through 1.5.
   STAGE_VIEW      = 30, -- slider31: 6..160 (m)
 }
 
 M.SCENES = {
-  [0] = { idx = 0, name = "Custom (stored)",         short = "Custom" },
-  [1] = { idx = 1, name = "Intimate / Close",        short = "Intimate" },
-  [2] = { idx = 2, name = "Mid Room",                short = "Mid Room" },
-  [3] = { idx = 3, name = "Next Room (Closed Door)", short = "Next Room" },
-  [4] = { idx = 4, name = "Down Hallway",            short = "Hallway" },
-  [5] = { idx = 5, name = "Distant Exterior",        short = "Exterior" },
-  [6] = { idx = 6, name = "Car Cabin",               short = "Car Cabin" },
-  [7] = { idx = 7, name = "Helmet / Comms",          short = "Helmet / Comms" },
-  [8] = { idx = 8, name = "Underwater",              short = "Underwater" },
+  [0] = { idx = 0, name = "Custom", short = "Custom" },
+  [1] = { idx = 1, name = "Close whisper", short = "Close whisper" },
+  [2] = { idx = 2, name = "Across the room", short = "Across the room" },
+  [3] = { idx = 3, name = "Behind a door", short = "Behind a door" },
+  [4] = { idx = 4, name = "Down the hall", short = "Down the hall" },
+  [5] = { idx = 5, name = "Across a field", short = "Across a field" },
+  [6] = { idx = 6, name = "Through car glass", short = "Through car glass" },
+  [7] = { idx = 7, name = "Helmet radio", short = "Helmet radio" },
+  [8] = { idx = 8, name = "Underwater", short = "Underwater" },
 }
 
 M.ROLLOFF_NAMES = {

@@ -23,14 +23,14 @@ ARROW = [(0, 0), (0, 17), (4, 13), (7, 20), (10, 19), (7, 12), (12, 12)]
 ACCENT = (153, 244, 189)
 # numbered sections for ui-anatomy-labeled.png: (x, y, w, h) in @gfx pixels, numbered in order
 ANATOMY = [
-    (12, 10, 956, 40),     # 1 header: status, Dice, undo/redo, A/B, meter
-    (12, 60, 610, 388),    # 2 stage
-    (12, 456, 610, 52),    # 3 readouts
-    (12, 526, 956, 52),    # 4 audition
-    (644, 56, 81, 40),     # 5 scenes
-    (725, 56, 81, 40),     # 6 wall
-    (806, 56, 81, 40),     # 7 distance
-    (887, 56, 81, 40),     # 8 space
+    (12, 10, 956, 40),     # 1 header and preset
+    (12, 62, 610, 426),    # 2 stage
+    (12, 493, 610, 30),    # 3 path and level
+    (12, 542, 206, 36),    # 4 audition
+    (648, 70, 308, 220),   # 5 distance
+    (648, 306, 308, 82),   # 6 wall
+    (648, 411, 308, 100),  # 7 room and reverb
+    (824, 542, 144, 36),   # 8 fine tune
 ]
 
 

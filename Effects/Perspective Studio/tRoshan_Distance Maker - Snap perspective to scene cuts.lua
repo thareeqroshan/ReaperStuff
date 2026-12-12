@@ -211,7 +211,7 @@ local function loop()
     end
 
     if #state.cuts == 0 then
-      r.ImGui_TextDisabled(ctx, "No markers/regions detected. Add timeline markers (e.g. 'Intimate', 'Next Room', 'Hallway') and click Refresh.")
+      r.ImGui_TextDisabled(ctx, "Add markers like 'Close whisper' or 'Behind a door', then click Refresh.")
     elseif state.status ~= "" then
       r.ImGui_TextDisabled(ctx, state.status)
     else

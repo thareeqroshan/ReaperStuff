@@ -2,7 +2,7 @@
 
 [← Overview](../README.md) · [← Tutorial & Recipes](TUTORIAL.md)
 
-Quick-lookup reference for **Distance Maker v1.5**. Shortcuts are shown up front; expand any section below for parameter ranges, wall materials, spaces, worldizers, scenes, keyword rules, and troubleshooting.
+The preset numbers remain stable in v1.6. REAPER names the preset parameter **Perspective Scene**.
 
 ---
 
@@ -10,7 +10,7 @@ Quick-lookup reference for **Distance Maker v1.5**. Shortcuts are shown up front
 
 | Where | Gesture | Action |
 | --- | --- | --- |
-| **Anywhere** | `Ctrl+Z` · `Ctrl+Shift+Z` (or `Ctrl+Y`) | Undo · Redo (also the header buttons; the Audition panel is not recorded) |
+| **Anywhere** | `Ctrl+Z` · `Ctrl+Shift+Z` (or `Ctrl+Y`) | Undo · Redo (also the header buttons; test sounds are excluded) |
 | | `Space` | Play the test sound |
 | | Hover a control | Wide windows show hints at the bottom |
 | **Stage** | Click an empty spot or drag the **source** | Set distance & direction |
@@ -20,10 +20,10 @@ Quick-lookup reference for **Distance Maker v1.5**. Shortcuts are shown up front
 | | Mouse wheel or `-` / `+` | Zoom (`6 m – 160 m` across) |
 | **Distance graph** | Click or drag | Set the source's distance on the curve |
 | **Sliders** | Drag horizontally · wheel · double-click · `Alt`+click | Adjust (`Shift` fine) · Step · Reset · Type a value |
-| **Readouts** | Click a value | Open the corresponding panel |
-| **Room / Worldizer** | Click | Open the menu of all 8 |
-| **Header or portrait Scenes** | **`Dice`** · **A** / **B** · right-click **A/B** | Roll a new perspective · Switch perspectives · Copy this slot to the other |
-| **Scene** | Click a scene · **`Custom`** · **`Save as custom`** | Recall it · Recall your saved one · Save the current one as Custom |
+| **Fine tune** | **Falloff & wall** or **Tone & mix** | Edit the curve, obstruction, colour and output |
+| **Room / Wall** | Choose a room or material | Choosing a material puts the wall in the path |
+| **Header** | **A** / **B** · right-click **A/B** | Compare settings · Copy this slot to the other |
+| **Preset** | Choose a setup · **Save as custom** · **Randomise** | Recall · Store the current setup · Replace Custom with a random one |
 | **Window edge** | Drag to resize | Switch between wide and portrait layouts |
 
 ---
@@ -31,11 +31,11 @@ Quick-lookup reference for **Distance Maker v1.5**. Shortcuts are shown up front
 ## Detailed Reference
 
 <details>
-<summary><strong>Parameter Ranges & Defaults</strong> (all 31 automatable parameters)</summary>
+<summary><strong>Parameter ranges and defaults</strong> (zero-based REAPER indices)</summary>
 
 | Param | Name | Range | Default | Note |
 | :-: | --- | --- | :-: | --- |
-| 0 | **Perspective Scene** | `0:Custom` … `8:Underwater` | `2:Mid Room` | Recalls params 1..23 & 30 on change |
+| 0 | **Perspective Scene** | `0:Custom` … `8:Underwater` | `2:Across the room` | Recalls params 1..23 & 30 on change |
 | 1–2 | **Source Distance / Azimuth** | `0.5–80 m` · `-180°..+180°` | `4.5 m, -38°` | Compass angle (`0°` = North, CW+) |
 | 3–5 | **Listener X / Y / Facing** | `X ±40 m, Y ±25 m, ±180°` | `0.5, -3, 0°` | Compass facing (`0°` = North, CW+) |
 | 6–9 | **Wall X / Y / Length / Angle** | `±60, ±40, 0.5–60 m, ±180°` | `4.2, 2.2, 3.6, 100°` | Math angle (`0°` = East, CCW+) |
@@ -48,7 +48,8 @@ Quick-lookup reference for **Distance Maker v1.5**. Shortcuts are shown up front
 | 20–21 | **Worldizer Profile / Mix (%)** | `Off` … `Underwater` (`0..7`), `0–100%` | `0:Off, 100%` | Post-space spectral/saturation coloration |
 | 22–23 | **Head Shadow / Far Narrowing (%)** | `0%` – `100%` each | `70%, 60%` | Off-ear LPF + 0.62 ms ITD / far M/S collapse |
 | 24–25 | **Effect Mix (%) / Output Gain (dB)** | `0–100%` · `-24..+12 dB` | `100%, 0 dB` | Not overwritten by Perspective Scenes |
-| 26–29 | **Test Signal / Voice Spam / Bed / Bed dB** | `0..3`, `0..1`, `0..3`, `-60..-12 dB` | `0, 0, 0, -36 dB` | Audition controls (not overwritten by Scenes) |
+| 26–27 | **Test Signal / Repeat Test** | `0..3`, `0..1` | `0, 0` | Off, voice, click or continuous pink noise. Repeat loops voice or click. |
+| 28–29 | **Reserved** | `0..3`, `-60..-12` | `0, -36` | Ignored legacy values |
 | 30 | **Stage View (m)** | `6.0` – `160.0 m` | `16.0 m` | Width of the stage view in metres |
 
 </details>
@@ -101,13 +102,13 @@ Explicit scene numbers (`scene: 3`, `[4]`, `2 - ...`) match first. Otherwise mar
 | Scene | Matched Keywords |
 | :-: | --- |
 | **8 (Underwater)** | `underwater`, `submerg`, `aqua`, `dive`, `drown` |
-| **7 (Helmet / Comms)** | `helmet`, `comm`, `radio`, `visor`, `walkie`, `intercom`, `suit` |
-| **6 (Car Cabin)** | `car`, `cabin`, `vehicle`, `truck`, `cockpit`, `sedan` |
-| **5 (Distant Exterior)** | `exterior`, `ext`, `distant`, `far`, `outside`, `outdoor`, `wide`, `field` |
-| **4 (Down Hallway)** | `hallway`, `hall`, `corridor`, `passage`, `tunnel` |
-| **3 (Next Room)** | `next room`, `next_room`, `door`, `closed`, `occl`, `adjacent`, `behind wall`, `muffled` |
-| **1 (Intimate / Close)** | `intimate`, `close`, `cu`, `ecu`, `whisper`, `pov`, `near` |
-| **2 (Mid Room)** | `mid room`, `mid`, `room`, `living`, `interior`, `int`, `medium` |
+| **7 (Helmet radio)** | `helmet`, `comm`, `radio`, `visor`, `walkie`, `intercom`, `suit` |
+| **6 (Through car glass)** | `car`, `cabin`, `vehicle`, `truck`, `cockpit`, `sedan` |
+| **5 (Across a field)** | `exterior`, `ext`, `distant`, `far`, `outside`, `outdoor`, `wide`, `field` |
+| **4 (Down the hall)** | `hallway`, `hall`, `corridor`, `passage`, `tunnel` |
+| **3 (Behind a door)** | `next room`, `next_room`, `door`, `closed`, `occl`, `adjacent`, `behind wall`, `muffled` |
+| **1 (Close whisper)** | `intimate`, `close`, `cu`, `ecu`, `whisper`, `pov`, `near` |
+| **2 (Across the room)** | `mid room`, `mid`, `room`, `living`, `interior`, `int`, `medium` |
 
 </details>
 
@@ -137,21 +138,21 @@ Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugi
 <details>
 <summary><strong>Does my <code>Custom</code> scene save with the REAPER project?</strong></summary>
 
-**Yes.** Clicking **`Save as custom`** (or rolling **`Dice`**) stores all 24 scene parameters as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
+**Yes.** Clicking **`Save as custom`** (or choosing **Randomise**) stores all 24 scene parameters as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
 
 </details>
 
 <details>
 <summary><strong>I changed something by mistake. How do I get it back?</strong></summary>
 
-Press `Ctrl+Z` (or click **Undo** in the header) as many times as you need, and `Ctrl+Shift+Z` to redo. Every drag, scene pick and Dice roll is one step, and undoing a scene pick puts your earlier tweaks back too. To compare two ideas without losing either, use **A/B**.
+Press `Ctrl+Z` (or click **Undo** in the header) as many times as you need, and `Ctrl+Shift+Z` to redo. Every drag, scene pick and randomisation is one step, and undoing a scene pick puts your earlier tweaks back too. To compare two ideas without losing either, use **A/B**.
 
 </details>
 
 <details>
-<summary><strong>Will Background Bed audio end up in my rendered stems?</strong></summary>
+<summary><strong>What happened to Game Bed?</strong></summary>
 
-**Yes if left enabled** — the Background Bed is mixed at the plugin output so you can audition spatial assets in mix context. Switch the **game bed** back to **`Off`** before rendering final stems.
+Version 1.6 removes the background generator. Automation for those two parameters has no effect. If a session relied on that sound, keep version 1.5 for the render or use a separate ambience track.
 
 </details>
 
