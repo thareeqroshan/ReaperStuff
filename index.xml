@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="55da45ff369bdfa9b696ebc38fe9d0a5f2c54d23">
+<index version="1" name="tRoshan Scripts" commit="ae210de0597ac7561fc5ee47168118e1a3a3cb07">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -706,6 +706,29 @@ Envelope and LFO value fields show the label above the value again with the larg
         <source main="main" type="script" file="tRoshan_Variation Maker - Create from selection.lua">https://github.com/thareeqroshan/ReaperStuff/raw/d0ccbb4c4783fad9be0b49f97aecb284956a35d3/Effects/Phase%20Sampler/tRoshan_Variation%20Maker%20-%20Create%20from%20selection.lua</source>
         <source main="main" type="script" file="tRoshan_Variation Maker - Load selection into sampler.lua">https://github.com/thareeqroshan/ReaperStuff/raw/d0ccbb4c4783fad9be0b49f97aecb284956a35d3/Effects/Phase%20Sampler/tRoshan_Variation%20Maker%20-%20Load%20selection%20into%20sampler.lua</source>
         <source type="script" file="Functions/Variation Maker loader.lua">https://github.com/thareeqroshan/ReaperStuff/raw/d0ccbb4c4783fad9be0b49f97aecb284956a35d3/Effects/Phase%20Sampler/Functions/Variation%20Maker%20loader.lua</source>
+      </version>
+    </reapack>
+  </category>
+  <category name="Effects/Sampler Maker">
+    <reapack name="sampler_maker.jsfx" type="effect" desc="Sampler Maker">
+      <version name="1.0" author="tRoshan" time="2026-12-12T20:41:22Z">
+        <changelog><![CDATA[Play 16 samples, trim loops, slice recordings, assign zones and modulate each voice.
+Load timeline selections, Media Explorer files and saved Sampler Maker web instruments.]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/sampler_maker.jsfx</source>
+        <source file="state.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/state.jsfx-inc</source>
+        <source file="audio.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/audio.jsfx-inc</source>
+        <source file="controls.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/controls.jsfx-inc</source>
+        <source file="waveform.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/waveform.jsfx-inc</source>
+        <source file="mapping.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/mapping.jsfx-inc</source>
+        <source file="modulation.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/modulation.jsfx-inc</source>
+        <source file="instrument.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/instrument.jsfx-inc</source>
+        <source file="glass-d4.wav">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/glass-d4.wav</source>
+        <source file="glass-accent.wav">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/glass-accent.wav</source>
+        <source main="main" type="script" file="tRoshan_Sampler Maker - Create from selection.lua">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/tRoshan_Sampler%20Maker%20-%20Create%20from%20selection.lua</source>
+        <source main="main" type="script" file="tRoshan_Sampler Maker - Load selection into sampler.lua">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/tRoshan_Sampler%20Maker%20-%20Load%20selection%20into%20sampler.lua</source>
+        <source main="main" type="script" file="tRoshan_Sampler Maker - Load files or instrument.lua">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/tRoshan_Sampler%20Maker%20-%20Load%20files%20or%20instrument.lua</source>
+        <source type="script" file="Functions/Sampler Maker loader.lua">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/Functions/Sampler%20Maker%20loader.lua</source>
+        <source type="script" file="Functions/Sampler Maker bank.lua">https://github.com/thareeqroshan/ReaperStuff/raw/ae210de0597ac7561fc5ee47168118e1a3a3cb07/Effects/Sampler%20Maker/Functions/Sampler%20Maker%20bank.lua</source>
       </version>
     </reapack>
   </category>
