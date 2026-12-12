@@ -20,17 +20,17 @@ from PIL import Image, ImageDraw, ImageFont
 HEADER = 29          # REAPER FX window chrome above the @gfx area
 BASE_MS = 110        # time per frame before `hold`
 ARROW = [(0, 0), (0, 17), (4, 13), (7, 20), (10, 19), (7, 12), (12, 12)]
-ACCENT = (62, 198, 184)
+ACCENT = (153, 244, 189)
 # numbered sections for ui-anatomy-labeled.png: (x, y, w, h) in @gfx pixels, numbered in order
 ANATOMY = [
     (12, 10, 956, 40),     # 1 header: status, Dice, undo/redo, A/B, meter
-    (12, 58, 560, 378),    # 2 stage
-    (12, 444, 560, 60),    # 3 readouts
-    (12, 512, 560, 76),    # 4 audition
-    (584, 58, 384, 100),   # 5 scenes
-    (584, 166, 384, 112),  # 6 wall
-    (584, 286, 384, 136),  # 7 distance curve
-    (584, 430, 384, 158),  # 8 space
+    (12, 60, 610, 388),    # 2 stage
+    (12, 456, 610, 52),    # 3 readouts
+    (12, 526, 956, 52),    # 4 audition
+    (644, 56, 81, 40),     # 5 scenes
+    (725, 56, 81, 40),     # 6 wall
+    (806, 56, 81, 40),     # 7 distance
+    (887, 56, 81, 40),     # 8 space
 ]
 
 

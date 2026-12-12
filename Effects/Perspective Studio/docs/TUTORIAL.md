@@ -8,7 +8,9 @@
 
 ## 1. The Stage & Ray-Wall Acoustics
 
-Everything on the stage updates audio continuously with zero clicks — drag any object to hear real physical cues respond immediately:
+Start with **Mid Room** and select **Repeat**. Tap **Block path**, then **No wall**. Both keep the source and listener in place and reset manual occlusion. Select **Block path** again, drag the wall out of the way and listen as the sound rounds its edge.
+
+The recordings below show the earlier interface. In 1.5 the stage and controls share a single window with tabs.
 
 <p align="center">
   <img src="media/hero-overview.gif" alt="Sweeping the source behind a concrete wall: green clear path, amber round the edge, rose through the wall" width="100%">
@@ -52,14 +54,14 @@ The **Distance** panel lets you shape attenuation exactly like a game engine Sha
 - **`Log` (Logarithmic / Inverse):** Classic inverse-distance rolloff — fast drop-off up close, gradual tail at distance.
 - **`Linear`:** Amplitude-linear falloff reaching `Max Attenuation` at `Max Distance`.
 - **`S` (S-Curve):** Smooth Hermite plateau near `Min Distance` and soft landing at `Max Distance`.
-- **`Exp` (Custom Exponential):** Arbitrary power curve (`0.2` convex to `5.0` steep concave — the 4th pill switches from `Air` to `Exp` when `Exp` is selected).
+- **`Exp` (Custom Exponential):** Arbitrary power curve (`0.2` convex to `5.0` steep concave — the Exponent slider appears below Air).
 - **Air Absorption (`0–200%`):** Combines a Cytomic LPF (`20 kHz → 700 Hz`, plus rear-head darkening down to `385 Hz` behind the Listener) with a 5 kHz high-shelf air-damping filter (up to `-12 dB`).
 
 ---
 
 ## 3. Perspective Scenes, Space & Worldizer
 
-Click any of the **8 scenes** to recall a complete stage, wall, curve, space, and worldizer setup — or click **`Save`** to keep your current settings as **`Custom`** (saved with your project). *edited* next to the Scene title means you've changed the picked scene since you clicked it:
+Click any of the **8 scenes** to recall a complete stage, wall, curve, space, and worldizer setup — or click **`Save as custom`** to keep your current settings as **`Custom`** (saved with your project). *edited* next to the Scene title means you've changed the picked scene since you clicked it:
 
 <p align="center">
   <img src="media/demo-scenes-walkthrough.gif" alt="Stepping through all 8 built-in Perspective Scenes" width="100%">
@@ -136,7 +138,7 @@ The **Audition** panel helps verify whether a distant, occluded, or worldized as
 <summary><strong>Recipe 3:</strong> Radio / Helmet Comms Shout with Live Occlusion</summary>
 
 1. Recall **`Helmet`** (`7`) — loads `Helmet Comms` worldizer (`280 Hz–4.2 kHz`, `+9 dB` nasal peak, `0.60` saturation) and tight `Car Cabin` early reflections.
-2. Pull the worldizer **`Mix`** pill to `75–90%` to keep natural voice weight alongside the comms crunch.
+2. Set **Space → World mix** to `75–90%` to keep natural voice weight alongside the comms crunch.
 3. Automate **`Wet`** (`slider25`) or **`Scene`** when the character removes their visor.
 
 </details>
@@ -145,7 +147,7 @@ The **Audition** panel helps verify whether a distant, occluded, or worldized as
 <summary><strong>Recipe 4:</strong> Underwater Submersion Transition</summary>
 
 1. Recall **`Underwater`** (`8`) — engages `Submerged` occlusion wall, `Large Hall` diffuse wash, and the `Underwater` worldizer with a slow 0.7 Hz LPF wobble.
-2. Automate **`Block`** (`slider12`) and the worldizer **`Mix`** (`slider22`) from `0% → 100%` over 0.4 s as the camera dips below the surface.
+2. Automate **`Block`** (`slider12`) and the **`World mix`** (`slider22`) from `0% → 100%` over 0.4 s as the camera dips below the surface.
 
 </details>
 
