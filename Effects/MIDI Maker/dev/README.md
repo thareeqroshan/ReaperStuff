@@ -27,6 +27,25 @@ How MIDI Maker 2 works inside and how to test it. Read this before changing the 
    runs the regression. Review `sheet.png` (every page is shot), not each shot.
 4. Bump `//version:` and replace `//changelog:` lines; run `reaper-check`.
 
+### Standalone pilot
+
+Run the following command at the repository root to build a single file for a separate installation.
+
+```bash
+python3 "Effects/MIDI Maker/dev/standalone.py" /tmp/midi-maker
+```
+
+Copy `/tmp/midi-maker/MIDI-Maker-Pilot.jsfx` into the REAPER resource directory's `Effects` folder. This export has its own FX browser name and filename. It combines the two Maker Kit initializers with the plugin's initializer in import order. The parameter list, serialization, audio processing and graphics come directly from the ReaPack sources.
+
+For an isolated test, copy a portable REAPER runtime to a temporary directory, put the file in its `Effects` folder and run the same regression against that copy.
+
+```bash
+reaper-sandbox --reaper-dir /tmp/midi-maker/REAPER \
+  --script "Effects/MIDI Maker/dev/ui_test.lua" \
+  --env MIDI_MAKER_TEST_FX=MIDI-Maker-Pilot.jsfx \
+  --shots-dir /tmp/midi-maker/ui --sheet sheet --timeout 500
+```
+
 ## Parameter layout (param index = slider − 1)
 See [the 71 parameters](../docs/REFERENCE.md#parameters). Keep sliders 1–68 in v2.3 order. `NSL` remains 68 for the Generator. Slider 69 selects the editor. Sliders 70 and 71 hold the Steps root and scale. The legacy rhythm selector at 23 controls Weighted or Grid within Generator.
 
@@ -142,7 +161,7 @@ Both editors share `mi_header`, `mi_toolbar`, `mi_roll` and the Scale dialog. Po
 - `mi_input_choice` exposes slider 4 once beside Scale, in both Generator layouts. `mi_mark` draws the colored tab and roll icons. `mi_tab_lit` uses the pinned event for the pitch, harmony, rhythm and glitch marks when inspecting a note. Controls on all eight wide pages fit 160 logical pixels at y=432 plus `mu_pad`, leaving 268 pixels plus `mu_pad` for the one-bar roll.
 - `mi_tabs` draws all eight Generator pages in one row or two rows of four. Keys **0–7** map to Moods, Notes, Harmony, Rhythm, Grid, Dynamics, Glitch and CC Out. The saved `mu_page` values stay compatible with old projects. Values 0–6 select Notes through CC Out and 7 selects Moods (`mi_page_play`), the default for new and pre-v3 serialization data.
 - The filled tab shows selection. `mi_tab_lit` underlines Notes, the active rhythm source (23), Harmony when enabled (13), Dynamics with LFO depth (42 or 45), Glitch with nonzero chance (48) and CC Out with an assigned source (52, 56, 60 or 64).
-- Wide Generator places `KB_*` below the roll and `TB_*` above the detail page. The 196-pixel page starts at `PG_Y = 396 + mu_pad`. Grid computes `SGX`/`SGW` and its five lane positions in `mi_page_steps`. CC Out uses four horizontal rows from source through range to live output.
+- Wide Generator places `KB_*` below the roll and `TB_*` above the detail page. Grid computes `SGX`/`SGW` and its five lane positions in `mi_page_steps`. CC Out uses four horizontal rows from source through range to live output.
 - Portrait Generator uses `mi_phone_generator` for Moods, `mi_phone_page` for detail pages and `mi_bar_piano` for the keyboard. `mu_ph_cell`, `mu_ph_len` and `mu_ph_cc` select the Grid cell, Dynamics target and CC slot. Each detail page has a short explanation.
 - `mu_lock` bits 0–4 protect Notes, Density, Range, Swing and Length from `mi_mood` and `mi_roll_play` and have been saved since `ser_v` 4. `UMG` holds 80 values derived from `#mu_mg` for the mood pictures. `mi_sum` fingerprints sliders and steps so an edited mood gets an outline. Knobs use `mi_kn` with IDs `1000 + slider`. `UKLO` and `UKHI` bound typed values in `mi_te_apply`.
 - Rhythm and Glitch share the main roll. Dynamics retains its small LFO previews and Harmony uses `TR_*` for recent note names.

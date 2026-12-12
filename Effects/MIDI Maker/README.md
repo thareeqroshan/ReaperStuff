@@ -20,6 +20,18 @@ The GIFs and [Tutorial](docs/TUTORIAL.md) show the earlier Generator layout. The
 
 ## Try the one-bar pilot
 
+### Install the pilot alongside v2.3
+
+1. In REAPER, choose **Options → Show REAPER resource path in explorer/finder** and open **Effects**.
+2. Copy the standalone **MIDI-Maker-Pilot.jsfx** into that folder. It contains both Maker Kit libraries. [Build it from source](dev/README.md#standalone-pilot) if you have the repository.
+3. Open the **Add FX** window and press **F5** to refresh the list. Add **JS: MIDI Maker 2.4 (Pilot)** before the instrument on a track.
+
+The pilot has its own filename. Existing projects keep using their installed **JS: MIDI Maker**. Keep the pilot file installed for projects saved with it.
+
+In **Generator**, switch between **Note** and **Chord** beside **Scale**. Play one note or hold a chord on a MIDI keyboard. The roll replaces the example with the notes sent to your instrument. Click a note to see which controls shaped it. The matching symbols above the roll and on the tabs mark melody, harmony and bursts.
+
+### Write a bar
+
 In the pilot build, choose **Steps** in the header. Four C4 notes sit on steps 1, 5, 9 and 13. Playback starts stopped. Put an instrument after MIDI Maker and hold **Hold C4** to hear the bar. For playback with REAPER's transport, add a sustained C4 to a MIDI item on that track.
 
 1. Select **5** and play **E4** on the keyboard. The next bar goes C4, E4, C4, C4.
@@ -99,10 +111,10 @@ Then open **Browse packages**, install **`MIDI Maker`**, and click **Apply**.
 3. Pick a **mood** on **Generator → Moods** to hear what it can do, then shape it with the knobs below it.
 
 ### 3. Moods and the main knobs
-**Notes** opens a single line into chords and back. Raising it turns Harmony on. **Density** thins the line, **Range** widens it, and **Swing** and **Length** set the feel. **Repeat** makes it loop like a written part, and **New idea** writes another one with the same settings. **Roll knobs** (**Roll** in portrait) changes all five knobs. Select **Lock** under a knob to keep it through rolls and moods.
+**Notes** opens a single line into chords and back. Raising it turns Harmony on. **Density** thins the line, **Range** widens it, and **Swing** and **Length** set the feel. **Loop bars** repeats the phrase. **New idea** writes another one with the same settings. **Roll knobs** (**Roll** in portrait) changes the unlocked knobs. Select a padlock to keep that setting through rolls and moods.
 
 ### 4. Notes: what it picks
-On the **Notes** page choose where the notes come from, the **Range**, a **Shape** and a **Direction**. Raise **Home** for a line that keeps returning to your note, **Stray** for surprises, **Jump** for octave leaps.
+Choose **Note** or **Chord** beside **Scale**. On the **Notes** page choose the **Octaves**, a **Shape** and a **Direction**. Raise **Home** for a line that keeps returning to your note, **Stray** for surprises, **Jump** for octave leaps.
 
 <p align="center">
   <img src="docs/media/demo-notes.gif" alt="Clicking through the Leap, Fork, Pedal low and Spiral shapes while a line plays, then Down and Flip, three octaves, Home and Stray" width="100%">
