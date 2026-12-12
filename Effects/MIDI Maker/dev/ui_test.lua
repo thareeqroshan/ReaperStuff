@@ -110,10 +110,10 @@ local co = coroutine.create(function()
     local x, y = key_xy(n)
     mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(secs); mouse(x, y, 0); sleep(0.3)
   end
-  -- tabs: Play | More, then (under More) the 7 pages from x 244 to 968
+  -- Moods and all seven Generator pages are always visible.
   local function tab(i)
-    if gm(46) == 7 then click(177, 301) end
-    click(math.floor(244 + (i + 0.5) * 724 / 7), 301)
+    click(math.floor(12 + (i + 1.5) * 956 / 8), 301)
+    check("Visible Generator tab " .. (i + 1), gm(46) == i)
   end
 
   -- a plain, predictable setup: Line Up over one octave, 1/16 only, everything played, no randomness
@@ -128,7 +128,7 @@ local co = coroutine.create(function()
 
   mouse(-50, -50, 0); sleep(0.3)
   reaper.gmem_write(45, 0)
-  check("Opens on the Play page", gm(46) == 7, "page=" .. gm(46))
+  check("Opens on the Moods page", gm(46) == 7, "page=" .. gm(46))
   shot("00_default")
   -- Before any edits, a mood still supplies a complete musical starting point.
   click(442, 383)
@@ -357,15 +357,15 @@ local co = coroutine.create(function()
   reaper.DeleteTrackMediaItem(tr, item)
   S(P.from, 0)
 
-  -- 7. Play page: moods, the Notes knob, More
-  log(string.format("worst frame before the Play page checks %.1f ms", gm(45) * 1000))
+  -- 7. Moods page: moods, the Notes knob, detail tabs
+  log(string.format("worst frame before the Moods page checks %.1f ms", gm(45) * 1000))
   click(66, 301)
-  check("Play tab opens the Play page", gm(46) == 7, "page=" .. gm(46))
+  check("Moods tab opens the Moods page", gm(46) == 7, "page=" .. gm(46))
   S(P.harm, 0); sleep(0.2)
   mouse(334, 480, 0); sleep(0.1); mouse(334, 480, 1); sleep(0.1)
   for k = 1, 5 do mouse(334, 480 - k * 10, 1); sleep(0.06) end
   mouse(334, 430, 0); sleep(0.2)
-  check("Play page Notes knob turns Harmony on and sets Notes (~29%)", G(P.harm) == 1 and G(P.chords) >= 20 and G(P.chords) <= 40, string.format("harm %d notes %d", G(P.harm), G(P.chords)))
+  check("Moods page Notes knob turns Harmony on and sets Notes (~29%)", G(P.harm) == 1 and G(P.chords) >= 20 and G(P.chords) <= 40, string.format("harm %d notes %d", G(P.harm), G(P.chords)))
   S(P.latch, 1); S(P.density, 33); S(P.range, 4); S(P.shuffle, 26); S(P.len, 121)
   S(P.from, 1); S(P.rep, 2); S(P.vel, 84); S(P.glitch, 13); sleep(0.2)
   local saved_notes, saved_voices = G(P.chords), G(P.voices)
@@ -405,7 +405,7 @@ local co = coroutine.create(function()
   click(448, 542)   -- let go
   check("Clicking Lock again lets go", gm(63) == 0, "locks=" .. gm(63))
   click(177, 301)
-  check("More opens the last detail page", gm(46) >= 0 and gm(46) <= 6, "page=" .. gm(46))
+  check("Notes opens directly from Moods", gm(46) == 0, "page=" .. gm(46))
   click(66, 301)
   S(P.latch, 1)
   local x, y = key_xy(57)
@@ -477,6 +477,15 @@ local co = coroutine.create(function()
     click(748, 30)
     check("Undo restores only the last step", gm(66) == 1 and gm(41) == 1)
     direct_bar("After Undo", {60, 64, 60, 60})
+    click(470, 30); click(575, 265)
+    check("C minor is independent of Generator", G(69) == 0 and G(70) == 2 and G(P.scale) == 0)
+    shot("22_presets")
+    click(623, 84)
+    direct_bar("C minor snaps E4 down", {60, 63, 60, 60})
+    click(648, 30); click(480, 395)
+    shot("23_history")
+    click(623, 84); click(748, 30)
+    check("Inspecting notes leaves Undo on the preset", G(70) == 0)
     S(P.scale, 1)
     direct_bar("Held D4 transposes +2 despite C minor", {62, 66, 62, 62}, 62)
     click(170, 395); click(195, 536) -- transpose mode, D4

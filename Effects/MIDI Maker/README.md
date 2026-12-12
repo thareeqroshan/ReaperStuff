@@ -1,6 +1,6 @@
 # MIDI Maker
 
-**Hold one note and MIDI Maker plays an endless, ever-changing line from it: in key, in time with the project, with chords, grooves, glitches and CC movement you shape on seven small pages.**
+**Write a bar note by note in Steps, or hold one key in Generator to hear a melody grow around it. Choose a scale for each editor and inspect the decisions behind every note.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
 ![Version 2.4 pilot](https://img.shields.io/badge/version-2.4%20pilot-8d8cf7?style=flat-square)
@@ -16,6 +16,8 @@
 
 ---
 
+The GIFs and [Tutorial](docs/TUTORIAL.md) show the earlier Generator layout. In the pilot, **Play** is now **Moods**, the pages under **More** are always visible, and the old rhythm sequencer called **Steps** is **Generator → Grid**.
+
 ## Try the one-bar pilot
 
 In the pilot build, choose **Steps** in the header. Four C4 notes sit on steps 1, 5, 9 and 13. Playback starts stopped. Put an instrument after MIDI Maker and hold **Hold C4** to hear the bar. For playback with REAPER's transport, add a sustained C4 to a MIDI item on that track.
@@ -23,20 +25,26 @@ In the pilot build, choose **Steps** in the header. Four C4 notes sit on steps 1
 1. Select **5** and play **E4** on the keyboard. The next bar goes C4, E4, C4, C4.
 2. Select **13**, then choose **Rest** or tap 13 again. **Undo** brings back just the fourth note.
 3. Choose **Transpose** and tap D4 to raise the whole bar by two semitones. C4 resets the shift. Switch back to **Write** to edit individual notes.
+4. With the transpose reset and C4 held, open **Scale**, choose **C** and **Minor**, then **Done**. Step 5 still stores E4. You hear D#4 because E4 sits halfway between D#4 and F4 and the lower note wins. Choose **As written** to hear E4 again.
 
 The selected step is purple and a teal line follows playback. An amber dot marks a held input key. Teal keys show the notes going to the instrument. **Panic** clears held notes and stops MIDI output. REAPER controls the project transport.
 
-**Generator** returns to the original instrument, including its **More → Grid** rhythm grid. The two patterns are saved separately. New installations and projects from v2.3 still open in the original editor by default. This pilot adds parameter 69 and leaves the first 68 in place. Keep an original project copy for use with older builds, which cannot read the new bar.
+**Generator** returns to the previous page. Its **Grid** sets rhythm and shifts generated pitches in scale degrees. Both patterns and their keys are saved separately. New REAPER instances and v2.3 projects open in Generator. Parameters 1–68 keep their original numbers. The pilot adds **Editor** (69), **Step root** (70) and **Step scale** (71). Keep a copy of the original project for older builds, which cannot read the new bar.
 
-To try a different mood, choose **Generator**. Moods change untouched settings and keep your manual changes. For example, set **Density** to 33% and switch from **Sparse** to **Dreamy**. Density stays at 33%. **Undo** returns to the previous mood. Undoing the Density edit itself returns that control to the mood.
+To try a different mood, choose **Generator → Moods**. Moods change untouched settings and keep your manual changes. For example, set **Density** to 33% and switch from **Sparse** to **Dreamy**. Density stays at 33%. **Undo** returns to the previous mood. Undoing the Density edit itself returns that control to the mood.
 
-On a phone, **Generator → Play** shows all ten moods and the five main knobs above the keyboard. **More** gives access to root, scale, harmony, shape, rhythm source, voices, velocity, glitch, stray, seed and output channel. The wide layout exposes the full set of detail pages.
+### See what shaped a note
+
+The live line shows **Out** while the pitch sounds and **Last** afterward. When a step passes without a new note, it explains the rest, tie, chance roll or density setting. Open **Why this note?** (**Why?** in portrait) to freeze the six most recent notes, newest first. Pick a row to see its input, pitch, velocity, channel and planned gate. **Refresh** takes another snapshot while playback continues.
+
+Use **X** to switch editors, **K** for Scale, **I** for note history and **Esc** to close. In Scale, use Left and Right for presets and **[** and **]** for the root. In history, Left selects a newer note, Right selects an older note and **R** refreshes the list. The web pilot also offers keyboard controls for the editor, page, scale settings and spoken note explanations.
 
 ## Why MIDI Maker?
 
-- **One page to play** — The window opens on **Play**: ten **moods** (Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated, Ratchet) that adapt to your edits, plus the controls you play: **Plays from**, **Repeat**, **Notes**, **Density**, **Range**, **Swing**, **Length** and a big **New idea**. **Lock** any of the five knobs and moods and **Roll knobs** leave it alone, so you can keep the density you like while you try everything else. Every detail is still there, one click away under **More**.
+- **Eight visible Generator tabs** — Choose **Moods** with **0**, or jump straight to **Notes**, **Harmony**, **Rhythm**, **Grid**, **Dynamics**, **Glitch** or **CC Out** with **1–7**. The filled tab shows your page. Small bars beneath tabs mark the controls shaping playback. In portrait, the same tabs wrap into two rows above the controls and a one-octave keyboard.
+- **Ten moods** — Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated and Ratchet adapt to your edits. Lock any of the five knobs to keep its setting when you roll the others.
 - **One note is enough** — In **One note** mode the note you hold becomes the home of a melody drawn from the scale around it, over 1 to 4 octaves (up, down or around the note). In **Your chord** mode the chord you hold becomes the notes in play, repeated over the range, for an arpeggio that never plays the same way twice.
-- **Shapes, not just up and down** — Eight shapes (**Line**, **Leap**, **Fork**, **Waterfall**, **Pedal low**, **Pedal high**, **Spiral**, **Random**) and four directions (**Up**, **Down**, **Bounce**, **Flip**). **Home** brings the line back to the note you hold, **Stray** leaves the shape for a random note, **Jump** throws in octave leaps.
+- **Melody shapes** — Eight shapes (**Line**, **Leap**, **Fork**, **Waterfall**, **Pedal low**, **Pedal high**, **Spiral**, **Random**) and four directions (**Up**, **Down**, **Bounce**, **Flip**). **Home** brings the line back to the note you hold, **Stray** leaves the shape for a random note, **Jump** throws in octave leaps.
 - **Harmony from the key** — Stack 1 to 5 voices in **3rds**, **4ths**, **5ths**, **2nds**, **6ths**, **octaves** or a **mix**. **Notes** is one control from a single note to the whole chord (every note of the chord you hold, or all the voices): automate it or modulate it with an LFO to open and close the chord; **Spread** opens voicings, **Flux** re-voices them now and then, **Scatter** loosens their timing. **Chord changes** move the whole line to I, IV, V, vi, ii or iii every half bar to 4 bars, at the chance you set.
 - **A rhythm generator** — Weight **1/4**, **1/8**, **1/16** and **1/32** notes and **Triplets**; MIDI Maker picks every note value so it always lands on the grid. **Density** leaves rests, **Shuffle** swings, **Humanize** loosens.
 - **Or a step grid** — 16 steps at 1/4 to 1/32 (straight or triplet), each with **Chance**, **Velocity**, **Pitch** in scale steps and **Repeat** (ratchets of 2 to 4), ties, and a **Fill** slider that rewrites the rhythm in one move, strong beats first.
@@ -44,7 +52,7 @@ On a phone, **Generator → Play** shows all ten moods and the five main knobs a
 - **Movement** — Velocity and note length each have a level, a random amount and a tempo-synced **LFO** (sine, triangle, ramps, square, random) from 1/8 note to 8 bars.
 - **Glitch** — Notes turn into fast bursts: **Stutter**, **Fade**, **Octaves**, **Reverse**, **Spray** or a **Mix**, at 1/32, 1/64 or triplet sizes, on the grid or loose.
 - **CC Out** — Four slots send velocity, length, pitch, randomness, either LFO, a bar ramp, chord changes or glitches to any CC, pitch bend or aftertouch, scaled into the range you drag.
-- **41 scales and a key that follows** — From Major to Hirajoshi to a **Custom** scale you click together. **Fixed** keeps one key and moves the notes you hold into it, so nothing can be out of key; **Follow** makes the note you hold the root.
+- **A key for each editor** — Both editors offer 40 presets, from Major to Hirajoshi. Generator can follow the held note, keep a fixed root or use a custom scale. Steps leaves pitches **As written** by default. Choose a preset to hear the nearest in-scale pitch after transposition.
 - **See it play** — A note trail shows the last two bars (single notes, chords and glitches in their own colours, rows of the key shaded); a live keyboard shows what you hold and what comes out; the Notes page lights the notes in play as they sound.
 - **Safe to explore** — Undo/redo for every control and step edit, **A/B**, **moods** that keep your key, **Panic**. It only makes live MIDI: nothing renders or writes files for you.
 
@@ -61,6 +69,8 @@ MIDI Maker matches a full-featured generator plugin feature for feature where a 
 ## Quick Start
 
 ### 1. Install via ReaPack
+These instructions install the published package. The new editors and controls described above require the pilot build.
+
 In REAPER, go to **Extensions › ReaPack › Import repositories…** and paste:
 ```text
 https://github.com/thareeqroshan/ReaperStuff/raw/master/index.xml
@@ -78,12 +88,10 @@ Then open **Browse packages**, install **`MIDI Maker`**, and click **Apply**.
 ### 2. Put it before your instrument and hold a note
 1. On an instrument track, add **JS: MIDI Maker** **above** the synth or sampler in the FX chain.
 2. Record-arm the track with monitoring on and hold a key, or put a long note in a MIDI item and press play, or click a key in MIDI Maker's window (turn on **Latch** on the Notes page so it keeps going after you let go).
-3. Pick a **mood** on the **Play** page to hear what it can do, then shape it with the knobs below it. **More** opens every detail page.
+3. Pick a **mood** on **Generator → Moods** to hear what it can do, then shape it with the knobs below it.
 
-### 3. Play: moods and the main knobs
-The **Play** page is all most parts need. Pick a **mood**, then shape the settings. Switching moods keeps your edits. **Notes** opens a single line into chords and back (it turns Harmony on for you), **Density** thins it out, **Range** widens it, **Swing** and **Length** set the feel. **Repeat** makes it loop like a written part, and **New idea** writes another one with the same settings. **Roll knobs** throws new values at the five knobs; click **Lock** under a knob to keep it through rolls and moods.
-
-The hero GIF at the top shows it. The sections below are the pages under **More**, for when you want to go deeper.
+### 3. Moods and the main knobs
+**Notes** opens a single line into chords and back. Raising it turns Harmony on. **Density** thins the line, **Range** widens it, and **Swing** and **Length** set the feel. **Repeat** makes it loop like a written part, and **New idea** writes another one with the same settings. **Roll knobs** (**Roll** in portrait) changes all five knobs. Select **Lock** under a knob to keep it through rolls and moods.
 
 ### 4. Notes: what it picks
 On the **Notes** page choose where the notes come from, the **Range**, a **Shape** and a **Direction**. Raise **Home** for a line that keeps returning to your note, **Stray** for surprises, **Jump** for octave leaps.
@@ -107,7 +115,7 @@ Drag the **note value** bars on the **Rhythm** page, lower **Density** for rests
 </p>
 
 ### 7. Shape the generator rhythm
-On **Generator → More → Grid**, turn on **Grid** and drag **Fill**. Steps appear and disappear, strong beats first. **Roll** gives new chances, accents, pitches and repeats; paint any lane by hand.
+Choose **Generator → Grid** and set the rhythm source to **Grid**. In the wide layout, drag **Fill** to add and remove steps, strong beats first. **Roll** gives new chances, accents, pitches and repeats. In portrait, tap a cell and edit its **Shift**, **Chance**, **Vel** and **Hits** below the grid.
 
 <p align="center">
   <img src="docs/media/demo-steps.gif" alt="Turning Steps on, dragging Fill down and up, Roll, painting velocity, pitch and a ratchet" width="100%">
@@ -129,7 +137,7 @@ Give velocity and length an **LFO**, let notes **Glitch** into bursts, and send 
 </p>
 
 ### 9. The key
-**Fixed** keeps one key; **Follow** makes the note you hold the root. Click a note chip to add or remove it from the scale (a **Custom** scale).
+Open **Scale** in Generator. **Fixed root** keeps the key you choose. **Follow input** makes the note you hold the root. In the wide Generator layout, click a note chip to add or remove it from a **Custom** scale.
 
 <p align="center">
   <img src="docs/media/demo-key.gif" alt="Fixed C major, then Follow playing D and G scales, back to Fixed in A minor, then adding a note to make a custom scale" width="100%">
@@ -144,12 +152,13 @@ Nothing is ever rendered for you: play, try ideas and audition live, then record
 | Section | Role |
 | --- | --- |
 | **Header** | **Steps** and **Generator** stay in the same positions. Switch between them without losing your edits. Both have **Undo**, **Redo** and **Panic**. **A/B** is available on wide screens. |
-| **Playing** | The note trail: the last two bars of what came out, scrolling left. Bright blocks are single notes, light blocks chords, amber blocks glitches; rows in the key are shaded, the root rows tinted. Top right: the recent chord changes (`I › IV › vi`) and how many notes are in play. With nothing held it says what to do. |
-| **Key** | **Follow** / **Fixed**, the 12 roots, the scale menu (41 scales), and 12 note chips that show the scale from its root: click one to add or remove it (a Custom scale). |
-| **Keyboard** | Five octaves: grey keys are outside the key, a tab and name mark each root, amber dots are notes you hold, lit keys are notes coming out. Click to play into MIDI Maker; wheel to change octave. |
-| **Play / More** | **Play** is the main page (key **0**). **More** opens the detail pages: **Notes**, **Harmony**, **Rhythm**, **Grid**, **Dynamics**, **Glitch**, **CC Out** (keys **1** to **7**); it comes back to the last one you used. A tab's dot is lit when that page is changing the sound; on Play, the line next to More names those pages (`Also shaping under More: Harmony, Glitch`). |
-| **Play page** | **Mood** (ten buttons, each with a small picture of how it plays; the one you picked stays lit and turns to an outline once you've shaped it, and the line above says what it does), **Plays from** (One note / Your chord), **Repeat** (Endless, 1, 2, 4, 8 bars), knobs **Notes**, **Density**, **Range**, **Swing**, **Length**, each with a **Lock**, then **New idea** (with the current seed) and **Roll knobs**. |
-| **Hint line** | What the control under the mouse does; on the right, how many notes are sounding. |
+| **Scale** | Choose a root and a preset for the open editor. The panel lists the notes in that key. |
+| **Why this note?** | Inspect a snapshot of recent notes and the last gap. In portrait you can also tap the live line below the keyboard. |
+| **Playing** | The wide Generator shows two bars of output. Bright blocks are single notes, light blocks are chords and amber blocks are glitches. Shaded rows show notes in the key. |
+| **Keyboard** | In wide Generator, play across five octaves and use the wheel to shift the view. In Steps and portrait Generator, use **–** and **+** to move the single octave. |
+| **Generator tabs** | An underline marks Notes, the active rhythm source, enabled Harmony, movement from a Dynamics LFO, a nonzero Glitch chance and assigned CC sources. |
+| **Moods** | Ten presets and five lockable knobs. The wide view also shows **Plays from**, **Repeat** and the current seed. |
+| **Hint line** | Hover over a wide control to learn what it does. Portrait detail pages show a short explanation above the controls. |
 
 ---
 
@@ -158,7 +167,7 @@ Nothing is ever rendered for you: play, try ideas and audition live, then record
 | Guide | What's Inside |
 | --- | --- |
 | **[Tutorial & Recipes](docs/TUTORIAL.md)** | Setting up, each page in depth, repeating and seeds, recording the result, and sound-design recipes |
-| **[Controls, Parameters & FAQ](docs/REFERENCE.md)** | Mouse and keyboard cheat sheet, all 69 parameters with ranges and defaults, scales, shapes, how a note is made, timing details, troubleshooting |
+| **[Controls, Parameters & FAQ](docs/REFERENCE.md)** | Mouse and keyboard cheat sheet, all 71 parameters with ranges and defaults, scales, shapes, how a note is made, timing details, troubleshooting |
 | **[Developer Notes](dev/README.md)** | Architecture, the generator and its seeded random stream, the output queue, memory map, UI test and GIF tooling |
 
 <sub>GPL v3 · Part of <a href="../../README.md">tRoshan Scripts</a></sub>

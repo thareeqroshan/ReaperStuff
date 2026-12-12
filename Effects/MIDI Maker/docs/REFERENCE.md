@@ -8,7 +8,14 @@
 
 | Where | Gesture | Action |
 | --- | --- | --- |
-| **Steps** | Click in the generator header | Open the direct editor. **Generator** returns to the previous generator page |
+| Header | **Steps**, **Generator** or **X** | Switch editors while keeping both patterns |
+| Header | **Scale** or **K** | Open the scale picker for this editor |
+| Scale | Left / Right or **[** / **]** | Move to the adjacent preset or change the root by a semitone |
+| Scale | **Prev** / **Next** | Browse four banks of ten presets. Select a preset to hear it |
+| Header | **Why this note?** or **I** | Take a snapshot of up to six recent notes |
+| Why | Select a row or press Left / Right | Inspect a note. Left moves toward newer notes and Right toward older notes |
+| Why | **Refresh** or **R** | Replace the snapshot with the latest notes |
+| Scale or Why | **Done**, Enter, Esc or click outside | Close the panel |
 | Direct grid | Select a step, then tap a key or type C–B | Write that pitch to the selected step. Left / Right moves the selection |
 | Direct grid | Tap an empty step | Add a note with the stored pitch |
 | Direct grid | Tap the selected step again, press Space or Delete, or right-click | Toggle note / rest |
@@ -16,26 +23,25 @@
 | **Velocity**, **Chance**, **Gate** | Click / drag, Shift-drag, double-click, Alt-click | Set, fine-tune, reset or type a value |
 | **Transpose** | Play an on-screen key | Shift the whole pattern by the distance from C4. **Write** returns to note entry |
 | **Hold C4** | Hold while stopped | Hear the bar through a downstream instrument. Release to stop, or use **Panic** if latched |
-| Generator keyboard | Click / hold | Play that note into MIDI Maker (lower on the key = louder) |
+| Wide Generator keyboard | Click / hold | Play that note into MIDI Maker (lower on the key = louder) |
 | | Drag across keys | Move the held note |
 | | Wheel | Shift the view an octave (it also follows the notes you play) |
-| **Play** / **More** | Click, or key **0** for Play | Play: the main page. More: the detail pages, back to the last one you used |
-| Page tabs (under More) | Click, or keys **1** to **7** | Switch page (Notes, Harmony, Rhythm, Grid, Dynamics, Glitch, CC Out); keys work from Play too |
-| **Mood** buttons (Play) | Click | Apply the mood to untouched settings while keeping your edits |
-| **Notes** knob (Play) | Drag up/down | One note → the whole chord; raising it from one note turns Harmony on |
-| **Lock** (under each Play knob) | Click | Hold that knob: moods and Roll knobs leave it alone; click again to let go |
-| **Roll knobs** (Play) | Click | New values for the five Play knobs, skipping held ones |
-| Segmented buttons, shape and style cards | Click | Choose (acts on mouse-down). Picking a Stack or Voices turns Harmony on; picking an Every turns Chord changes on; picking a Glitch style with Glitch at 0 sets it to 25% |
+| Generator tabs | Click a tab or press **0** through **7** | Open Moods, Notes, Harmony, Rhythm, Grid, Dynamics, Glitch or CC Out in that order |
+| **Mood** buttons | Click | Apply the mood to untouched settings while keeping your edits |
+| **Notes** knob on Moods | Drag up/down | Open a single line into a chord. Raising it from one note turns Harmony on |
+| **Lock** below a knob | Click | Protect the knob from mood changes and rolls. Click again to release |
+| **Roll knobs** on Moods | Click | Choose new values for the unlocked knobs |
+| Wide segmented buttons, shape and style cards | Click | Choose on press. Picking Stack or Voices turns Harmony on. Picking Every turns Chord changes on. Picking a Glitch style at zero chance sets it to 25% |
 | Knobs | Drag up/down | Change (Shift = fine) |
 | | Wheel | Nudge |
 | | Double-click | Default |
 | | Alt-click | Type a value |
 | Note value bars (Rhythm) | Drag up/down | Set the weight; double-click resets |
-| **Seed**, **Steps**, CC number pills | Drag up/down / wheel / double-click / Alt-click | Change / nudge / default / type |
+| **Seed**, Grid length, CC number pills | Drag up/down / wheel / double-click / Alt-click | Change / nudge / default / type |
 | **Fill** slider | Drag / click / wheel / double-click | Rewrite the Rhythm row / jump / nudge / 75% |
-| Root buttons | Click | Set the root (and switch the key to Fixed) |
-| Scale menu | Click / wheel | Pick a scale (*More scales ›* pages through all 41) / step through them |
-| Note chips | Click | Add or remove that note: the scale becomes Custom |
+| Root buttons | Click | Set the root for the current editor. Generator switches to Fixed |
+| Wide Generator scale menu | Click / wheel | Pick a scale (*More scales ›* pages through all 41) / step through them |
+| Wide Generator note chips | Click | Add or remove that note to make a Custom scale |
 | Rhythm lane | Click / drag | Note ↔ rest / paint |
 | | Shift-click or right-click | Tie to the step before (again: back to a note) |
 | Chance lane | Drag sideways | Set; double-click = 100% |
@@ -44,26 +50,59 @@
 | Repeat lane | Click / drag up-down | Cycle 1 → 4 / set; double-click = 1 |
 | CC range bar | Drag an end | Set From (teal) or To (bright); double-click = 0 to 127 |
 | **Roll** | Click | New step order, velocities, chances, pitches and repeats |
-| **New idea** (Play, Rhythm) | Click | A new random seed |
+| **New idea** (Moods, Rhythm) | Click | A new random seed |
 | **A/B** | Click / right-click | Switch setup / copy this setup to the other slot |
 | **Panic** | Click | All notes off; forget held and latched notes |
 | Anywhere | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo |
 | | Esc | Close a menu |
-| **Window edge** | Drag to resize | Zoom the whole interface; everything is redrawn sharp |
+| **Window edge** | Drag to resize | Switch to portrait when the window is taller than it is wide |
 
 ---
+
+## Reading the pilot
+
+The header keeps **Steps**, **Generator**, **Scale** and **Why this note?** available in both layouts. Give the instrument focus before using its shortcuts. In the web pilot, the keyboard controls also let you switch editors, select a Generator page, focus **Scale settings** or request a note explanation for a screen reader.
+
+### Playback and note history
+
+**Out** identifies the latest pitch while it sounds. **Last** identifies it after release. During playback a newer rest, tie, failed chance roll or density gap appears on the live line. A tie extends the preceding note. The other three leave space.
+
+Open **Why this note?** to pause the list while the music continues. Each row represents a MIDI note sent to the instrument, including individual chord voices, repeated hits and stopped previews. The newest note is first. Select a row to read its pitch, MIDI number, velocity, output channel and planned gate in milliseconds. A retrigger or Panic can end the sound early.
+
+- **Steps** shows the written pitch, transpose, held input and scale adjustment. A played step also shows chance, ties and the hit number.
+- **Generator** shows the input and key, how the shape, Home, Stray or Random picked a note, and the relevant changes from Grid, Jump, harmony or glitch.
+- **Last gap** records the latest skipped attack separately. **Refresh** updates the snapshot and selects its newest note.
+
+### Generator tabs and portrait controls
+
+The filled tab identifies the open page. An underline marks **Notes** and the active rhythm source, **Rhythm** for Weighted or **Grid** for the step pattern. Other marks appear when Harmony is on, either Dynamics LFO has depth, Glitch chance is above zero or a CC Out slot has a source. You can edit another page while those settings keep shaping playback.
+
+In portrait, all eight tabs fit in two rows of four. Tap a value marked **›** to cycle choices. Drag a slider across its track or a numbered field up and down. Both editors have octave buttons and **Hold C4** above the keyboard. Tap the line below it to open **Why?**.
+
+| Page | Portrait controls |
+| --- | --- |
+| Moods | Pick one of ten moods, shape the five knobs, lock favorites and tap **Roll** to try new values. **Latch** keeps playing after release. |
+| Notes | Choose a shape, direction and note source. Set octave range and direction, Home, Stray and Jump. |
+| Harmony | Enable Harmony, then choose the stack, voices and amount of chord. **Strum** sets the timing spread called Scatter. Set chord changes, interval and chance below. |
+| Rhythm | Choose Weighted or Grid. Weighted uses Density, the four note weights and Triplets. Swing, Humanize and Seed also shape Grid playback. |
+| Grid | Choose Grid to hear this pattern. Set Rate and Length. Tap a cell to select it and activate a rest. Tap it again to toggle on or off. Cycle Note, Tie and Rest, then edit Shift in scale degrees, Chance, Vel and Hits. |
+| Dynamics | Select Velocity or Length to edit its level, randomness, LFO depth, speed and shape. Follow playing affects velocity. |
+| Glitch | Raise the chance of a burst, pick its style and repeat spacing, then choose whether to stay on the grid. |
+| CC Out | Select a slot, source and destination or enter its number. Set the From and To range. Out channel applies to both editors. |
+
+The wide Generator also provides the full note trail, custom scale chips, painted Grid lanes, Fill and A/B comparison. The older illustrations and tutorial call Moods **Play**, group the other tabs under **More** and call Generator Grid **Steps**.
 
 ## Detailed Reference
 
 ### Parameters
 
-The **Play** page includes Plays From (4), Range (7), Notes (16), Density (29), Swing (30), Repeat (32), Seed (33) and Length (40). Moods keep manual edits, including changes made through host automation or the parameters panel. Notes, Harmony On and Voices stay together when you adjust Notes. The key, Latch, seed and output channel always stay in place. A manually edited generator grid also survives Gated and Ratchet.
+The wide **Moods** page includes Plays From (4), Range (7), Notes (16), Density (29), Swing (30), Repeat (32), Seed (33) and Length (40). Moods keep manual edits, including changes made through host automation or the parameters panel. Notes, Harmony On and Voices stay together when you adjust Notes. The key, Latch, seed and output channel always stay in place. A manually edited generator grid also survives Gated and Ratchet.
 
 **Undo** restores both values and the choice of which controls a mood can change. When you reopen a project, values that differ from their factory defaults are treated as edits. **Lock** also protects a knob during **Roll knobs** and is saved with the project.
 
 Parameter 23 still uses the original automation labels **Generator** and **Steps**. Those correspond to **Weighted** and **Grid rhythm** within Generator. Use the top **Steps** tab to enter exact pitches.
 
-All 69 parameters are automatable and part of undo, A/B and REAPER presets (the step grid and the custom scale are saved with the project, presets and A/B too). Param index = slider − 1.
+All 71 parameters support automation, undo, A/B and REAPER presets. Both patterns and the custom scale are saved with projects, presets and A/B. The REAPER parameter index equals the slider number minus one. Projects from v2.3 retain parameters 1–68 and open in Generator with the default Steps bar.
 
 | # | Parameter | Range | Default | Page |
 | --- | --- | --- | --- | --- |
@@ -118,14 +157,27 @@ All 69 parameters are automatable and part of undo, A/B and REAPER presets (the 
 | 55, 59, 63, 67 | CC1–4 To | 0 – 127 | 127 | CC Out |
 | 68 | Out Channel | Same, 1 – 16 | Same | CC Out |
 | 69 | Editor | Generator, Direct steps | Generator | Header |
+| 70 | Step root | C … B | C | Steps → Scale |
+| 71 | Step scale | As written, 40 presets | As written | Steps → Scale |
 
 ### Direct steps
 
 **Steps** opens 16 sixteenth notes, one bar in 4/4. The pattern always spans four quarter notes, even in a different time signature. Four notes start at velocity 80 with 75% gate, 100% chance and one strike each. Gate controls the length of each strike as a percentage of its subdivision. Following ties extend the available length before the step is split into one to four repeated strikes. Lowering chance uses the saved seed and repeats the same choices each loop.
 
-The keyboard writes **absolute** pitches. The newest held input note moves the bar relative to C4, in addition to the on-screen transpose setting. An E4 written on step 5 sounds as F#4 with D4 held, even when the generator uses C minor. Output is limited to MIDI notes 0–127. **Latch** and **Out Channel** apply in both editors. **Generator** keeps the existing key, harmony, rhythm, movement, glitch and controller settings. Its **Grid** pitch lane continues to shift generated notes in scale degrees. Changing editors releases sounding notes.
+The keyboard writes **absolute** pitches. The newest held input note shifts the bar relative to C4, in addition to the on-screen transpose setting. MIDI Maker limits that result to 0–127, then applies the Steps scale. The selected step shows the expected pitch at C4. A stopped preview plays once at that reference key for 180 ms, regardless of chance or repeats.
+
+With zero transpose, an E4 written on step 5 sounds as F#4 with D4 held and **As written** selected, even if Generator uses C minor. Hold C4 and set the Steps scale to C minor to hear D#4. The scale chooses the nearest available pitch and breaks ties downward. Return to **As written** to hear the saved E4.
+
+**Latch**, **Out Channel** and the random seed apply in both editors. Changing editors releases sounding notes. Generator keeps its harmony, rhythm, movement, glitch and controller settings. Its **Grid** pitch lane shifts generated notes in scale degrees.
 
 ### Scales
+
+Open **Scale** to see the notes of the selected key. Each editor remembers its own settings.
+
+- **Generator** uses Root, Scale and Key Mode (1–3). **Follow input** takes the root from the held note or the lowest note of a held chord. Choosing a root switches to **Fixed root**. Use the wide key panel to edit **Custom**.
+- **Steps** uses Step root and Step scale (70–71). The root affects snapping only when a preset is active. Scale changes leave the written pitches intact.
+
+The first column gives the raw value of Generator Scale. For Step scale, **0** is As written and **1–40** select rows **0–39** below. Custom belongs to Generator.
 
 | # | Scale | Notes from the root (semitones) |
 | --- | --- | --- |
@@ -171,7 +223,7 @@ The keyboard writes **absolute** pitches. The newest held input note moves the b
 | 39 | Chromatic | all 12 |
 | 40 | Custom | the note chips you light (the root is always in) |
 
-### How the notes in play are built
+### How Generator builds the notes in play
 
 - **One note, Fixed**: the held note moves to the nearest note of the key (ties go down), then the chord change moves it by that many scale steps. The notes in play are the scale from there: `Range × notes per scale + 1` notes going up, down, or split around it (Around puts half the range below).
 - **One note, Follow**: the same, but the held note is the root of the scale, so no snapping is needed.
@@ -223,7 +275,7 @@ Notes per step = `1 + Notes% × (whole − 1)`, where *whole* is Voices (One not
 
 **What happened to Key / Chord / Arp / Feel from 1.x?** 2.0 is a rebuild as a generator. Scale snapping (Fixed key), scale chords (Harmony), the arpeggiator (Your chord + Line/Spiral + a 1/16 rhythm) and humanize/velocity range (Dynamics and Rhythm) all have a place in it. A 1.x project opens with 2.0's defaults.
 
-**Where did the Recipes menu go?** It became the ten **moods** on the Play page. *Endless melody* is now **Melody**, *Drifting pads* and *Moving filter* became **Dreamy**, *Glitch keys* is **Glitchy**, *Lazy groove* is **Groove**, *Gated chords* is **Gated**, *Ratchet steps* is **Ratchet**; **Sparse** and **Chordal** are new. *Chord shuffle* and *Two-bar riff* are now one click from any mood (Your chord, Repeat 2): see the Tutorial, section 11.
+**Where did the Recipes menu go?** It became the ten **moods** on the Moods page. *Endless melody* is now **Melody**, *Drifting pads* and *Moving filter* became **Dreamy**, *Glitch keys* is **Glitchy**, *Lazy groove* is **Groove**, *Gated chords* is **Gated**, *Ratchet steps* is **Ratchet**; **Sparse** and **Chordal** are new. *Chord shuffle* and *Two-bar riff* are now one click from any mood (Your chord, Repeat 2): see the Tutorial, section 11.
 
 **Does it use the GPU?** No. JSFX draws with REAPER's software renderer; the window is kept light (the UI test checks the frame time).
 
