@@ -214,18 +214,13 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## Distance Maker
 
-**Interactive 2D spatial-context, distance/occlusion simulator & post-production worldizer** with live green / amber / rose sound paths, 4 rolloff curves, distance-driven FDN space, 8 one-click scenes, Dice, undo and A/B, and Wwise/FMOD export.
+Place a sound on a map, shape how it changes with distance and hear what happens when a wall blocks its path.
 
 > **[Product README & Quick Start](Effects/Perspective%20Studio/README.md)** · **[Tutorial & Sound Design Recipes](Effects/Perspective%20Studio/docs/TUTORIAL.md)** · **[Shortcuts, Reference & FAQ](Effects/Perspective%20Studio/docs/REFERENCE.md)**
 
-<p align="center">
-  <a href="Effects/Perspective%20Studio/README.md">
-    <img src="Effects/Perspective%20Studio/docs/media/hero-overview.gif" alt="Distance Maker sweeping a sound source from a clear path, round a concrete wall's edge, to behind the wall" width="100%">
-  </a>
-</p>
 
-1. Add **JS: Distance Maker** to a dialogue, SFX, or foley track and drag the **Source**, **Listener** (its ring turns the head), and **Wall / Door** obstacle on the stage.
-2. Pick from 8 **scenes** (*Intimate* through *Underwater*), keep your own with **Save**, roll new ones with **Dice** (`Ctrl+Z` undoes), and audition with **Play** / **Repeat** against non-spatialized game beds (*Room*, *Battle*, *Crowd*).
+1. Add **JS: Distance Maker** to a track. Play your source or press **Test voice** and drag the source on the map.
+2. Compare **Block path** and **Clear path** at the same distance. Pick a material and room. Open **Fine tune** for falloff, EQ colour and mix.
 3. Run **Actions › `Distance Maker - Snap perspective to scene cuts.lua`** to write square-step Scene automation from timeline markers/regions, or **`Export attenuation table.lua`** to copy/save Wwise & FMOD breakpoint tables (TSV/CSV/Markdown).
 
 <details>
@@ -233,7 +228,7 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 - Installing **Distance Maker** via ReaPack adds **JS: Distance Maker**, **Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua**, and **Script: tRoshan_Distance Maker - Export attenuation table.lua**.
 - Both companion scripts open clean ReaImGui dialogs when ReaImGui is installed and fall back automatically to direct apply / clipboard + console output otherwise.
-- Switch **Background Bed** back to **No Bed** before rendering final stems.
+- The **Preset** menu recalls eight positions and stores one **Custom** setting. Scene automation keeps the same numbers through v1.6.
 
 </details>
 

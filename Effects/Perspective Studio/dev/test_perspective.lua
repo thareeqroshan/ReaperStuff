@@ -161,7 +161,7 @@ local co = coroutine.create(function()
 
   local np = reaper.TrackFX_GetNumParams(tr, fx)
   local _, fx_disp = reaper.TrackFX_GetFXName(tr, fx)
-  check("Distance Maker compiled with all 31 parameters", np >= 31, string.format("%s (params=%d)", tostring(fx_disp), np))
+  check("Distance Maker compiled with all 62 parameters", np >= 62, string.format("%s (params=%d)", tostring(fx_disp), np))
 
   reaper.gmem_attach("tRoshanPerspectiveStudio")
   local hb0 = reaper.gmem_read(0)
@@ -173,7 +173,7 @@ local co = coroutine.create(function()
   sleep(0.6)
 
   -- 2. Test NEAR / CLEAR LINE-OF-SIGHT audio output & brightness
-  reaper.TrackFX_SetParam(tr, fx, 0, 1) -- Scene 1: Intimate / Close (0.8m, Clear LOS)
+  reaper.TrackFX_SetParam(tr, fx, 0, 1) -- Scene 1: Close whisper (0.8m, Clear LOS)
   sleep(0.25)
   reaper.SetEditCurPos(0.1, false, false)
   reaper.OnPlayButton()
@@ -194,14 +194,14 @@ local co = coroutine.create(function()
     string.format("peak=%.3f rms=%.4f nan=%.0f", pk_near, rms_near, nan_near))
   check("Near/Clear state is Emerald Clear LOS (state=0)", st_near == 0, "state=" .. st_near)
 
-  -- Switch to Scene 2 (Mid Room: 4.5m clear Emerald ray with visible wood door partition) for clear LOS screenshot
+  -- Switch to Scene 2 (Across the room: 4.5m clear Emerald ray with visible wood door partition) for clear LOS screenshot
   reaper.TrackFX_SetParam(tr, fx, 0, 2)
   sleep(0.35)
   local ack1 = shot("perspective_clear", "Distance Maker")
   check("Captured Clear Line-of-Sight screenshot (perspective_clear)", ack1:find("^ok ") ~= nil, ack1)
 
   -- 3. Test FAR / CONCRETE-OCCLUDED audio output & verify Near/Clear is louder AND brighter
-  reaper.TrackFX_SetParam(tr, fx, 0, 3)  -- Scene 3: Next Room (Closed Door)
+  reaper.TrackFX_SetParam(tr, fx, 0, 3)  -- Scene 3: Behind a door
   sleep(0.15)
   reaper.TrackFX_SetParam(tr, fx, 10, 4) -- Wall Material = 4 (Concrete: -42 dB, 380 Hz LPF)
   reaper.TrackFX_SetParam(tr, fx, 1, 18) -- Source Distance = 18.0 m behind Concrete wall
@@ -239,7 +239,7 @@ local co = coroutine.create(function()
   sleep(0.25)
 
   -- 4. Test Built-in Audition Trigger & Helmet / Comms Worldizer Scene (with transport stopped)
-  reaper.TrackFX_SetParam(tr, fx, 0, 7) -- Scene 7: Helmet / Comms
+  reaper.TrackFX_SetParam(tr, fx, 0, 7) -- Scene 7: Helmet radio
   sleep(0.25)
   local trig_before = math.floor(reaper.gmem_read(15) + 0.5)
   reaper.gmem_write(20, 1) -- Reset meters while transport is stopped
@@ -287,6 +287,10 @@ local co = coroutine.create(function()
 
   if env and pt_cnt == 4 then
     local env_min, env_max = helper.get_fx_envelope_range(env, tr, fx, 0)
+    for i = 1, 8 do
+      local name = helper.SCENES[i].name
+      check("Preset name maps to " .. i, helper.match_scene_from_text(name, 0) == i, name)
+    end
     local expected_scenes = { 1, 3, 4, 8 }
     local mid_times = { 0.5, 1.5, 2.5, 3.5 }
     local all_square_ok = true

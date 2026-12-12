@@ -4,8 +4,8 @@ How Distance Maker works inside, how to change it and how to test it: the 2D blu
 
 ## What it is
 - **JS: Distance Maker** (`Effects/Perspective Studio/perspective_studio.jsfx`): an interactive spatial-context, distance/occlusion simulator and post-production worldizer for game audio and film/TV post.
-- **DSP chain:** optional built-in audition signals (`Dialogue Burst`, `Transient Click`, `Pink Ambience`, `Voice Spam`) summed with track input → high-shelf air damping (5 kHz) + Cytomic SVF air absorption LPF (with rear-head darkening) → Cytomic SVF wall occlusion/diffraction LPF + material body-resonance peaking EQ → mono distance-driven reverb send (post-occlusion, pre-distance) feeding 8-tap early reflections + 2-stage allpass diffuser + 4-line Hadamard FDN tail → direct distance & occlusion gain → far-field stereo narrowing + equal-power azimuth panning + off-ear head-shadow LPF & micro-ITD (up to 0.62 ms) → parallel Effect Mix → 8-profile Worldizer chain (HP/LP/Peak/Padé saturation/underwater wobble) → Output Gain → optional non-spatialized game-mix Background Bed (`Room Tone`, `Battle Rumble`, `Crowd Walla`) → NaN/runaway reset guard.
-- **Maker Kit UI (`@gfx 980 620`):** draggable source, listener + facing ring and wall (ends stretch and turn it) across 7 materials, live sound paths (**green** clear, **amber** round the edge, **rose** through the wall), a clickable 65-point level & air graph, 8 one-click scenes + a saved `Custom` (`Save as custom`), `Dice`, undo/redo and A/B, and an Audition panel.
+- **DSP chain:** optional built-in audition signals (`Dialogue Burst`, `Transient Click`, `Pink Ambience`) summed with track input → high-shelf air damping (5 kHz) + Cytomic SVF air absorption LPF (with rear-head darkening) → Cytomic SVF wall occlusion/diffraction LPF + material body-resonance peaking EQ → mono distance-driven reverb send (post-occlusion, pre-distance) feeding 8-tap early reflections + 2-stage allpass diffuser + 4-line Hadamard FDN tail → direct distance & occlusion gain → far-field stereo narrowing + equal-power azimuth panning + off-ear head-shadow LPF & micro-ITD (up to 0.62 ms) → parallel Effect Mix → 8-profile Worldizer chain (HP/LP/Peak/Padé saturation/underwater wobble) → Output Gain → NaN/runaway reset guard.
+- **Maker Kit UI (`@gfx 980 620`)** keeps distance, the map, the path comparison and the room together. Presets, Custom and Randomise share a dropdown. Fine tune exposes falloff, wall, tone and mix controls.
 - **Two companion ReaScripts** bundled via `//provides:`:
   - **Snap perspective to scene cuts**: reads project markers and/or regions (for example, cuts created by **Video Scene Detect**), maps cut names to Perspective Scenes `0..8`, and writes clean square-step automation envelopes on `slider1`.
   - **Export attenuation table**: evaluates the active distance rolloff, air-absorption LPF, and reverb send parameters and exports a Wwise/FMOD-ready breakpoint table (`Distance_m`, `Gain_dB`, `Air_LPF_Hz`, `Wwise_LPF_Pct`, `Reverb_Wet_Pct`, `FMOD_Linear_Gain`) to clipboard (TSV/CSV/Markdown) or CSV file.
@@ -48,17 +48,17 @@ ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Perspective Studio
    ```
    This spins up a throw-away portable REAPER in Xvfb + openbox with Dummy Audio, installs the JSFX and companion scripts at their ReaPack paths, runs all 17 checks, and saves `perspective_clear.png`, `perspective_occluded_wall.png`, and `perspective_helmet_comms.png` (git-ignored).
 4. To try a change in a desktop REAPER install, copy `perspective_studio.jsfx` over `Effects/tRoshan Scripts/Effects/Perspective Studio/perspective_studio.jsfx` in your resource folder, then recompile (**Edit…** → `Ctrl+S` in the JSFX IDE, or toggle offline/online). Quick sanity checks in REAPER:
-   - **34 parameters** exposed (31 hidden sliders + REAPER's Bypass, Wet, Delta).
+   - **65 parameters** exposed (62 hidden sliders + REAPER's Bypass, Wet, Delta).
    - Click **Test** (or press Space) and drag the source behind the wall: the path turns green → amber → rose, the header says so in words, the `WALL` and `TONE` readouts update, and the header meter moves.
    - If the meter stays dead, either the JSFX failed to compile or REAPER's audio device is closed while inactive (`audiocloseinactive`).
 5. Release: bump `//version:` and update `//changelog:` in `perspective_studio.jsfx`, verify `sync_shared.py --check` + sandbox tests + `reaper-check`, commit, push, and open a PR to `master`. Never hand-edit `index.xml`.
 
 ## Parameter layout
-All 31 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` use 0-based index `sliderN - 1` with raw values. REAPER reports **34 total params** (31 sliders + Bypass, Wet, Delta).
+All 62 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` use 0-based index `sliderN - 1` with raw values. REAPER reports **65 total params** (62 sliders + Bypass, Wet, Delta).
 
 | Param | Slider | Default | Range | Step | Name / Enum |
 |---:|---:|---:|---|---:|---|
-| 0 | `slider1` | `2` | `0..8` | `1` | Perspective Scene: `0:Custom (stored)`, `1:Intimate / Close`, `2:Mid Room`, `3:Next Room (Closed Door)`, `4:Down Hallway`, `5:Distant Exterior`, `6:Car Cabin`, `7:Helmet / Comms`, `8:Underwater` |
+| 0 | `slider1` | `2` | `0..8` | `1` | Perspective Scene (0 Custom, 1 Close whisper, 2 Across the room, 3 Behind a door, 4 Down the hall, 5 Across a field, 6 Through car glass, 7 Helmet radio, 8 Underwater) |
 | 1 | `slider2` | `4.5` | `0.5..80` | `0.01` | Source Distance (m) |
 | 2 | `slider3` | `-38` | `-180..180` | `0.1` | Source Azimuth (deg, compass: `0°` = North, CW+) |
 | 3–5 | `slider4..6` | `0.5, -3, 0` | `-40..40`, `-25..25`, `-180..180` | `0.01 / 0.1` | Listener X (m), Listener Y (m), Listener Facing (deg, compass) |
@@ -71,10 +71,19 @@ All 31 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` 
 | 18–19 | `slider19..20` | `2, 100` | `0..7`, `0..200` | `1 / 0.1` | Space Type (`0:Dry`, `1:Small Room`, `2:Living Room`, `3:Hallway`, `4:Large Hall`, `5:Exterior`, `6:Car Cabin`, `7:Tiled Bathroom`), Space Amount (%) |
 | 20–21 | `slider21..22` | `0, 100` | `0..7`, `0..100` | `1 / 0.1` | Worldizer Profile (`0:Off`, `1:Small Speaker`, `2:Phone / Radio`, `3:Car Cabin`, `4:Helmet Comms`, `5:Megaphone / PA`, `6:TV Next Room`, `7:Underwater`), Worldizer Mix (%) |
 | 22–25 | `slider23..26` | `70, 60, 100, 0` | `0..100`, `0..100`, `0..100`, `-24..12` | `0.1` | Head Shadow (%), Far-Field Narrowing (%), Effect Mix (%), Output Gain (dB) |
-| 26–29 | `slider27..30` | `0, 0, 0, -36` | `0..3`, `0..1`, `0..3`, `-60..-12` | `1 / 0.1` | Test Signal (`0:Off`, `1:Dialogue Burst`, `2:Transient Click`, `3:Pink Ambience`), Voice Spam, Background Bed (`0:Off`, `1:Room Tone`, `2:Battle Rumble`, `3:Crowd Walla`), Bed Level (dB) |
+| 26–27 | `slider27..28` | `0, 0` | `0..3`, `0..1` | `1` | Test signal (off, voice, click or continuous pink noise) and repeat |
+| 28–29 | `slider29..30` | `0, -36` | `0..3`, `-60..-12` | `1 / 0.1` | Reserved. Legacy values are inert. |
 | 30 | `slider31` | `16` | `6..160` | `0.1` | Stage View (m) — blueprint viewport horizontal span |
+| 31–60 | `slider32..61` | 0 | 0..8010801 | 1 | Six points per lane in volume, LPF, HPF, spread, send order |
+| 61 | `slider62` | 0 | 0..31 | 1 | Smooth interpolation bit per lane |
 
-**Scene recall vs. manual edits:** `@block` checks `floor(slider1 + 0.5) != last_scene` and recalls all 24 scene sliders (`slider2..24`, `slider31`), leaving `slider25..30` (Effect Mix, Output Gain, Audition controls) untouched. If a Perspective Scene automation envelope is active on `slider1`, it will re-apply that scene's sliders whenever the scene changes; automated tests or scripts that want to override individual curve parameters after writing a scene envelope must clear or bypass the scene envelope first.
+### Editable curves
+
+A point contains `1 + round(metres × 10) × 10001 + round(y × 10000)`. Zero means unused. The maximum stays within the exact integer range of float32. An untouched lane evaluates the original DSP. The first edit seeds handles at 0.5, 4.5, 20 and 80 m. The two endpoints stay fixed in distance. The display, audio thread and Lua export interpolate at `sqrt((distance - 0.5) / 79.5)`, optionally using smoothstep. Cutoffs map logarithmically to 100–20000 Hz and 20–10000 Hz. A zero high-pass value bypasses the filter. Spread reduces lateral pan, shadow and far-field narrowing. Send scales the room level before distance and wall gain.
+
+`gmem[52..58]` reports the active lane, handle count, selected point and four UI values. `gmem[60..63]` reports the DSP high-pass, spread, send and low-pass values.
+
+**Scene recall vs. manual edits:** `@block` checks `floor(slider1 + 0.5) != last_scene` and recalls all 55 scene sliders (`slider2..24`, `slider31..62`), leaving `slider25..30` (Effect Mix, Output Gain, Audition controls) untouched. If a Perspective Scene automation envelope is active on `slider1`, it will re-apply that scene's sliders whenever the scene changes; automated tests or scripts that want to override individual curve parameters after writing a scene envelope must clear or bypass the scene envelope first.
 
 ## DSP & acoustics internals
 
@@ -162,27 +171,27 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 | 7 | Underwater | `60` | `700` | `320 / +7 / 1.6` | `0.08` | `+4` | `1` |
 
 ### Audition bar & built-in Perspective Scenes
-- **Test Signals (pre-spatial DSP):** `1 Dialogue Burst` (4 syllables × `0.27 s`, gliding sawtooth glottal pulse through 3 SVF vowel formants + odd-syllable consonant bursts), `2 Transient Click` (`0.09 s` noise + 3.1 kHz / 780 Hz sine pings), `3 Pink Ambience` (continuous 3-pole economy pink noise). Triggered by `Play` (or Space), `gmem[21]`, or `Repeat` (`slider28`) (`0.42 s` interval for Dialogue, `0.11 s` for Click). Clicking `Play` while the test sound is `Off` or `Pink` fires a Dialogue Burst.
-- **Background Bed (post-Output Gain, non-spatialized, level `slider30` `-60..-12 dB`):** `1 Room Tone` (700 Hz LPF stereo noise + 60/120 Hz hum), `2 Battle Rumble` (low rumble + random explosions + stereo crackles), `3 Crowd Walla` (3.7 Hz syllable AM on 520/1450 Hz dual-formant noise).
+- **Test Signals (pre-spatial DSP):** `1 Dialogue Burst` (4 syllables × `0.27 s`, gliding sawtooth glottal pulse through 3 SVF vowel formants + odd-syllable consonant bursts), `2 Transient Click` (`0.09 s` noise + 3.1 kHz / 780 Hz sine pings), `3 Pink Ambience` (continuous 3-pole economy pink noise). Triggered by `Test` (or Space), `gmem[21]`, or `Repeat` (`slider28`) (`0.42 s` interval for Dialogue, `0.11 s` for Click). Clicking `Test` while the test sound is `Off` or `Pink` fires a Dialogue Burst.
+- The old Game Bed signal path is gone. Keep slots 29 and 30 reserved to preserve the Stage View parameter index.
 - **8 Built-in Scenes (`SC_TAB`, rows 1–8; row 0 = `Custom`):**
 
 | # | Scene | Dist / Az | Wall (Mat) | Space (%) | Worldizer (Mix%) | Stage View |
 |---:|---|---|---|---|---|---:|
-| 1 | Intimate / Close | `0.8 m`, `25°` | Side (`Drywall`) | Living Room `45%` | Off | `7 m` |
-| 2 | Mid Room | `4.5 m`, `-38°` | Side (`Wood Door`) | Living Room `100%` | Off | `16 m` |
-| 3 | Next Room (Closed Door) | `7.5 m`, `8°` | Across LOS (`Wood Door`) | Living Room `110%` | Off | `20 m` |
-| 4 | Down Hallway | `24 m`, `88°` | Grazing (`Concrete`) | Hallway `120%` | Off | `32 m` |
-| 5 | Distant Exterior | `62 m`, `50°` | Side (`Concrete`), `Max 80 m / 54 dB` | Exterior `100%` | Off | `110 m` |
-| 6 | Car Cabin | `5.5 m`, `75°` | Across LOS (`Glass`) | Car Cabin `100%` | Car Cabin `75%` | `12 m` |
-| 7 | Helmet / Comms | `0.5 m`, `-70°` | Open (`Open`), `Head Shadow 85%` | Car Cabin `35%` | Helmet Comms `100%` | `6 m` |
+| 1 | Close whisper | `0.8 m`, `25°` | Side (`Drywall`) | Living Room `45%` | Off | `7 m` |
+| 2 | Across the room | `4.5 m`, `-38°` | Side (`Wood Door`) | Living Room `100%` | Off | `16 m` |
+| 3 | Behind a door | `7.5 m`, `8°` | Across LOS (`Wood Door`) | Living Room `110%` | Off | `20 m` |
+| 4 | Down the hall | `24 m`, `88°` | Grazing (`Concrete`) | Hallway `120%` | Off | `32 m` |
+| 5 | Across a field | `62 m`, `50°` | Side (`Concrete`), `Max 80 m / 54 dB` | Exterior `100%` | Off | `110 m` |
+| 6 | Through car glass | `5.5 m`, `75°` | Across LOS (`Glass`) | Car Cabin `100%` | Car Cabin `75%` | `12 m` |
+| 7 | Helmet radio | `0.5 m`, `-70°` | Open (`Open`), `Head Shadow 85%` | Car Cabin `35%` | Helmet Comms `100%` | `6 m` |
 | 8 | Underwater | `7 m`, `-25°` | Across LOS (`Submerged`), `Air 60%` | Large Hall `70%` | Underwater `100%` | `20 m` |
 
-- **`Dice` (`ui_dice`):** randomizes Listener, log-distributed Distance (`0.8..55 m`), Azimuth (`±75°` of facing), and wall regime (35% Clear LOS / 37% Edge Diffraction / 28% Solid Occlusion), picks Space `1..7` and 32% chance of Worldizer `1..6`, auto-frames `slider31`, and stores the result into Row 0 (`Custom`).
+- **`Randomise` (`ui_dice`):** randomizes Listener, log-distributed Distance (`0.8..55 m`), Azimuth (`±75°` of facing), and wall regime (35% Clear LOS / 37% Edge Diffraction / 28% Solid Occlusion), picks Space `1..7` and 32% chance of Worldizer `1..6`, auto-frames `slider31`, and leaves Row 0 intact until the user chooses **Save as custom**.
 
 ## Code structure & memory map
 
 ### Local memory map
-- **Static tables:** `SC_TAB = 0` (`9×24`), `MAT_TAB = 256` (`7×8`), `SPC_TAB = 320` (`8×8`), `WZ_TAB = 400` (`8×8`), `ER_T = 480` (`8`), `ER_GN = 490` (`8`), `FDN_MS = 500` (`4`), `VOW = 510` (`5×3`).
+- **Static tables:** `SC_TAB = 528` (`9×55`), `MAT_TAB = 256` (`7×8`), `SPC_TAB = 320` (`8×8`), `WZ_TAB = 400` (`8×8`), `ER_T = 480` (`8`), `ER_GN = 490` (`8`), `FDN_MS = 500` (`4`), `VOW = 510` (`5×3`).
 - **Dynamic sample-rate ring buffers (`BUF0 = 1024`, allocated in `dsp_setup()`):**
   - `FDN_B = BUF0`, size `4 * (ceil(0.2*sr) + 8)`
   - `AP_B`, size `2 * (ceil(0.05*sr) + 8)`
@@ -191,21 +200,21 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
   - Total ~62k slots at 48 kHz (~242k at 192 kHz). Reallocated and zeroed on sample-rate change or NaN reset.
 
 ### Section walkthrough (`perspective_studio.jsfx`)
-- **`@init` (L62–489):** `ext_noinit = 1`, `gfx_ext_retina = 1`, static tables, `//@@SHARED_BEGIN..END` (`a_*`, L152–286), `//@@UI_COPY_BEGIN..END` (`u_*`, L288–422, auto-generated by `sync_shared.py`), Cytomic SVF helpers, `rd()`, `dsp_setup()`.
-- **`@serialize` (L491–497):** persists `ser_v = 1`, `last_scene`, `snap_ok`, `SC_TAB[0..23]` (24 floats), and `scene_init`.
-- **`@block` (L499–599):** `dsp_setup()` check → host scene recall → `a_calc()` → target DSP coeffs (snapped on `first_block`) → test signal triggers (`gmem[21]`, `ui_trig`, `Voice Spam`) → `gmem[0..18]` telemetry & `gmem[20]` reset → `ui_pk` / `ui_ts_on`.
-- **`@sample` (L601–798):** per-sample smoothing (`sm` 25 ms, `sm_slow` 150 ms) → test signals → direct filter chain → reverb send → direct gain + narrowing + pan + head shadow + ITD → ER + allpass + Hadamard FDN → Effect Mix → Worldizer → Output Gain → non-spatialized Background Bed → NaN/runaway guard (`!(abs(y) < 64)` triggers `dsp_setup()`) → RMS/HF/peak accumulation.
+- **`@init`:** `ext_noinit = 1`, `gfx_ext_retina = 1`, static tables, `//@@SHARED_BEGIN..END` (`a_*`, L152–286), `//@@UI_COPY_BEGIN..END` (`u_*`, L288–422, auto-generated by `sync_shared.py`), Cytomic SVF helpers, `rd()`, `dsp_setup()`.
+- `@serialize` writes version 2. The previous 24 Custom floats and scene flags stay in their original order. Version 2 appends 31 curve values. Earlier files load with the stock curves.
+- **`@block`:** `dsp_setup()` check → host scene recall → `a_calc()` → target DSP coeffs (snapped on `first_block`) → test signal triggers (`gmem[21]`, `ui_trig`, `Repeat`) → `gmem[0..18]` telemetry & `gmem[20]` reset → `ui_pk` / `ui_ts_on`.
+- **`@sample`:** per-sample smoothing (`sm` 25 ms, `sm_slow` 150 ms) → test signals → direct filter chain → reverb send → direct gain + narrowing + pan + head shadow + ITD → ER + allpass + Hadamard FDN → Effect Mix → Worldizer → Output Gain → NaN/runaway guard (`!(abs(y) < 64)` triggers `dsp_setup()`) → RMS/HF/peak accumulation.
 - **`@gfx 980 620`:** drawn with the shared **Maker Kit** (`maker_kit.jsfx-inc` + `maker_undo.jsfx-inc`, byte-identical copies of `Effects/Maker Kit/`; edit only the source there and run `bash .agents/sync-maker-kit.sh`).
-  1. Wide mode draws the stage beside the Scenes, Wall, Distance and Space tabs. A taller-than-wide window uses the portrait dimensions declared by `//portrait: 360 568`. Both layouts share all controls, undo history and audio state.
-  2. The stage well uses offscreen image 5. The wide view is 610 × 346 centred at (317, 275). Portrait uses 336 × 242 centred at (180, 267). At long range the origin can shift to keep the endpoints visible.
-  3. `dz_compare_wall` clears the manual override and either opens the path or restores the previous material (wood on first use). If needed it moves the wall across the ray. `dz_plan` reads each preset directly from `SC_TAB`.
-  4. `dz_readouts` opens the related tab. `dz_audition` stays visible in both layouts. The wide view has a hover hint bar.
+  1. Wide mode shows the map beside a distance slider, a preview of the selected curve, wall and room. Portrait mode stacks a distance slider, wall and room below the map. Both layouts keep the same audio state, test controls and undo history.
+  2. The stage well uses offscreen image 5. The wide view is 610 × 426 centred at (317, 275). Portrait uses 336 × 240 centred at (180, 219). The origin can shift at long range.
+  3. `dz_compare_wall` clears the manual override and either opens the path or restores the previous material (wood on first use). If needed it moves the wall across the ray. The preset dropdown reads `SC_TAB`.
+  4. `dz_path` reports acoustic state. `dz_more` draws the two Fine tune pages.
 
 ### UI gestures, undo and typed values
-- `dz_drag`: `1` source; `2` listener (keeps the source anchored in room coords unless **Shift** is held); `3` facing ring (`dl ∈ [15, 27]` px or the nose); `4` / `5` wall ends (anchor the opposite end); `6` wall body; `120` distance graph. Hit order: source → wall ends → ring → listener → wall body.
+- `dz_drag`: `1` source; `2` listener (keeps the source anchored in room coords unless **Shift** is held); `3` facing ring (`dl ∈ [15, 27]` px or the nose); `4` / `5` wall ends (anchor the opposite end); `6` wall body. Hit order: source → wall ends → ring → listener → wall body.
 - Stage projection: `ppm = SW_W / clamp(slider31, 6, 160)`, `sx = VP_CX + wx * ppm`, `sy = VP_CY - wy * ppm` (logical px).
-- Sliders are `u_hslider` with ids `400 + slider` (`412` Block, `409` Length, `430` bed Level). **Alt+click** opens the typed field; `dz_te_apply` maps the id back to the slider and `dz_set` clamps it (`dz_lo` / `dz_hi`, with Min < Max kept apart).
-- **Undo / A/B:** `mk_un_init(1600000, 32)` over sliders `1..26` and `31` plus the Custom row `SC_TAB[0..23]`; the audition sliders `27..30` are left out. A gesture (click, wheel, key) opens a step and `mk_un_frame_end` pushes it only if something changed. After undo / redo / A-B, `dz_resync()` sets `last_scene = slider1` so `@block` does not re-apply the scene over the restored values, then reruns `u_calc()`.
+- Sliders are `u_hslider` with ids `400 + slider` (`412` Min block, `409` Length, `420` Reverb). **Alt+click** opens the typed field; `dz_te_apply` maps the id back to the slider and `dz_set` clamps it (`dz_lo` / `dz_hi`, with Min < Max kept apart).
+- **Undo / A/B:** `mk_un_init(1600000, 32)` over sliders `1..26` and `31..62` plus the Custom row `SC_TAB[0..54]`; the audition sliders `27..30` are left out. A gesture (click, wheel, key) opens a step and `mk_un_frame_end` pushes it only if something changed. After undo / redo / A-B, `dz_resync()` sets `last_scene = slider1` so `@block` does not re-apply the scene over the restored values, then reruns `u_calc()`.
 - **Keys:** `Space` plays the test sound, `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`, `Esc` closes a menu.
 
 ## `gmem` protocol (`options:gmem=tRoshanPerspectiveStudio`)
@@ -244,12 +253,12 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 - Supports automated runs via `_G.PERSPECTIVE_STUDIO_EXPORT_OPTS = { auto = true, out_csv, out_tsv, out_md, ... }` or ExtState `"export_auto" = "1"` (writing `_G.PERSPECTIVE_STUDIO_LAST_EXPORT`).
 
 ## Undo & serialization
-- `@serialize` saves `ser_v = 1`, `last_scene`, `snap_ok`, `SC_TAB[0..23]`, and `scene_init`.
+- `@serialize` writes version 2. The previous 24 Custom floats and scene flags stay in their original order. Version 2 appends 31 curve values. Earlier files load with the stock curves.
 - UI controls call `slider_automate` for every slider they write, so REAPER records undo points too; the plugin's own Undo / Redo / A/B (`maker_undo`) works inside the window and is independent of REAPER's undo.
-- Selecting a scene (`ui_select_scene`) calls `sliderchange` on all 24 scene sliders (`u_notify`) and `slider_automate` **only** on `slider1`, so recording or editing Scene automation doesn't fight 24 separate parameter lanes.
+- Selecting a scene (`ui_select_scene`) calls `sliderchange` on all 55 scene sliders (`u_notify`) and `slider_automate` **only** on `slider1`, so recording or editing Scene automation doesn't fight 24 separate parameter lanes.
 
 ## UI regression and docs media
-- **`dev/ui_test.lua`**: drives the Maker Kit `@gfx` through the mouse hook (`gmem[90..93]`, logical 980×620 px; screenshot y − 29) with telemetry on (`gmem[39] = 1`): scene pick, undo / redo (and that the audio thread does not re-apply the scene over an undo), dragging the source and the facing ring, material, the distance graph, the room menu, a slider, zoom, path comparison, A/B, Dice, Test, a typed value and the frame-time budget.
+- **`dev/ui_test.lua`**: drives the Maker Kit `@gfx` through the mouse hook (`gmem[90..93]`, logical 980×620 px; screenshot y − 29) with telemetry on (`gmem[39] = 1`): scene pick, undo / redo (and that the audio thread does not re-apply the scene over an undo), dragging the source and the facing ring, material, the distance graph, the room menu, a slider, zoom, path comparison, A/B, Randomise, Test, a typed value and the frame-time budget.
   ```bash
   reaper-sandbox --script "Effects/Perspective Studio/dev/ui_test.lua" --shots-dir /tmp/dzui --sheet sheet
   ```
@@ -263,10 +272,10 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 
 ## Sandbox test suite (`dev/test_perspective.lua`)
 Runs under `reaper-sandbox` (portable Linux REAPER 7 in Xvfb + Dummy Audio). Synthesizes a 6.0 s stereo broadband WAV (`180/540/1600/5800/8400 Hz` + LCG noise, 3 Hz AM) and asserts **17 checks + 3 screenshots**:
-1. JSFX loads and compiles (`>= 31` params); `@block` heartbeat runs (`gmem[0]`).
-2. **Near / Clear LOS** (Scene 1 `Intimate / Close`): finite non-zero RMS/peak (`pk > 0.05`, `rms > 0.02`, `nan == 0`), `gmem[7] == 0`; switches to Scene 2 `Mid Room` and captures **Screenshot 1 (`perspective_clear.png`)**.
+1. JSFX loads and compiles (`>= 62` params); `@block` heartbeat runs (`gmem[0]`).
+2. **Near / Clear LOS** (Scene 1 `Close whisper`): finite non-zero RMS/peak (`pk > 0.05`, `rms > 0.02`, `nan == 0`), `gmem[7] == 0`; switches to Scene 2 `Mid Room` and captures **Screenshot 1 (`perspective_clear.png`)**.
 3. **Far / Concrete-Occluded** (Scene 3 + Concrete `18 m`, Stage View `36 m`): `gmem[7] == 2`, occlusion `> 85%`, LPF `< 600 Hz`, `nan == 0`, Near/Clear `>= 5×` louder RMS and `>= 3×` brighter HF ratio (`gmem[12] / gmem[11]`); captures **Screenshot 2 (`perspective_occluded_wall.png`)**.
-4. **Stopped-transport Audition Trigger** (Scene 7 `Helmet / Comms`, `gmem[21] = 1`): increments `gmem[15]`, `pk > 0.02`, `nan == 0`; captures **Screenshot 3 (`perspective_helmet_comms.png`)** with live burst.
+4. **Stopped-transport Audition Trigger** (Scene 7 `Helmet radio`, `gmem[21] = 1`): increments `gmem[15]`, `pk > 0.02`, `nan == 0`; captures **Screenshot 3 (`perspective_helmet_comms.png`)** with live burst.
 5. **`Snap perspective to scene cuts.lua`:** adds 3 markers + 1 region (`SC01 - Intimate Close`, `SC02 - Next Room Door`, `SC03 - Down Hallway`, `SC04 - Underwater`), runs in auto mode, verifies 4 square-step (`shape == 1`) envelope points evaluating to exact scenes `{1, 3, 4, 8}`.
 6. **`Export attenuation table.lua`:** clears Scene envelope, configures S-Curve (`1.5..50 m`, `42 dB`, `120%` Air, Hallway), verifies `>= 10` rows, monotonic `gain_db` and `air_lpf_hz`, exact endpoints (`0.0 dB` at `1.5 m`, `-42.0 dB` at `50 m`), rising `reverb_wet_pct`, and CSV + Markdown files written to disk.
 
@@ -284,7 +293,7 @@ Runs under `reaper-sandbox` (portable Linux REAPER 7 in Xvfb + Dummy Audio). Syn
 
 ## Design principles (keep them)
 - **Visual-acoustic correspondence:** dragging a Source, Listener, or Wall updates real physical cues continuously with zero clicks or discontinuities (`v = 0` grazing boundary is C0 continuous across obstruction and diffraction).
-- **Clean mix context testing:** the Background Bed bypasses spatialization so sound designers can test whether a distant or occluded sound still reads against Room Tone, Battle Rumble, or Crowd Walla.
+- **Preserve automation.** The preset IDs and parameter positions are stable across 1.5 and 1.6. Test the absence of generated audio in the two retired slots.
 - **One-lane scene automation:** automating `slider1` switches complete perspectives cleanly without tangling 24 parameter envelopes.
 - **Game-engine handoff:** the attenuation curves and Wwise/FMOD export table are mathematically identical to the audio engine.
 

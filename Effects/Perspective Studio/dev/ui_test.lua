@@ -67,32 +67,33 @@ local co = coroutine.create(function()
     local d, az = G(2), math.rad(G(3))
     return G(4) + d * math.sin(az), G(5) + d * math.cos(az)
   end
-  local UNDO, REDO, A, B, DICE = { 739, 30 }, { 789, 30 }, { 835, 30 }, { 861, 30 }, { 674, 30 }
+  local UNDO, REDO, A, B = { 739, 30 }, { 789, 30 }, { 859, 30 }, { 927, 30 }
 
   mouse(-50, -50, 0); sleep(0.3)
-  check("Opens on Mid Room", near(G(1), 2, 0.01) and near(G(2), 4.5), string.format("scene %.0f dist %.2f", G(1), G(2)))
+  check("Opens on Across the room", near(G(1), 2, 0.01) and near(G(2), 4.5), string.format("scene %.0f dist %.2f", G(1), G(2)))
   shot("01_open")
 
   -- Compare the path without moving the listener, source or changing distance.
-  click(368, 77)
+  click(876, 359)
   check("Block path crosses the ray", gm(48) > 0 and gm(5) > 50 and near(G(2), 4.5) and near(G(3), -38))
   shot("01_block")
-  click(275, 77)
-  check("No wall clears the path at the same distance", G(11) == 0 and near(gm(5), 0) and near(G(2), 4.5))
-  click(368, 77)
+  click(876, 359)
+  check("Clear path removes the wall at the same distance", G(11) == 0 and near(gm(5), 0) and near(G(2), 4.5))
+  click(876, 359)
   check("Block path restores wood", G(11) == 2 and gm(5) > 50)
   for _ = 1, 3 do click(UNDO[1], UNDO[2]) end
   check("Undo restores original wall", near(G(7), 4.2) and near(G(8), 2.2) and gm(40) == 0)
   click(336, 160)
   check("Empty stage places the source", near(G(2), 6, 0.1) and near(G(3), 0, 0.1))
   click(UNDO[1], UNDO[2])
-  click(89, 480)
-  check("Live distance opens the curve", gm(50) == 3)
-  click(682, 76)
+  check("Main view opens without an editor", gm(50) == 0)
 
   -- scenes, undo, redo
-  click(889, 237)   -- Hallway
-  check("Clicking a scene card recalls it", near(G(1), 4, 0.01) and near(G(2), 24, 0.05), string.format("scene %.0f dist %.2f", G(1), G(2)))
+  click(400, 29)
+  check("Preset list opens", gm(46) == 60)
+  shot("01_presets")
+  click(400, 136)   -- Down the hall
+  check("Choosing a preset recalls it", near(G(1), 4, 0.01) and near(G(2), 24, 0.05), string.format("scene %.0f dist %.2f", G(1), G(2)))
   check("Scene change is one undo step", gm(40) == 1, "undo=" .. gm(40))
   shot("02_hallway")
   click(UNDO[1], UNDO[2])
@@ -118,58 +119,65 @@ local co = coroutine.create(function()
   check("Dragging the facing ring turns the head", math.abs(G(6)) > 20, string.format("facing %.1f", G(6)))
 
   -- wall material
-  click(765, 76)
-  click(724, 256)   -- Concrete
+  click(714, 360)
+  click(714, 492)   -- Concrete
   check("Wall material cell sets the material", near(G(11), 4, 0.01), string.format("material %.0f", G(11)))
 
   -- click the distance graph
-  click(847, 76)
-  click(806, 217)
-  check("Clicking the distance graph sets the distance", near(G(2), 20, 0.8), string.format("dist %.2f", G(2)))
+  click(802, 137)
+  check("The distance ruler moves the source", near(G(2), 20, 0.8), string.format("dist %.2f", G(2)))
   shot("04_concrete_far")
 
   -- room dropdown and menu
-  click(927, 76)
-  click(830, 120)
+  click(830, 432)
   check("Room dropdown opens its menu", gm(46) == 61, "open=" .. gm(46))
   shot("05_room_menu")
-  click(830, 250)   -- Large Hall
+  click(830, 341)   -- Large Hall
   check("Picking from the menu sets the room", near(G(19), 4, 0.01) and gm(46) == 0, string.format("room %.0f open %d", G(19), gm(46)))
 
   -- room slider
   local r0 = G(20)
-  drag(808, 211, 843, 211, 1, 8)
+  drag(808, 487, 843, 487, 1, 8)
   check("Dragging the Room slider right raises it", G(20) > r0 + 20, string.format("room amount %.1f -> %.1f", r0, G(20)))
 
   -- zoom
   local v0 = G(31)
-  click(604, 77)
+  click(604, 558)
   check("Zoom + narrows the stage view", near(G(31), v0 * 0.8, 0.2), string.format("view %.1f -> %.1f", v0, G(31)))
 
-  click(556, 77)
-  check("Fit brings the distant source back", G(31) > 40)
-  click(847, 76)
-  click(924, 120)
-  check("Exponential mode exposes both Air and Exponent", G(13) == 3 and gm(50) == 3)
+  click(556, 558)
+  check("Fit brings the distant source back", G(31) > v0 * 0.8)
+  click(890, 558)
+  click(917, 145)
+  check("Exponential mode exposes both Air and Exponent", G(13) == 3 and gm(50) == 1)
   shot("06_curve")
   -- A/B compare
-  click(682, 76)
+  click(890, 558)
   local dA = G(2)
   click(B[1], B[2])
   check("B selects the second slot", gm(42) == 1, "ab=" .. gm(42))
-  click(723, 327)   -- Exterior on B
+  click(400, 29)
+  click(400, 160)   -- Across a field on B
   check("A scene on B", near(G(1), 5, 0.01) and near(G(2), 62, 0.1), string.format("scene %.0f dist %.2f", G(1), G(2)))
-  check("Exterior keeps the source in view", gm(51) >= 119 and gm(51) < 430, "y=" .. gm(51))
+  check("Exterior keeps the source in view", gm(51) >= 79 and gm(51) < 471, "y=" .. gm(51))
   shot("06_b_exterior")
   click(A[1], A[2])
   check("A brings the first perspective back", gm(42) == 0 and near(G(2), dA, 0.05) and gm(47) == math.floor(G(1) + 0.5),
     string.format("ab %d dist %.2f scene %.0f last %d", gm(42), G(2), G(1), gm(47)))
 
+  click(739, 30)
+  check("Undoing a switch restores the sound and its slot", gm(42) == 1 and near(G(2), 62, 0.1))
+  click(B[1], B[2]); click(A[1], A[2])
+  check("Reselecting B cannot erase A", gm(42) == 0 and near(G(2), dA, 0.05))
+
   -- dice
   local d0 = G(2)
-  click(DICE[1], DICE[2])
-  check("Dice rolls a new perspective and keeps it as Custom", near(G(1), 0, 0.01) and not near(G(2), d0, 0.01), string.format("scene %.0f dist %.2f", G(1), G(2)))
+  click(400, 29)
+  click(400, 304)
+  check("Randomise starts an unsaved variation", near(G(1), 0, 0.01) and not near(G(2), d0, 0.01), string.format("scene %.0f dist %.2f", G(1), G(2)))
   shot("07_dice")
+  click(400, 29); click(400, 256)
+  check("Randomise leaves saved Custom intact", near(G(2), 4.5))
 
   -- test sound
   local tc = gm(15)
@@ -177,14 +185,123 @@ local co = coroutine.create(function()
   check("Test fires the test sound", wait(function() return gm(15) > tc end, 2), string.format("trig %d -> %d", tc, gm(15)))
 
   -- typed value on the Length slider
-  click(765, 76)
-  click(780, 377, 17)
+  click(890, 558)
+  click(780, 409, 17)
   check("Alt-click on a slider opens the typed field", gm(49) == 409, "te=" .. gm(49))
-  mouse(780, 377, 0); sleep(0.2)
+  mouse(780, 409, 0); sleep(0.2)
   shot("08_typed")
   click(300, 600)
   check("Clicking elsewhere closes it", gm(49) < 0, "te=" .. gm(49))
 
+  click(878, 90)
+  check("Tone and mix opens", gm(50) == 2)
+  shot("09_tone")
+  click(890, 558)
+  check("Back restores the map", gm(50) == 0)
+  -- Old projects can still write these two indices. They cannot inject audio.
+  reaper.TrackFX_SetParam(tr, fx, 28, 2)
+  reaper.TrackFX_SetParam(tr, fx, 29, -12)
+  reaper.TrackFX_SetParam(tr, fx, 30, 32)
+  sleep(2.4)
+  reaper.gmem_write(20, 1)
+  sleep(0.35)
+  check("Legacy slots are silent and zoom has its original index", gm(10) < 0.0001 and near(G(31), 32), "peak=" .. gm(10))
+  -- One curve at a time, in metres and the same units as the audio thread.
+  click(400, 29); click(400, 88)
+  click(616, 28)
+  check("Curves opens on volume", gm(50) == 3 and gm(52) == 0 and G(32) == 0)
+  check("Nearest point selected at 4.5 m", gm(54) == 1)
+  shot("10_curves")
+  click(320, 271)
+  click(465, 310)
+  drag(465, 207, 467, 208)
+  check("Padding, duplicate distance and pointer jitter do not convert the factory curve", G(32) == 0 and gm(54) == 1)
+  drag(930, 286, 930, 330)
+  reaper.TrackFX_SetParam(tr, fx, 1, 1); sleep(0.35)
+  check("Changing the far endpoint preserves the 1 m level", near(gm(2), 0, 0.01), "dB=" .. gm(2))
+  reaper.TrackFX_SetParam(tr, fx, 1, 4.5); sleep(0.35)
+  click(876, 95)
+  drag(465, 207, 465, 264)
+  check("Dragging a volume handle sets the loss at 4.5 m", near(gm(2), -40, 0.15), "dB=" .. gm(2))
+  reaper.TrackFX_SetParam(tr, fx, 1, 40); sleep(0.35)
+  check("The end of the factory rolloff stays at 40 m", near(gm(2), -48, 0.01), "dB=" .. gm(2))
+  reaper.TrackFX_SetParam(tr, fx, 1, 4.5); sleep(0.35)
+  click(739, 30)
+  check("Undo restores the original curve", G(32) == 0 and near(gm(2), -19.57, 0.15))
+  click(789, 30)
+  check("Redo restores custom volume", G(32) > 0 and near(gm(2), -40, 0.15))
+  click(770, 95)
+  check("Smooth interpolates only the selected curve", G(62) == 1)
+  click(781, 302)
+  check("Click adds a fifth point", gm(53) == 5 and G(36) > 0)
+  click(690, 228)
+  check("Six points fit", gm(53) == 6 and G(37) > 0)
+  local before = gm(54)
+  click(532, 320)
+  check("A full graph keeps its selection on a seventh tap", gm(53) == 6 and gm(54) == before)
+  click(601, 435)
+  check("Remove deletes only the selected point", gm(53) == 5 and G(37) == 0)
+  click(85, 214)
+  drag(465, 157, 465, 264)
+  check("Low-pass sets the air filter", near(gm(63), 1414, 55) and near(gm(2), -40, 0.15), "LP=" .. gm(63))
+  click(85, 282)
+  drag(465, 375, 465, 264)
+  check("High-pass opens independently", near(gm(60), 447, 15), "HP=" .. gm(60))
+  click(85, 349)
+  drag(465, 375, 465, 153)
+  check("Full spread centres lateral panning", gm(61) > 0.99 and math.abs(gm(9)) < 0.01, "spread=" .. gm(61))
+  click(85, 411)
+  drag(465, 239, 465, 320)
+  check("Reverb send follows its own curve", near(gm(62), 0.25, 0.035), "send=" .. gm(62))
+  shot("11_send")
+  local helper = dofile(reaper.GetResourcePath() .. "/Scripts/tRoshan Scripts/Effects/Perspective Studio/Functions/Perspective Studio helper.lua")
+  local params = helper.read_curve_params(tr, fx)
+  local function matches_export(d)
+    local row = helper.compute_attenuation_table(params, { d })[1]
+    return near(row.gain_db, gm(2), 0.02) and near(row.air_lpf_hz, gm(63), 0.2)
+      and near(row.highpass_hz, gm(60), 0.2) and near(row.spread_pct, 100 * gm(61), 0.1)
+      and near(row.send_pct, 100 * gm(62), 0.1)
+  end
+  check("Export matches the audio thread at a handle", matches_export(4.5))
+  reaper.TrackFX_SetParam(tr, fx, 1, 13.4); sleep(0.35)
+  check("Export matches smooth and straight interpolation", matches_export(13.4))
+  reaper.TrackFX_SetParam(tr, fx, 1, 4.5); sleep(0.35)
+  local rows = helper.compute_attenuation_table(params)
+  local has_point = false
+  for _, row in ipairs(rows) do if near(row.distance_m, 4.5) then has_point = true end end
+  check("Export samples custom breakpoints and both ends", has_point and near(rows[#rows].distance_m, 80))
+  check("Table formats carry filter, spread and send",
+    helper.format_table_tsv(rows, params):find("Highpass_Hz") and helper.format_table_csv(rows):find("Spread_Pct")
+    and helper.format_table_markdown(rows, params):find("Send", 1, true))
+
+  click(401, 29); click(401, 280)
+  check("Custom stores active curves", G(1) == 0 and G(32) > 0)
+  click(404, 29); click(404, 136)
+  check("Stock preset restores unedited sound", G(1) == 4 and G(32) == 0 and G(62) == 0)
+  click(400, 29); click(400, 256)
+  check("Recall restores five independent curves", near(gm(2), -40, 0.15) and G(38) > 0 and G(44) > 0 and G(50) > 0 and G(56) > 0 and G(62) == 1)
+  -- Check a second instance loaded from the project state, not just live UI memory.
+  reaper.TrackFX_CopyToTrack(tr, fx, tr, 1, false)
+  sleep(0.35)
+  local function copied(n) return (reaper.TrackFX_GetParam(tr, 1, n - 1)) end
+  reaper.TrackFX_SetParam(tr, 1, 0, 3); sleep(0.25)
+  reaper.TrackFX_SetParam(tr, 1, 0, 0); sleep(0.25)
+  check("Custom curves survive serializing into a second instance",
+    copied(32) > 0 and copied(32) == G(32) and copied(57) == G(57) and copied(62) == 1)
+  reaper.TrackFX_Delete(tr, 1)
+  sleep(0.3)
+  click(876, 95)
+  check("Reset affects only Reverb send", G(56) == 0 and G(50) > 0 and G(62) == 1)
+  click(927, 30); click(859, 30)
+  check("A/B keeps curve data", G(32) > 0 and near(gm(2), -40, 0.15))
+  click(630, 497)
+  check("Audition slider moves the source", near(G(2), 20.375, 0.5), "d=" .. G(2))
+  click(510, 28)
+  check("Map exits curves", gm(50) == 0)
+  shot("12_return")
+  click(800, 227)
+  check("Preview reopens Reverb send without moving the source", gm(50) == 3 and gm(52) == 4 and near(G(2), 20.375, 0.5))
+  click(510, 28)
   -- frame cost
   reaper.gmem_write(45, 0)
   for _ = 1, 8 do mouse(292 + math.random(-120, 120), 257 + math.random(-80, 80), 0); sleep(0.06) end
