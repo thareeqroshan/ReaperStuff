@@ -1,0 +1,661 @@
+// @noindex
+
+@init
+// The editor uses absolute source frames, including in reverse. Only the
+// display is zoomed. All analysis and scratch storage belong to @gfx.
+function wf_bound(v, lo, hi) (max(lo, min(hi, v)););
+function wf_min_frames(s) (min(s[18], ceil(s[19]*0.005)););
+function wf_px(frame) (wf_x + (frame-wf_first)*wf_w/wf_span;);
+function wf_frame(px) (wf_first + (px-wf_x)*wf_span/wf_w;);
+function wf_set_zoom(s, amount, anchor)
+local(span, first) (
+  span = min(s[18], max(max(32,ceil(s[18]/4096)),floor(amount+0.5)));
+  first = wf_first+(wf_span-span)*wf_bound(anchor,0,1);
+  wf_first = wf_bound(floor(first+0.5),0,s[18]-span);
+  wf_span = span;
+);
+
+// Exact min/max pairs per block avoid re-scanning the full recording while
+// panning, normalizing or adjusting trims. Read partial blocks directly.
+function wf_index(s)
+local(i,j,p,n,lo,hi,a,ch) (
+  wf_block = max(128,ceil(s[18]/160000));
+  wf_low = 220000; wf_high = 400000;
+  ch=s[17]; p=s[16]; n=s[18]*ch;
+  i=0;
+  loop(ceil(s[18]/wf_block),
+    j=min(wf_block*ch,n); n-=j;
+    lo=0; hi=0;
+    loop(j,
+      a=p[0]; p+=1;
+      lo=min(lo,a); hi=max(hi,a);
+    );
+    wf_low[i]=lo; wf_high[i]=hi;
+    i+=1;
+  );
+);
+function wf_range(s, first, last)
+local(i,j,p,n,a,ch,lo,hi) (
+  first=max(0,first); last=min(s[18],last);
+  lo=0; hi=0;
+  i=ceil(first/wf_block); j=floor(last/wf_block);
+  ch=s[17]; p=s[16]+first*ch;
+  n=(min(last,i*wf_block)-first)*ch;
+  loop(n,
+    a=p[0]; p+=1;
+    lo=min(lo,a); hi=max(hi,a);
+  );
+  i<=j ? (
+    loop(j-i,
+      lo=min(lo,wf_low[i]); hi=max(hi,wf_high[i]);
+      i+=1;
+    );
+    p=s[16]+j*wf_block*ch;
+    loop((last-j*wf_block)*ch,
+      a=p[0]; p+=1;
+      lo=min(lo,a); hi=max(hi,a);
+    );
+  );
+  wf_min=lo; wf_max=hi;
+  max(-lo,hi);
+);
+function wf_gain(s,first,last) local(pk) (
+  pk=wf_range(s,first,last);
+  pk>0 ? min(1000,0.94406/pk) : 1;
+);
+function wf_normalized(s) (wf_gain(s,s[20],s[21]););
+function wf_crossing(s,frame,lo,hi)
+local(i,j,m,p,ch,peak,d,a,channel,found) (
+  frame=wf_bound(floor(frame+0.5),lo,hi);
+  wf_snap && frame>lo && frame<hi ? (
+    m=ceil(s[19]*0.005);
+    ch=s[17]; peak=-1; channel=0;
+    i=max(0,frame-m);
+    p=s[16]+i*ch;
+    loop(min(s[18],frame+m)-i,
+      j=0;
+      loop(ch,
+        a=abs(p[j]); a>peak ? (peak=a;channel=j;);
+        j+=1;
+      );
+      p+=ch;
+    );
+    // Search nearest first, favoring the earlier crossing on a tie.
+    d=0; found=0;
+    while(d<=m && !found) (
+      i=frame-d;
+      loop(2,
+        !found && i>=max(lo,1) && i<=min(hi,s[18]-1) ? (
+          p=s[16]+i*ch+channel;
+          p[-ch]*p[0]<=0 ? (frame=i;found=1;);
+        );
+        i=frame+d;
+      );
+      d+=1;
+    );
+  );
+  frame;
+);
+
+// YIN on a short, downsampled window near the strongest channel's peak.
+// Return no result for quiet or non-periodic material.
+function wf_detect_root(s)
+local(step,rate,n,pk,first,p,ch,at,channel,j,i,k,signal,diff,lag,top,v,d,total,delta,root) (
+  step=max(1,floor(s[19]/12000));
+  rate=s[19]/step;
+  n=min(floor((s[21]-s[20])/step),floor(rate*0.1+0.5));
+  root=-1;
+  pk=wf_range(s,s[20],s[21]);
+  n>=64 && pk>=0.0001 ? (
+    ch=s[17]; first=s[20]; at=-1;
+    // Locate the loudest sample via the same block index as the waveform.
+    while(at<0 && first<s[21]) (
+      wf_range(s,first,min(first+wf_block,s[21]))>=pk ? (
+        p=s[16]+first*ch;
+        j=0;
+        loop(min(wf_block,s[21]-first)*ch,
+          at<0 && abs(p[j])>=pk ? (
+            at=first+floor(j/ch); channel=j%ch;
+          );
+          j+=1;
+        );
+      );
+      first=(floor(first/wf_block)+1)*wf_block;
+    );
+    first=wf_bound(at-floor(n*step*0.25),s[20],s[21]-n*step);
+    signal=208000; diff=211000;
+    p=s[16]+first*ch+channel; i=0;
+    loop(n,
+      v=0;
+      loop(step,v+=p[0];p+=ch;);
+      signal[i]=v;
+      i+=1;
+    );
+    top=min(floor(n/2),floor(rate/32));
+    lag=1; total=0;
+    loop(top,
+      d=0; j=0;
+      loop(n-top,
+        v=signal[j]-signal[j+lag];
+        d+=v*v; j+=1;
+      );
+      total+=d; diff[lag]=total>0 ? d*lag/total : 1;
+      lag+=1;
+    );
+    i=max(2,floor(rate/2100));
+    while(i<top && root<0) (
+      diff[i]<0.16 && diff[i]<=diff[i-1] && diff[i]<diff[i+1] ? (
+        delta=0.5*(diff[i-1]-diff[i+1])/(diff[i-1]-2*diff[i]+diff[i+1]);
+        root=wf_bound(floor(69.5+12*log(rate/(i+delta)/440)/log(2)),0,127);
+      );
+      i+=1;
+    );
+  );
+  root;
+);
+function wf_detect_hits(s)
+local(width,pk,env,frame,last,level,marks,n) (
+  width=max(1,ceil(s[19]*0.005)); marks=213000; n=0;
+  pk=wf_range(s,s[20],s[21]); env=0; last=frame=s[20];
+  while(frame+2*width<=s[21] && n<15) (
+    level=wf_range(s,frame,frame+width);
+    frame-last>=12*width && level>max(pk*0.09,env*1.9) ? (
+      last=wf_crossing(s,frame,s[20]+width,s[21]-width);
+      marks[n]=last; n+=1;
+    );
+    env=max(level,env*0.88);
+    frame+=width;
+  );
+  n>0 ? (
+    sm_checkpoint();
+    s[29]=n; memcpy(s+30,marks,n);
+    sm_changed();
+  ) : sm_msg("No clear hits. Click the waveform to add a slice point.");
+);
+function wf_inside(s,frame) local(m) (
+  m=wf_min_frames(s);
+  frame>=s[20]+m && frame<=s[21]-m;
+);
+function wf_add_marker(s,pos) local(m,i,j,ok) (
+  m=wf_min_frames(s);
+  s[29]>=15 ? sm_msg("Up to 15 slice points.") :
+  wf_inside(s,pos) ? (
+    pos=wf_crossing(s,pos,s[20]+m,s[21]-m);
+    i=0; ok=1;
+    loop(s[29],
+      abs(pos-s[30+i])<m ? ok=0;
+      i+=1;
+    );
+    ok ? (
+      sm_checkpoint();
+      j=s[29];
+      while(j>0 && s[29+j]>pos) (s[30+j]=s[29+j];j-=1;);
+      s[30+j]=pos; s[29]+=1;
+      sm_changed();
+    );
+  );
+);
+function wf_remove_marker(s,i) (
+  sm_checkpoint();
+  loop(s[29]-i-1,s[30+i]=s[31+i];i+=1;);
+  s[29]-=1;
+  sm_changed();
+);
+
+// A gesture retains the original loop edges. Moving the trim past an
+// independent edge and back again in one gesture does not lose that edge.
+function wf_anchor(s,key) (
+  wf_origin=s[key]; wf_l0=s[10]; wf_l1=s[11];
+  key==23 || key==24 ? wf_curve=s[key+2];
+);
+function wf_edit(s,key,val,exact)
+local(m,lo,hi) (
+  m=wf_min_frames(s);
+  key==27 ? s[27]=wf_bound(floor(val+0.5),0,500) : (
+    key==20 ? (lo=0;hi=s[21]-m;) :
+    key==21 ? (lo=s[20]+m;hi=s[18];) :
+    key==10 ? (lo=s[20];hi=s[11]-m;) :
+    key==11 ? (lo=s[10]+m;hi=s[21];) : (
+      lo=(key>30 ? max(s[20],s[key-1]) : s[20])+m;
+      hi=(key<29+s[29] ? min(s[21],s[key+1]) : s[21])-m;
+    );
+    s[key]=exact ? wf_bound(floor(val+0.5),lo,hi) : wf_crossing(s,val,lo,hi);
+    key==20 || key==21 ? (
+      s[10]=wf_bound(key==20 && wf_l0==wf_origin ? s[20] : wf_l0,s[20],s[21]-m);
+      s[11]=wf_bound(key==21 && wf_l1==wf_origin ? s[21] : wf_l1,s[10]+m,s[21]);
+      s[28]>0 ? s[28]=wf_normalized(s);
+    );
+  );
+);
+function wf_reset_handle(s,key) (
+  sm_checkpoint();
+  wf_anchor(s,key);
+  key==23 || key==24 ? (
+    s[key]=key==23 ? 1 : 5;
+    s[key+2]=1;
+  ) : wf_edit(s,key,key==11 || key==21 ? s[18] : 0,1);
+  sm_changed();
+);
+function wf_fade_frame(s,side) local(key,span) (
+  key=23+(s[22] ? 1-side : side);
+  span=s[key]*s[19]/1000;
+  side ? max(s[20],s[21]-span) : min(s[21],s[20]+span);
+);
+function wf_target(s)
+local(k,y,i,a,b,l,r,d,best,frame) (
+  k=0;
+  ui_hit(wf_x-9,wf_y,wf_w+18,wf_h) ? (
+    y=(my-wf_y)/wf_h;
+    a=wf_px(s[20]); b=wf_px(s[21]);
+    l=wf_px(s[10]); r=wf_px(s[11]);
+    // The corner tabs remain reachable even when start and end coincide visually.
+    y<0.17 && mx>=a-8 && mx<=a+20 ? k=20 :
+    y>0.83 && mx>=b-20 && mx<=b+8 ? k=21 :
+    abs(y-0.28)*wf_h<=11 && abs(mx-wf_px(wf_fade_frame(s,0)))<=10 ? k=23+s[22] :
+    abs(y-0.28)*wf_h<=11 && abs(mx-wf_px(wf_fade_frame(s,1)))<=10 ? k=24-s[22] :
+    playback>=2 && abs(y-0.64)*wf_h<=12 && min(abs(l-mx),abs(r-mx))<=10 ? (
+      k=abs(l-mx)<abs(r-mx) ? 10 : 11;
+    );
+    !k && wf_slicing ? (
+      best=7; i=0;
+      loop(s[29],
+        frame=s[30+i]; d=abs(wf_px(frame)-mx);
+        wf_inside(s,frame) && d<best ? (k=30+i; best=d;);
+        i+=1;
+      );
+    );
+    !k ? (
+      min(abs(a-mx),abs(b-mx))<=8 ? k=abs(a-mx)<abs(b-mx) ? 20 : 21 :
+      mx>=wf_x && mx<=wf_x+wf_w ? k=50;
+    );
+  );
+  k;
+);
+function wf_begin(s,key) (
+  sm_drag=1000+key;
+  wf_mx=mx; wf_my=my; wf_moved=0; wf_was=wf_first;
+  wf_slot=sel;
+  key>=100 ? key-=100;
+  key<50 ? wf_anchor(s,key);
+);
+// Arrow keys edit the handle under the cursor. Alt nudges a single sample,
+// Shift moves ten steps, and the vertical arrows shape a fade.
+function wf_nudge(s,key,c) local(d,amount,v) (
+  d=c=='left'||c=='down' ? -1 : c=='rght'||c=='up' ? 1 : 0;
+  key>=30 && (c==8 || c=='del') ? wf_remove_marker(s,key-30) :
+  d || c=='home' || c=='end' ? (
+    sm_checkpoint();wf_anchor(s,key);
+    amount=d*(fine ? 10 : 1);
+    key==23 || key==24 ? (
+      c=='up' || c=='down' ? s[key+2]=wf_bound(wf_curve-amount*0.1,0.1,5) :
+      s[key]=c=='home' ? 0 : c=='end' ? 2000 : wf_bound(wf_origin+amount,0,2000);
+    ) : (
+      v=wf_origin+amount*((mouse_cap&16) ? 1 : s[19]*0.001);
+      wf_edit(s,key,c=='home' ? 0 : c=='end' ? s[18] : v,1);
+    );
+    sm_changed();
+  );
+);
+function wf_gesture(s)
+local(k,field,dx,dy,moved,scale,v,frame,dir) (
+  k=sm_drag-1000;
+  k>0 && k<200 && wf_slot==sel ? (
+    field=k>=100;
+    field ? k-=100;
+    dx=mx-wf_mx; dy=my-wf_my;
+    moved=abs(dx)>=(k==50 ? 4 : 1) || ((field || k==23 || k==24) && abs(dy)>=1);
+    !wf_moved && moved ? (
+      wf_moved=1;
+      k<50 ? sm_checkpoint();
+    );
+    k==51 ? (
+      wf_first=wf_bound(floor((mx-wf_track_x)/wf_track_w*s[18]-wf_span*0.5+0.5),0,s[18]-wf_span);
+    ) : wf_moved ? (
+      scale=fine ? 0.1 : 1;
+      k==50 ? (
+        wf_first=wf_bound(floor(wf_was-dx*scale*wf_span/wf_w+0.5),0,s[18]-wf_span);
+      ) : field ? (
+        v=(dx-dy)*scale*(k==27 ? 1 : s[19]*0.001);
+        wf_edit(s,k,wf_origin+v,1);
+      ) : k==23 || k==24 ? (
+        dir=(k==23) != s[22] ? 1 : -1;
+        v=wf_origin+dir*dx*scale*wf_span/wf_w*1000/s[19];
+        s[k]=wf_bound(floor(v+0.5),0,min(2000,ceil((s[21]-s[20])*1000/s[19])));
+        s[k+2]=wf_bound(floor(wf_curve*exp(dy*scale/52)*100+0.5)/100,0.1,5);
+      ) : (
+        wf_edit(s,k,wf_origin+dx*scale*wf_span/wf_w,0);
+      );
+    );
+    released ? (
+      wf_moved ? (k<50 ? sm_changed();) :
+      field ? (
+        text_focus=1100+k;
+        wf_field_sel=sel; wf_fresh=1;
+        k==27 ? sprintf(#wf_entry,"%d",s[k]) : sprintf(#wf_entry,"%.5f",s[k]/s[19]);
+      ) : k==50 ? (
+        frame=floor(wf_frame(wf_mx)+0.5);
+        wf_slicing ? wf_add_marker(s,frame) :
+        frame>=s[20] && frame<s[21] ? sm_preview(frame);
+      ) : k>=30 && k<45 ? wf_remove_marker(s,k-30);
+    );
+  );
+);
+function wf_type(s)
+local(k,c,i,v,place,unit,digits) (
+  k=text_focus-1100;
+  k==20 || k==21 || k==27 ? (
+    c=keypress;
+    wf_field_sel!=sel || c==27 || (k==27 && playback<2) ? text_focus=0 :
+    c==13 || pressed ? (
+      !wf_fresh ? (
+        i=0; v=0; place=0; digits=0;
+        loop(strlen(#wf_entry),
+          c=str_getchar(#wf_entry,i);
+          c==46 ? place=0.1 : (
+            digits+=1;
+            place>0 ? (v+=(c-48)*place;place*=0.1;) : v=v*10+c-48;
+          );
+          i+=1;
+        );
+        digits>0 ? (
+          unit=k==27 ? 1 : s[19];
+          sm_checkpoint();wf_anchor(s,k);wf_edit(s,k,v*unit,1);sm_changed();
+        );
+      );
+      text_focus=0;
+    ) : c==8 || c==46 || (c>=48 && c<=57) ? (
+      wf_fresh ? strcpy(#wf_entry,"");
+      wf_fresh=0; i=strlen(#wf_entry);
+      c==8 ? (i>0 ? str_delsub(#wf_entry,i-1,1);) :
+      i<9 && (c!=46 || !match("*.*",#wf_entry)) ? (
+        sprintf(#wf_char,"%c",c);strcat(#wf_entry,#wf_char);
+      );
+    );
+  );
+);
+function wf_field(s,key,x,y,w,label)
+local(hot,active,delta) (
+  hot=ui_hit(x,y,w,28);
+  active=text_focus==1100+key;
+  hot || active || sm_drag==1100+key ? ui_box(x,y,w,28,4,0x243540);
+  ui_text(x+5,y,w-10,28,label,12,muted,0);
+  active ? sprintf(#wf_num,"%s|",#wf_entry) :
+  key==27 ? sprintf(#wf_num,"%d ms",s[key]) :
+  sprintf(#wf_num,"%.3f s",s[key]/s[19]);
+  ui_text(x+2,y,w-9,28,#wf_num,12,active ? ink : gold,2);
+  ui_click(x,y,w,28) ? (
+    dbl ? wf_reset_handle(s,key) : wf_begin(s,100+key);
+  );
+  hot && mwheel!=0 && !sm_drag ? (
+    delta=(mwheel>0 ? 1 : -1)*(key==27 || fine ? 1 : s[19]*0.001);
+    sm_checkpoint();wf_anchor(s,key);wf_edit(s,key,s[key]+delta,1);sm_changed();
+  );
+);
+
+// Flat toolbar controls leave the waveform itself visually dominant.
+function wf_button(x,y,w,label,active)
+local(hot) (
+  hot=ui_hit(x,y,w,28);
+  hot || active ? ui_box(x,y,w,28,5,active ? 0x17465a : 0x263743);
+  ui_text(x,y,w,28,label,12,active ? cyan : hot ? ink : muted,1);
+  ui_click(x,y,w,28);
+);
+// A normalized slice gets its own peak just as it would after a trim edit.
+function wf_split(s) local(i,n,prev,gains,a,b,norm) (
+  prev=ns;norm=s[28]>0;
+  norm ? (
+    i=n=0;gains=213100;a=s[20];
+    loop(s[29],
+      b=s[30+i];
+      wf_inside(s,b) ? (
+        gains[n]=wf_gain(s,a,b);a=b;n+=1;
+      );
+      i+=1;
+    );
+    gains[n]=wf_gain(s,a,s[21]);
+  );
+  sm_split();
+  ns>prev ? (
+    norm && ns-prev==n ? (
+      i=0;
+      loop(n+1,s[64*i+28]=gains[i];i+=1;);
+    );
+    wf_slicing=0;
+  );
+);
+function wf_toolbar(s,x,y,w)
+local(zoom,thumb,t,root,i,n) (
+  ui_box(x+1,y+1,w-2,35,7,0x151f27);
+  ui_fill(x+1,y+12,w-2,24,0x151f27);
+  y+=4;
+  wf_button(x+6,y,32,"-",0) ? wf_set_zoom(s,wf_span*2,0.5);
+  zoom=s[18]/wf_span;
+  zoom<10 && abs(zoom-floor(zoom+0.5))>0.01 ? sprintf(#wf_zoom,"%.1fx",zoom) :
+    sprintf(#wf_zoom,"%dx",floor(zoom+0.5));
+  wf_button(x+39,y,51,#wf_zoom,zoom>1) ? wf_set_zoom(s,s[18],0);
+  wf_button(x+91,y,32,"+",0) ? wf_set_zoom(s,wf_span*0.5,0.5);
+  wf_span<s[18] ? (
+    wf_track_x=x+141; wf_track_w=w-545;
+    ui_box(wf_track_x,y+10,wf_track_w,8,4,0x0b1217);
+    thumb=max(12,wf_track_w*wf_span/s[18]);
+    t=wf_first/(s[18]-wf_span);
+    ui_box(wf_track_x+t*(wf_track_w-thumb),y+9,thumb,10,5,
+      sm_drag==1051 || ui_hit(wf_track_x,y,wf_track_w,28) ? cyan : 0x5a8599);
+    ui_click(wf_track_x,y,wf_track_w,28) ? wf_begin(s,51);
+  );
+  wf_button(x+w-358,y,89,"Snap zero",wf_snap) ? wf_snap=!wf_snap;
+  wf_button(x+w-265,y,89,"Normalize",s[28]>0) ? (
+    sm_checkpoint(); s[28]=s[28]>0 ? 0 : wf_normalized(s); sm_changed();
+  );
+  wf_button(x+w-172,y,98,"Detect root",0) ? (
+    root=wf_detect_root(s);
+    root<0 ? sm_msg("No stable pitch. Try a shorter, sustained section.") : (
+      root!=s[0] ? (sm_checkpoint();s[0]=root;sm_changed(););
+      sm_note(#wf_named,root);sprintf(#wf_result,"Detected root %s",#wf_named);
+      sm_msg(#wf_result);
+    );
+  );
+  wf_button(x+w-70,y,64,"Slice",wf_slicing) ? wf_slicing=!wf_slicing;
+  wf_slicing ? (
+    y+=32;
+    ui_fill(x+1,y,w-2,32,0x121b23);
+    ui_line(x+1,y,x+w-1,y,0x26343e);
+    wf_button(x+6,y+2,100,"Detect hits",0) ? wf_detect_hits(s);
+    ui_text(x+121,y,w-410,32,"Click to add or remove a slice point. Drag to move it.",12,muted,0);
+    wf_button(x+w-234,y+2,64,"Clear",0) && s[29]>0 ? (
+      sm_checkpoint();s[29]=0;sm_changed();
+    );
+    i=0;n=0;
+    loop(s[29],
+      wf_inside(s,s[30+i]) ? n+=1;
+      i+=1;
+    );
+    n>0 ? sprintf(#wf_split,"Split into %d slots",n+1) : strcpy(#wf_split,"Split into slots");
+    ui_button(x+w-164,y+2,156,28,#wf_split,n>0) ? wf_split(s);
+  );
+);
+
+// The pair arrays represent screen columns, independent of gain and trims.
+// Rebuild only when the view changes, not for animated playhead frames.
+function wf_peaks(s)
+local(cols,i,a,b,lo,hi) (
+  cols=min(3900,ceil(wf_w*max(1,ui_scale)));
+  wf_cached_cols!=cols || wf_cached_span!=wf_span || wf_cached_first!=wf_first ? (
+    i=0;lo=200000;hi=204000;
+    loop(cols,
+      a=wf_first+floor(i*wf_span/cols);
+      b=wf_first+ceil((i+1)*wf_span/cols);
+      wf_range(s,a,b);
+      lo[i]=wf_min;hi[i]=wf_max;
+      i+=1;
+    );
+    wf_cached_cols=cols;
+    wf_cached_span=wf_span;
+    wf_cached_first=wf_first;
+  );
+);
+function wf_grid(s)
+local(first,step,major,power,i,px,y,last,t,x2) (
+  step=wf_span/s[19]*106/wf_w;
+  power=10^floor(log(step)/log(10));
+  step/=power;
+  major=power*(step>5 ? 10 : step>2.5 ? 5 : step>2 ? 2.5 : step>1 ? 2 : 1);
+  step=major/5;
+  first=wf_first/s[19];last=(wf_first+wf_span)/s[19];
+  i=ceil(first/step);
+  x2=wf_x+wf_w;
+  y=wf_y+wf_h;
+  loop(max(0,floor(last/step)-i+1),
+    t=i*step;px=wf_px(t*s[19]);
+    ui_line(px,wf_y,px,y,i%5 ? 0x172129 : 0x202c35);
+    ui_line(px,wf_y,px,wf_y+(i%5 ? 4 : 7),edge);
+    i%5==0 && px>wf_x+42 && px<x2-42 ? (
+      major>=1 ? sprintf(#wf_time,"%.1f s",t) :
+      major>=0.1 ? sprintf(#wf_time,"%.2f s",t) :
+      major>=0.01 ? sprintf(#wf_time,"%.3f s",t) :
+      major>=0.001 ? sprintf(#wf_time,"%.4f s",t) : sprintf(#wf_time,"%.5f s",t);
+      ui_text(px-42,wf_y+3,84,17,#wf_time,11,0x8298a7,1);
+    );
+    i+=1;
+  );
+  ui_line(wf_x,wf_mid-0.2*wf_h,x2,wf_mid-0.2*wf_h,0x19232b);
+  ui_line(wf_x,wf_mid+0.2*wf_h,x2,wf_mid+0.2*wf_h,0x19232b);
+  ui_line(wf_x,wf_mid,x2,wf_mid,0x30414d);
+);
+function wf_signal(s)
+local(i,x,y1,y2,a,b,mag,lo,hi) (
+  wf_peaks(s); wf_grid(s);
+  lo=200000;hi=204000;
+  a=wf_px(s[20]);b=wf_px(s[21]);
+  mag=(s[28]>0 ? s[28] : 1);
+  i=0;
+  loop(wf_cached_cols,
+    x=wf_x+i*wf_w/wf_cached_cols;
+    y1=wf_mid-wf_h*0.41*min(1,hi[i]*mag);
+    y2=wf_mid-wf_h*0.41*max(-1,lo[i]*mag);
+    ui_line(x,y1,x,y2,x<a || x>b ? 0x375261 : 0x68ceff);
+    i+=1;
+  );
+);
+function wf_visible(x) (x>=wf_x && x<=wf_x+wf_w;);
+function wf_fade(s,side,hot)
+local(a,b,px,py,i,t,k,first,last,count,x,y) (
+  a=wf_px(s[20+side]); b=wf_px(wf_fade_frame(s,side));
+  k=23+(s[22] ? 1-side : side);
+  // Limit sampling to the visible segment, even at maximum zoom.
+  abs(b-a)>0.01 ? (
+    first=wf_bound(((side ? wf_x+wf_w : wf_x)-a)/(b-a),0,1);
+    last=wf_bound(((side ? wf_x : wf_x+wf_w)-a)/(b-a),0,1);
+    first<last ? (
+      count=wf_bound(ceil(abs((last-first)*(b-a))/4),8,160);
+      i=0;
+      loop(count+1,
+        t=first+(last-first)*i/count;
+        x=a+(b-a)*t;y=wf_mid-(wf_mid-wf_y-0.28*wf_h)*t^s[k+2];
+        i ? ui_line(px,py,x,y,0xffd5a5);
+        px=x;py=y;i+=1;
+      );
+    );
+  );
+  wf_visible(b) ? (
+    y=wf_y+0.28*wf_h;
+    ui_box(b-7,y-7,14,14,7,hot==k ? ink : 0xffcd93);
+    ui_box(b-5,y-5,10,10,5,hot==k ? gold : deep);
+  );
+);
+function wf_trim(s,side,hot)
+local(x,y,k,t,col) (
+  k=20+side; x=wf_px(s[k]);
+  wf_visible(x) ? (
+    col=hot==k ? ink : gold;
+    ui_fill(x-1,wf_y,2,wf_h,col);
+    y=wf_y+(side ? wf_h-24 : 0);
+    t=wf_bound(x-(side ? 19 : 1),wf_x-7,wf_x+wf_w-13);
+    ui_box(t,y,20,24,4,col);
+    ui_fill(t+7,y+6,2,12,0x754622);ui_fill(t+11,y+6,2,12,0x754622);
+  );
+);
+function wf_loops(s,hot)
+local(x,a,b,y,t,i,col) (
+  a=wf_px(s[10]);b=wf_px(s[11]); y=wf_y+0.64*wf_h;t=wf_y+wf_h-7;
+  a<wf_x+wf_w && b>wf_x ? ui_fill(max(a,wf_x),t,min(b,wf_x+wf_w)-max(a,wf_x),2,0x46997e);
+  i=0;
+  loop(2,
+    x=i ? b : a;
+    wf_visible(x) ? (
+      col=hot==10+i ? ink : 0x7de2bb;
+      ui_line(x,wf_y+19,x,t,col);
+      ui_box(x-8,y-9,16,18,4,col);
+      ui_fill(x-1,y-5,2,10,0x134838);
+      ui_fill(x+(i ? -5 : 1),y-5,4,2,0x134838);
+    );
+    i+=1;
+  );
+);
+function wf_markers(s,hot)
+local(i,x,t,c) (
+  t=wf_y+wf_h;
+  i=0;
+  loop(s[29],
+    x=wf_px(s[30+i]);
+    wf_inside(s,s[30+i]) && wf_visible(x) ? (
+      c=hot==30+i ? ink : 0xc3a3ff;
+      ui_line(x,wf_y+18,x,t,c);
+      ui_box(x-6,t-15,12,14,3,c);
+      ui_fill(x-1,t-12,2,8,0x564578);
+    );
+    i+=1;
+  );
+);
+function wf_footer(s,x,y,w,k) (
+  ui_line(x+1,y-4,x+w-1,y-4,0x293740);
+  wf_field(s,20,x+8,y,132,"Start");
+  wf_field(s,21,x+w-140,y,132,"End");
+  playback>=2 ? wf_field(s,27,x+171,y,150,"Crossfade");
+  k==23 || k==24 ? sprintf(#wf_info,"Fade %s    %d ms    Curve %.2f%s",k==23 ? "in" : "out",s[k],s[k+2],sm_drag ? "" : "    Drag vertically for curve") :
+  k==10 || k==11 ? sprintf(#wf_info,"Loop %s    %.4f s",k==10 ? "start" : "end",s[k]/s[19]) :
+  k>=30 && k<45 ? sprintf(#wf_info,"Slice %d    %.4f s",k-29,s[k]/s[19]) :
+  k==20 || k==21 ? sprintf(#wf_info,"%s    %.5f s",k==20 ? "Start" : "End",s[k]/s[19]) :
+  sprintf(#wf_info,"%.3f s",(s[21]-s[20])/s[19]);
+  ui_text(x+330,y,w-660,28,#wf_info,12,muted,1);
+);
+function wf_prepare(s) (
+  wf_pcm=s[16]; wf_length=s[18]; wf_channels=s[17];
+  wf_sel=sel;strcpy(#wf_cached_name,100+sel);
+  wf_span=s[18];wf_first=0;wf_cached_cols=-1;
+  wf_index(s);
+);
+function sm_wave(x,y,w,h)
+local(s,key,hot,px,split) (
+  s=slots+sel*64;
+  !loading && s[18]>0 && s[19]>0 && s[17]>0 ? (
+    // Splitting, reloading or replacing audio may reuse the same PCM address.
+    !wf_cached_cols || wf_pcm!=s[16] || wf_length!=s[18] || wf_channels!=s[17]
+      || wf_sel!=sel || strcmp(#wf_cached_name,100+sel) ? wf_prepare(s);
+    wf_type(s);
+    wf_toolbar(s,x,y,w);
+    split=!wf_cached_cols;
+    split ? wf_prepare(s);
+    wf_x=x+12;wf_w=w-24;
+    wf_y=y+36+(wf_slicing ? 32 : 0);wf_h=y+h-36-wf_y;
+    wf_mid=wf_y+wf_h*0.54;
+    mwheel!=0 && !sm_drag && ui_hit(wf_x,wf_y,wf_w,wf_h) ? (
+      wf_set_zoom(s,wf_span*(mwheel>0 ? 0.67 : 1.5),(mx-wf_x)/wf_w);
+    );
+    key=wf_target(s);
+    key>0 && key<50 && keypress>0 && !sm_drag && !text_focus && !pressed ? wf_nudge(s,key,keypress);
+    key && pressed && !sm_drag && !split ? (
+      dbl && key<30 ? wf_reset_handle(s,key) : wf_begin(s,key);
+    );
+    wf_gesture(s);
+    hot=sm_drag ? sm_drag-1000 : key;
+    wf_signal(s);
+    wf_trim(s,0,hot);wf_trim(s,1,hot);
+    playback>=2 ? wf_loops(s,hot);
+    wf_slicing ? wf_markers(s,hot);
+    wf_fade(s,0,hot);wf_fade(s,1,hot);
+    px=wf_px(playhead);
+    playhead>=0 && wf_visible(px) ? ui_fill(px-1,wf_y,2,wf_h,ink);
+    wf_footer(s,x,y+h-32,w,hot);
+  );
+);

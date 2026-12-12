@@ -1,0 +1,255 @@
+// @noindex
+@init
+// The same set of matching takes shares a counter across keys and velocities.
+function choose(note,velocity) local(i,j,k,tmp,g,mask,exact,s,n,bit,pick) (
+  count=0;
+  route==0 ? (picks[0]=sel; count=1;)
+  : route==1 ? (picks[0]=turns[0]; turns[0]=(turns[0]+1)%ns; count=1;)
+  : route==2 ? (
+    !bag_left ? (
+      i=0;
+      loop(ns,
+        j=floor(rand(i+1));
+        bag[i]=bag[j]; bag[j]=i; i+=1;
+      );
+      bag_left=ns;
+      ns>1 && bag[ns-1]==last_slot ? (
+        j=floor(rand(ns-1));
+        bag[ns-1]=bag[j]; bag[j]=last_slot;
+      );
+    );
+    bag_left-=1; picks[0]=last_slot=bag[bag_left]; count=1;
+  ) : route==3 ? (
+    norepeat && ns>1 && last_slot>=0 ? (
+      k=floor(rand(ns-1)); k>=last_slot ? k+=1;
+    ) : k=floor(rand(ns));
+    picks[0]=last_slot=k; count=1;
+  ) : route==4 ? (
+    i=0; loop(ns,picks[i]=i; i+=1;); count=ns;
+  ) : (
+    g=1;
+    loop(16,
+      i=mask=exact=n=0;
+      loop(ns,
+        s=slots+64*i;
+        s[8]==g && velocity>=s[6] && velocity<=s[7] &&
+          (route==5 || (note>=s[4] && note<=s[5])) ? (
+          route==6 && s[4]==s[5] ? (
+            !exact ? (mask=0; n=0; exact=1;);
+          );
+          !exact || s[4]==s[5] ? (mask|=1<<i; n+=1;);
+        );
+        i+=1;
+      );
+      n>0 ? (
+        k=turns[mask]; turns[mask]=(k+1)%n;
+        i=0;
+        loop(ns,
+          (mask & (1<<i)) ? (k==0 ? pick=i; k-=1;);
+          i+=1;
+        );
+        picks[count]=pick; count+=1;
+      );
+      g+=1;
+    );
+  );
+);
+function clearvoices() (
+  memset(voices,0,16*48);
+);
+function keyoff(note,chan) local(v) (
+  playback!=0 ? (
+    v=voices;
+    loop(16,
+      v[0] && v[1]==note && v[2]==chan && !v[6] ? v[6]=1;
+      v+=48;
+    );
+  );
+);
+// Auditions and the Play button each own one channel. Retriggering them must
+// not stack a previous loop or interrupt MIDI and keyboard performances.
+function sm_end_ui(channel,force) local(i,v) (
+  v=voices;
+  loop(16,
+    v[0] && v[2]==channel ? (force ? v[0]=0 : !v[6] ? v[6]=1;);
+    v+=48;
+  );
+);
+function keyon(note,vel,chan,solo,start) local(i,j,v,s,p,prev,old,free,age,n) (
+  solo>=0 ? (count=1;picks[0]=solo;) : (
+    choose(note,vel); count ? take_index=picks[0];
+  );
+  count>0 ? (
+    prev=note;
+    keyoff(note,chan);
+    v=voices;
+    loop(16,
+      v[0] ? (
+        voice_limit==1 ? (
+          !v[6] ? prev=v[1];
+          v[0]=0;
+        ) : (
+          p=v[0]; j=0;
+          loop(count,
+            s=slots+64*picks[j];
+            s[9] && p[9]==s[9] ? v[0]=0;
+            j+=1;
+          );
+        );
+      );
+      v+=48;
+    );
+    i=0;
+    n=voice_limit==1 ? 16 : voice_limit;
+    loop(min(count,n),
+      s=slots+64*picks[i]; i+=1;
+      s[18] && s[16]>=pcm_start ? (
+        v=voices; age=-1; free=0;
+        loop(n,
+          !v[0] && !free ? free=v;
+          v[5]>age ? (age=v[5]; old=v;);
+          v+=48;
+        );
+        v=free ? free : old;
+        memset(v,0,48);
+        v[0]=s; v[1]=note; v[2]=chan; v[3]=vel/127;
+        v[7]=rand(2)-1; v[8]=prev-note;
+        v[25]=solo>=0;
+        v[4]=solo<0 ? 0 : s[22] ? max(0,s[21]-1-start) : max(0,start-s[20]);
+      );
+    );
+  );
+);
+
+// The two envelopes are independent. Refresh filter and pitch at 16-sample intervals.
+function envelope(ms,a,d,s) (
+  ms<a ? ms/a : ms<a+d ? 1+(s-1)*(ms-a)/d : s;
+);
+function refresh(v,s,ms,tail) local(lfo,env,vel,rnd,key,phase,dt,dg,dp,df,dq,dd,
+  f,w,cs,sn,q,alpha,scale,filt,pan,glide,drive,j,r,src,amount) (
+  phase=(ms*.001*lfo_rate); phase-=floor(phase);
+  lfo=shape==0 ? sin(phase*2*$pi)
+    : shape==1 ? 2/$pi*asin(sin(phase*2*$pi))
+    : shape==2 ? (phase<.5 ? 1 : -1) : 2*(phase-floor(phase+.5));
+  env=envelope(max(0,ms-tail),mod_att,mod_dec,mod_sus*.01);
+  v[6] ? env*=max(0,1-tail/max(.01,min(rel,mod_rel)));
+  vel=v[3]; rnd=v[7]; key=max(-1,min(1,(v[1]-s[0])/24));
+  dt=dg=dp=df=dq=dd=0;
+  df=mod_amount*.01*env;
+  j=0;
+  loop(nroutes,
+    r=matrix+j*4;
+    src=r[0]==0 ? lfo : r[0]==1 ? env : r[0]==2 ? vel : r[0]==3 ? key :
+        r[0]==4 ? rnd : r[0]==5 ? macro_a*.01 : macro_b*.01;
+    amount=src*r[2]*.01;
+    r[1]==0 ? dt+=amount : r[1]==1 ? dg+=amount : r[1]==2 ? dp+=amount :
+      r[1]==3 ? df+=amount : r[1]==4 ? dq+=amount : dd+=amount;
+    j+=1;
+  );
+  glide=glide_ms ? v[8]*max(0,1-ms/glide_ms) : 0;
+  v[10]=s[19]/srate * 2^((v[1]-s[0]+s[1]+glide)/12+dt);
+  pan=max(-1,min(1,s[3]/100+dp));
+  drive=1+7*s[14]/100;
+  v[11]=drive+7*dd;
+  v[12]=vel*10^(s[2]/20)*(s[28] ? s[28] : 1)*(1+dg)/sqrt(drive);
+  v[13]=pan;
+  s[17]==1 ? (
+    v[14]=cos((pan+1)*$pi*.25); v[15]=sin((pan+1)*$pi*.25);
+  ) : (
+    v[14]=cos(abs(pan)*$pi*.5); v[15]=sin(abs(pan)*$pi*.5);
+  );
+  filt=s[15]; f=max(1,min(srate*.49,s[12]*2^(df*4)));
+  w=2*$pi*f/srate; cs=cos(w); sn=sin(w);
+  q=filt<2 ? 10^((-3+21*s[13]/100+12*dq)/20) : .7+11.3*s[13]/100+12*dq;
+  alpha=sn/(2*max(.001,min(1000,q))); scale=1/(1+alpha);
+  v[16]=2*cs*scale; v[17]=(alpha-1)*scale;
+  filt==0 ? (v[18]=v[20]=(1-cs)*.5*scale; v[19]=2*v[18];)
+  : filt==1 ? (v[18]=v[20]=(1+cs)*.5*scale; v[19]=-2*v[18];)
+  : filt==2 ? (v[18]=alpha*scale; v[20]=-v[18]; v[19]=0;)
+  : (v[18]=v[20]=scale; v[19]=-v[16];);
+);
+function process(v,x,i) local(y,t,w) (
+  y=v[18]*x+v[i];
+  v[i]=v[19]*x+v[16]*y+v[i+1];
+  v[i+1]=v[20]*x+v[17]*y;
+  t=min(1,abs(y*v[11]));
+  t>.7 ? (w=exp((t-.7)*2/.3); t=.7+.3*(w-1)/(w+1););
+  sign(y*v[11])*t;
+);
+
+// Read a position in forward or reverse playback order with shaped fades.
+function sm_frame(s,pos,ch) local(n,frame,a,d,x) (
+  n=s[21]-s[20]; pos=max(0,min(n-1,pos));
+  frame=s[22] ? s[21]-1-pos : s[20]+pos;
+  a=s[23]*s[19]*.001; d=s[24]*s[19]*.001;
+  x=s[16]+s[17]*frame;
+  x=x[ch];
+  pos<a ? x*=(pos/a)^s[25];
+  n-1-pos<d ? x*=((n-1-pos)/d)^s[26];
+  x;
+);
+// Reflect the return leg and overlap its joins without duplicating PCM.
+function sm_tap(s,k,ch,lo,hi,fade,last,ping) local(x,b) (
+  ping && k>=hi ? x=sm_frame(s,hi*2-k-1-fade,ch) : (
+    x=sm_frame(s,k,ch);
+    ping && k>=hi-fade ? (
+      b=k-hi+fade;
+      x+=(sm_frame(s,hi-1-b,ch)-x)*(b+1)/(fade+1);
+    );
+  );
+  k>=last-fade ? (
+    b=k-last+fade;
+    x+=(sm_frame(s,lo+b,ch)-x)*(b+1)/(fade+1);
+  );
+  x;
+);
+function stepvoice(v) local(s,nc,p,k,nextp,frac,ms,tail,g,l,r,lo,hi,last,fade,ping,cycle,span) (
+  s=v[0]; nc=s[17]; p=v[4];
+  cycle=playback>=2 && !v[25]; ping=cycle && playback==3;
+  lo=s[22] ? s[21]-s[11] : s[10]-s[20];
+  hi=s[22] ? s[21]-s[10] : s[11]-s[20];
+  fade=cycle ? min(floor((hi-lo)/2),floor(.5+s[27]*s[19]*.001)) : 0;
+  last=cycle ? hi+(ping ? hi-lo-fade : 0) : s[21]-s[20];
+  cycle && p>=last ? (
+    span=max(1,last-lo-fade);
+    p-=floor((p-lo-fade)/span)*span;
+  );
+  ms=v[5]*to_ms; tail=max(0,v[6]-1)*to_ms;
+  p>=last || tail>=rel ? v[0]=0 : (
+    !(v[5]&15) ? refresh(v,s,ms,tail);
+    k=floor(p); frac=p-k;
+    nextp=k+1<last ? k+1 : cycle ? lo+fade : k;
+    l=process(v,sm_tap(s,k,0,lo,hi,fade,last,ping)*(1-frac)+sm_tap(s,nextp,0,lo,hi,fade,last,ping)*frac,21);
+    g=v[12]*envelope(ms,attack_ms,decay_ms,sustain_pct*.01)*(1-tail/rel);
+    nc==1 ? (spl0+=l*v[14]*g; spl1+=l*v[15]*g;) : (
+      r=process(v,sm_tap(s,k,1,lo,hi,fade,last,ping)*(1-frac)+sm_tap(s,nextp,1,lo,hi,fade,last,ping)*frac,23);
+      v[13]<=0 ? (spl0+=(l+r*v[15])*g; spl1+=r*v[14]*g;)
+                : (spl0+=l*v[14]*g; spl1+=(r+l*v[15])*g;);
+    );
+    v[4]=p+v[10]; v[5]+=1; v[6] ? v[6]+=1;
+  );
+);
+function sm_silence() (
+  clearvoices();playhead=-1;
+);
+function sm_voice_activity() local(v,s,p,i,hi,lo,fade) (
+  playhead=-1;memset(1152,0,128);
+  v=voices;
+  loop(16,
+    s=v[0];
+    s && !v[6] ? (
+      1152[v[1]]=1;
+      s==slots+64*sel ? (
+        p=v[4];
+        playback==3 && !v[25] ? (
+          hi=s[22] ? s[21]-s[10] : s[11]-s[20];
+          lo=s[22] ? s[21]-s[11] : s[10]-s[20];
+          fade=min(floor((hi-lo)/2),floor(.5+s[27]*s[19]*.001));
+          p>=hi ? p=hi*2-p-fade;
+        );
+        playhead=s[22] ? s[21]-p : s[20]+p;
+      );
+    );
+    v+=48;
+  );
+);

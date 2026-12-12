@@ -1,0 +1,333 @@
+// @noindex
+// Sampler Maker. Modulation editor, in logical face coordinates.
+// These helpers run only on the graphics thread.
+@init
+
+function smm_label(kind, n) (
+  kind == 0 ? (
+    n == 0 ? "LFO" : n == 1 ? "Env" : n == 2 ? "Velocity" : n == 3 ? "Key" :
+    n == 4 ? "Random" : n == 5 ? "Macro 1" : "Macro 2";
+  ) : kind == 1 ? (
+    n == 0 ? "Tune" : n == 1 ? "Gain" : n == 2 ? "Pan" : n == 3 ? "Cutoff" :
+    n == 4 ? "Resonance" : "Drive";
+  ) : kind == 2 ? (
+    n == 0 ? "Sine" : n == 1 ? "Triangle" : n == 2 ? "Square" : "Saw";
+  ) : (
+    n == 0 ? "1/1" : n == 1 ? "1/2" : n == 2 ? "1/4" : n == 3 ? "1/8" :
+    n == 4 ? "1/8T" : n == 5 ? "1/16" : "1/32";
+  );
+);
+
+function smm_select(x,y,w,kind,val) local(hot, count, i, choice, tx, ty) (
+  hot = ui_hit(x,y,w,26);
+  kind >= 2 || hot ? (
+    ui_box(x,y,w,26,5,hot ? 0x617786 : edge);
+    ui_box(x+1,y+1,w-2,24,4,0x202a33);
+  );
+  tx = x+w-11; ty = y+13;
+  ui_line(tx-3,ty-1,tx,ty+2,muted);
+  ui_line(tx,ty+2,tx+3,ty-1,muted);
+  ui_text(x+6,y,w-22,26,smm_label(kind,val),12,ink,0);
+  ui_click(x,y,w,26) ? (
+    count = kind == 1 ? 6 : kind == 2 ? 4 : 7;
+    strcpy(#smm_menu,"");
+    i = 0;
+    loop(count,
+      i > 0 ? strcat(#smm_menu,"|");
+      i == val ? strcat(#smm_menu,"!");
+      strcat(#smm_menu,smm_label(kind,i));
+      i += 1;
+    );
+    choice = ui_menu(x,y+26,#smm_menu);
+    choice > 0 && choice <= count ? val = choice-1;
+  );
+  val;
+);
+
+// Save the gesture once, on its first actual change. A click sets an
+// absolute value. Shift-drag and wheel allow precise adjustments.
+function smm_rail(id,x,y,w,val,lo,hi,step,def,col,unit)
+local(handle,hot,old,span,range,lowx,px,px0,readout) (
+  old = val;
+  range = hi-lo;
+  readout = id >= 3100 ? 50 : 58;
+  lowx = x+5; span = w-readout-10;
+  hot = ui_hit(x,y-11,w,22);
+  ui_click(x,y-11,w,22) ? (
+    sm_drag = id;
+    smm_anchor_x = mx;
+    smm_anchor_val = val;
+    // Keep the sensitivity fixed even if Shift comes up before the mouse.
+    smm_relative = fine ? 10 : mx >= x+w-readout;
+    smm_dirty = 0;
+    smm_resetting = dbl;
+  );
+  sm_drag == id ? (
+    smm_resetting ? val = def :
+    smm_relative ? val = smm_anchor_val + (mx-smm_anchor_x)*range/(span*smm_relative) :
+    val = lo + (mx-lowx)*range/span;
+  ) : hot && sm_drag == 0 && mwheel != 0 && (id < 3100 || nroutes <= 3 || fine) ? (
+    val += sign(mwheel)*step*(fine ? 1 : max(1,floor(range/step/100)));
+  );
+  val != old ? (
+    val = min(hi,max(lo,floor(val/step+0.5)*step));
+    val != old ? (
+      sm_drag == id ? (
+        !smm_dirty ? sm_checkpoint();
+        smm_dirty = 1;
+      ) : (
+        sm_checkpoint();
+        smm_commit = 1;
+      );
+    );
+  );
+  sm_drag == id && released && smm_dirty ? smm_commit = 1;
+
+  px0 = lowx + span*max(0,-lo)/range;
+  px = lowx + span*(val-lo)/range;
+  ui_fill(lowx,y-2,span,4,0x364652);
+  abs(px-px0) > 0.1 ? ui_fill(min(px,px0),y-2,abs(px-px0),4,col);
+  handle = hot || sm_drag == id ? 6 : 5;
+  ui_dot(px,y,handle,hot ? ink : col);
+  unit == 0 ? sprintf(#smm_value,"%d ms",val) :
+  unit == 1 ? sprintf(#smm_value,"%.2f Hz",val) :
+  lo < 0 && val > 0 ? sprintf(#smm_value,"+%d%%",val) : sprintf(#smm_value,"%d%%",val);
+  ui_text(x+w-readout,y-11,readout,22,#smm_value,11,col,2);
+  val;
+);
+
+function smm_grid(x,y,w) local(i) (
+  i = 1;
+  loop(7,
+    ui_fill(x+i*w/8,y,1,48,0x1e2b34);
+    i += 1;
+  );
+  ui_fill(x,y+24,w,1,0x29353f);
+);
+
+function smm_env(x,y,w) local(a,d,r,f,v,xa,xd,xr,sy) (
+  ui_text(x,y+8,w,26,"Filter envelope",13,ink,0);
+  smm_grid(x,y+42,w);
+  a = sqrt(mod_att); d = sqrt(mod_dec); r = sqrt(mod_rel);
+  f = (w-8)/(a+d+r+25);
+  xa = x+4+a*f; xd = xa+d*f; xr = x+w-4-r*f;
+  sy = y+86-mod_sus*0.4;
+  v = 0;
+  loop(2,
+    ui_line(x+4,y+86+v,xa,y+46+v,gold);
+    ui_line(xa,y+46+v,xd,sy+v,gold);
+    ui_line(xd,sy+v,xr,sy+v,gold);
+    ui_line(xr,sy+v,x+w-4,y+86+v,gold);
+    v += 1;
+  );
+  ui_text(x,y+96,55,24,"Attack",12,muted,0);
+  ui_text(x,y+122,55,24,"Decay",12,muted,0);
+  ui_text(x,y+148,55,24,"Sustain",12,muted,0);
+  ui_text(x,y+174,55,24,"Release",12,muted,0);
+  ui_text(x,y+200,55,24,"Amount",12,muted,0);
+  x += 55; w -= 55;
+  mod_att    = smm_rail(3001,x,y+108,w,mod_att,0,2000,1,10,gold,0);
+  mod_dec    = smm_rail(3002,x,y+134,w,mod_dec,0,4000,1,220,gold,0);
+  mod_sus    = smm_rail(3003,x,y+160,w,mod_sus,0,100,1,45,gold,2);
+  mod_rel    = smm_rail(3004,x,y+186,w,mod_rel,0,4000,1,240,gold,0);
+  mod_amount = smm_rail(3005,x,y+212,w,mod_amount,-100,100,1,0,gold,2);
+);
+
+function smm_osc(x,y,w) local(option,beats,cycles,p,i,prev,py,px,level) (
+  ui_text(x,y+8,w,26,"LFO",13,ink,0);
+  option = smm_select(x+w-141,y+8,84,2,shape);
+  option != shape ? (sm_checkpoint(); shape = option; smm_commit = 1;);
+  ui_button(x+w-50,y+8,50,26,"Sync",sync) ? (
+    sm_checkpoint(); sync = !sync; smm_commit = 1;
+  );
+  smm_grid(x,y+42,w);
+  beats = div_idx == 4 ? 1/3 : 4*2^(-div_idx+(div_idx > 4));
+  cycles = min(6,max(0.5,sync ? tempo/60/beats : hz));
+  i = 0;
+  loop(w+1,
+    p = i*cycles/w; p -= floor(p);
+    level = shape == 0 ? sin(2*$pi*p) :
+            shape == 1 ? 1-4*abs(p+0.25-floor(p+0.25)-0.5) :
+            shape == 2 ? (p < 0.5 ? 1 : -1) :
+            2*(p+0.5-floor(p+0.5))-1;
+    px = x+i; py = y+66-19*level;
+    i ? (
+      ui_line(px-1,prev,px,py,cyan);
+      ui_line(px-1,prev+1,px,py+1,cyan);
+    );
+    prev = py;
+    i += 1;
+  );
+  sync ? (
+    option = smm_select(x,y+95,76,3,div_idx);
+    option != div_idx ? (sm_checkpoint(); div_idx = option; smm_commit = 1;);
+    sprintf(#smm_tempo,"%.1f BPM",tempo);
+    ui_text(x+83,y+95,w-83,26,#smm_tempo,12,cyan,2);
+  ) : (
+    ui_text(x,y+96,55,24,"Rate",12,muted,0);
+    hz = smm_rail(3006,x+55,y+108,w-55,hz,0.05,20,0.05,1.5,cyan,1);
+  );
+  ui_fill(x,y+132,w,1,0x303b44);
+  ui_text(x,y+137,w,24,"Macros",13,ink,0);
+  ui_text(x,y+164,55,24,"Macro 1",12,muted,0);
+  ui_text(x,y+190,55,24,"Macro 2",12,muted,0);
+  macro_a = smm_rail(3007,x+55,y+176,w-55,macro_a,0,100,1,0,cyan,2);
+  macro_b = smm_rail(3008,x+55,y+202,w-55,macro_b,0,100,1,0,cyan,2);
+);
+
+function smm_find(src,dest) local(i,r,found) (
+  found = -1;
+  i = 0;
+  loop(nroutes,
+    r = matrix+i*4;
+    r[0] == src && r[1] == dest ? found = i;
+    i += 1;
+  );
+  found;
+);
+
+// Add chooses the first free pair. A direct drop onto a zero-depth route
+// enables it, and an existing nonzero route is revealed without duplication.
+function smm_add(src,dest) local(i,k,stop_at,idx,r) (
+  dest < 0 ? (
+    k = max(0,src)*6;
+    stop_at = src < 0 ? 42 : k+6;
+    while(k < stop_at && dest < 0) (
+      i = floor(k/6);
+      smm_find(i,k%6) < 0 ? (src = i; dest = k%6;);
+      k += 1;
+    );
+  );
+  idx = smm_find(src,dest);
+  dest < 0 ? sm_msg("All destinations are assigned.") :
+  idx >= 0 ? (
+    r = matrix+idx*4;
+    !r[2] ? (sm_checkpoint(); r[2] = 25; smm_commit = 1;);
+  ) : nroutes >= 12 ? sm_msg("All 12 routes are in use.") : (
+    sm_checkpoint();
+    idx = nroutes;
+    r = matrix+idx*4;
+    r[0] = src; r[1] = dest; r[2] = dest == 3 ? -30 : 25; r[3] = 0;
+    nroutes += 1;
+    smm_commit = 1;
+  );
+  idx >= 0 ? (
+    smm_page = floor(idx/3);
+    smm_flash_row = idx;
+    smm_flash_end = time_precise()+0.6;
+  );
+);
+
+function smm_remove(idx) local(i,r) (
+  sm_checkpoint();
+  i = idx;
+  loop(nroutes-idx-1,
+    r = matrix+i*4;
+    memcpy(r,r+4,4);
+    i += 1;
+  );
+  nroutes -= 1;
+  memset(matrix+nroutes*4,0,4);
+  smm_commit = 1;
+);
+
+function smm_sources(x,y,w,dx,dw) local(i,cx,cw,hot,tx,ty,dest,tag,hw) (
+  i = 0; cx = x;
+  loop(7,
+    cw = i == 0 || i == 1 || i == 3 ? 45 : 67;
+    cw = floor((w-24)*cw/403);
+    i == 6 ? cw = x+w-cx;
+    hot = ui_hit(cx,y,cw,26);
+    ui_click(cx,y,cw,26) ? (
+      sm_drag = 3200+i;
+      smm_origin_x = mx; smm_origin_y = my;
+      smm_dragged = 0;
+    );
+    ui_box(cx,y,cw,26,5,sm_drag == 3200+i ? gold : hot ? 0x778c9c : edge);
+    ui_box(cx+1,y+1,cw-2,24,4,sm_drag == 3200+i ? 0x3d3024 : 0x202a33);
+    ui_fill(cx+6,y+9,3,1,muted);
+    ui_fill(cx+6,y+12,3,1,muted);
+    ui_fill(cx+6,y+15,3,1,muted);
+    ui_text(cx+11,y,cw-14,26,smm_label(0,i),11,ink,1);
+    cx += cw+4;
+    i += 1;
+  );
+  sm_drag >= 3200 && sm_drag < 3207 ? (
+    tag = sm_drag-3200;
+    abs(mx-smm_origin_x)+abs(my-smm_origin_y) > 5 ? smm_dragged = 1;
+    dest = -1;
+    smm_dragged ? (
+      i = 0;
+      loop(6,
+        tx = dx+dw*i/6+3; ty = dial_y;
+        hw = dw/6-6;
+        hot = ui_hit(tx-3,ty,hw+6,108);
+        hot ? dest = i;
+        ui_box(tx,ty,hw,108,7,hot ? 0x52402f : 0x2d353d);
+        ui_fill(tx+5,ty,hw-10,2,hot ? gold : 0x84684b);
+        i += 1;
+      );
+      dest >= 0 ? (
+        sprintf(#smm_drag_name,"%s  >  %s",smm_label(0,tag),smm_label(1,dest));
+        ui_text(x+77,y-35,170,26,#smm_drag_name,12,gold,0);
+      );
+    );
+    released ? (
+      dest >= 0 ? smm_add(tag,dest) : !smm_dragged ? smm_add(tag,-1);
+    );
+  );
+);
+
+function smm_routing(x,y,w,dx,dw) local(pages,i,r,sy,py,j,depth_x,choice) (
+  ui_text(x,y+8,76,26,"Routing",13,ink,0);
+  ui_button(x+w-58,y+8,58,26,"+ Add",0) ? smm_add(-1,-1);
+  smm_sources(x,y+43,w,dx,dw);
+  pages = max(1,ceil(nroutes/3));
+  smm_page = min(pages-1,max(0,smm_page));
+  pages > 1 ? (
+    ui_button(x+w-172,y+8,25,26,"<",0) ? smm_page = max(0,smm_page-1);
+    ui_button(x+w-95,y+8,25,26,">",0) ? smm_page = min(pages-1,smm_page+1);
+    !sm_drag && !fine && mwheel && ui_hit(x,y+77,w,150) ?
+      smm_page = max(0,min(pages-1,smm_page-sign(mwheel)));
+    sprintf(#smm_page_label,"%d / %d",smm_page+1,pages);
+    ui_text(x+w-147,y+8,52,26,#smm_page_label,11,muted,1);
+  );
+  i = smm_page*3; j = 0;
+  loop(min(3,max(0,nroutes-i)),
+    r = matrix+4*i;
+    sy = y+80+46*j; py = sy+10;
+    ui_fill(x,sy,w,1,0x27313a);
+    i == smm_flash_row && time_precise() < smm_flash_end ? ui_box(x,sy+2,w,42,5,0x3b3028);
+    choice = smm_select(x,py,95,0,r[0]);
+    choice != r[0] ? (
+      smm_find(choice,r[1]) >= 0 ? sm_msg("That route already exists.") :
+        (sm_checkpoint(); r[0] = choice; smm_commit = 1;);
+    );
+    ui_line(x+104,py+13,x+112,py+13,muted);
+    ui_line(x+109,py+10,x+112,py+13,muted);
+    ui_line(x+109,py+16,x+112,py+13,muted);
+    choice = smm_select(x+120,py,104,1,r[1]);
+    choice != r[1] ? (
+      smm_find(r[0],choice) >= 0 ? sm_msg("That route already exists.") :
+        (sm_checkpoint(); r[1] = choice; smm_commit = 1;);
+    );
+    depth_x = x+232;
+    r[2] = smm_rail(3100+i,depth_x,py+13,w-262,r[2],-100,100,1,0,gold,2);
+    ui_hit(x+w-25,py,25,26) ? ui_box(x+w-25,py,25,26,4,0x4b2d26);
+    ui_line(x+w-16,py+9,x+w-8,py+17,muted);
+    ui_line(x+w-16,py+17,x+w-8,py+9,muted);
+    ui_click(x+w-25,py,25,26) ? smm_remove(i);
+    i += 1; j += 1;
+  );
+);
+
+function sm_mod(x,y,w,h) local(col) (
+  smm_commit = 0;
+  col = floor(w*0.28);
+  ui_fill(x+col,y+1,1,h-2,0x303b44);
+  ui_fill(x+2*col,y+1,1,h-2,0x303b44);
+  smm_env(x+14,y,col-28);
+  smm_osc(x+col+14,y,col-28);
+  smm_routing(x+2*col+14,y,w-2*col-28,x,w);
+  smm_commit ? sm_changed();
+);

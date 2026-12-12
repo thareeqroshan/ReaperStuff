@@ -1,0 +1,324 @@
+// @noindex
+// Mapping editor. Inclusive MIDI ranges, matching the browser's map.js.
+@init
+
+function sm_mp_spread(action) local(i,p,soft) (
+  sm_checkpoint();
+  i=0;
+  loop(ns,
+    p=slots+i*64;
+    p[4]=0; p[5]=127; p[6]=1; p[7]=127;
+    action==1 ? (
+      p[4]=floor(i*128/ns);
+      p[5]=floor((i+1)*128/ns)-1;
+    ) : action==2 ? (
+      p[6]=1+floor(i*127/ns);
+      p[7]=floor((i+1)*127/ns);
+    ) : (
+      soft=i<ceil(ns/2);
+      p[6]=soft ? 1 : 64;
+      p[7]=soft ? 63 : 127;
+      p[8]=soft ? 1 : 2;
+    );
+    i+=1;
+  );
+  route=action==1 ? 6 : 5;
+  sm_reset(); sm_changed();
+);
+
+function sm_mp_enable(k) (
+  (route<5 || k==4 || k==5) ? route=6;
+);
+
+function sm_mp_limit(p,k,n) (
+  k==4 ? max(0,min(p[5],n)) :
+  k==5 ? max(p[4],min(127,n)) :
+  k==6 ? max(1,min(p[7],n)) :
+         max(p[6],min(127,n));
+);
+
+function sm_mp_set(p,k,n) (
+  n=sm_mp_limit(p,k,n);
+  n!=p[k] ? (
+    sm_checkpoint();
+    p[k]=n;
+    sm_mp_enable(k);
+    sm_reset(); sm_changed();
+  );
+);
+
+// The numeric fields support click-to-type, vertical drag and wheel.
+// Keep uncommitted keystrokes out of the undo history and audio state.
+function sm_mp_keys(p) local(k) (
+  text_focus>=2204 && text_focus<=2207 ? (
+    k=text_focus-2200;
+    mp_slot!=sel || keypress==27 ? text_focus=0 :
+    pressed || keypress==13 || keypress==9 ? (
+      mp_digits>0 ? sm_mp_set(p,k,mp_value);
+      text_focus=0;
+    ) : keypress==8 ? (
+      mp_value=floor(mp_value/10);
+      mp_digits=max(0,mp_digits-1);
+    ) : keypress>=48 && keypress<=57 && mp_digits<3 ? (
+      mp_value=mp_value*10+keypress-48;
+      mp_digits+=1;
+    );
+  );
+);
+
+function sm_mp_start(id,p) (
+  sm_drag=id;
+  mp_slot=sel; mp_dirty=0;
+  mp_mx=mx; mp_my=my;
+  mp_lo=p[4]; mp_hi=p[5]; mp_minv=p[6]; mp_maxv=p[7];
+);
+
+function sm_mp_field(x,y,p,k) local(hot,editing,n) (
+  hot=ui_hit(x,y,48,32);
+  editing=text_focus==2200+k;
+  hot && !sm_drag && mwheel!=0 ? sm_mp_set(p,k,p[k]+sign(mwheel));
+  ui_click(x,y,48,32) ? (
+    dbl ? sm_mp_set(p,k,k==4 ? 0 : k==6 ? 1 : 127) :
+    sm_mp_start(2100+k,p);
+  );
+  n=editing && mp_digits>0 ? mp_value : p[k];
+  editing ? sprintf(#mp_number,"%d|",n) : sprintf(#mp_number,"%d",n);
+  ui_box(x,y,48,32,4,editing || sm_drag==2100+k ? cyan : hot ? 0x879baa : edge);
+  ui_box(x+1,y+1,46,30,3,editing ? 0x153448 : 0x0d141a);
+  ui_text(x,y,48,32,#mp_number,13,editing ? ink : gold,1);
+);
+
+function sm_mp_choice(x,y,p,k) local(n,pick) (
+  k==8 ? sprintf(#mp_choice,"%c",64+p[k]) :
+    p[k] ? sprintf(#mp_choice,"%d",p[k]) : strcpy(#mp_choice,"Off");
+  ui_box(x,y,64,32,5,ui_hit(x,y,64,32) ? 0x7890a0 : 0x454f59);
+  ui_box(x+1,y+1,62,30,4,0x2d3740);
+  ui_text(x+10,y,34,32,#mp_choice,13,ink,0);
+  ui_line(x+44,y+14,x+48,y+18,muted);
+  ui_line(x+48,y+18,x+52,y+14,muted);
+  ui_click(x,y,64,32) ? (
+    strcpy(#mp_menu,"");
+    n=k==8 ? 1 : 0;
+    loop(17-n,
+      strlen(#mp_menu) ? strcat(#mp_menu,"|");
+      p[k]==n ? strcat(#mp_menu,"!");
+      k==8 ? sprintf(#mp_item,"%c",64+n) :
+        n ? sprintf(#mp_item,"%d",n) : strcpy(#mp_item,"Off");
+      strcat(#mp_menu,#mp_item);
+      n+=1;
+    );
+    pick=ui_menu(x,y+32,#mp_menu);
+    pick>0 ? (
+      k==9 ? pick-=1;
+      p[k]!=pick ? (
+        sm_checkpoint();
+        p[k]=pick;
+        k==8 ? sm_mp_enable(k);
+        sm_reset(); sm_changed();
+      );
+    );
+  );
+);
+
+function sm_mp_same(p,q) (
+  p[4]==q[4] && p[5]==q[5] && p[6]==q[6] && p[7]==q[7];
+);
+
+// One gesture makes one undo entry. Keep the original bounds while moving
+// a rectangle so a drag past the boundary and back never changes its width.
+function sm_mp_motion(p,gw,gh) local(k,dx,dy,a,b,c,d,i,n) (
+  sm_drag>=2000 && sm_drag<=2107 && mp_slot==sel ? (
+    a=mp_lo; b=mp_hi; c=mp_minv; d=mp_maxv;
+    dx=floor((mx-mp_mx)*128/gw+0.5);
+    dy=floor((mp_my-my)*127/gh+0.5);
+    sm_drag==2000 ? (
+      dx=max(-a,min(127-b,dx));
+      dy=max(1-c,min(127-d,dy));
+      a+=dx; b+=dx; c+=dy; d+=dy;
+    ) : (
+      k=sm_drag%100;
+      sm_drag>2100 ? dx=dy=floor((mp_my-my)/(fine ? 12 : 2)+0.5);
+      k==4 ? a=sm_mp_limit(p,k,a+dx) :
+      k==5 ? b=sm_mp_limit(p,k,b+dx) :
+      k==6 ? c=sm_mp_limit(p,k,c+dy) :
+      k==7 ? d=sm_mp_limit(p,k,d+dy);
+    );
+    a!=p[4] || b!=p[5] || c!=p[6] || d!=p[7] ? (
+      !mp_dirty ? (sm_checkpoint(); sm_reset(); mp_dirty=1;);
+      sm_mp_enable(a!=p[4] || b!=p[5] ? 4 : 6);
+      p[4]=a; p[5]=b; p[6]=c; p[7]=d;
+    );
+    released ? (
+      mp_dirty ? sm_changed() :
+      sm_drag>2100 ? (
+        text_focus=sm_drag+100;
+        mp_digits=mp_value=0;
+      ) : sm_drag==2000 ? (
+        // Clicking an overlapping stack steps through the matching samples.
+        i=1; n=-1;
+        loop(ns-1,
+          n<0 && sm_mp_same(p,slots+((sel+i)%ns)*64) ? n=(sel+i)%ns;
+          i+=1;
+        );
+        n>=0 ? sel=n;
+      );
+    );
+  );
+);
+
+function sm_mp_grip(x,y,k,p) local(vertical,w,h,hot) (
+  vertical=k>=6;
+  w=vertical ? 24 : 7; h=vertical ? 7 : 24;
+  hot=ui_hit(x-w/2-5,y-h/2-5,w+10,h+10);
+  hot && pressed && !sm_drag ? sm_mp_start(2000+k,p);
+  ui_box(x-w/2-1,y-h/2-1,w+2,h+2,3,0x251d16);
+  ui_box(x-w/2,y-h/2,w,h,2,hot || sm_drag==2000+k ? 0xffdbaf : gold);
+);
+
+function sm_mp_chart(x,y,w,h) local(i,gx,gy,n) (
+  ui_fill(x,y,w,h,0x10181f);
+  i=0;
+  loop(43,
+    gx=x+i*3*w/128;
+    ui_line(gx,y,gx,y+h,i%4==0 ? 0x2c3944 : 0x182028);
+    i%4==0 ? (
+      sm_note(#mp_pitch,i*3);
+      ui_text(gx-20,y+h+9,40,18,#mp_pitch,11,0x95aab7,1);
+    );
+    i+=1;
+  );
+  i=0;
+  loop(5,
+    n=max(1,min(127,128-i*32));
+    gy=y+h*i/4;
+    ui_line(x,gy,x+w,gy,0x26323b);
+    sprintf(#mp_vel,"%d",n);
+    ui_text(x-40,gy-9,28,18,#mp_vel,11,0x95aab7,2);
+    i+=1;
+  );
+  ui_line(x+w,y,x+w,y+h,edge);
+);
+
+// Draw coincident ranges only once. The active zone is drawn last.
+function sm_mp_zone(i,gx,gy,gw,gh)
+local(p,q,j,count,show,active,x,y,w,h,cx,cy,thin,short,hot,scale_h) (
+  p=slots+i*64;
+  active=i==sel;
+  j=count=0; show=1;
+  strcpy(#mp_zone,"");
+  loop(ns,
+    q=slots+j*64;
+    sm_mp_same(p,q) ? (
+      !active && (j<i || j==sel) ? show=0;
+      count<3 ? (
+        count ? strcat(#mp_zone,"  /  ");
+        sprintf(#mp_member,"%d · %c",j+1,64+q[8]);
+        strcat(#mp_zone,#mp_member);
+      );
+      count+=1;
+    );
+    j+=1;
+  );
+  show ? (
+    x=gx+gw*p[4]/128; y=gy+gh*(127-p[7])/127;
+    w=gw*(1+p[5]-p[4])/128; h=gh*(1+p[7]-p[6])/127;
+    cx=x+w/2; cy=y+h/2;
+    hot=ui_hit(x,y,w,h);
+    active ? (
+      scale_h=max(1,h*ui_scale);
+      gfx_gradrect(x*ui_scale,y*ui_scale,w*ui_scale,scale_h,
+        0.154,0.371,0.47,0.91,0,0,0,0,-0.066/scale_h,-0.146/scale_h,-0.16/scale_h,0);
+    ) : gfx_gradrect(x*ui_scale,y*ui_scale,w*ui_scale,h*ui_scale,0.20,0.31,0.39,0.41,0,0,0,0,0,0,0,0);
+    ui_line(x,y,x+w,y,active ? cyan : hot ? 0xd4edf9 : 0x7696a8);
+    ui_line(x,y+h,x+w,y+h,active ? cyan : hot ? 0xd4edf9 : 0x7696a8);
+    ui_line(x,y,x,y+h,active ? cyan : hot ? 0xd4edf9 : 0x7696a8);
+    ui_line(x+w,y,x+w,y+h,active ? cyan : hot ? 0xd4edf9 : 0x7696a8);
+    count>3 || w<count*55 ? sprintf(#mp_zone,"%d · %c + %d",i+1,64+p[8],count-1);
+    w>46 && h>=13 ? (
+      w<78 || count==1 ? sprintf(#mp_zone,"%d · %c",i+1,64+p[8]);
+      ui_text(x,y,w,h,#mp_zone,12,active ? 0xb8eaff : 0xb6cdd9,1);
+    );
+    hot ? mp_hit=i;
+    active ? (
+      // Stagger opposite handles on one-note or narrow velocity ranges.
+      // At the four corners keep every grip inside the panel.
+      thin=w<54 ? 19 : 0;
+      short=h<34 ? 19 : 0;
+      thin && short ? (
+        cy=max(gy+26,min(gy+gh-26,cy));
+        cx=max(gx+26,min(gx+gw-26,cx));
+      );
+      sm_mp_grip(x,cy-thin,4,p);
+      sm_mp_grip(x+w,cy+thin,5,p);
+      sm_mp_grip(cx-short,y+h,6,p);
+      sm_mp_grip(cx+short,y,7,p);
+    );
+  );
+);
+
+function sm_mp_action(x,y,w,label) (
+  ns>1 ? ui_button(x,y,w,31,label,0) : (
+    ui_box(x,y,w,31,5,0x1c252c);
+    ui_text(x,y,w,31,label,12,0x7d8c97,1);
+    ui_click(x,y,w,31);
+  );
+);
+
+function sm_map(x,y,w,h) local(gx,gy,gw,gh,ix,fy,p,i,action) (
+  ns>0 ? (
+    gx=x+44; gy=y+20; gw=w-344; gh=h-102;
+    ix=x+w-279; fy=y+h-50;
+    p=slots+sel*64;
+    sm_mp_keys(p);
+    sm_mp_motion(p,gw,gh);
+    sm_mp_chart(gx,gy,gw,gh);
+    mp_hit=-1;
+    i=0;
+    loop(ns,
+      i!=sel ? sm_mp_zone(i,gx,gy,gw,gh);
+      i+=1;
+    );
+    sm_mp_zone(sel,gx,gy,gw,gh);
+    pressed && !sm_drag && mp_hit>=0 ? (
+      mp_hit==sel ? sm_mp_start(2000,p) : sel=mp_hit;
+    );
+    p=slots+sel*64;
+    ui_fill(ix,y+1,277,h-51,0x141d24);
+    ui_line(ix,y+1,ix,fy,0x29363e);
+    sprintf(#mp_title,"Zone %02d",sel+1);
+    ui_text(ix+16,y+12,120,31,#mp_title,13,ink,0);
+    ui_button(ix+181,y+12,82,30,"Use zones",route>=5) ? (
+      sm_checkpoint(); route=route>=5 ? 0 : 6; sm_reset(); sm_changed();
+    );
+    ui_text(ix+16,y+53,36,32,"Keys",13,muted,0);
+    sm_note(#mp_low,p[4]); sm_note(#mp_high,p[5]);
+    sprintf(#mp_names,"%s – %s",#mp_low,#mp_high);
+    ui_text(ix+52,y+53,77,32,#mp_names,11,cyan,0);
+    ui_text(ix+16,y+95,100,32,"Velocity",13,muted,0);
+    sm_mp_field(ix+145,y+53,p,4);
+    sm_mp_field(ix+215,y+53,p,5);
+    sm_mp_field(ix+145,y+95,p,6);
+    sm_mp_field(ix+215,y+95,p,7);
+    ui_text(ix+193,y+53,22,32,"–",12,muted,1);
+    ui_text(ix+193,y+95,22,32,"–",12,muted,1);
+    ui_text(ix+16,y+137,48,32,"Group",13,muted,0);
+    sm_mp_choice(ix+67,y+137,p,8);
+    ui_text(ix+146,y+137,51,32,"Choke",13,muted,0);
+    sm_mp_choice(ix+199,y+137,p,9);
+
+    ui_line(x+1,fy,x+w-1,fy,0x29363e);
+    ui_text(x+16,fy+9,82,31,"Auto spread",13,muted,0);
+    action=0;
+    sm_mp_action(x+98,fy+9,52,"Keys") ? action=1;
+    sm_mp_action(x+156,fy+9,68,"Velocity") ? action=2;
+    sm_mp_action(x+230,fy+9,82,"Soft / loud") ? action=3;
+    action ? (
+      ns>1 ? sm_mp_spread(action) : sm_msg("Load two or more samples to spread them.");
+    );
+    ui_button(x+w-102,fy+9,86,31,"Reset zone",0) ? (
+      sm_checkpoint();
+      p[4]=0; p[5]=127; p[6]=1; p[7]=127; p[8]=1; p[9]=0;
+      sm_reset(); sm_changed();
+    );
+  );
+);

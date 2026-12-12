@@ -498,7 +498,7 @@ def run_single_sandbox(
                 pkg_fx_dir = app / "Effects" / "tRoshan Scripts" / "Effects" / pkg_dir.name
                 pkg_sc_dir = app / "Scripts" / "tRoshan Scripts" / "Effects" / pkg_dir.name
                 pkg_fx_dir.mkdir(parents=True, exist_ok=True)
-                for jf in jsfx_files:
+                for jf in jsfx_files + list(pkg_dir.glob("*.wav")):
                     shutil.copy2(jf, pkg_fx_dir / jf.name)
                 if lua_files or fn_dir.exists():
                     (pkg_sc_dir / "Functions").mkdir(parents=True, exist_ok=True)
@@ -512,7 +512,7 @@ def run_single_sandbox(
         if jsfx_source is not None:
             jsfx_resolved = jsfx_source.resolve()
             shutil.copy2(jsfx_resolved, app / "Effects" / "SandboxTarget" / jsfx_resolved.name)
-            for inc in jsfx_resolved.parent.glob("*.jsfx-inc"):
+            for inc in [*jsfx_resolved.parent.glob("*.jsfx-inc"), *jsfx_resolved.parent.glob("*.wav")]:
                 shutil.copy2(inc, app / "Effects" / "SandboxTarget" / inc.name)
 
         # Expose repository ReaScripts inside sandbox Scripts/
