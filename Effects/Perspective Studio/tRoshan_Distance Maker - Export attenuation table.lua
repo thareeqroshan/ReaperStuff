@@ -82,7 +82,7 @@ local status = (track0 and fx0 >= 0)
   or "No Distance Maker instance found yet (showing default curve; select track & click Refresh)."
 
 local function loop()
-  r.ImGui_SetNextWindowSize(ctx, 680, 450, r.ImGui_Cond_FirstUseEver())
+  r.ImGui_SetNextWindowSize(ctx, 920, 450, r.ImGui_Cond_FirstUseEver())
   r.ImGui_SetNextWindowSizeConstraints(ctx, 520, 330, 16384, 16384)
   r.ImGui_PushStyleVar(ctx, r.ImGui_StyleVar_WindowPadding(), 14, 12)
   r.ImGui_PushStyleVar(ctx, r.ImGui_StyleVar_FramePadding(), 8, 5)
@@ -99,14 +99,18 @@ local function loop()
       src_lbl = string.format("Track %d (%s)", num, (nm and nm ~= "") and nm or "Unnamed")
     end
 
-    r.ImGui_Text(ctx, string.format(
-      "%s  |  Curve: %s  |  Range: %.1fm .. %.1fm (-%.1fdB)  |  Air: %.0f%%  |  Space: %s",
-      src_lbl,
-      helper.ROLLOFF_NAMES[p.rolloff_curve] or "Log",
-      p.min_dist, p.max_dist, p.max_atten,
-      p.air_absorb,
-      helper.SPACE_NAMES[p.space_type] or "Room"
-    ))
+    if p.lanes and next(p.lanes) then
+      r.ImGui_Text(ctx, src_lbl .. "  |  Edited curves  |  0.5 to 80 m  |  " .. (helper.SPACE_NAMES[p.space_type] or "Room"))
+    else
+      r.ImGui_Text(ctx, string.format(
+        "%s  |  Curve: %s  |  Range: %.1fm .. %.1fm (-%.1fdB)  |  Air: %.0f%%  |  Space: %s",
+        src_lbl,
+        p.lanes and p.lanes[0] and "Drawn" or helper.ROLLOFF_NAMES[p.rolloff_curve] or "Log",
+        p.min_dist, p.max_dist, p.max_atten,
+        p.air_absorb,
+        helper.SPACE_NAMES[p.space_type] or "Room"
+      ))
+    end
 
     if r.ImGui_Button(ctx, "Refresh from FX", 128, 0) then
       local tr, fx = helper.find_active_fx()
@@ -145,13 +149,16 @@ local function loop()
       | r.ImGui_TableFlags_Resizable()
       | r.ImGui_TableFlags_ScrollY()
 
-    if r.ImGui_BeginTable(ctx, "atten_tbl", 6, tflags, 0, math.max(100, avail_h - footer_h)) then
+    if r.ImGui_BeginTable(ctx, "atten_tbl", 9, tflags, 0, math.max(100, avail_h - footer_h)) then
       r.ImGui_TableSetupColumn(ctx, "Distance (m)")
       r.ImGui_TableSetupColumn(ctx, "Gain (dB)")
       r.ImGui_TableSetupColumn(ctx, "Air LPF (Hz)")
       r.ImGui_TableSetupColumn(ctx, "Wwise LPF (%)")
       r.ImGui_TableSetupColumn(ctx, "Reverb Wet (%)")
       r.ImGui_TableSetupColumn(ctx, "FMOD Lin Gain")
+      r.ImGui_TableSetupColumn(ctx, "HPF (Hz)")
+      r.ImGui_TableSetupColumn(ctx, "Spread (%)")
+      r.ImGui_TableSetupColumn(ctx, "Send (%)")
       r.ImGui_TableSetupScrollFreeze(ctx, 0, 1)
       r.ImGui_TableHeadersRow(ctx)
 
@@ -169,6 +176,12 @@ local function loop()
         r.ImGui_Text(ctx, string.format("%.1f%%", row.reverb_wet_pct))
         r.ImGui_TableSetColumnIndex(ctx, 5)
         r.ImGui_Text(ctx, string.format("%.4f", row.linear_gain))
+        r.ImGui_TableSetColumnIndex(ctx, 6)
+        r.ImGui_Text(ctx, string.format("%.1f Hz", row.highpass_hz))
+        r.ImGui_TableSetColumnIndex(ctx, 7)
+        r.ImGui_Text(ctx, string.format("%.1f%%", row.spread_pct))
+        r.ImGui_TableSetColumnIndex(ctx, 8)
+        r.ImGui_Text(ctx, string.format("%.1f%%", row.send_pct))
       end
       r.ImGui_EndTable(ctx)
     end

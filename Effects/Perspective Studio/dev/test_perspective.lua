@@ -161,7 +161,7 @@ local co = coroutine.create(function()
 
   local np = reaper.TrackFX_GetNumParams(tr, fx)
   local _, fx_disp = reaper.TrackFX_GetFXName(tr, fx)
-  check("Distance Maker compiled with all 31 parameters", np >= 31, string.format("%s (params=%d)", tostring(fx_disp), np))
+  check("Distance Maker compiled with all 62 parameters", np >= 62, string.format("%s (params=%d)", tostring(fx_disp), np))
 
   reaper.gmem_attach("tRoshanPerspectiveStudio")
   local hb0 = reaper.gmem_read(0)

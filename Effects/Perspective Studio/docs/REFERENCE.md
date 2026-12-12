@@ -19,6 +19,9 @@ The preset numbers remain stable in v1.6. REAPER names the preset parameter **Pe
 | | Drag the **wall** · its **ends** | Move it · Stretch (`0.5–60 m`) and turn it |
 | | Mouse wheel or `-` / `+` | Zoom (`6 m – 160 m` across) |
 | **Distance graph** | Click or drag | Set the source's distance on the curve |
+| **Edit curves** | Drag a handle · Click empty graph space | Move a point · Add one, up to six per curve |
+| **Selected point** | Click a numeric field · **Remove** or right-click a handle | Type metres, dB, Hz or % · Delete an interior point |
+| **Curves** | **Smooth** · **Reset curve** · **Done** | Ease the segments · Return this curve to its built-in setting · Return to the map |
 | **Sliders** | Drag horizontally · wheel · double-click · `Alt`+click | Adjust (`Shift` fine) · Step · Reset · Type a value |
 | **Fine tune** | **Falloff & wall** or **Tone & mix** | Edit the curve, obstruction, colour and output |
 | **Room / Wall** | Choose a room or material | Choosing a material puts the wall in the path |
@@ -35,7 +38,7 @@ The preset numbers remain stable in v1.6. REAPER names the preset parameter **Pe
 
 | Param | Name | Range | Default | Note |
 | :-: | --- | --- | :-: | --- |
-| 0 | **Perspective Scene** | `0:Custom` … `8:Underwater` | `2:Across the room` | Recalls params 1..23 & 30 on change |
+| 0 | **Perspective Scene** | `0:Custom` … `8:Underwater` | `2:Across the room` | Recalls positions, acoustic settings and all curves |
 | 1–2 | **Source Distance / Azimuth** | `0.5–80 m` · `-180°..+180°` | `4.5 m, -38°` | Compass angle (`0°` = North, CW+) |
 | 3–5 | **Listener X / Y / Facing** | `X ±40 m, Y ±25 m, ±180°` | `0.5, -3, 0°` | Compass facing (`0°` = North, CW+) |
 | 6–9 | **Wall X / Y / Length / Angle** | `±60, ±40, 0.5–60 m, ±180°` | `4.2, 2.2, 3.6, 100°` | Math angle (`0°` = East, CCW+) |
@@ -51,6 +54,7 @@ The preset numbers remain stable in v1.6. REAPER names the preset parameter **Pe
 | 26–27 | **Test Signal / Repeat Test** | `0..3`, `0..1` | `0, 0` | Off, voice, click or continuous pink noise. Repeat loops voice or click. |
 | 28–29 | **Reserved** | `0..3`, `-60..-12` | `0, -36` | Ignored legacy values |
 | 30 | **Stage View (m)** | `6.0` – `160.0 m` | `16.0 m` | Width of the stage view in metres |
+| 31–61 | **Curve storage** | Internal | Empty | Use the graph to edit these packed points and smoothing flags |
 
 </details>
 
@@ -138,7 +142,7 @@ Drag the plugin window bigger (its edge or corner, or widen the FX chain's plugi
 <details>
 <summary><strong>Does my <code>Custom</code> scene save with the REAPER project?</strong></summary>
 
-**Yes.** Clicking **`Save as custom`** (or choosing **Randomise**) stores all 24 scene parameters as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
+**Yes.** Clicking **`Save as custom`** (or choosing **Randomise**) stores the 24 scene values and all five curves as `Custom` (scene `0`) inside the plugin's serialized project state (`@serialize`).
 
 </details>
 

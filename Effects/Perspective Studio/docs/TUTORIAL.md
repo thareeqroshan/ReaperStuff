@@ -33,6 +33,16 @@ Open **Fine tune → Falloff & wall**. **Start** sets where the drop begins, **E
 - **`Exp` (Custom Exponential):** Arbitrary power curve (`0.2` convex to `5.0` steep concave — the Exponent slider appears below Air).
 - **Air Absorption (`0–200%`):** Combines a Cytomic LPF (`20 kHz → 700 Hz`, plus rear-head darkening down to `385 Hz` behind the Listener) with a 5 kHz high-shelf air-damping filter (up to `-12 dB`).
 
+## Make a passing voice lose its bass
+
+1. Start with **Across the room**. Press **Repeat**, then **Edit curves**.
+2. Select **High-pass**. Leave the first point at Off. Drag the 20 m point up to about 450 Hz. Set the last point to 800 Hz by selecting the value below the graph and typing 800.
+3. Sweep **Distance** from 1 to 25 m. Listen for the thinning of the voice. Choose **Smooth** to ease into each change.
+4. Choose **Spread**. Pull the near end up and leave the far end at zero. Move Distance again. A close voice fills more of the stereo image and settles toward its bearing as it recedes.
+5. Press **Done**, then choose **Save as custom** from the preset menu. The project keeps all five curves together.
+
+The built-in falloff stays active until you first edit that lane. At that point its four reference handles become editable breakpoints. Each point joins the next with a straight segment in the graph or a smooth transition. The scale gives nearby sources more room. Move a point horizontally to change its distance or vertically to change the value. Both end distances stay fixed.
+
 ## Choose the room and colour
 
 - **Distance-Driven Space:** Eight rooms (*Dry*, *Small Room*, *Living Room*, *Hallway*, *Large Hall*, *Exterior*, *Car Cabin*, *Tiled Bathroom*) built on 8-tap early reflections + 2-stage allpass diffusion + a 4-line Hadamard FDN tail. The wet/dry ratio increases naturally as the Source moves away from the Listener.
@@ -68,8 +78,8 @@ Run **`Script: tRoshan_Distance Maker - Snap perspective to scene cuts.lua`**:
 
 ### Export Attenuation Table (Wwise / FMOD)
 Run **`Script: tRoshan_Distance Maker - Export attenuation table.lua`**:
-- Reads your active **Rolloff Curve**, **Min/Max Distance**, **Max Attenuation**, **Custom Exponent**, **Air Absorption**, **Space Type**, and **Space Amount**.
-- Computes exact breakpoints (`0 m`, `Min Distance`, 10 log-spaced steps to `Max Distance`) with **`Distance_m`**, **`Gain_dB`**, **`Air_LPF_Hz`**, **`Wwise_LPF_Pct`** (`0% = 20 kHz`, `100% = 200 Hz`), **`Reverb_Wet_Pct`**, and **`FMOD_Linear_Gain`**.
+- Includes every edited breakpoint and samples between points. Reads your active **Rolloff Curve**, **Min/Max Distance**, **Max Attenuation**, **Custom Exponent**, **Air Absorption**, **Space Type**, and **Space Amount**.
+- For unedited curves, computes breakpoints (`0 m`, `Min Distance`, 10 log-spaced steps to `Max Distance`) with **`Distance_m`**, **`Gain_dB`**, **`Air_LPF_Hz`**, **`Wwise_LPF_Pct`** (`0% = 20 kHz`, `100% = 200 Hz`), **`Reverb_Wet_Pct`**, and **`FMOD_Linear_Gain`**.
 - Auto-copies a **TSV** table to the clipboard for pasting into spreadsheets/Wwise notes, with one-click **Copy CSV**, **Copy Markdown**, and **Save CSV** (`Perspective_Studio_Attenuation.csv` in the project folder).
 
 ## Test without a track

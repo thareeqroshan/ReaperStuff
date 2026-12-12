@@ -15,6 +15,20 @@ Place a sound in a room. Move a wall between the source and listener to hear wha
 
 The path turns green when clear, amber when sound bends around an edge, and pink when it goes through the wall. Drag either end of the wall to change its length and angle. Turn the ring around **L** to face the listener in a different direction.
 
+## Draw the attenuation
+
+Open **Edit curves** (**Curves** in portrait). Start a loop or press **Repeat**, then select one property. The white line follows the source. Move **Distance** to listen along the curve without changing its shape.
+
+| Curve | What you hear |
+| --- | --- |
+| Volume | The direct level before the wall, from −80 to 0 dB |
+| Low-pass | How much top end reaches the listener before wall and head filtering |
+| High-pass | How much bass disappears with distance. Set the point to 0 Hz for Off |
+| Spread | How far the sound opens across stereo. Try a source on one side |
+| Reverb send | How strongly the source feeds the selected room. Choose a room other than Dry |
+
+Drag a point or tap empty space to add one. Select a point to type metres and a value, or choose **Remove**. **Smooth** rounds the transitions. **Reset curve** restores just that property. Each curve holds up to six points including its two ends.
+
 ## Go further
 
 - **Fine tune** opens **Falloff & wall** for the shape of the curve, air loss and minimum obstruction. **Tone & mix** has the colour, stereo field, effect mix, output and test signal. **Done** takes you back.

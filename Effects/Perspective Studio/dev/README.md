@@ -48,13 +48,13 @@ ReaPack installs the JSFX at `Effects/tRoshan Scripts/Effects/Perspective Studio
    ```
    This spins up a throw-away portable REAPER in Xvfb + openbox with Dummy Audio, installs the JSFX and companion scripts at their ReaPack paths, runs all 17 checks, and saves `perspective_clear.png`, `perspective_occluded_wall.png`, and `perspective_helmet_comms.png` (git-ignored).
 4. To try a change in a desktop REAPER install, copy `perspective_studio.jsfx` over `Effects/tRoshan Scripts/Effects/Perspective Studio/perspective_studio.jsfx` in your resource folder, then recompile (**Edit…** → `Ctrl+S` in the JSFX IDE, or toggle offline/online). Quick sanity checks in REAPER:
-   - **34 parameters** exposed (31 hidden sliders + REAPER's Bypass, Wet, Delta).
+   - **65 parameters** exposed (62 hidden sliders + REAPER's Bypass, Wet, Delta).
    - Click **Test** (or press Space) and drag the source behind the wall: the path turns green → amber → rose, the header says so in words, the `WALL` and `TONE` readouts update, and the header meter moves.
    - If the meter stays dead, either the JSFX failed to compile or REAPER's audio device is closed while inactive (`audiocloseinactive`).
 5. Release: bump `//version:` and update `//changelog:` in `perspective_studio.jsfx`, verify `sync_shared.py --check` + sandbox tests + `reaper-check`, commit, push, and open a PR to `master`. Never hand-edit `index.xml`.
 
 ## Parameter layout
-All 31 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` use 0-based index `sliderN - 1` with raw values. REAPER reports **34 total params** (31 sliders + Bypass, Wet, Delta).
+All 62 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` use 0-based index `sliderN - 1` with raw values. REAPER reports **65 total params** (62 sliders + Bypass, Wet, Delta).
 
 | Param | Slider | Default | Range | Step | Name / Enum |
 |---:|---:|---:|---|---:|---|
@@ -74,8 +74,16 @@ All 31 sliders are hidden (`-` prefix). `TrackFX_GetParam` / `TrackFX_SetParam` 
 | 26–27 | `slider27..28` | `0, 0` | `0..3`, `0..1` | `1` | Test signal (off, voice, click or continuous pink noise) and repeat |
 | 28–29 | `slider29..30` | `0, -36` | `0..3`, `-60..-12` | `1 / 0.1` | Reserved. Legacy values are inert. |
 | 30 | `slider31` | `16` | `6..160` | `0.1` | Stage View (m) — blueprint viewport horizontal span |
+| 31–60 | `slider32..61` | 0 | 0..8010801 | 1 | Six points per lane in volume, LPF, HPF, spread, send order |
+| 61 | `slider62` | 0 | 0..31 | 1 | Smooth interpolation bit per lane |
 
-**Scene recall vs. manual edits:** `@block` checks `floor(slider1 + 0.5) != last_scene` and recalls all 24 scene sliders (`slider2..24`, `slider31`), leaving `slider25..30` (Effect Mix, Output Gain, Audition controls) untouched. If a Perspective Scene automation envelope is active on `slider1`, it will re-apply that scene's sliders whenever the scene changes; automated tests or scripts that want to override individual curve parameters after writing a scene envelope must clear or bypass the scene envelope first.
+### Editable curves
+
+A point contains `1 + round(metres × 10) × 10001 + round(y × 10000)`. Zero means unused. The maximum stays within the exact integer range of float32. An untouched lane evaluates the original DSP. The first edit seeds handles at 0.5, 4.5, 20 and 80 m. The two endpoints stay fixed in distance. The display, audio thread and Lua export interpolate at `sqrt((distance - 0.5) / 79.5)`, optionally using smoothstep. Cutoffs map logarithmically to 100–20000 Hz and 20–10000 Hz. A zero high-pass value bypasses the filter. Spread reduces lateral pan, shadow and far-field narrowing. Send scales the room level before distance and wall gain.
+
+`gmem[52..58]` reports the active lane, handle count, selected point and four UI values. `gmem[60..63]` reports the DSP high-pass, spread, send and low-pass values.
+
+**Scene recall vs. manual edits:** `@block` checks `floor(slider1 + 0.5) != last_scene` and recalls all 55 scene sliders (`slider2..24`, `slider31..62`), leaving `slider25..30` (Effect Mix, Output Gain, Audition controls) untouched. If a Perspective Scene automation envelope is active on `slider1`, it will re-apply that scene's sliders whenever the scene changes; automated tests or scripts that want to override individual curve parameters after writing a scene envelope must clear or bypass the scene envelope first.
 
 ## DSP & acoustics internals
 
@@ -183,7 +191,7 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 ## Code structure & memory map
 
 ### Local memory map
-- **Static tables:** `SC_TAB = 0` (`9×24`), `MAT_TAB = 256` (`7×8`), `SPC_TAB = 320` (`8×8`), `WZ_TAB = 400` (`8×8`), `ER_T = 480` (`8`), `ER_GN = 490` (`8`), `FDN_MS = 500` (`4`), `VOW = 510` (`5×3`).
+- **Static tables:** `SC_TAB = 528` (`9×55`), `MAT_TAB = 256` (`7×8`), `SPC_TAB = 320` (`8×8`), `WZ_TAB = 400` (`8×8`), `ER_T = 480` (`8`), `ER_GN = 490` (`8`), `FDN_MS = 500` (`4`), `VOW = 510` (`5×3`).
 - **Dynamic sample-rate ring buffers (`BUF0 = 1024`, allocated in `dsp_setup()`):**
   - `FDN_B = BUF0`, size `4 * (ceil(0.2*sr) + 8)`
   - `AP_B`, size `2 * (ceil(0.05*sr) + 8)`
@@ -193,7 +201,7 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 
 ### Section walkthrough (`perspective_studio.jsfx`)
 - **`@init`:** `ext_noinit = 1`, `gfx_ext_retina = 1`, static tables, `//@@SHARED_BEGIN..END` (`a_*`, L152–286), `//@@UI_COPY_BEGIN..END` (`u_*`, L288–422, auto-generated by `sync_shared.py`), Cytomic SVF helpers, `rd()`, `dsp_setup()`.
-- **`@serialize`:** persists `ser_v = 1`, `last_scene`, `snap_ok`, `SC_TAB[0..23]` (24 floats), and `scene_init`.
+- `@serialize` writes version 2. The previous 24 Custom floats and scene flags stay in their original order. Version 2 appends 31 curve values. Earlier files load with the stock curves.
 - **`@block`:** `dsp_setup()` check → host scene recall → `a_calc()` → target DSP coeffs (snapped on `first_block`) → test signal triggers (`gmem[21]`, `ui_trig`, `Repeat`) → `gmem[0..18]` telemetry & `gmem[20]` reset → `ui_pk` / `ui_ts_on`.
 - **`@sample`:** per-sample smoothing (`sm` 25 ms, `sm_slow` 150 ms) → test signals → direct filter chain → reverb send → direct gain + narrowing + pan + head shadow + ITD → ER + allpass + Hadamard FDN → Effect Mix → Worldizer → Output Gain → NaN/runaway guard (`!(abs(y) < 64)` triggers `dsp_setup()`) → RMS/HF/peak accumulation.
 - **`@gfx 980 620`:** drawn with the shared **Maker Kit** (`maker_kit.jsfx-inc` + `maker_undo.jsfx-inc`, byte-identical copies of `Effects/Maker Kit/`; edit only the source there and run `bash .agents/sync-maker-kit.sh`).
@@ -206,7 +214,7 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 - `dz_drag`: `1` source; `2` listener (keeps the source anchored in room coords unless **Shift** is held); `3` facing ring (`dl ∈ [15, 27]` px or the nose); `4` / `5` wall ends (anchor the opposite end); `6` wall body; `120` distance graph. Hit order: source → wall ends → ring → listener → wall body.
 - Stage projection: `ppm = SW_W / clamp(slider31, 6, 160)`, `sx = VP_CX + wx * ppm`, `sy = VP_CY - wy * ppm` (logical px).
 - Sliders are `u_hslider` with ids `400 + slider` (`412` Min block, `409` Length, `420` Reverb). **Alt+click** opens the typed field; `dz_te_apply` maps the id back to the slider and `dz_set` clamps it (`dz_lo` / `dz_hi`, with Min < Max kept apart).
-- **Undo / A/B:** `mk_un_init(1600000, 32)` over sliders `1..26` and `31` plus the Custom row `SC_TAB[0..23]`; the audition sliders `27..30` are left out. A gesture (click, wheel, key) opens a step and `mk_un_frame_end` pushes it only if something changed. After undo / redo / A-B, `dz_resync()` sets `last_scene = slider1` so `@block` does not re-apply the scene over the restored values, then reruns `u_calc()`.
+- **Undo / A/B:** `mk_un_init(1600000, 32)` over sliders `1..26` and `31..62` plus the Custom row `SC_TAB[0..54]`; the audition sliders `27..30` are left out. A gesture (click, wheel, key) opens a step and `mk_un_frame_end` pushes it only if something changed. After undo / redo / A-B, `dz_resync()` sets `last_scene = slider1` so `@block` does not re-apply the scene over the restored values, then reruns `u_calc()`.
 - **Keys:** `Space` plays the test sound, `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`, `Esc` closes a menu.
 
 ## `gmem` protocol (`options:gmem=tRoshanPerspectiveStudio`)
@@ -245,9 +253,9 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 - Supports automated runs via `_G.PERSPECTIVE_STUDIO_EXPORT_OPTS = { auto = true, out_csv, out_tsv, out_md, ... }` or ExtState `"export_auto" = "1"` (writing `_G.PERSPECTIVE_STUDIO_LAST_EXPORT`).
 
 ## Undo & serialization
-- `@serialize` saves `ser_v = 1`, `last_scene`, `snap_ok`, `SC_TAB[0..23]`, and `scene_init`.
+- `@serialize` writes version 2. The previous 24 Custom floats and scene flags stay in their original order. Version 2 appends 31 curve values. Earlier files load with the stock curves.
 - UI controls call `slider_automate` for every slider they write, so REAPER records undo points too; the plugin's own Undo / Redo / A/B (`maker_undo`) works inside the window and is independent of REAPER's undo.
-- Selecting a scene (`ui_select_scene`) calls `sliderchange` on all 24 scene sliders (`u_notify`) and `slider_automate` **only** on `slider1`, so recording or editing Scene automation doesn't fight 24 separate parameter lanes.
+- Selecting a scene (`ui_select_scene`) calls `sliderchange` on all 55 scene sliders (`u_notify`) and `slider_automate` **only** on `slider1`, so recording or editing Scene automation doesn't fight 24 separate parameter lanes.
 
 ## UI regression and docs media
 - **`dev/ui_test.lua`**: drives the Maker Kit `@gfx` through the mouse hook (`gmem[90..93]`, logical 980×620 px; screenshot y − 29) with telemetry on (`gmem[39] = 1`): scene pick, undo / redo (and that the audio thread does not re-apply the scene over an undo), dragging the source and the facing ring, material, the distance graph, the room menu, a slider, zoom, path comparison, A/B, Randomise, Test, a typed value and the frame-time budget.
@@ -264,7 +272,7 @@ Runs post-Effect Mix, pre-Output Gain (bypassed when `wzMix <= 0.0005`): 2-pole 
 
 ## Sandbox test suite (`dev/test_perspective.lua`)
 Runs under `reaper-sandbox` (portable Linux REAPER 7 in Xvfb + Dummy Audio). Synthesizes a 6.0 s stereo broadband WAV (`180/540/1600/5800/8400 Hz` + LCG noise, 3 Hz AM) and asserts **17 checks + 3 screenshots**:
-1. JSFX loads and compiles (`>= 31` params); `@block` heartbeat runs (`gmem[0]`).
+1. JSFX loads and compiles (`>= 62` params); `@block` heartbeat runs (`gmem[0]`).
 2. **Near / Clear LOS** (Scene 1 `Close whisper`): finite non-zero RMS/peak (`pk > 0.05`, `rms > 0.02`, `nan == 0`), `gmem[7] == 0`; switches to Scene 2 `Mid Room` and captures **Screenshot 1 (`perspective_clear.png`)**.
 3. **Far / Concrete-Occluded** (Scene 3 + Concrete `18 m`, Stage View `36 m`): `gmem[7] == 2`, occlusion `> 85%`, LPF `< 600 Hz`, `nan == 0`, Near/Clear `>= 5×` louder RMS and `>= 3×` brighter HF ratio (`gmem[12] / gmem[11]`); captures **Screenshot 2 (`perspective_occluded_wall.png`)**.
 4. **Stopped-transport Audition Trigger** (Scene 7 `Helmet radio`, `gmem[21] = 1`): increments `gmem[15]`, `pk > 0.02`, `nan == 0`; captures **Screenshot 3 (`perspective_helmet_comms.png`)** with live burst.

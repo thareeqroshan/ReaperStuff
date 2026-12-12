@@ -402,11 +402,51 @@ function M.read_curve_params(track, fx)
   p.air_absorb    = clamp(gp(M.PARAM.AIR_ABSORB), 0.0, 200.0)
   p.space_type    = clamp(round_int(gp(M.PARAM.SPACE_TYPE)), 0, 7)
   p.space_amt     = clamp(gp(M.PARAM.SPACE_AMT), 0.0, 200.0)
+  -- The first 31 JSFX sliders keep their original indices. Older installs
+  -- end there (plus REAPER's own Bypass, Wet and Delta parameters).
+  if reaper.TrackFX_GetNumParams(track, fx) >= 62 then
+    p.lanes = {}
+    local mask = round_int(gp(61))
+    for k = 0, 4 do
+      local lane = { smooth = (mask & (1 << k)) ~= 0 }
+      for i = 0, 5 do
+        local packed = round_int(gp(31 + 6 * k + i)) - 1
+        if packed < 0 then break end
+        lane[#lane + 1] = {
+          d = clamp(math.floor(packed / 10001) / 10, 0.5, 80),
+          v = (packed % 10001) / 10000,
+        }
+      end
+      if #lane >= 2 then p.lanes[k] = lane end
+    end
+  end
   return p
+end
+
+local function axis(d)
+  return math.sqrt(clamp((d - 0.5) / 79.5, 0, 1))
+end
+
+-- Interpolate in the same display coordinates as the JSFX. Cutoff lanes
+-- convert the result to Hz after interpolation, preserving log frequency.
+local function lane_at(p, k, d)
+  local lane = p.lanes and p.lanes[k]
+  if not lane then return nil end
+  for i = 2, #lane do
+    local a, b = lane[i - 1], lane[i]
+    if d <= b.d then
+      local t = clamp((axis(d) - axis(a.d)) / math.max(1e-6, axis(b.d) - axis(a.d)), 0, 1)
+      if lane.smooth then t = t * t * (3 - 2 * t) end
+      return a.v + (b.v - a.v) * t
+    end
+  end
+  return lane[#lane].v
 end
 
 function M.eval_curve_db(dist, params)
   local p = params or M.default_curve_params()
+  local value = lane_at(p, 0, dist)
+  if value then return 80 * (value - 1) end
   local mn = math.max(0.5, p.min_dist)
   local mx = math.max(mn + 0.5, p.max_dist)
   local dn = clamp((dist - mn) / (mx - mn), 0.0, 1.0)
@@ -427,6 +467,8 @@ end
 
 function M.eval_air_lpf_hz(dist, params)
   local p = params or M.default_curve_params()
+  local value = lane_at(p, 1, dist)
+  if value then return 100 * 200 ^ value end
   local dd = math.max(0.0, dist)
   local fc = 20000.0 * (10.0 ^ (-(dd * (p.air_absorb or 100.0) / 100.0) / 80.0))
   return clamp(fc, 700.0, 20000.0)
@@ -445,7 +487,7 @@ function M.eval_reverb_wet_pct(dist, gain_db, params)
   local st = clamp(round_int(p.space_type or 2), 0, 7)
   local base_wet = M.SPACE_BASE_WET[st] or 0.0
   local dn = M.eval_dist_norm(dist, p)
-  local wet_lin = base_wet * ((p.space_amt or 100.0) / 100.0) * (0.35 + 0.65 * dn) * (10.0 ^ (0.3 * gain_db / 20.0))
+  local wet_lin = base_wet * ((p.space_amt or 100.0) / 100.0) * (lane_at(p, 4, dist) or (0.35 + 0.65 * dn)) * (10.0 ^ (0.3 * gain_db / 20.0))
   local gdir = 10.0 ^ (gain_db / 20.0)
   return 100.0 * wet_lin / math.max(wet_lin + gdir, 1.0e-9)
 end
@@ -489,13 +531,37 @@ end
 function M.compute_attenuation_table(params, distances)
   local p = params or M.default_curve_params()
   local dists = distances or M.default_breakpoints(p.min_dist, p.max_dist)
+  if p.lanes and next(p.lanes) and not distances then
+    -- Preserve exact breakpoints in addition to the usual sampled rows.
+    local unique = {}
+    for _, d in ipairs(dists) do unique[d] = true end
+    for _, lane in pairs(p.lanes) do
+      for i, point in ipairs(lane) do
+        unique[point.d] = true
+        if i > 1 then
+          local a, b = lane[i - 1].d, point.d
+          for j = 1, 3 do
+            local sample = round_int((a + (b - a) * j / 4) * 100) / 100
+            unique[sample] = true
+          end
+        end
+      end
+    end
+    dists = {}
+    for d in pairs(unique) do dists[#dists + 1] = d end
+    table.sort(dists)
+  end
   local rows = {}
   for i, d in ipairs(dists) do
     local eval_d = math.max(0.5, d)
-    local gain_db = (d <= p.min_dist) and 0.0 or M.eval_curve_db(eval_d, p)
-    local air_hz = (d <= 0.01) and 20000.0 or M.eval_air_lpf_hz(d, p)
+    local gain_db = M.eval_curve_db(eval_d, p)
+    local air_hz = M.eval_air_lpf_hz(d, p)
+    local hp = lane_at(p, 2, d) or 0
     local wet_pct = M.eval_reverb_wet_pct(eval_d, gain_db, p)
     rows[i] = {
+      highpass_hz    = hp > 0 and 20 * 500 ^ hp or 0,
+      spread_pct     = 100 * (lane_at(p, 3, d) or 0),
+      send_pct       = 100 * (lane_at(p, 4, d) or (0.35 + 0.65 * M.eval_dist_norm(eval_d, p))),
       distance_m     = d,
       gain_db        = gain_db,
       linear_gain    = 10.0 ^ (gain_db / 20.0),
@@ -511,24 +577,24 @@ function M.format_table_tsv(rows, params)
   local p = params or M.default_curve_params()
   local lines = {
     string.format("# Distance Maker Attenuation Table | Curve: %s | Min: %.2fm | Max: %.2fm | MaxAtten: %.1fdB | Air: %.0f%% | Space: %s (%.0f%%)",
-      M.ROLLOFF_NAMES[p.rolloff_curve] or "Log", p.min_dist, p.max_dist, p.max_atten, p.air_absorb,
+      p.lanes and p.lanes[0] and "Drawn" or M.ROLLOFF_NAMES[p.rolloff_curve] or "Log", p.lanes and p.lanes[0] and 0.5 or p.min_dist, p.lanes and p.lanes[0] and 80 or p.max_dist, p.max_atten, p.air_absorb,
       M.SPACE_NAMES[p.space_type] or "Room", p.space_amt),
-    "Distance_m\tGain_dB\tAir_LPF_Hz\tWwise_LPF_Pct\tReverb_Wet_Pct\tFMOD_Linear_Gain",
+    "Distance_m\tGain_dB\tAir_LPF_Hz\tWwise_LPF_Pct\tReverb_Wet_Pct\tFMOD_Linear_Gain\tHighpass_Hz\tSpread_Pct\tSend_Pct",
   }
   for _, r in ipairs(rows) do
-    lines[#lines + 1] = string.format("%.2f\t%.2f\t%.0f\t%.1f\t%.1f\t%.4f",
-      r.distance_m, r.gain_db, r.air_lpf_hz, r.wwise_lpf_pct, r.reverb_wet_pct, r.linear_gain)
+    lines[#lines + 1] = string.format("%.2f\t%.2f\t%.0f\t%.1f\t%.1f\t%.4f\t%.1f\t%.1f\t%.1f",
+      r.distance_m, r.gain_db, r.air_lpf_hz, r.wwise_lpf_pct, r.reverb_wet_pct, r.linear_gain, r.highpass_hz, r.spread_pct, r.send_pct)
   end
   return table.concat(lines, "\n")
 end
 
 function M.format_table_csv(rows)
   local lines = {
-    "Distance_m,Gain_dB,Air_LPF_Hz,Wwise_LPF_Pct,Reverb_Wet_Pct,FMOD_Linear_Gain",
+    "Distance_m,Gain_dB,Air_LPF_Hz,Wwise_LPF_Pct,Reverb_Wet_Pct,FMOD_Linear_Gain,Highpass_Hz,Spread_Pct,Send_Pct",
   }
   for _, r in ipairs(rows) do
-    lines[#lines + 1] = string.format("%.2f,%.2f,%.0f,%.1f,%.1f,%.4f",
-      r.distance_m, r.gain_db, r.air_lpf_hz, r.wwise_lpf_pct, r.reverb_wet_pct, r.linear_gain)
+    lines[#lines + 1] = string.format("%.2f,%.2f,%.0f,%.1f,%.1f,%.4f,%.1f,%.1f,%.1f",
+      r.distance_m, r.gain_db, r.air_lpf_hz, r.wwise_lpf_pct, r.reverb_wet_pct, r.linear_gain, r.highpass_hz, r.spread_pct, r.send_pct)
   end
   return table.concat(lines, "\n")
 end
@@ -537,14 +603,14 @@ function M.format_table_markdown(rows, params)
   local p = params or M.default_curve_params()
   local lines = {
     string.format("## Distance Maker — Wwise / FMOD Attenuation ShareSet (%s, %.1fm..%.1fm)",
-      M.ROLLOFF_NAMES[p.rolloff_curve] or "Log", p.min_dist, p.max_dist),
+      p.lanes and p.lanes[0] and "Drawn" or M.ROLLOFF_NAMES[p.rolloff_curve] or "Log", p.lanes and p.lanes[0] and 0.5 or p.min_dist, p.lanes and p.lanes[0] and 80 or p.max_dist),
     "",
-    "| Distance (m) | Output Gain (dB) | Air LPF (Hz) | Wwise LPF (%) | Reverb Wet (%) |",
-    "|---:|---:|---:|---:|---:|",
+    "| Distance (m) | Output Gain (dB) | Air LPF (Hz) | Wwise LPF (%) | Reverb Wet (%) | HPF (Hz) | Spread (%) | Send (%) |",
+    "|---:|---:|---:|---:|---:|---:|---:|---:|",
   }
   for _, r in ipairs(rows) do
-    lines[#lines + 1] = string.format("| %.2f | %+.2f | %.0f | %.1f | %.1f |",
-      r.distance_m, r.gain_db, r.air_lpf_hz, r.wwise_lpf_pct, r.reverb_wet_pct)
+    lines[#lines + 1] = string.format("| %.2f | %+.2f | %.0f | %.1f | %.1f | %.1f | %.1f | %.1f |",
+      r.distance_m, r.gain_db, r.air_lpf_hz, r.wwise_lpf_pct, r.reverb_wet_pct, r.highpass_hz, r.spread_pct, r.send_pct)
   end
   return table.concat(lines, "\n")
 end
