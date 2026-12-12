@@ -29,8 +29,13 @@ How MIDI Maker 2 works inside and how to test it. Read this before changing the 
 
 ## Parameter layout (param index = slider − 1)
 See [docs/REFERENCE.md](../docs/REFERENCE.md#parameters). Keep the original slider numbers. Slider 69 selects the editor. `NSL` (68) is the count of generator sliders.
-The Maker Kit accepts 64 slider entries. MIDI Maker mirrors sliders 65–69 in `MU_TAIL` around UI gestures and restores them after undo, redo or A/B. Snapshots also include `SG` (96 generator step values), `CSC` (12 custom-scale entries) and `DG` (97 direct bar values). Moods (`mi_mood`) reset sliders 4..NSL except 12 (Latch), 33 (seed) and 68 (out channel) to the defaults in `UDEF` (filled on the
-first frame; keep it in step with the slider defaults).
+The Maker Kit accepts 64 slider entries. MIDI Maker mirrors sliders 65–69 in `MU_TAIL` around UI gestures and restores them after undo, redo or A/B. Snapshots also include `SG` (96 generator step values), `CSC` (12 custom-scale entries) and `DG` (97 direct bar values).
+
+### Preserving edits across moods
+
+`mi_watch_edits` compares current sliders and generator grid data with the last observed values before and after each UI gesture. This captures changes from host controls as well as native widgets. `MKEEP` tracks the selected mood, its checksum and edited fields in undo and A/B snapshots. On load, nondefault settings count as edits. The v5 data layout is unchanged.
+
+`mi_mood` builds a proposed preset in `MPLAN`. It applies changed values once, skipping protected controls entirely. Notes protects Harmony On and Voices, and edited generator grids survive Gated and Ratchet. Applying a mood or recalling a snapshot refreshes the comparison values without turning preset choices into manual edits.
 
 ## Threads
 - `@block` owns the engine: functions `a_*`, globals `a_*`, `g_*` (rhythm), `sh_*` (walker), `prog_*` (chord changes),
@@ -65,7 +70,7 @@ choice of the engine uses it (UI-side randomness such as Roll uses `rand()`). `a
   - **Generator**: a triplet in progress continues; else `a_pick_len(b)` draws a value among those whose grid `b` is
     on, weighted by sliders 24–27; a triplet (chance slider 28) needs `b` on the grid of `2 × value`. Density draws
     whether it sounds; shuffle delays odd 16ths/8ths.
-  - **Steps**: `k = ⌊b / u⌋`, `p = k mod steps`. A note step counts following ties for its length, draws its chance,
+  - **Grid rhythm**: `k = ⌊b / u⌋`, `p = k mod steps`. A note step counts following ties for its length, draws its chance,
     passes velocity, pitch and repeats to `a_event`.
 - `a_gen_start(bt)`: snaps to the 1/16 (or step) grid, allowing 0.04 beats of lateness. With Repeat on it resets to the
   block start and runs `a_tick(…, dry = 1)` up to `bt`, so a seek mid-loop plays exactly what that bar always plays.
@@ -100,15 +105,14 @@ style per hit) or `rep` repeats of the event, each through `a_emit` (note-on/off
   Panic safe: no hanging or prematurely cut notes.
 
 ## UI thread (`@gfx 980 620`)
-The direct editor uses logical 980 × 620 with 16 steps in a row or 390 × 560 with two rows of eight in portrait. `mu_pick` is the selected step and `a_step_i` follows playback. Selection alone leaves the undo stack untouched.
+Both editors use the same persistent Steps / Generator header. The direct editor uses logical 980 × 620 with 16 steps in a row or 390 × 560 with two rows of eight in portrait. `mu_pick` is the selected step and `a_step_i` follows playback. Selection alone leaves the undo stack untouched.
 
 Generator layout: header, `TL_*` trail panel, `KP_*` key panel, `KB_*` keyboard, `TB_*` tab row (Play | More at x 12..232, the
 seven page tabs from x 244 when More is open), `PG_*` page; step grid `SGX`/`SGW`
 and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
 - Pages are functions `mi_page_*`; `mu_page` (saved) is the open one: 0..6 the pages under More, 7 the Play page
   (`mi_page_play`; new instances and 2.0/2.1 projects open on it, `ser_v` 3). `mu_lock` (bits 0..4 = Notes, Density,
-  Range, Swing, Length; saved from `ser_v` 4) holds Play knobs: `mi_mood` restores them after its reset and
-  `mi_roll_play` skips them. `UMG` (11700, 80 values from the `#mu_mg` string in @init) draws the mood pictures. `mu_last_pg` is where More returns.
+  Range, Swing, Length; saved from `ser_v` 4) holds Play knobs. Both `mi_mood` and `mi_roll_play` skip them. `UMG` (11700, 80 values from the `#mu_mg` string in @init) draws the mood pictures. `mu_last_pg` is where More returns.
   `mi_sum` fingerprints sliders and steps so a picked mood shows *shaped by you* once anything changes. Knobs go through `mi_kn` (slider-bound, records
   `UKLO`/`UKHI` so Alt-click typing via `mi_te_apply` clamps right: control ids are `1000 + slider`).
 - `mi_trail(x, y, w, h, span, mode)` draws the note trail (0 piano roll, 1 rhythm, 2 glitches stand out); the pitch
@@ -136,6 +140,9 @@ and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
 | 8700 / 9000 | `AUDQ` window keyboard ring / `DUE` |
 | 9600 – 11055 | trail ring `TR_T`, `TR_P`, `TR_L`, `TR_V`, `TR_F` (256) |
 | 11200 / 11300 / 11400 / 11500 / 11600 | `MU_ROLL` / `UTMP` / `UKLO` / `UKHI` / `UDEF` |
+| 11700 / 11800 | Mood glyphs / extended slider snapshots |
+| 11816 / 11832 / 11848 / 11864 | Last generator-owned sustain, volume, expression and bend by channel |
+| 11900 / 12000 / 12200 / 12300 | Mood edit flags / observed state / default grid / staged settings |
 
 `@serialize` writes `ser_v` 5, the unchanged v2.3 prefix (`SG` block of 96, `CSC` block of 12, `kb_lo`, `mu_page`, `mu_lock`), then 97 values at `DG`. Earlier versions reset the direct bar and opt out of slider 69, including when a legacy preset replaces a prior direct instance.
 
@@ -158,7 +165,7 @@ and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
   100% and 50%), Density, Glitch Stutter/Octaves, the velocity LFO, CC slots (per-note, bar ramp, pitch
   bend), Out channel, Latch and Panic, steps with a rest and a ratchet, Fill, undo of a step edit, Repeat 1 bar replays
   bars exactly, Endless differs, chord changes, Your chord from an item, the Play page (opens on it, Notes knob turns
-  Harmony on, a mood sets every page, one undo takes it back, Lock survives a mood and Roll knobs, More), no hanging notes, frame budget.
+  Harmony on, untouched mood presets and protected edits, one undo takes it back, Lock survives a mood and Roll knobs, More), no hanging notes, frame budget.
 - GIFs: `MD_GIF_TEMPO` (default 70 BPM) keeps the trail readable at ~2 frames per second of capture.
   ```
   reaper-sandbox --script "Effects/MIDI Maker/dev/gif_scenario.lua" \

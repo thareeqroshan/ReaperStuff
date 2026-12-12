@@ -8,7 +8,7 @@
 
 | Where | Gesture | Action |
 | --- | --- | --- |
-| **Edit bar** | Click in the generator header | Open the direct editor. **Generator** returns to the previous generator page |
+| **Steps** | Click in the generator header | Open the direct editor. **Generator** returns to the previous generator page |
 | Direct grid | Select a step, then tap a key or type C–B | Write that pitch to the selected step. Left / Right moves the selection |
 | Direct grid | Tap an empty step | Add a note with the stored pitch |
 | Direct grid | Tap the selected step again, press Space or Delete, or right-click | Toggle note / rest |
@@ -20,8 +20,8 @@
 | | Drag across keys | Move the held note |
 | | Wheel | Shift the view an octave (it also follows the notes you play) |
 | **Play** / **More** | Click, or key **0** for Play | Play: the main page. More: the detail pages, back to the last one you used |
-| Page tabs (under More) | Click, or keys **1** to **7** | Switch page (Notes, Harmony, Rhythm, Steps, Dynamics, Glitch, CC Out); keys work from Play too |
-| **Mood** buttons (Play) | Click | Set every page to that mood (your key and seed stay); click again to start over after shaping |
+| Page tabs (under More) | Click, or keys **1** to **7** | Switch page (Notes, Harmony, Rhythm, Grid, Dynamics, Glitch, CC Out); keys work from Play too |
+| **Mood** buttons (Play) | Click | Apply the mood to untouched settings while keeping your edits |
 | **Notes** knob (Play) | Drag up/down | One note → the whole chord; raising it from one note turns Harmony on |
 | **Lock** (under each Play knob) | Click | Hold that knob: moods and Roll knobs leave it alone; click again to let go |
 | **Roll knobs** (Play) | Click | New values for the five Play knobs, skipping held ones |
@@ -57,7 +57,11 @@
 
 ### Parameters
 
-The **Play** page shows parameters 4 (Plays From), 7 (Range), 16 (Notes), 29 (Density), 30 (Shuffle, shown as *Swing*), 32 (Repeat), 33 (Seed, via New idea) and 40 (Length); a mood sets 4 to 67 except 12 (Latch), 33 (Seed) and any knob you hold with **Lock**, so a latched note keeps playing while you try moods. **Roll knobs** sets 16 (and Harmony On when Notes is above 0), 29, 7, 30 and 40 unless held. Locks are saved with the project.
+The **Play** page includes Plays From (4), Range (7), Notes (16), Density (29), Swing (30), Repeat (32), Seed (33) and Length (40). Moods keep manual edits, including changes made through host automation or the parameters panel. Notes, Harmony On and Voices stay together when you adjust Notes. The key, Latch, seed and output channel always stay in place. A manually edited generator grid also survives Gated and Ratchet.
+
+**Undo** restores both values and the choice of which controls a mood can change. When you reopen a project, values that differ from their factory defaults are treated as edits. **Lock** also protects a knob during **Roll knobs** and is saved with the project.
+
+Parameter 23 still uses the original automation labels **Generator** and **Steps**. Those correspond to **Weighted** and **Grid rhythm** within Generator. Use the top **Steps** tab to enter exact pitches.
 
 All 69 parameters are automatable and part of undo, A/B and REAPER presets (the step grid and the custom scale are saved with the project, presets and A/B too). Param index = slider − 1.
 
@@ -85,7 +89,7 @@ All 69 parameters are automatable and part of undo, A/B and REAPER presets (the 
 | 20 | Chord Changes | Off, On | Off | Harmony |
 | 21 | Change Every | ½ bar, 1 bar, 2 bars, 4 bars | 1 bar | Harmony |
 | 22 | Change Chance | 0 – 100 % | 60 | Harmony |
-| 23 | Rhythm From | Generator, Steps | Generator | Rhythm / Steps |
+| 23 | Rhythm From | Generator, Steps | Generator | Rhythm / Grid |
 | 24 – 27 | Weight 1/4, 1/8, 1/16, 1/32 | 0 – 100 | 10, 40, 70, 5 | Rhythm |
 | 28 | Triplets | 0 – 100 % | 0 | Rhythm |
 | 29 | Density | 0 – 100 % | 85 | Rhythm |
@@ -93,9 +97,9 @@ All 69 parameters are automatable and part of undo, A/B and REAPER presets (the 
 | 31 | Humanize | 0 – 40 ms (0.5 steps) | 0 | Rhythm |
 | 32 | Repeat | Endless, 1, 2, 4, 8 bars | Endless | Rhythm |
 | 33 | Seed | 0 – 9999 | 1 | Rhythm |
-| 34 | Step Rate | 1/4, 1/8, 1/16, 1/32, 1/8T, 1/16T | 1/16 | Steps |
-| 35 | Steps | 1 – 16 | 16 | Steps |
-| 36 | Fill | 0 – 100 % | 75 | Steps |
+| 34 | Step Rate | 1/4, 1/8, 1/16, 1/32, 1/8T, 1/16T | 1/16 | Grid |
+| 35 | Steps | 1 – 16 | 16 | Grid |
+| 36 | Fill | 0 – 100 % | 75 | Grid |
 | 37 | Velocity | 1 – 127 | 100 | Dynamics |
 | 38 | Velocity Random | 0 – 100 % (of ±64) | 20 | Dynamics |
 | 39 | Velocity Follows Playing | Off, On | Off | Dynamics |
@@ -117,9 +121,9 @@ All 69 parameters are automatable and part of undo, A/B and REAPER presets (the 
 
 ### Direct steps
 
-**Edit bar** opens 16 sixteenth notes, one bar in 4/4. The pattern always spans four quarter notes, even in a different time signature. Four notes start at velocity 80 with 75% gate, 100% chance and one strike each. Gate controls the length of each strike as a percentage of its subdivision. Following ties extend the available length before the step is split into one to four repeated strikes. Lowering chance uses the saved seed and repeats the same choices each loop.
+**Steps** opens 16 sixteenth notes, one bar in 4/4. The pattern always spans four quarter notes, even in a different time signature. Four notes start at velocity 80 with 75% gate, 100% chance and one strike each. Gate controls the length of each strike as a percentage of its subdivision. Following ties extend the available length before the step is split into one to four repeated strikes. Lowering chance uses the saved seed and repeats the same choices each loop.
 
-The keyboard writes **absolute** pitches. The newest held input note moves the bar relative to C4, in addition to the on-screen transpose setting. An E4 written on step 5 sounds as F#4 with D4 held, even when the generator uses C minor. Output is limited to MIDI notes 0–127. **Latch** and **Out Channel** apply in both editors. **Generator** keeps the existing key, harmony, rhythm, movement, glitch and controller settings. Its **Steps** pitch lane continues to shift generated notes in scale degrees. Changing editors releases sounding notes.
+The keyboard writes **absolute** pitches. The newest held input note moves the bar relative to C4, in addition to the on-screen transpose setting. An E4 written on step 5 sounds as F#4 with D4 held, even when the generator uses C minor. Output is limited to MIDI notes 0–127. **Latch** and **Out Channel** apply in both editors. **Generator** keeps the existing key, harmony, rhythm, movement, glitch and controller settings. Its **Grid** pitch lane continues to shift generated notes in scale degrees. Changing editors releases sounding notes.
 
 ### Scales
 
@@ -198,9 +202,9 @@ Notes per step = `1 + Notes% × (whole − 1)`, where *whole* is Voices (One not
 ### Timing details
 
 - **Grid**: playing, the clock is REAPER's beat position, so every note value lines up with the project grid and loops/seeks realign at once. Stopped, MIDI Maker runs on its own clock, started so the first note plays the moment you press a key; it follows tempo changes.
-- **Starting**: a note pressed within 0.04 beats after a 1/16 grid line (or after a step, in Steps mode) plays right away on that line, so a chord played slightly late still starts on the beat; otherwise it waits for the next one.
+- **Starting**: a note pressed within 0.04 beats after a 1/16 grid line (or after a step in Grid rhythm) plays right away on that line, so a chord played slightly late still starts on the beat; otherwise it waits for the next one.
 - **Generator values**: a value can be picked only where it starts on its own grid. A triplet needs a start on the grid of twice its value. With Repeat on, nothing crosses the loop boundary.
-- **Shuffle**: delays notes that start on an odd 16th (values up to 1/16) or an odd 8th (longer values) by `shuffle × grid / 3`. Steps: odd steps at straight rates up to 1/8.
+- **Shuffle**: delays notes that start on an odd 16th (values up to 1/16) or an odd 8th (longer values) by `shuffle × grid / 3`. Grid rhythm applies it to odd steps at straight rates up to 1/8.
 - **Repeat**: at the start of each block of `Repeat` bars the random stream restarts from the seed, along with the shape position and chord changes. Bars are counted from the project start (`ts_num × 4 / ts_denom` beats). Seeking into the middle of a block replays the block silently up to that point, so you hear what that bar plays every time.
 - **Notes never hang**: every note goes through one time-sorted queue with a serial per note; a note-off only ends the note it belongs to, a retrigger ends the previous one first, and Panic, transport stop and CC 123 / 120 end everything.
 - **Transport**: starting or stopping ends sounding notes and realigns the clock; on stop, notes held by an item are forgotten (latched notes stay).

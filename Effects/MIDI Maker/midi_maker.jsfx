@@ -3,7 +3,8 @@ desc:MIDI Maker
 //tags: midi generator melody arpeggiator chord sequencer random glitch groove scale cc
 //version: 2.4
 //changelog:
-//  Edit bar opens an optional 16-step keyboard editor with direct pitches, velocity, gate, chance, ties and repeats
+//  Steps and Generator stay in the same header on both layouts. Moods keep hand-edited settings.
+//  The optional 16-step keyboard editor includes direct pitches, velocity, gate, chance, ties and repeats
 //  The generator and its original Steps rhythm keep their settings and pitches when switching editors
 //provides:
 //  maker_kit.jsfx-inc
@@ -120,6 +121,10 @@ DG = 900; DP = 916; DV = 932; DC = 948; DR = 964; DL = 980;
 DX = 996;      // semitones of keyboard transposition
 // Which controllers were last sent by a generator slot, indexed by channel.
 CC_PED = 11816; CC_VOL = 11832; CC_EXP = 11848; CC_BEND = 11864;
+MKEEP = 11900; // active mood + 1, shape checksum, edits by slider index, legacy grid flag at 69
+MLAST = 12000; // last observed sliders, followed by legacy grid at +69
+MBASE = 12200; // initial legacy grid
+MPLAN = 12300; // staged preset values, never written to protected parameters
 MU_TAIL = 11800; // undo mirror for sliders 65..69 (Maker Kit has 64 slider slots)
 HN_U = 1000; HN_P = 1040; HN_CH = 1080; HN_ORD = 1120; HN_DN = 1160; HN_VEL = 1200;   // 32 held notes
 HS   = 1300;   // held pitches, sorted (32)
@@ -248,13 +253,14 @@ function mi_bar_reset() local(i) (
   );
   SG[3] = 0; SG[7] = 0; SG[13] = 0; SG[15] = 0;
   k = 0; loop(12, CSC[k] = (k == 0 || k == 2 || k == 4 || k == 5 || k == 7 || k == 9 || k == 11); k += 1; );
+  memcpy(MBASE, SG, 96);
   mi_pat_init = 1;
 );
 
 mk_un_init(20000, 32);
 k = 1; loop(64, mk_un_slider(k); k += 1; );
 mk_un_mem(SG, 96); mk_un_mem(CSC, 12);
-mk_un_mem(DG, 97); mk_un_mem(MU_TAIL, 5);
+mk_un_mem(DG, 97); mk_un_mem(MU_TAIL, 5); mk_un_mem(MKEEP, 70);
 mk_un_ready();
 
 // audio state
@@ -805,6 +811,7 @@ function a_input(i) local(m1, st, ch, n, v, t, k) (
 );
 
 @serialize
+file_avail(0) >= 0 ? mu_watch_ready = 0;
 ser_v = 5;
 file_var(0, ser_v);
 ser_v >= 2 ? (
@@ -928,7 +935,7 @@ a_alive_t = time_precise();
 //  UI thread, drawn with the shared Maker Kit. Plugin helpers are mi_*, UI globals mu_*.
 // =====================================================================================
 mu_direct = slider69 >= 0.5;
-mu_phone = mu_direct && gfx_h > gfx_w;
+mu_phone = gfx_h > gfx_w;
 W = mu_phone ? 390 : 980; H = mu_phone ? 560 : 620; MG = 12;
 TL_X = 12; TL_Y = 58; TL_W = 620; TL_H = 150;      // trail
 KP_X = 640; KP_Y = 58; KP_W = 328; KP_H = 150;     // key
@@ -1088,44 +1095,6 @@ function mi_ui_idx(shape, dir, i, n, home) local(cl, q, idx, cyc) (
     dir == 1 ? idx = n - 1 - idx : dir == 2 ? ( (cyc & 1) ? idx = n - 1 - idx; ) : dir == 3 ? ( (cyc == 1 || cyc == 2) ? idx = n - 1 - idx; );
   );
   idx;
-);
-
-// ---------- header ----------
-function mi_header() local(x, y, rx, tw2) (
-  y = MG - 2;
-  x = u_header(MG, y, W - 2 * MG, 40, "MIDI MAKER", K_ACC);
-  mi_pc_name(mi_cur_root(), #mu_t); mi_scale_name(mi_iv(2), #mu_t2);
-  sprintf(#mu_key, "%s %s", #mu_t, #mu_t2);
-  u_text(x, y + 13, #mu_key, 6, K_TXT, 1);
-  tw2 = u_text_w(#mu_key, 6);
-  sprintf(#mu_t, "%s · %s%s", mi_on(4) ? "from your chord" : "from one note", mi_on(23) ? "steps" : "generator",
-          mi_iv(32) > 0 ? " · repeating" : "");
-  u_text(x + tw2 + 14, y + 14, #mu_t, 4, K_SUB, 1);
-  u_in(x, y + 6, tw2 + 260, 28) ? strcpy(#hint_str, mi_on(3) ? "The key: everything MIDI Maker plays stays in it · Set it in Key"
-    : "The key follows the note you hold: it becomes the root of the scale · Set Fixed in Key to lock it");
-  rx = W - MG - 10 - 60;
-  u_flat_btn(rx, y + 8, 60, 24, "Panic", mu_now - mu_panic_t < 0.25, K_ACC) ? ( mi_panic_req += 1; mu_panic_t = mu_now; mu_kb_note = -1; );
-  u_in(rx, y + 8, 60, 24) ? strcpy(#hint_str, "Panic: stop every note now and forget held and latched notes");
-  rx -= 12 + 52;
-  u_seg_bg(rx, y + 8, 52, 24);
-  u_seg_cell(rx, y + 8, 26, 24, "A", mk_ab == 0, K_ACC) ? mk_ab_select(0);
-  u_seg_cell(rx + 26, y + 8, 26, 24, "B", mk_ab == 1, K_ACC) ? mk_ab_select(1);
-  u_in(rx, y + 8, 52, 24) ? strcpy(#hint_str, "A/B: two complete setups to compare · Right-click copies this one to the other slot");
-  u_in(rx, y + 8, 52, 24) && m_rclick ? ( mk_ab_copy(); mu_ab_copy_t = mu_now; );
-  mu_now - mu_ab_copy_t < 1.2 ? sprintf(#hint_str, "Copied %s to %s", mk_ab ? "B" : "A", mk_ab ? "A" : "B");
-  rx -= 10 + 46;
-  UIA = mku_rd > 0 ? 1 : 0.4;
-  u_flat_btn(rx, y + 8, 46, 24, "Redo", 0, K_ACC) ? mk_redo();
-  UIA = 1;
-  u_in(rx, y + 8, 46, 24) ? strcpy(#hint_str, "Redo (Ctrl+Shift+Z)");
-  rx -= 4 + 46;
-  UIA = mku_n > 0 ? 1 : 0.4;
-  u_flat_btn(rx, y + 8, 46, 24, "Undo", 0, K_ACC) ? mk_undo();
-  UIA = 1;
-  u_in(rx, y + 8, 46, 24) ? strcpy(#hint_str, "Undo (Ctrl+Z): every knob, switch and step edit");
-  rx -= 12 + 92;
-  u_flat_btn(rx, y + 8, 92, 24, "Edit bar", 0, K_ACC) ? mi_set(69, 1);
-  u_in(rx, y + 8, 92, 24) ? strcpy(#hint_str, "Edit bar: write an independent pattern with exact pitches · Generator returns here");
 );
 
 // ---------- live clock for the displays ----------
@@ -1358,12 +1327,12 @@ function mi_tab_lit(i) (
   : i == 4 ? (slider42 != 0 || slider45 != 0) : i == 5 ? slider48 > 0
   : (mi_iv(52) > 0 || mi_iv(56) > 0 || mi_iv(60) > 0 || mi_iv(64) > 0);
 );
-function mi_tab_name(i) ( i == 0 ? "Notes" : i == 1 ? "Harmony" : i == 2 ? "Rhythm" : i == 3 ? "Steps" : i == 4 ? "Dynamics" : i == 5 ? "Glitch" : "CC Out"; );
+function mi_tab_name(i) ( i == 0 ? "Notes" : i == 1 ? "Harmony" : i == 2 ? "Rhythm" : i == 3 ? "Grid" : i == 4 ? "Dynamics" : i == 5 ? "Glitch" : "CC Out"; );
 function mi_tab_hint(i) (
   i == 0 ? "Notes: which notes it picks, from one note or your chord, and in what shape"
   : i == 1 ? "Harmony: stacked voices, chords and chord changes"
   : i == 2 ? "Rhythm: the generator that picks note values, density, shuffle, and repeats"
-  : i == 3 ? "Steps: a 16-step grid with chance, velocity, pitch and repeats per step"
+  : i == 3 ? "Grid: a 16-step rhythm with chance, velocity, pitch and repeats per step"
   : i == 4 ? "Dynamics: velocity and note length, each with randomness and an LFO"
   : i == 5 ? "Glitch: stutters, fades, octave hops, reverse runs and sprays"
   : "CC Out: send the randomness to your synth as CC, pitch bend or aftertouch";
@@ -1374,7 +1343,7 @@ function mi_more_hint() local(i, n) (
     i != 2 && mi_tab_lit(i) ? ( strcat(#mu_more, n ? ", " : "Also shaping under More: "); strcat(#mu_more, mi_tab_name(i)); n += 1; );
     i += 1;
   );
-  !n ? strcpy(#mu_more, "Shape, harmony, rhythm, steps, dynamics, glitch and CC Out live under More");
+  !n ? strcpy(#mu_more, "Shape, harmony, rhythm, grid, dynamics, glitch and CC Out live under More");
 );
 function mi_tabs() local(i, x, cw, act, lit, tw, hv, more, x0) (
   more = mu_page < 7;
@@ -1609,10 +1578,10 @@ function mi_page_rhythm() local(y, i, gen, x, sd, w) (
   y = PG_Y + 12; gen = !mi_on(23);
   mi_cap(24, y, "Rhythm from");
   u_seg_bg(24, y + 18, 268, 30);
-  u_seg_cell(24, y + 18, 134, 30, "Generator", gen, K_ACC) ? mi_set(23, 0);
-  u_seg_cell(158, y + 18, 134, 30, "Steps", !gen, K_ACC) ? ( mi_set(23, 1); );
-  u_in(24, y + 18, 134, 30) ? strcpy(#hint_str, "Generator: MIDI Maker picks every note's length from the note values below, so the rhythm never repeats (unless Repeat is on)");
-  u_in(158, y + 18, 134, 30) ? strcpy(#hint_str, "Steps: the 16-step grid on the Steps page decides the rhythm");
+  u_seg_cell(24, y + 18, 134, 30, "Weighted", gen, K_ACC) ? mi_set(23, 0);
+  u_seg_cell(158, y + 18, 134, 30, "Grid rhythm", !gen, K_ACC) ? ( mi_set(23, 1); );
+  u_in(24, y + 18, 134, 30) ? strcpy(#hint_str, "Weighted: MIDI Maker picks every note's length from the note values below, so the rhythm never repeats (unless Repeat is on)");
+  u_in(158, y + 18, 134, 30) ? strcpy(#hint_str, "Grid rhythm: the Grid page decides when notes play");
   mi_cap(24, y + 62, "Note values: how likely each one is");
   i = 0;
   loop(5,
@@ -1631,7 +1600,7 @@ function mi_page_rhythm() local(y, i, gen, x, sd, w) (
   mi_kn(1030, 474, y + 120, 24, "Shuffle", 30, 0, 100, 0, 1) ? sprintf(#hint_str, "Shuffle %d%%: off-beat 8ths and 16ths come late, for swing · 100%% is a full triplet feel", slider30);
   sprintf(#mu_v, "%.1f ms", slider31);
   mi_kn(1031, 564, y + 120, 24, "Humanize", 31, 0, 40, 0, 0.5) ? sprintf(#hint_str, "Humanize %.1f ms: each note starts up to this much late, like a player", slider31);
-  u_text(352, y + 186, gen ? "The generator lines every note up with the grid." : "Steps are on: Shuffle and Humanize still apply.", 4, K_SUB, 1);
+  u_text(352, y + 186, gen ? "The generator lines every note up with the grid." : "Grid rhythm is on: Shuffle and Humanize still apply.", 4, K_SUB, 1);
   u_text(352, y + 204, "Set it to taste, then let it run.", 4, K_SUB, 1);
   // repeat + seed
   mi_cap(660, y, "Repeat");
@@ -1690,8 +1659,8 @@ function mi_lane_name(y, h, name) ( u_text(24, floor(y + (h - u_text_h(3)) * 0.5
 function mi_page_steps() local(y, i, sx, st, a, col, bh, cy, gi, hv, play_i, steps, on, nf, nv, sp) (
   y = PG_Y + 10; on = mi_on(23);
   steps = max(1, min(16, mi_iv(35)));
-  u_toggle(24, y, 96, 24, "Steps", on, K_ACC) ? mi_set(23, !on);
-  u_in(24, y, 96, 24) ? strcpy(#hint_str, on ? "Steps on: this grid decides the rhythm · Click to hand it back to the generator" : "Steps off: the generator decides the rhythm · Click to use this grid");
+  u_toggle(24, y, 96, 24, "Grid", on, K_ACC) ? mi_set(23, !on);
+  u_in(24, y, 96, 24) ? strcpy(#hint_str, on ? "Grid on: this grid decides the rhythm · Click to hand it back to the generator" : "Grid off: the generator decides the rhythm · Click to use this grid");
   u_seg_bg(130, y, 276, 24);
   i = 0;
   loop(6,
@@ -1970,56 +1939,81 @@ function mi_page_cc() local(y, k, x, src, num, on, cw, v) (
 
 // ---------- moods ----------
 function mi_lk(i) ( (mu_lock & (2 ^ i)) != 0; );
-function mi_defaults() local(k) (
-  // every setting back to its default, except the key, Latch, the seed and the out channel
-  k = 4; loop(NSL - 3, k != 33 && k != 12 && k != 68 ? mi_set(k, UDEF[k]); k += 1; );
+// Compare panel/host changes before opening a gesture and UI changes before closing it.
+// A mood or undo establishes a new baseline, so its values remain free for the next mood.
+function mi_watch_edits(track) local(i) (
+  !mu_watch_ready ? (
+    memset(MKEEP, 0, 70); memcpy(MLAST, UDEF, 69); memcpy(MLAST + 69, MBASE, 96);
+    mu_watch_ready = 1;
+  );
+  i = 4;
+  loop(NSL - 3,
+    track && abs(slider(i) - MLAST[i]) > 0.00001 ? MKEEP[i] = 1;
+    MLAST[i] = slider(i); i += 1;
+  );
+  track && !MKEEP[69] ? (
+    i = 0; loop(96, abs(SG[i] - MLAST[69 + i]) > 0.00001 ? MKEEP[69] = 1; i += 1; );
+  );
+  memcpy(MLAST + 69, SG, 96);
+  mu_mood = MKEEP[0] - 1; mu_mood_sum = MKEEP[1];
+);
+function mi_preserve(i) (
+  i == 12 || i == 33 || i == 68 || MKEEP[i] ||
+  ((i == 13 || i == 15 || i == 16) && (mi_lk(0) || MKEEP[13] || MKEEP[16])) ||
+  (i == 29 && mi_lk(1)) || (i == 7 && mi_lk(2)) ||
+  (i == 30 && mi_lk(3)) || (i == 40 && mi_lk(4));
 );
 function mi_sum() local(k, t) ( t = 0; k = 4; loop(NSL - 3, k != 33 && k != 12 && k != 68 ? t += slider(k) * (k * 7 + 3); k += 1; ); k = 0; loop(96, t += SG[k] * (k + 1); k += 1; ); t; );
 
-function mi_mood(r) local(i, v0, v1, v2, v3, v4, h) (
-  v0 = slider16; h = slider13; v1 = slider29; v2 = slider7; v3 = slider30; v4 = slider40;
-  mi_defaults();
+function mi_mood(r) local(i) (
+  memcpy(MPLAN, UDEF, 69);
   r == 0 ? (   // Melody: the defaults
     0;
   ) : r == 1 ? (   // Sparse: few, long, wide notes
-    mi_set(5, 7); mi_set(7, 3); mi_set(10, 30); mi_set(11, 20); mi_set(29, 45);
-    mi_set(24, 40); mi_set(25, 60); mi_set(26, 15); mi_set(27, 0);
-    mi_set(40, 130); mi_set(41, 30); mi_set(38, 35); mi_set(31, 6); mi_set(19, 10);
+    MPLAN[5] = 7; MPLAN[7] = 3; MPLAN[10] = 30; MPLAN[11] = 20; MPLAN[29] = 45;
+    MPLAN[24] = 40; MPLAN[25] = 60; MPLAN[26] = 15; MPLAN[27] = 0;
+    MPLAN[40] = 130; MPLAN[41] = 30; MPLAN[38] = 35; MPLAN[31] = 6; MPLAN[19] = 10;
   ) : r == 2 ? (   // Rolling: a driving bass line
-    mi_set(5, 4); mi_set(6, 0); mi_set(7, 1); mi_set(8, 1); mi_set(9, 35); mi_set(10, 10);
-    mi_set(24, 0); mi_set(25, 70); mi_set(26, 50); mi_set(27, 0); mi_set(29, 92); mi_set(30, 30); mi_set(40, 80); mi_set(41, 10);
+    MPLAN[5] = 4; MPLAN[6] = 0; MPLAN[7] = 1; MPLAN[8] = 1; MPLAN[9] = 35; MPLAN[10] = 10;
+    MPLAN[24] = 0; MPLAN[25] = 70; MPLAN[26] = 50; MPLAN[27] = 0; MPLAN[29] = 92; MPLAN[30] = 30; MPLAN[40] = 80; MPLAN[41] = 10;
   ) : r == 3 ? (   // Chordal: chords that open, close and move
-    mi_set(13, 1); mi_set(14, 0); mi_set(15, 4); mi_set(16, 60); mi_set(17, 20); mi_set(18, 30); mi_set(19, 15);
-    mi_set(20, 1); mi_set(21, 1); mi_set(22, 50);
-    mi_set(24, 30); mi_set(25, 60); mi_set(26, 20); mi_set(27, 0); mi_set(29, 80); mi_set(40, 90);
+    MPLAN[13] = 1; MPLAN[14] = 0; MPLAN[15] = 4; MPLAN[16] = 60; MPLAN[17] = 20; MPLAN[18] = 30; MPLAN[19] = 15;
+    MPLAN[20] = 1; MPLAN[21] = 1; MPLAN[22] = 50;
+    MPLAN[24] = 30; MPLAN[25] = 60; MPLAN[26] = 20; MPLAN[27] = 0; MPLAN[29] = 80; MPLAN[40] = 90;
   ) : r == 4 ? (   // Dreamy: slow pads with a moving filter
-    mi_set(13, 1); mi_set(14, 0); mi_set(15, 4); mi_set(16, 100); mi_set(17, 40); mi_set(18, 30); mi_set(19, 40);
-    mi_set(20, 1); mi_set(21, 2); mi_set(22, 70);
-    mi_set(24, 100); mi_set(25, 10); mi_set(26, 0); mi_set(27, 0); mi_set(29, 100); mi_set(40, 160); mi_set(41, 0);
-    mi_set(37, 80); mi_set(38, 10); mi_set(42, 40); mi_set(43, 4);
-    mi_set(52, 5); mi_set(53, 74); mi_set(54, 30); mi_set(55, 110);
+    MPLAN[13] = 1; MPLAN[14] = 0; MPLAN[15] = 4; MPLAN[16] = 100; MPLAN[17] = 40; MPLAN[18] = 30; MPLAN[19] = 40;
+    MPLAN[20] = 1; MPLAN[21] = 2; MPLAN[22] = 70;
+    MPLAN[24] = 100; MPLAN[25] = 10; MPLAN[26] = 0; MPLAN[27] = 0; MPLAN[29] = 100; MPLAN[40] = 160; MPLAN[41] = 0;
+    MPLAN[37] = 80; MPLAN[38] = 10; MPLAN[42] = 40; MPLAN[43] = 4;
+    MPLAN[52] = 5; MPLAN[53] = 74; MPLAN[54] = 30; MPLAN[55] = 110;
   ) : r == 5 ? (   // Groove: lazy, swung, loose
-    mi_set(5, 2); mi_set(7, 2); mi_set(29, 70); mi_set(30, 60); mi_set(31, 12); mi_set(38, 40); mi_set(41, 35);
-    mi_set(24, 20); mi_set(25, 60); mi_set(26, 40); mi_set(27, 0);
+    MPLAN[5] = 2; MPLAN[7] = 2; MPLAN[29] = 70; MPLAN[30] = 60; MPLAN[31] = 12; MPLAN[38] = 40; MPLAN[41] = 35;
+    MPLAN[24] = 20; MPLAN[25] = 60; MPLAN[26] = 40; MPLAN[27] = 0;
   ) : r == 6 ? (   // Glitchy
-    mi_set(5, 7); mi_set(7, 2); mi_set(48, 30); mi_set(49, 5); mi_set(26, 80); mi_set(27, 20); mi_set(25, 30); mi_set(24, 0);
-    mi_set(13, 1); mi_set(15, 2); mi_set(14, 1); mi_set(16, 50);
+    MPLAN[5] = 7; MPLAN[7] = 2; MPLAN[48] = 30; MPLAN[49] = 5; MPLAN[26] = 80; MPLAN[27] = 20; MPLAN[25] = 30; MPLAN[24] = 0;
+    MPLAN[13] = 1; MPLAN[15] = 2; MPLAN[14] = 1; MPLAN[16] = 50;
   ) : r == 7 ? (   // Sparkle: high, quick, bright
-    mi_set(5, 7); mi_set(7, 3); mi_set(11, 30); mi_set(26, 60); mi_set(27, 40); mi_set(25, 10); mi_set(24, 0);
-    mi_set(42, 50); mi_set(43, 3); mi_set(40, 35); mi_set(19, 20);
+    MPLAN[5] = 7; MPLAN[7] = 3; MPLAN[11] = 30; MPLAN[26] = 60; MPLAN[27] = 40; MPLAN[25] = 10; MPLAN[24] = 0;
+    MPLAN[42] = 50; MPLAN[43] = 3; MPLAN[40] = 35; MPLAN[19] = 20;
   ) : r == 8 ? (   // Gated: chords on a step pattern
-    mi_set(13, 1); mi_set(15, 3); mi_set(16, 100); mi_set(23, 1); mi_set(34, 2); mi_set(40, 45); mi_set(41, 0); mi_set(9, 100);
-    i = 0; loop(16, SG[i] = (i % 4) != 2 || i == 14 ? 1 : 0; SCH[i] = 1; SV[i] = (i % 4) == 0 ? 1 : 0.7; SPP[i] = 0; SRP[i] = 1; i += 1; );
-    SG[1] = 0; SG[9] = 0;
+    MPLAN[13] = 1; MPLAN[15] = 3; MPLAN[16] = 100; MPLAN[23] = 1; MPLAN[34] = 2; MPLAN[40] = 45; MPLAN[41] = 0; MPLAN[9] = 100;
+    !MKEEP[69] ? (
+      i = 0; loop(16, SG[i] = (i % 4) != 2 || i == 14 ? 1 : 0; SCH[i] = 1; SV[i] = (i % 4) == 0 ? 1 : 0.7; SPP[i] = 0; SRP[i] = 1; i += 1; );
+      SG[1] = 0; SG[9] = 0;
+    );
   ) : r == 9 ? (   // Ratchet: steps with rolls
-    mi_set(23, 1); mi_set(34, 2); mi_set(5, 0); mi_set(6, 2);
-    i = 0; loop(16, SG[i] = 1; SCH[i] = (i % 4) == 3 ? 0.6 : 1; SV[i] = (i % 4) == 0 ? 1 : 0.65; SPP[i] = 0; SRP[i] = (i == 3 || i == 11) ? 3 : (i == 7 || i == 15) ? 2 : 1; i += 1; );
-    SG[6] = 0; SG[13] = 0;
+    MPLAN[23] = 1; MPLAN[34] = 2; MPLAN[5] = 0; MPLAN[6] = 2;
+    !MKEEP[69] ? (
+      i = 0; loop(16, SG[i] = 1; SCH[i] = (i % 4) == 3 ? 0.6 : 1; SV[i] = (i % 4) == 0 ? 1 : 0.65; SPP[i] = 0; SRP[i] = (i == 3 || i == 11) ? 3 : (i == 7 || i == 15) ? 2 : 1; i += 1; );
+      SG[6] = 0; SG[13] = 0;
+    );
   );
-  // held knobs keep their values
-  mi_lk(0) ? ( mi_set(13, h); mi_set(16, v0); );
-  mi_lk(1) ? mi_set(29, v1); mi_lk(2) ? mi_set(7, v2); mi_lk(3) ? mi_set(30, v3); mi_lk(4) ? mi_set(40, v4);
-  mu_mood = r; mu_mood_t = mu_now; mu_mood_sum = mi_sum();
+  i = 4; loop(NSL - 3,
+    !mi_preserve(i) && slider(i) != MPLAN[i] ? mi_set(i, MPLAN[i]);
+    i += 1;
+  );
+  MKEEP[0] = r + 1; MKEEP[1] = mi_sum(); mu_mood_t = mu_now;
+  mi_watch_edits(0);
 );
 function mi_mood_name(r) (
   r == 0 ? "Melody" : r == 1 ? "Sparse" : r == 2 ? "Rolling" : r == 3 ? "Chordal" : r == 4 ? "Dreamy"
@@ -2092,7 +2086,7 @@ function mi_page_play() local(y, i, x, bw, hv, act, bg, ink, cw, gen, shaped, kx
   // moods
   mi_cap(24, y, "Mood");
   shaped = mu_mood >= 0 && mi_sum() != mu_mood_sum;
-  mu_mood < 0 ? strcpy(#mu_t, "pick one to set everything at once, then shape it below")
+  mu_mood < 0 ? strcpy(#mu_t, "Pick a mood. Your edits stay when you switch.")
   : ( strcpy(#mu_t, mi_mood_hint(mu_mood)); shaped ? strcat(#mu_t, "  ·  shaped by you"); );
   u_text(68, y, #mu_t, 4, mu_mood < 0 ? K_DIM : K_SUB, 1);
   mu_lock > 0 ? u_text_r(W - 24, y, "Held knobs stay put", 4, K_ACC, 0.9);
@@ -2138,7 +2132,7 @@ function mi_page_play() local(y, i, x, bw, hv, act, bg, ink, cw, gen, shaped, kx
   mi_lock_pill(0, kx, ny);
   gen = !mi_on(23);
   sprintf(#mu_v, "%d%%", slider29);
-  mi_kn(1029, kx + 114, ky, 30, "Density", 29, 0, 100, 85, 1) ? sprintf(#hint_str, gen ? "Density %d%%: how many notes play; the rest become rests" : "Density works with the generator · Steps are on, so the step grid sets the rhythm", slider29);
+  mi_kn(1029, kx + 114, ky, 30, "Density", 29, 0, 100, 85, 1) ? sprintf(#hint_str, gen ? "Density %d%%: how many notes play; the rest become rests" : "Density works with the generator · Grid controls the rhythm", slider29);
   mi_veil(kx + 74, ky - 40, 80, 88, gen);
   mi_lock_pill(1, kx + 114, ny);
   sprintf(#mu_v, "%d oct", slider7);
@@ -2221,13 +2215,13 @@ function mi_bar_key() local(c, pc) (
     mi_bar_write(60 + 12 * mu_oct + pc);
   );
 );
-function mi_bar_header() local(x, y, h, bw, rx) (
+function mi_header() local(x, y, h, bw, rx) (
   y = mu_phone ? 8 : 10; h = 40;
   x = mu_phone ? 10 : u_header(12, y, W - 24, h, "MIDI MAKER", K_ACC);
   bw = mu_phone ? 76 : 96;
   u_seg_bg(x, y, 2 * bw + 12, h);
-  u_seg_cell(x, y, bw, h, "Steps", 1, K_ACC);
-  u_seg_cell(x + bw, y, bw + 12, h, "Generator", 0, K_ACC) ? mi_set(69, 0);
+  u_seg_cell(x, y, bw, h, "Steps", mu_direct, K_ACC) && !mu_direct ? mi_set(69, 1);
+  u_seg_cell(x + bw, y, bw + 12, h, "Generator", !mu_direct, K_ACC) && mu_direct ? mi_set(69, 0);
   rx = mu_phone ? 181 : 718;
   UIA = mku_n > 0 ? 1 : 0.5;
   u_flat_btn(rx, y, 60, h, "Undo", 0, K_ACC) ? mk_undo();
@@ -2239,10 +2233,15 @@ function mi_bar_header() local(x, y, h, bw, rx) (
     u_seg_cell(848, y + 3, 24, 34, "A", mk_ab == 0, K_ACC) ? mk_ab_select(0);
     u_seg_cell(872, y + 3, 24, 34, "B", mk_ab == 1, K_ACC) ? mk_ab_select(1);
     u_in(848, y + 3, 48, 34) && m_rclick ? mk_ab_copy();
-    u_text_r(700, y + 12, "16 steps   /   1 bar", 6, K_SUB, 1);
+    mu_direct ? strcpy(#mu_t, "16 steps   /   1 bar") : (
+      mi_pc_name(mi_cur_root(), #mu_nn); mi_scale_name(mi_iv(2), #mu_t2);
+      sprintf(#mu_t, "%s %s   /   %s", #mu_nn, #mu_t2, mi_on(23) ? "Grid rhythm" : mi_on(4) ? "Your chord" : "One note");
+    );
+    u_text_r(700, y + 12, #mu_t, 6, K_SUB, 1);
+    u_in(848, y + 3, 48, 34) ? strcpy(#hint_str, "A/B: compare setups · Right-click to copy this setup to the other slot");
   );
   u_flat_btn(W - 80, y, 68, h, "Panic", mu_now - mu_panic_t < 0.25, K_ROSE) ? (
-    mi_panic_req += 1; mu_panic_t = mu_now; mu_bar_hold = 0;
+    mi_panic_req += 1; mu_panic_t = mu_now; mu_bar_hold = 0; mu_kb_note = -1;
   );
 );
 function mi_bar_grid() local(i, x, y, cols, cw, bw, bh, hv, pick, on, ink, bg, now, v, r) (
@@ -2324,9 +2323,14 @@ function mi_bar_editor() local(i, x, y, bw, cw, p) (
 function mi_bar_piano() local(x, y, bw, i, pc, n, key, wkw, h, wh, bx, hit, black, bg, oct, ax, r) (
   x = mu_phone ? 12 : 20; y = mu_phone ? 373 : 378;
   bw = mu_phone ? 74 : 102;
-  u_seg_bg(x, y, bw * 2 + 10, 40);
-  u_seg_cell(x, y, bw, 40, "Write", !mu_transpose, K_ACC) ? mu_transpose = 0;
-  u_seg_cell(x + bw, y, bw + 10, 40, "Transpose", mu_transpose, K_ACC) ? mu_transpose = 1;
+  mu_direct ? (
+    u_seg_bg(x, y, bw * 2 + 10, 40);
+    u_seg_cell(x, y, bw, 40, "Write", !mu_transpose, K_ACC) ? mu_transpose = 0;
+    u_seg_cell(x + bw, y, bw + 10, 40, "Transpose", mu_transpose, K_ACC) ? mu_transpose = 1;
+  ) : (
+    u_toggle(x, y, 76, 40, "Latch", mi_on(12), K_ACC) ? mi_set(12, !mi_on(12));
+    u_flat_btn(x + 80, y, 78, 40, "Roll", mu_now - mu_rollk_t < 0.25, K_ACC) ? mi_roll_play();
+  );
   ax = mu_phone ? 177 : 246;
   !mu_phone ? (
     u_text(382, y + 12, "Held", 3, K_AMBER, 1);
@@ -2359,7 +2363,7 @@ function mi_bar_piano() local(x, y, bw, i, pc, n, key, wkw, h, wh, bx, hit, blac
         bw = black ? wkw * 0.62 : wkw;
         r = black ? wh : h;
         u_in(bx, y, bw, r) ? hit = n;
-        key = mu_transpose ? DX[0] + 60 : DP[mu_pick];
+        key = !mu_direct ? -1 : mu_transpose ? DX[0] + 60 : DP[mu_pick];
         bg = OUTON[n] ? K_TEAL : key == n ? u_tint(K_ACC) : black ? K_WELL : 0xe7eaf2;
         black ? mi_box(bx - 1, y, bw + 2, r + 2, K_BG, 1, 0, 1);
         mi_box(bx + 1, y, bw - 2, r, bg, 1, 0, 1);
@@ -2376,9 +2380,16 @@ function mi_bar_piano() local(x, y, bw, i, pc, n, key, wkw, h, wh, bx, hit, blac
   );
   hit >= 0 ? (
     u_cursor(32649);
-    m_click ? mi_bar_write(hit);
+    m_click ? (
+      mu_direct ? mi_bar_write(hit) : ( mi_aud(0x90, hit, 100); mu_kb_note = hit; );
+    );
   );
-  sprintf(#mu_t, "Transpose %s%d", DX[0] > 0 ? "+" : "", DX[0]);
+  !mu_direct && mu_kb_note >= 0 && (!(m_cap & 1) || hit != mu_kb_note) ? (
+    mi_aud(0x80, mu_kb_note, 0); mu_kb_note = -1;
+    m_cap & 1 && hit >= 0 ? ( mi_aud(0x90, hit, 100); mu_kb_note = hit; );
+  );
+  mu_direct ? sprintf(#mu_t, "Transpose %s%d", DX[0] > 0 ? "+" : "", DX[0])
+            : sprintf(#mu_t, "Seed %d", slider33);
   mu_phone ? (
     u_text(13, 535, #mu_t, 4, K_TXT, 1);
     u_text_r(277, 535, "Held", 4, K_AMBER, 1);
@@ -2390,9 +2401,69 @@ function mi_bar_piano() local(x, y, bw, i, pc, n, key, wkw, h, wh, bx, hit, blac
 );
 function mi_bar_editor_frame() (
   te_id < 0 ? mi_bar_key();
-  mi_bar_header();
   mi_bar_grid();
   mi_bar_editor();
+  mi_bar_piano();
+);
+
+// Portrait Generator shares the mode switch, key positions, octave and transport with Steps.
+function mi_phone_generator() local(i, x, y, cw, val) (
+  u_seg_bg(12, 53, 166, 38);
+  u_seg_cell(12, 53, 83, 38, "Play", !mu_more, K_ACC) ? mu_more = 0;
+  u_seg_cell(95, 53, 83, 38, "More", mu_more, K_ACC) ? mu_more = 1;
+  sprintf(#mu_t, "New idea    ·    %d", slider33);
+  u_flat_btn(190, 53, 188, 38, #mu_t, mu_now - mu_reroll_t < 0.25, K_ACC) ? (
+    mi_set(33, floor(rand(9999)) + 1); mu_reroll_t = mu_now;
+  );
+  !mu_more ? (
+    i = 0;
+    loop(NMOOD,
+      x = 12 + (i % 5) * 74; y = 96 + floor(i / 5) * 42;
+      u_flat_btn(x, y, 70, 38, mi_mood_name(i), mu_mood == i, K_ACC) ? mi_mood(i);
+      i += 1;
+    );
+    u_text(14, 182, "Moods keep your edits", 4, K_SUB, 1);
+    mi_on(23) ? u_text_r(376, 182, "Grid rhythm", 4, K_ACC, 1);
+    y = 236;
+    mi_notes_knob(47, y, 21);
+    sprintf(#mu_v, "%d%%", slider29); mi_kn(1029, 121, y, 21, "Density", 29, 0, 100, 85, 1);
+    sprintf(#mu_v, "%d oct", slider7); mi_kn(1007, 195, y, 21, "Range", 7, 1, 4, 2, 1);
+    sprintf(#mu_v, "%d%%", slider30); mi_kn(1030, 269, y, 21, "Swing", 30, 0, 100, 0, 1);
+    sprintf(#mu_v, "%d%%", slider40); mi_kn(1040, 343, y, 21, "Length", 40, 5, 200, 70, 1);
+    i = 0; loop(5, mi_lock_pill(i, 47 + i * 74, 278); i += 1; );
+    mi_cap(16, 306, "Plays from"); mi_cap(192, 306, "Repeat (bars)");
+    u_seg_bg(12, 325, 170, 40);
+    u_seg_cell(12, 325, 82, 40, "One note", !mi_on(4), K_ACC) ? mi_set(4, 0);
+    u_seg_cell(94, 325, 88, 40, "Your chord", mi_on(4), K_ACC) ? mi_set(4, 1);
+    u_seg_bg(188, 325, 190, 40);
+    x = 188; i = 0;
+    loop(5,
+      cw = i == 0 ? 50 : 35;
+      u_seg_cell(x, 325, cw, 40, i == 0 ? "Off" : i == 1 ? "1" : i == 2 ? "2" : i == 3 ? "4" : "8", mi_iv(32) == i, K_ACC) ? mi_set(32, i);
+      x += cw; i += 1;
+    );
+  ) : (
+    mi_cap(16, 99, "Root"); mi_cap(97, 99, "Scale");
+    mi_pc_name(mi_iv(1), #mu_nn);
+    u_flat_btn(12, 116, 72, 38, #mu_nn, 0, K_ACC) ? ( mi_set(1, (mi_iv(1) + 1) % 12); mi_set(3, 1); );
+    mi_scale_name(mi_iv(2), #mu_t);
+    u_dropdown(20, 92, 116, 286, 38, #mu_t, K_ACC);
+    u_toggle(12, 162, 116, 38, "Harmony", mi_on(13), K_ACC) ? mi_set(13, !mi_on(13));
+    u_flat_btn(136, 162, 112, 38, mi_shape_name(mi_iv(5)), 0, K_ACC) ? mi_set(5, (mi_iv(5) + 1) % 8);
+    u_flat_btn(256, 162, 122, 38, mi_on(23) ? "Grid rhythm" : "Weighted", mi_on(23), K_ACC) ? mi_set(23, !mi_on(23));
+    y = 245;
+    sprintf(#mu_v, "%d", slider15); mi_kn(1015, 54, y, 22, "Voices", 15, 1, 5, 3, 1);
+    sprintf(#mu_v, "%d", slider37); mi_kn(1037, 148, y, 22, "Velocity", 37, 1, 127, 100, 1);
+    sprintf(#mu_v, "%d%%", slider48); mi_kn(1048, 242, y, 22, "Glitch", 48, 0, 100, 0, 1);
+    sprintf(#mu_v, "%d%%", slider10); mi_kn(1010, 336, y, 22, "Stray", 10, 0, 100, 15, 1);
+    mi_cap(16, 302, "Seed"); mi_cap(190, 302, "Out channel");
+    sprintf(#mu_t, "%d", slider33);
+    UKLO[33] = 0; UKHI[33] = 9999;
+    val = u_drag_pill(1033, 12, 323, 164, 40, #mu_t, slider33, 0, 9999, 1, 1, 1, K_ACC, K_ACC);
+    val != slider33 ? mi_set(33, val);
+    mi_on(68) ? sprintf(#mu_t, "Channel %d", slider68) : strcpy(#mu_t, "Same as played");
+    u_dropdown(30, 186, 323, 192, 40, #mu_t, K_ACC);
+  );
   mi_bar_piano();
 );
 
@@ -2421,7 +2492,7 @@ mu_last_pg = max(0, min(6, floor(mu_last_pg + 0.5)));
 mu_k = 0; mu_m = 0; mi_iv(2) == SC_CUSTOM ? ( loop(12, CSC[mu_k] ? mu_m += 2 ^ mu_k; mu_k += 1; ); mu_m |= 1; );
 mu_built != (mu_m * 41 + mi_iv(2)) * 12 + mi_cur_root() ? mi_ubuild(mi_cur_root());
 u_scale(W, H);
-mu_direct ? UIS = max(0.1, min(gfx_w / W, gfx_h / H));
+mu_direct || mu_phone ? UIS = max(0.1, min(gfx_w / W, gfx_h / H));
 u_fonts();
 UIA = 1; strcpy(#hint_str, "");
 u_input_frame();
@@ -2431,6 +2502,7 @@ mk_te_click_outside();
 te_done ? mi_te_apply(te_done_id, te_val);
 m_wheel != 0 ? mu_wheel_t = mu_now;
 mi_tail_sync();
+mi_watch_edits(1);
 mk_un_frame_begin(m_click || m_rclick || m_wheel != 0 || (k_ch > 0 && k_ch != 26 && k_ch != 25 && k_ch != 27));
 k_ch == 26 ? ((m_cap & 8) ? mk_redo() : mk_undo(); k_ch = 0;);
 k_ch == 25 ? (mk_redo(); k_ch = 0;);
@@ -2444,8 +2516,8 @@ mu_mx = mx; mu_my = my;
 dd_open ? ( mx = -10000; my = -10000; );
 
 u_colh(K_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
-mu_direct ? mi_bar_editor_frame() : (
-  mi_header();
+mi_header();
+mu_direct ? mi_bar_editor_frame() : mu_phone ? mi_phone_generator() : (
   mi_trail_panel();
   mi_key_panel();
   mi_keyboard();
@@ -2465,7 +2537,7 @@ mi_menus();
 mk_te_draw();
 
 mu_now - mk_un_msg_t < 1.2 ? sprintf(#hint_str, "%s · %d undo / %d redo step%s left", #mk_un_msg, mku_n, mku_rd, mku_rd == 1 ? "" : "s");
-mu_now - mu_mood_t < 2 ? sprintf(#hint_str, "Mood: %s · Your key stays · Ctrl+Z takes it back", mi_mood_name(mu_mood));
+!mu_direct && mu_mood >= 0 && !mk_un_restored && mu_now - mu_mood_t < 2 ? sprintf(#hint_str, "Mood: %s · Your edits stay · Ctrl+Z takes it back", mi_mood_name(mu_mood));
 strlen(#hint_str) == 0 ? strcpy(#hint_str, "Hold a note: MIDI Maker plays an endless line from it · Pick a mood, then shape it · More has every detail");
 mu_k = 0; mu_out_n = 0; loop(128, mu_out_n += OUTON[mu_k]; mu_k += 1; );
 mu_now - a_alive_t > 1 ? strcpy(#mu_status, "Audio is stopped: start REAPER's audio to hear MIDI Maker")
@@ -2490,4 +2562,5 @@ mk_un_restored ? (
     mu_k += 1;
   );
 ) : mi_tail_sync();
+mi_watch_edits(!mk_un_restored);
 mk_un_frame_end((m_cap & 3) || te_id >= 0 || mu_now - mu_wheel_t < 0.45);

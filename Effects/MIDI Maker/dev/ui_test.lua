@@ -130,6 +130,26 @@ local co = coroutine.create(function()
   reaper.gmem_write(45, 0)
   check("Opens on the Play page", gm(46) == 7, "page=" .. gm(46))
   shot("00_default")
+  -- Before any edits, a mood still supplies a complete musical starting point.
+  click(442, 383)
+  check("Dreamy sets untouched harmony, changes, density, length and filter", gm(62)==4 and
+    G(P.harm)==1 and G(P.chords)==100 and G(P.changes)==1 and G(P.density)==100 and
+    G(P.len)==160 and G(P.cc1s)==5)
+  click(163, 383)
+  check("Sparse still changes untouched settings", gm(62)==1 and G(P.density)==45 and G(P.len)==130 and G(P.harm)==0)
+  click(751, 30)
+  check("Undo restores Dreamy and its selection", gm(62)==4 and G(P.density)==100 and G(P.len)==160)
+  click(751, 30)
+  check("Undo restores untouched generator", gm(62)==-1 and G(P.density)==85 and G(P.len)==70)
+  -- A manually changed knob is protected even without Lock. Undo the gesture to free it again.
+  drag(448, 480, 448, 522)
+  local edited_density = G(P.density)
+  click(163, 383)
+  check("A manual Density survives Sparse", edited_density ~= 85 and G(P.density)==edited_density and G(P.len)==130)
+  click(751, 30); click(751, 30)
+  click(163, 383)
+  check("Undoing a knob edit lets the mood control it again", G(P.density)==45)
+  click(751, 30)
   plain()
   local tempo = reaper.Master_GetTempo()
   local s16 = 60 / tempo / 4
@@ -250,7 +270,7 @@ local co = coroutine.create(function()
 
   -- 5. Steps page: tabs, rests, ratchets, fill, undo
   tab(3)
-  check("Tab click opens the Steps page", gm(46) == 3, "page=" .. gm(46))
+  check("Tab click opens the Generator Grid page", gm(46) == 3, "page=" .. gm(46))
   click(130 + 1 * 51 + 24, 390)   -- step 2 -> toggle
   local before = gm(51)
   check("Clicking a Rhythm step toggles it", (before & 2) == 0, "bits=" .. before)
@@ -346,20 +366,34 @@ local co = coroutine.create(function()
   for k = 1, 5 do mouse(334, 480 - k * 10, 1); sleep(0.06) end
   mouse(334, 430, 0); sleep(0.2)
   check("Play page Notes knob turns Harmony on and sets Notes (~29%)", G(P.harm) == 1 and G(P.chords) >= 20 and G(P.chords) <= 40, string.format("harm %d notes %d", G(P.harm), G(P.chords)))
-  S(P.latch, 1); sleep(0.1)
-  click(442, 383)   -- 5th mood: Dreamy
+  S(P.latch, 1); S(P.density, 33); S(P.range, 4); S(P.shuffle, 26); S(P.len, 121)
+  S(P.from, 1); S(P.rep, 2); S(P.vel, 84); S(P.glitch, 13); sleep(0.2)
+  local saved_notes, saved_voices = G(P.chords), G(P.voices)
+  local function edits_kept()
+    return G(P.harm)==1 and G(P.chords)==saved_notes and G(P.voices)==saved_voices and G(P.density)==33 and G(P.range)==4 and
+      G(P.shuffle)==26 and G(P.len)==121 and G(P.from)==1 and G(P.rep)==2 and G(P.vel)==84 and G(P.glitch)==13
+  end
+  click(442, 383)
   check("A mood keeps Latch on", G(P.latch) == 1, "latch=" .. G(P.latch))
-  log(string.format("worst frame so far %.1f ms (after a mood click)", gm(45) * 1000))
-  check("A mood sets up the pages (Dreamy: harmony, notes 100%, changes, CC 74)", gm(62) == 4 and G(P.harm) == 1 and G(P.chords) == 100 and G(P.changes) == 1 and G(P.cc1s) == 5,
-    string.format("mood %d harm %d notes %d changes %d cc1 %d", gm(62), G(P.harm), G(P.chords), G(P.changes), G(P.cc1s)))
-  click(751, 30)   -- Undo
-  check("Undo takes the whole mood back in one step", G(P.changes) == 0 and G(P.cc1s) == 0, string.format("changes %d cc1 %d", G(P.changes), G(P.cc1s)))
+  check("Dreamy preserves the Notes gesture and host edits", gm(62)==4 and edits_kept())
+  click(534, 383)
+  check("Groove also preserves manual edits", gm(62)==5 and edits_kept())
+  click(751, 30)
+  check("One Undo restores Dreamy with user edits", gm(62)==4 and edits_kept())
+  click(751, 30)
+  check("Undo restores the pre-mood settings", gm(62)==-1 and edits_kept())
+  click(200, 30)
+  check("Steps tab opens direct editor", G(68)==1)
+  click(300, 30)
+  check("Generator tab returns to user edits", G(68)==0 and edits_kept())
+  click(200, 30); click(300, 30)
+  check("Steps and Generator switches work repeatedly", G(68)==0 and edits_kept())
   -- Lock: a held knob survives a mood and Roll knobs
   S(P.density, 33); sleep(0.15)
   click(448, 542)   -- Density's Lock
   check("Lock holds Density", gm(63) == 2, "locks=" .. gm(63))
   click(442, 383)
-  check("A mood leaves a held knob alone (Density 33%)", G(P.density) == 33 and G(P.changes) == 1, string.format("density %d changes %d", G(P.density), G(P.changes)))
+  check("A mood leaves a held knob alone (Density 33%)", G(P.density) == 33 and gm(62)==4, string.format("density %d mood %d", G(P.density), gm(62)))
   local before = { G(P.chords), G(P.range), G(P.shuffle), G(P.len) }
   local moved = 0
   for _ = 1, 4 do
@@ -393,8 +427,8 @@ local co = coroutine.create(function()
     S(P.latch, 0); S(P.och, 0); sleep(0.2)
     local rhythm, seed, legacy = G(P.rhythm), G(P.seed), gm(51)
     check("Generator is still the default editor", G(68) == 0)
-    click(645, 30)
-    check("Edit bar is opt-in and stopped", G(68) == 1 and gm(55) == 0 and gm(48) == 0)
+    click(200, 30)
+    check("Steps is opt-in and stopped", G(68) == 1 and gm(55) == 0 and gm(48) == 0)
     shot("20_direct")
     local function direct_bar(label, notes, key)
       local it = reaper.CreateNewMIDIItemInProj(tr, 0, qn * 9)
