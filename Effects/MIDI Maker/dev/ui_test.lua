@@ -294,7 +294,9 @@ local co = coroutine.create(function()
     if bars[b] then table.insert(bars[b], string.format("%d@%.2f", e.p, ((e.t - t0) % (4 * qn)) / qn)) end
   end
   check("Repeat 1 bar: bar 2 plays exactly what bar 1 played", #bars[1] >= 4 and str(bars[1]) == str(bars[2]) and str(bars[2]) == str(bars[3]), str(bars[1], 6) .. " / " .. str(bars[2], 6))
-  check("The item starts on the grid (first note at beat 1)", math.abs(t0 - 0) < 0.01 or (o[1] and true), string.format("t0 %.3f", t0))
+  -- Freeze the original 2.3 seed-42 melody, including tick positions. gmem times include variable pre-roll.
+  check("2.3 seed 42 retains its original pitches and positions",
+    str(bars[1], 6) == "65@0.00 83@0.25 72@0.38 69@0.50 77@0.75 83@1.00", str(bars[1], 6))
   check("Stopping the transport leaves no note hanging", gm(48) == 0 and balanced(events()), "out=" .. gm(48))
   -- endless: two bars differ
   S(P.rep, 0)
@@ -385,6 +387,97 @@ local co = coroutine.create(function()
   end
   click(928, 30)
   check("No note left sounding at the end", wait(function() return gm(48) == 0 end, 2), "out=" .. gm(48))
+  -- 8. The direct bar is a separate, opt-in performance. Run this after the legacy
+  -- checks so the source, seed and pattern are non-default when entering the editor.
+  do
+    S(P.latch, 0); S(P.och, 0); sleep(0.2)
+    local rhythm, seed, legacy = G(P.rhythm), G(P.seed), gm(51)
+    check("Generator is still the default editor", G(68) == 0)
+    click(645, 30)
+    check("Edit bar is opt-in and stopped", G(68) == 1 and gm(55) == 0 and gm(48) == 0)
+    shot("20_direct")
+    local function direct_bar(label, notes, key)
+      local it = reaper.CreateNewMIDIItemInProj(tr, 0, qn * 9)
+      local tk = reaper.GetActiveTake(it)
+      local stop = reaper.MIDI_GetPPQPosFromProjTime(tk, qn * 7.95)
+      reaper.MIDI_InsertNote(tk, false, false, 0, stop, 0, key or 60, 100, false)
+      reaper.MIDI_Sort(tk)
+      reaper.SetEditCurPos(0, false, false)
+      sleep(0.15); log_reset(); reaper.OnPlayButton()
+      wait(function() return reaper.GetPlayPosition() > qn * 8.1 end, qn * 10 + 2)
+      reaper.OnStopButton(); sleep(0.3)
+      local ev = events()
+      local t0 = ev[1] and ev[1].t or 0
+      local count, valid, trace = 0, true, {}
+      for beat = 0, 7 do
+        local pitch = notes[1 + beat % 4]
+        if pitch then
+          for kind = 1, 0, -1 do
+            count = count + 1
+            local e = ev[count]
+            local at = beat * qn + (kind == 1 and 0 or s16 * 0.75)
+            if not (e and e.kind == kind and e.ch == 0 and e.p == pitch and e.v == (kind == 1 and 80 or 0)
+                and math.abs(e.t - t0 - at) < 0.00005) then valid = false end
+          end
+        end
+      end
+      for _, e in ipairs(ev) do
+        trace[#trace + 1] = string.format("%.6f/%d/%d/%d/%d", e.t - t0, e.kind, e.ch, e.p, e.v)
+      end
+      check(label .. " (two bars, exact note pairs, velocity, timing)", valid and #ev == count and gm(48) == 0, table.concat(trace, " "))
+      reaper.DeleteTrackMediaItem(tr, it)
+    end
+    direct_bar("Direct C4", {60, 60, 60, 60})
+    local un = gm(40)
+    click(281, 152) -- step 5
+    check("Select without editing or pushing undo", gm(64) == 4 and gm(40) == un and gm(65) == 60)
+    log_reset(); click(313, 536) -- E4
+    local audition = events()
+    check("Stopped E4 audition ends without starting playback", #audition == 2 and audition[1].p == 64
+      and audition[1].on and audition[2].p == 64 and audition[2].kind == 0 and gm(55) == 0)
+    check("One pitch edit", gm(65) == 64 and gm(40) == un + 1)
+    click(753, 152); click(753, 152) -- select and mute step 13
+    check("Tap again to rest", gm(64) == 12 and gm(66) == 0 and gm(40) == un + 2)
+    shot("21_direct_rest")
+    direct_bar("Step 5 higher, 13 silent", {60, 64, 60})
+    click(748, 30)
+    check("Undo restores only the last step", gm(66) == 1 and gm(41) == 1)
+    direct_bar("After Undo", {60, 64, 60, 60})
+    S(P.scale, 1)
+    direct_bar("Held D4 transposes +2 despite C minor", {62, 66, 62, 62}, 62)
+    click(170, 395); click(195, 536) -- transpose mode, D4
+    check("Keyboard transposition is separate from step pitch", gm(67) == 2 and gm(65) == 60)
+    click(748, 30); click(65, 395)
+    click(884, 30); click(313, 536)
+    check("B edits the last note independently", gm(42) == 1 and gm(65) == 64 and gm(67) == 0)
+    click(860, 30)
+    check("A retains its C4", gm(42) == 0 and gm(65) == 60)
+    click(84, 326); check("Per-step velocity", gm(68) < 60)
+    click(748, 30); check("Undo velocity", gm(68) == 80)
+    click(816, 326); check("Two repeats", gm(69) == 2)
+    click(748, 30); check("Undo repeats", gm(69) == 1)
+    click(338, 260); check("Tie", gm(66) == 2); click(748, 30)
+    log_reset()
+    mouse(302, 396, 1); sleep(1.05); mouse(302, 396, 0); sleep(0.35)
+    check("Release audition key cleanly", balanced(events()) and #ons(events()) >= 2 and gm(55) == 0)
+    S(P.latch, 1); sleep(0.2); click(302, 396); sleep(0.25)
+    check("Direct latch", gm(55) == 1)
+    click(935, 30); sleep(0.25)
+    check("Direct panic silences and clears latch", gm(55) == 0 and gm(48) == 0 and balanced(events()))
+    click(300, 30)
+    check("Generator recalls rhythm, seed and step data", G(68) == 0 and G(P.rhythm) == rhythm and G(P.seed) == seed and gm(51) == legacy)
+    click(751, 30); click(281, 152)
+    check("Undo mode switch restores the edited bar", G(68) == 1 and gm(65) == 64)
+    -- Only a controller actually sent by a generator slot gets reset when changing editors.
+    S(68, 0); plain()
+    S(P.cc1s, 1); S(P.cc1n, 64); S(P.cc1f, 127); S(P.cc1t, 127)
+    log_reset(); hold(60, 0.28)
+    local down = ccs(events())
+    log_reset(); S(68, 1); sleep(0.3)
+    local up = ccs(events())
+    check("Generator sustain clears before the direct bar",
+      #down >= 1 and down[1].p == 64 and down[1].v == 127 and #up == 1 and up[1].p == 64 and up[1].v == 0)
+  end
   local wf = gm(45) * 1000
   check("UI frame stays cheap (< 16 ms worst case, software renderer)", wf < 16, string.format("worst %.1f ms", wf))
   reaper.gmem_write(90, 0); reaper.gmem_write(38, 0)

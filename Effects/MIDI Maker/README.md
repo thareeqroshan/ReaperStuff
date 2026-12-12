@@ -3,18 +3,30 @@
 **Hold one note and MIDI Maker plays an endless, ever-changing line from it: in key, in time with the project, with chords, grooves, glitches and CC movement you shape on seven small pages.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 2.1](https://img.shields.io/badge/version-2.3-8d8cf7?style=flat-square)
+![Version 2.4 pilot](https://img.shields.io/badge/version-2.4%20pilot-8d8cf7?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
   <img src="docs/media/demo-hero.gif" alt="On the Play page: holding one note, picking the Chordal mood, sweeping Notes from one note to the whole chord, then the Sparse and Glitchy moods, a new idea, Repeat every 2 bars, locking Density and rolling the other knobs, Swing and the Dreamy mood, while the note trail scrolls" width="100%">
 </p>
 
-**JS: MIDI Maker** is a MIDI generator. It sits on an instrument track, before the synth or sampler. Hold a single key (or a chord) and it keeps writing: it picks notes from the scale around that key, walks through them in a shape you choose, decides how long each one is from note values you weight, stacks harmonies, moves to other chords of the key, varies velocity and length, throws in stutters, and sends CCs to your synth so the sound moves too. Nothing is AI and nothing is a loop of fixed patterns: every choice comes from your settings and a seed, so you can let it wander forever or make it **repeat** a bar you like.
+**JS: MIDI Maker** is a MIDI generator. It sits on an instrument track, before the synth or sampler. Hold a single key (or a chord) and it keeps writing: it picks notes from the scale around that key, walks through them in a shape you choose, decides how long each one is from note values you weight, stacks harmonies, moves to other chords of the key, varies velocity and length, throws in stutters, and sends CCs to your synth so the sound moves too. The generator uses your settings and seed. Let it wander, **Repeat** a bar you like, or open **Edit bar** to write each note yourself.
 
 > **Docs:** **[Tutorial & Recipes](docs/TUTORIAL.md)** · **[Controls, Parameters & FAQ](docs/REFERENCE.md)** · **[Developer Notes](dev/README.md)**
 
 ---
+
+## Try the one-bar pilot
+
+In the pilot build, choose **Edit bar** in the header. Four C4 notes sit on steps 1, 5, 9 and 13. Playback starts stopped. Put an instrument after MIDI Maker and hold **Hold C4** to hear the bar. For playback with REAPER's transport, add a sustained C4 to a MIDI item on that track.
+
+1. Select **5** and play **E4** on the keyboard. The next bar goes C4, E4, C4, C4.
+2. Select **13**, then choose **Rest** or tap 13 again. **Undo** brings back just the fourth note.
+3. Choose **Transpose** and tap D4 to raise the whole bar by two semitones. C4 resets the shift. Switch back to **Write** to edit individual notes.
+
+The selected step is purple and a teal line follows playback. An amber dot marks a held input key. Teal keys show the notes going to the instrument. **Panic** clears held notes and stops MIDI output. REAPER controls the project transport.
+
+**Generator** returns to the original instrument, including its **More → Steps** rhythm grid. The two patterns are saved separately. New installations and projects from v2.3 still open in the original editor by default. This pilot adds parameter 69 and leaves the first 68 in place. Keep an original project copy for use with older builds, which cannot read the new bar.
 
 ## Why MIDI Maker?
 
@@ -127,7 +139,7 @@ Nothing is ever rendered for you: play, try ideas and audition live, then record
 
 | Section | Role |
 | --- | --- |
-| **Header** | The device name, the key (`C Major`) and where the notes and rhythm come from (`from one note · generator · repeating`), **New idea** (a new seed), **Undo** / **Redo**, **A/B**, **Panic**. |
+| **Header** | The device name, the key (`C Major`) and where the notes and rhythm come from (`from one note · generator · repeating`), **Edit bar** (direct pitches), **Undo** / **Redo**, **A/B**, **Panic**. |
 | **Playing** | The note trail: the last two bars of what came out, scrolling left. Bright blocks are single notes, light blocks chords, amber blocks glitches; rows in the key are shaded, the root rows tinted. Top right: the recent chord changes (`I › IV › vi`) and how many notes are in play. With nothing held it says what to do. |
 | **Key** | **Follow** / **Fixed**, the 12 roots, the scale menu (41 scales), and 12 note chips that show the scale from its root: click one to add or remove it (a Custom scale). |
 | **Keyboard** | Five octaves: grey keys are outside the key, a tab and name mark each root, amber dots are notes you hold, lit keys are notes coming out. Click to play into MIDI Maker; wheel to change octave. |
@@ -142,7 +154,7 @@ Nothing is ever rendered for you: play, try ideas and audition live, then record
 | Guide | What's Inside |
 | --- | --- |
 | **[Tutorial & Recipes](docs/TUTORIAL.md)** | Setting up, each page in depth, repeating and seeds, recording the result, and sound-design recipes |
-| **[Controls, Parameters & FAQ](docs/REFERENCE.md)** | Mouse and keyboard cheat sheet, all 68 parameters with ranges and defaults, scales, shapes, how a note is made, timing details, troubleshooting |
+| **[Controls, Parameters & FAQ](docs/REFERENCE.md)** | Mouse and keyboard cheat sheet, all 69 parameters with ranges and defaults, scales, shapes, how a note is made, timing details, troubleshooting |
 | **[Developer Notes](dev/README.md)** | Architecture, the generator and its seeded random stream, the output queue, memory map, UI test and GIF tooling |
 
 <sub>GPL v3 · Part of <a href="../../README.md">tRoshan Scripts</a></sub>

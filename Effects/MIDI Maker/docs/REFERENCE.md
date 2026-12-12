@@ -8,7 +8,15 @@
 
 | Where | Gesture | Action |
 | --- | --- | --- |
-| Keyboard | Click / hold | Play that note into MIDI Maker (lower on the key = louder) |
+| **Edit bar** | Click in the generator header | Open the direct editor. **Generator** returns to the previous generator page |
+| Direct grid | Select a step, then tap a key or type C–B | Write that pitch to the selected step. Left / Right moves the selection |
+| Direct grid | Tap an empty step | Add a note with the stored pitch |
+| Direct grid | Tap the selected step again, press Space or Delete, or right-click | Toggle note / rest |
+| Selected step | **Note**, **Tie** or **Rest** | Play, extend the preceding note or stay silent |
+| **Velocity**, **Chance**, **Gate** | Click / drag, Shift-drag, double-click, Alt-click | Set, fine-tune, reset or type a value |
+| **Transpose** | Play an on-screen key | Shift the whole pattern by the distance from C4. **Write** returns to note entry |
+| **Hold C4** | Hold while stopped | Hear the bar through a downstream instrument. Release to stop, or use **Panic** if latched |
+| Generator keyboard | Click / hold | Play that note into MIDI Maker (lower on the key = louder) |
 | | Drag across keys | Move the held note |
 | | Wheel | Shift the view an octave (it also follows the notes you play) |
 | **Play** / **More** | Click, or key **0** for Play | Play: the main page. More: the detail pages, back to the last one you used |
@@ -36,7 +44,7 @@
 | Repeat lane | Click / drag up-down | Cycle 1 → 4 / set; double-click = 1 |
 | CC range bar | Drag an end | Set From (teal) or To (bright); double-click = 0 to 127 |
 | **Roll** | Click | New step order, velocities, chances, pitches and repeats |
-| **New idea** (header, Play, Rhythm) | Click | A new random seed |
+| **New idea** (Play, Rhythm) | Click | A new random seed |
 | **A/B** | Click / right-click | Switch setup / copy this setup to the other slot |
 | **Panic** | Click | All notes off; forget held and latched notes |
 | Anywhere | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo |
@@ -51,7 +59,7 @@
 
 The **Play** page shows parameters 4 (Plays From), 7 (Range), 16 (Notes), 29 (Density), 30 (Shuffle, shown as *Swing*), 32 (Repeat), 33 (Seed, via New idea) and 40 (Length); a mood sets 4 to 67 except 12 (Latch), 33 (Seed) and any knob you hold with **Lock**, so a latched note keeps playing while you try moods. **Roll knobs** sets 16 (and Harmony On when Notes is above 0), 29, 7, 30 and 40 unless held. Locks are saved with the project.
 
-All 68 parameters are automatable and part of undo, A/B and REAPER presets (the step grid and the custom scale are saved with the project, presets and A/B too). Param index = slider − 1.
+All 69 parameters are automatable and part of undo, A/B and REAPER presets (the step grid and the custom scale are saved with the project, presets and A/B too). Param index = slider − 1.
 
 | # | Parameter | Range | Default | Page |
 | --- | --- | --- | --- | --- |
@@ -105,6 +113,13 @@ All 68 parameters are automatable and part of undo, A/B and REAPER presets (the 
 | 54, 58, 62, 66 | CC1–4 From | 0 – 127 | 0 | CC Out |
 | 55, 59, 63, 67 | CC1–4 To | 0 – 127 | 127 | CC Out |
 | 68 | Out Channel | Same, 1 – 16 | Same | CC Out |
+| 69 | Editor | Generator, Direct steps | Generator | Header |
+
+### Direct steps
+
+**Edit bar** opens 16 sixteenth notes, one bar in 4/4. The pattern always spans four quarter notes, even in a different time signature. Four notes start at velocity 80 with 75% gate, 100% chance and one strike each. Gate controls the length of each strike as a percentage of its subdivision. Following ties extend the available length before the step is split into one to four repeated strikes. Lowering chance uses the saved seed and repeats the same choices each loop.
+
+The keyboard writes **absolute** pitches. The newest held input note moves the bar relative to C4, in addition to the on-screen transpose setting. An E4 written on step 5 sounds as F#4 with D4 held, even when the generator uses C minor. Output is limited to MIDI notes 0–127. **Latch** and **Out Channel** apply in both editors. **Generator** keeps the existing key, harmony, rhythm, movement, glitch and controller settings. Its **Steps** pitch lane continues to shift generated notes in scale degrees. Changing editors releases sounding notes.
 
 ### Scales
 

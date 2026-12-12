@@ -16,7 +16,7 @@ How MIDI Maker 2 works inside and how to test it. Read this before changing the 
 |---|---|
 | `midi_maker.jsfx` | The plugin and the ReaPack package (version, changelog, `provides:`) |
 | `maker_kit.jsfx-inc`, `maker_undo.jsfx-inc` | Byte-identical copies of `Effects/Maker Kit/` (`.agents/sync-maker-kit.sh`; never edit here) |
-| `dev/ui_test.lua` | UI + MIDI regression (61 checks, ~3 min) |
+| `dev/ui_test.lua` | UI + MIDI regression including direct editor (~3 min) |
 | `dev/gif_scenario.lua`, `dev/make_gifs.py` | Records and assembles the docs GIFs |
 
 ## Development workflow
@@ -28,9 +28,8 @@ How MIDI Maker 2 works inside and how to test it. Read this before changing the 
 4. Bump `//version:` and replace `//changelog:` lines; run `reaper-check`.
 
 ## Parameter layout (param index = slider − 1)
-See [docs/REFERENCE.md](../docs/REFERENCE.md#parameters). Append new sliders only; never reorder. `NSL` (68) is the
-slider count: undo/A-B snapshot sliders `1..NSL` plus memory `SG..` (96 floats: the five step lanes and the fill rank)
-and `CSC` (12, the custom scale). Moods (`mi_mood`) reset sliders 4..NSL except 12 (Latch), 33 (seed) and 68 (out channel) to the defaults in `UDEF` (filled on the
+See [docs/REFERENCE.md](../docs/REFERENCE.md#parameters). Keep the original slider numbers. Slider 69 selects the editor. `NSL` (68) is the count of generator sliders.
+The Maker Kit accepts 64 slider entries. MIDI Maker mirrors sliders 65–69 in `MU_TAIL` around UI gestures and restores them after undo, redo or A/B. Snapshots also include `SG` (96 generator step values), `CSC` (12 custom-scale entries) and `DG` (97 direct bar values). Moods (`mi_mood`) reset sliders 4..NSL except 12 (Latch), 33 (seed) and 68 (out channel) to the defaults in `UDEF` (filled on the
 first frame; keep it in step with the slider defaults).
 
 ## Threads
@@ -72,7 +71,13 @@ choice of the engine uses it (UI-side randomness such as Roll uses `rand()`). `a
   block start and runs `a_tick(…, dry = 1)` up to `bt`, so a seek mid-loop plays exactly what that bar always plays.
   `dry` draws the same random numbers but queues nothing.
 
-### One event (`a_event`)
+### Direct bar (`slider69 = 1`)
+
+`a_direct_tick` uses an independent four-beat loop at 1/16 resolution. The clock rounds to the nearest sample, deferring a tick rounded to the next block to offset zero there. This leaves v2.3 boundary handling unchanged. The direct path skips the walker, scale, harmony, swing, humanization and generated controllers. It draws random numbers only for notes set below 100% chance, repeating from the seed at each downbeat. Pitch is `clamp(DP[step] + DX[0] + newest_held_note - 60, 0, 127)`. The newest key also supplies the channel when Out Channel is Same. A stopped tap on the editor keyboard queues private status 256 for a 180 ms audition. **Hold C4** uses regular input messages.
+
+When switching editors the queue drops pending generator events, then sends note-offs. On entry, channels with generator-owned sustain, volume, expression or pitch bend are restored to 0, 100, 127 or center respectively. A later external message of the same kind takes ownership back. On return, cached per-slot CC values are invalidated.
+
+### One generator event (`a_event`)
 `a_pool()` → `a_walk()` (shape index, direction, Home / Stray / Jump) → step pitch (`a_shift`) → `a_harmony()`
 (note count from Notes: stacked voices, or chord tones `CPC` above the note in Your chord mode; Spread, Flux; sorted,
 clamped, deduped into `CT`) → velocity (level or level × held velocity, LFO,
@@ -88,14 +93,16 @@ style per hit) or `rep` repeats of the event, each through `a_emit` (note-on/off
 - Custom scale: row 40 of `SCL` is rebuilt from `CSC` by `a_build`; the built-table key includes the 12-bit mask.
 
 ### Output queue
-- 500 entries (`QT` absolute sample time, `QM1..3`, `QS` serial; serial 0 = CC / pass-through). Sorted per block by
+- 500 entries (`QT` absolute sample time, `QM1..3`, `QS` serial; serial 0 for pass-through, −1 for generated CC and bend). Sorted per block by
   time, note-offs and CCs before note-ons at the same time.
 - `ACTSER[ch · 128 + pitch]` holds the serial of the sounding note; a note-off is sent only if its serial matches, a
   note-on over a sounding pitch sends an off first. This makes overlaps (length > 100%), glitch bursts, ratchets and
   Panic safe: no hanging or prematurely cut notes.
 
 ## UI thread (`@gfx 980 620`)
-Layout: header, `TL_*` trail panel, `KP_*` key panel, `KB_*` keyboard, `TB_*` tab row (Play | More at x 12..232, the
+The direct editor uses logical 980 × 620 with 16 steps in a row or 390 × 560 with two rows of eight in portrait. `mu_pick` is the selected step and `a_step_i` follows playback. Selection alone leaves the undo stack untouched.
+
+Generator layout: header, `TL_*` trail panel, `KP_*` key panel, `KB_*` keyboard, `TB_*` tab row (Play | More at x 12..232, the
 seven page tabs from x 244 when More is open), `PG_*` page; step grid `SGX`/`SGW`
 and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
 - Pages are functions `mi_page_*`; `mu_page` (saved) is the open one: 0..6 the pages under More, 7 the Play page
@@ -117,6 +124,7 @@ and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
 | 650 / 670, 690 / 710 | `FLR`/`INS` (audio), `UFLR`/`UINS` (UI) |
 | 730 | `CSC` custom scale flags (12) |
 | 800 – 895 | steps: `SG` rhythm, `SCH` chance, `SV` velocity, `SPP` pitch, `SRP` repeats, `SFR` fill rank (16 each) |
+| 900 – 996 | Direct bar state, pitch, velocity, chance, repeats and gate (`DG DP DV DC DR DL`, 16 each), plus transpose (`DX`) |
 | 1000 – 1231 | held notes `HN_U`, `HN_P`, `HN_CH`, `HN_ORD`, `HN_DN`, `HN_VEL` (32 each) |
 | 1300 / 1400 / 1500 | `HS` held sorted / `PO` pool / `UPO` pool copy for the UI |
 | 1600 / 1620 / 1640 | `LNH` last notes / `CT` chord / `CTD` voice delays |
@@ -129,7 +137,7 @@ and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
 | 9600 – 11055 | trail ring `TR_T`, `TR_P`, `TR_L`, `TR_V`, `TR_F` (256) |
 | 11200 / 11300 / 11400 / 11500 / 11600 | `MU_ROLL` / `UTMP` / `UKLO` / `UKHI` / `UDEF` |
 
-`@serialize`: `ser_v` (2), `SG` block (96), `CSC` (12), `kb_lo`, `mu_page`.
+`@serialize` writes `ser_v` 5, the unchanged v2.3 prefix (`SG` block of 96, `CSC` block of 12, `kb_lo`, `mu_page`, `mu_lock`), then 97 values at `DG`. Earlier versions reset the direct bar and opt out of slider 69, including when a legacy preset replaces a prior direct instance.
 
 ## gmem (`tRoshanMIDIMaker`, tests only)
 | Addr | Use |
@@ -137,10 +145,13 @@ and lanes `LR_*`, `LC_*`, `LV_*`, `LP_*`, `LX_*`.
 | 38 | 1 = log everything MIDI Maker sends |
 | 39 | 1 = UI telemetry on |
 | 40 – 61 | telemetry: undo/redo counts, A/B, open menu, frame time / worst, page, pool size, sounding notes, `kb_lo`, queue size, rhythm bits of steps 1–4, `prog_deg`, typed field, held window key, `a_run`, `a_step_i`, `upo_home`, event count, `SRP[0] + 10·SCH[0]`, notes in the scale, `a_root` |
+| 62 – 63 | Mood and lock mask |
+| 64 – 71 | Direct selection (zero based), pitch, state, transpose, velocity, repeats, gate and chance |
 | 90 – 93 | kit mouse hook (enable, x, y, mouse_cap) in logical px |
 | 200 | log count; entries from 201, 4 floats each: `kind + 8·channel` (1 on, 0 off, 2 CC, 3 bend, 4 aftertouch), data 1, data 2, time in s |
 
 ## Tests and GIFs
+- The direct checks use two full bars per case, verifying every note-on and note-off, pitch, channel, velocity and timing within 50 μs of the expected offsets. Cases include editing E4, muting the last step, Undo, transposition with a different scale, A/B, Latch, Panic and switching editors. The legacy checks pin the first six pitches and tick positions of the original seed-42 loop.
 - `dev/ui_test.lua` plays through the window keyboard and MIDI items and checks the logged output: shapes (Line, Down,
   Bounce, Pedal low, Spiral), Follow vs Fixed keys, Home 100%, Around range, harmony stacks and Chords, Scatter, note
   values and timing (≤ 2 ms), the Notes count (0%, 50%, a live 0→100% sweep with no hanging notes, Your chord at

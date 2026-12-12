@@ -118,6 +118,8 @@ SFR   = 880;   // steps: fill rank (lower fills first)          (16)
 // Independent direct bar. Gate state 0 rest, 1 note, 2 tie. Pitch is an absolute MIDI note.
 DG = 900; DP = 916; DV = 932; DC = 948; DR = 964; DL = 980;
 DX = 996;      // semitones of keyboard transposition
+// Which controllers were last sent by a generator slot, indexed by channel.
+CC_PED = 11816; CC_VOL = 11832; CC_EXP = 11848; CC_BEND = 11864;
 MU_TAIL = 11800; // undo mirror for sliders 65..69 (Maker Kit has 64 slider slots)
 HN_U = 1000; HN_P = 1040; HN_CH = 1080; HN_ORD = 1120; HN_DN = 1160; HN_VEL = 1200;   // 32 held notes
 HS   = 1300;   // held pitches, sorted (32)
@@ -357,6 +359,13 @@ function a_flush() local(en, nd, i, j, b, ki, kb, tmp, e, off, st, ch, p, k, m) 
         a_log(0, ch, p, 0, off);
       );
     ) : (
+      // Negative serial marks generated CC / pitch bend, zero marks pass-through.
+      // An incoming message takes ownership back from the generator.
+      st == 0xB0 ? (
+        p == 64 ? CC_PED[ch] = QS[e] < 0 && QM3[e] >= 64;
+        p == 7 ? CC_VOL[ch] = QS[e] < 0 && QM3[e] != 100;
+        p == 11 ? CC_EXP[ch] = QS[e] < 0 && QM3[e] != 127;
+      ) : st == 0xE0 ? CC_BEND[ch] = QS[e] < 0 && (p != 0 || QM3[e] != 64);
       midisend(off, QM1[e], QM2[e], QM3[e]);
       st == 0xB0 ? a_log(2, ch, QM2[e], QM3[e], off) : st == 0xE0 ? a_log(3, ch, QM2[e], QM3[e], off)
       : st == 0xD0 ? a_log(4, ch, QM2[e], 0, off);
@@ -515,9 +524,9 @@ function a_harmony(n) local(cnt, v, st, k, j, tmp, m, x, op, fixed, full, f, p, 
 // ---------- CC out ----------
 function a_cc_send(t, ch, slot, val) local(num, v) (
   num = floor(slider(53 + slot * 4) + 0.5);
-  num == 128 ? ( v = floor(val / 127 * 16383 + 0.5); a_q(t, 0xE0 | ch, v & 127, floor(v / 128), 0); )
+  num == 128 ? ( v = floor(val / 127 * 16383 + 0.5); a_q(t, 0xE0 | ch, v & 127, floor(v / 128), -1); )
   : num == 129 ? a_q(t, 0xD0 | ch, floor(val + 0.5), 0, 0)
-  : a_q(t, 0xB0 | ch, num, floor(val + 0.5), 0);
+  : a_q(t, 0xB0 | ch, num, floor(val + 0.5), -1);
   CCL[slot] = floor(val + 0.5); CCV[slot] = CCL[slot];
 );
 function a_cc_map(slot, s01) local(f, t) ( f = slider(54 + slot * 4); t = slider(55 + slot * 4); f + (t - f) * max(0, min(1, s01)); );
@@ -820,7 +829,20 @@ ser_v = 5;
 @block
 a_direct = slider69 >= 0.5;
 a_direct != a_was_direct ? (
+  // Remove pending generator events. Send offs for sounding notes, and reset only
+  // controls we emitted that could mute, sustain or detune the direct pattern.
+  q_n = 0;
   a_panic(blk_abs);
+  a_direct ? (
+    k = 0;
+    loop(16,
+      CC_PED[k] ? a_q(blk_abs, 0xB0 | k, 64, 0, 0);
+      CC_VOL[k] ? a_q(blk_abs, 0xB0 | k, 7, 100, 0);
+      CC_EXP[k] ? a_q(blk_abs, 0xB0 | k, 11, 127, 0);
+      CC_BEND[k] ? a_q(blk_abs, 0xE0 | k, 0, 64, 0);
+      k += 1;
+    );
+  ) : ( k = 0; loop(4, CCL[k] = -1; k += 1; ); );
   a_was_direct = a_direct;
   a_run ? a_need_start = 0;
 );
@@ -865,8 +887,11 @@ while (n_in < 250 && midirecv(m_off, m_1, m_2, m_3)) (
 );
 // input and ticks in time order (input first at the same offset, so a chord on the grid is heard whole)
 a_b1 = a_b0 + samplesblock * a_bps;
+// A direct tick that rounds to the start of the next block belongs to that
+// block, even if the host beat clock is a fraction of a sample ahead.
+a_tick_margin = a_direct ? 0.5 * a_bps : 0;
 ev_i = 0; guard = 0;
-while (guard < 400 && (ev_i < n_in || a_need_start >= 0 || (a_run && g_next < a_b1))) (
+while (guard < 400 && (ev_i < n_in || a_need_start >= 0 || (a_run && g_next < a_b1 - a_tick_margin))) (
   i_off = ev_i < n_in ? IN_O[ev_i] : 1000000000;
   a_need_start >= 0 && a_need_start <= i_off ? (
     // first note of a new phrase (or a realign): stopped, the free clock starts at that note
@@ -876,7 +901,7 @@ while (guard < 400 && (ev_i < n_in || a_need_start >= 0 || (a_run && g_next < a_
     ) : a_run = 0;
     a_need_start = -1;
   ) : (
-    s_off = a_run && a_held_n() > 0 && g_next < a_b1 ? max(0, min(samplesblock - 1, floor((g_next - a_b0) / a_bps + 0.5))) : 1000000000;
+    s_off = a_run && a_held_n() > 0 && g_next < a_b1 - a_tick_margin ? max(0, min(samplesblock - 1, floor((g_next - a_b0) / a_bps + 0.5))) : 1000000000;
     s_off < i_off ? (
       a_tick(g_next, s_off, 0);
     ) : (
@@ -2224,7 +2249,7 @@ function mi_bar_grid() local(i, x, y, cols, cw, bw, bh, hv, pick, on, ink, bg, n
   cols = mu_phone ? 8 : 16;
   cw = mu_phone ? 46 : 59; bw = cw - (mu_phone ? 4 : 6); bh = mu_phone ? 53 : 96;
   u_soft(mu_phone ? 5 : 12, 57, W - (mu_phone ? 10 : 24), mu_phone ? 151 : 166, R_PANEL, K_SURF);
-  u_text(mu_phone ? 14 : 24, mu_phone ? 63 : 73, mu_phone ? "1 bar   /   1:16" : "Pattern", 1, K_TXT, 1);
+  u_text(mu_phone ? 14 : 24, mu_phone ? 63 : 73, mu_phone ? "1 bar   /   1/16" : "Pattern", 1, K_TXT, 1);
   !mu_phone ? u_text(107, 74, "1/16    ·    Choose a step and play a key. Tap the same step again to mute it.", 3, K_SUB, 1);
   sprintf(#mu_t, "%d BPM", tempo);
   u_text_r(W - (mu_phone ? 15 : 24), mu_phone ? 64 : 74, #mu_t, 6, K_SUB, 1);
@@ -2256,8 +2281,8 @@ function mi_bar_grid() local(i, x, y, cols, cw, bw, bh, hv, pick, on, ink, bg, n
     i += 1;
   );
 );
-// The state controls store integer values. Touch or drag, double-click to reset, Ctrl-click for exact entry.
-function mi_bar_value(id, x, y, w, label, lane, lo, hi, def) local(n, v, mx0) (
+// The state controls store integer values. Touch or drag, double-click to reset, Alt-click for exact entry.
+function mi_bar_value(id, x, y, w, label, lane, lo, hi, def) local(n, v) (
   n = lane[mu_pick];
   sprintf(#mu_v, "%d", n);
   u_text(x + 4, y, label, 6, K_SUB, 1);
@@ -2266,11 +2291,11 @@ function mi_bar_value(id, x, y, w, label, lane, lo, hi, def) local(n, v, mx0) (
   v = u_hslider(id, x, y + 14, w, 34, (n - lo) / (hi - lo), (def - lo) / (hi - lo), K_ACC, #mu_v);
   lane[mu_pick] = floor(lo + v * (hi - lo) + 0.5);
 );
-function mi_bar_editor() local(i, x, y, bw, cw, p, hh) (
+function mi_bar_editor() local(i, x, y, bw, cw, p) (
   p = mu_pick;
   x = mu_phone ? 14 : 26; y = mu_phone ? 215 : 240;
   !mu_phone ? u_soft(12, 230, W - 24, 130, R_PANEL, K_SURF);
-  u_note_name(DP[p], #mu_nn);
+  DG[p] == 1 ? u_note_name(DP[p], #mu_nn) : strcpy(#mu_nn, DG[p] == 2 ? "Tie" : "Rest");
   sprintf(#mu_t, "Step %d   %s", p + 1, #mu_nn);
   u_text(x, y + 10, #mu_t, mu_phone ? 1 : 5, K_TXT, 1);
   x = mu_phone ? 160 : 206; bw = mu_phone ? 72 : 87;
@@ -2309,13 +2334,15 @@ function mi_bar_piano() local(x, y, bw, i, pc, n, key, wkw, h, wh, bx, hit, blac
     u_text(520, y + 12, mu_transpose ? "C4 resets the bar" : "Play a key to set pitch", 3, K_SUB, 1);
   );
   // Audition from the free clock only. The host retains its own transport.
+  UIA = a_play ? 0.48 : 1;
   u_flat_btn(ax, y, mu_phone ? 82 : 112, 40, "Hold C4", mu_bar_hold, K_ACC) && !a_play ? (
     mi_aud(0x90, 60, 100); mu_bar_hold = 1;
   );
+  UIA = 1;
   mu_bar_hold && !(m_cap & 1) ? ( mi_aud(0x80, 60, 0); mu_bar_hold = 0; );
   ax = W - (mu_phone ? 118 : 176);
   u_flat_btn(ax, y, 40, 40, "–", 0, K_ACC) ? mu_oct = max(-5, mu_oct - 1);
-  sprintf(#mu_t, "%d", 4 + mu_oct);
+  sprintf(#mu_t, mu_phone ? "%d" : "Octave %d", 4 + mu_oct);
   u_text_c(ax + 40, y, mu_phone ? 26 : 72, 40, #mu_t, 6, K_TXT, 1);
   u_flat_btn(W - (mu_phone ? 52 : 64), y, 40, 40, "+", 0, K_ACC) ? mu_oct = min(4, mu_oct + 1);
   y = mu_phone ? 421 : 430; h = mu_phone ? 105 : 144; wh = floor(h * 0.58);
@@ -2338,7 +2365,10 @@ function mi_bar_piano() local(x, y, bw, i, pc, n, key, wkw, h, wh, bx, hit, blac
         mi_box(bx + 1, y, bw - 2, r, bg, 1, 0, 1);
         u_note_name(n, #mu_nn);
         !black || !mu_phone ? u_text_c(bx, y + r - 28, bw, 22, #mu_nn, 6, mk_ink(bg), 1);
-        INON[n] ? ( u_colh(K_AMBER, 1); g_circ(bx + bw * 0.5, y + r - 34, 5, 1); );
+        INON[n] ? (
+          u_colh(K_WELL, 1); g_circ(bx + bw * 0.5, y + r - 35, 6, 1);
+          u_colh(K_AMBER, 1); g_circ(bx + bw * 0.5, y + r - 35, 4, 1);
+        );
       );
       i += 1;
     );
@@ -2368,6 +2398,13 @@ function mi_bar_editor_frame() (
 
 // ================= frame =================
 mu_now = time_precise();
+mu_prev_direct != mu_direct ? (
+  // A mode change via automation can arrive during an on-screen key hold.
+  mu_bar_hold ? ( mi_aud(0x80, 60, 0); mu_bar_hold = 0; );
+  mu_init && mu_kb_note >= 0 ? ( mi_aud(0x80, mu_kb_note, 0); mu_kb_note = -1; );
+  dd_open = 0; te_id = -1; ui_drag_id = -1;
+  mu_prev_direct = mu_direct;
+);
 !mu_init ? (
   mu_kb_note = -1; mu_init = 1; mu_mood = -1;
   k = 1; loop(NSL, UDEF[k] = slider(k); k += 1; );   // filled below with the declared defaults
@@ -2384,7 +2421,7 @@ mu_last_pg = max(0, min(6, floor(mu_last_pg + 0.5)));
 mu_k = 0; mu_m = 0; mi_iv(2) == SC_CUSTOM ? ( loop(12, CSC[mu_k] ? mu_m += 2 ^ mu_k; mu_k += 1; ); mu_m |= 1; );
 mu_built != (mu_m * 41 + mi_iv(2)) * 12 + mi_cur_root() ? mi_ubuild(mi_cur_root());
 u_scale(W, H);
-mu_direct ? UIS = min(gfx_w / W, gfx_h / H);
+mu_direct ? UIS = max(0.1, min(gfx_w / W, gfx_h / H));
 u_fonts();
 UIA = 1; strcpy(#hint_str, "");
 u_input_frame();

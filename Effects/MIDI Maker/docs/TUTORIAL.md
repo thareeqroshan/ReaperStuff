@@ -140,7 +140,7 @@ Every random choice MIDI Maker makes comes from one stream of numbers that start
 
 - **Repeat: Endless** — the stream never restarts, so no two bars are the same.
 - **Repeat: 1, 2, 4 or 8 bars** — the stream restarts at the start of every block of that many bars. With the same settings, you get the same line every time round: a written part from a generator. It stays in step with the project: start from the middle of a song and you hear what that bar would play.
-- **New idea** (header or Rhythm page) picks a new seed. **Ctrl+Z** brings the last one back. You can also drag the **Seed** pill or Alt-click it to type one.
+- **New idea** (Play or Rhythm page) picks a new seed. **Ctrl+Z** brings the last one back. You can also drag the **Seed** pill or Alt-click it to type one.
 
 Changing settings changes what the same seed plays, so a good loop of yours is "these settings + this seed"; A/B and REAPER presets save both.
 
