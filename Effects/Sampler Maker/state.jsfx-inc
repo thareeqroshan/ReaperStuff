@@ -1,0 +1,221 @@
+// @noindex
+// Slot offsets and the import protocol are documented alongside the loader.
+// Undo stores the editing state and media references, never a copy of the PCM.
+@init
+slots=2048; matrix=3072; history=110000; pcm_start=1048576;
+voices=64; picks=1024; bag=1056; turns=4096; events=70000;
+function sm_msg(str) (
+  strcpy(#sm_notice,str);
+  notice_until=time_precise()+2.8;
+);
+function sm_note(out,n) local(idx) (
+  idx=n%12;
+  sprintf(out,"%s%d",idx==0?"C":idx==1?"C#":idx==2?"D":idx==3?"D#":idx==4?"E":
+    idx==5?"F":idx==6?"F#":idx==7?"G":idx==8?"G#":idx==9?"A":idx==10?"A#":"B",floor(n/12)-1);
+);
+function sm_reset() (
+  reset_req+=1;
+);
+function sm_changed() (
+  revision=(revision+1)%1000000;
+  sliderchange(0xBFFFFF);
+  slider_automate(slider24);
+);
+function sm_preview(frame) (
+  preview_frame=frame; preview_slot=sel; preview_req+=1;
+);
+function sm_defaults(i,path,root) local(s) (
+  s=slots+64*i;
+  memset(s,0,64);
+  s[0]=root; s[5]=127; s[6]=1; s[7]=127; s[8]=1;
+  s[12]=20000; s[23]=1; s[24]=5; s[25]=s[26]=1;
+  strcpy(100+i,path);
+);
+function sm_demo(i,accent) (
+  sm_defaults(i,accent ? "glass-accent.wav" : "glass-d4.wav",62);
+);
+function sm_save_meta(pos) local(p,i) (
+  p=history+pos*1120;
+  memcpy(p,slots,1072);
+  p[1072]=ns; p[1073]=sel; p[1074]=nroutes; p[1075]=stock;
+  i=1; loop(22,p[1080+i]=slider(i);i+=1;);
+  i=0; loop(ns,strcpy(200+pos*16+i,100+i); i+=1;);
+);
+function sm_restore_meta(pos) local(p,i) (
+  p=history+pos*1120;
+  memcpy(slots,p,1072);
+  ns=p[1072]; sel=p[1073]; nroutes=p[1074]; stock=p[1075];
+  i=1; loop(22,slider(i)=p[1080+i]; i+=1;);
+  i=0; loop(ns,strcpy(100+i,200+pos*16+i); i+=1;);
+);
+function sm_checkpoint() (
+  sm_save_meta(hist_cursor%33);
+  hist_cursor+=1; hist_head=hist_cursor; hist_floor=max(hist_floor,hist_cursor-32);
+);
+
+// Validate bounds for media that has changed since the project was last saved.
+function sm_bounds(s) local(m,n) (
+  n=s[18]; m=ceil(.005*s[19]);
+  s[20]=max(0,min(s[20],n-m));
+  s[21]=s[21] ? min(n,max(s[20]+m,s[21])) : n;
+  s[10]=max(s[20],min(s[10],s[21]-m));
+  s[11]=s[11] ? min(s[21],max(s[10]+m,s[11])) : s[21];
+);
+function sm_read(i,top) local(s,h,nc,sr,len,got,n,k,ok,skip) (
+  s=slots+64*i;
+  h=file_open(100+i); ok=0;
+  h>=0 ? (
+    file_riff(h,nc,sr);
+    (nc==1||nc==2) && sr>0 ? (
+      skip=max(0,floor(s[45]))*nc;
+      len=floor((file_avail(h)-skip)/nc);
+      s[46]>0 ? len=min(len,s[46]);
+      len>=ceil(sr*.005) && len<=sr*60 && top+nc*len<=__memtop() ? (
+        while(skip>0 && (got=file_mem(h,160000,min(skip,32768)))>0)(skip-=got;);
+        n=0;
+        while(n<nc*len && (got=file_mem(h,top+n,min(32768,nc*len-n)))>0)(n+=got;);
+        n==nc*len && !skip ? (
+          s[16]=top;s[17]=nc;s[18]=len;s[19]=sr;
+          sm_bounds(s); ok=1;
+        );
+      );
+    );
+    file_close(h);
+  );
+  ok;
+);
+function sm_reload() local(i,top,s,ok,total) (
+  loading=1;
+  i=0; top=pcm_start; total=0; ok=1;
+  loop(ns,
+    s=slots+i*64;
+    sm_read(i,top) ? (
+      total+=s[18]/s[19];
+      top+=s[17]*s[18];
+    ) : (
+      // Missing files remain replaceable, with silence in place of stale PCM.
+      s[16]=198000;s[17]=1;s[18]=240;s[19]=48000;sm_bounds(s);ok=0;
+    );
+    i+=1;
+  );
+  total>160.00001 ? ok=0;
+  wf_cached_cols=0; sm_reset(); loading=0;
+  ok;
+);
+function sm_history(dir) local(next) (
+  next=hist_cursor+dir;
+  next>=hist_floor && next<=hist_head ? (
+    hist_cursor==hist_head ? sm_save_meta(hist_cursor%33);
+    hist_cursor=next; sm_restore_meta(next%33);
+    !sm_reload() ? sm_msg("Missing audio. Drop a file on the slot to replace it.");
+    sm_changed();
+  );
+);
+function sm_remove() local(i) (
+  ns>1 ? (
+    sm_checkpoint(); sm_reset();
+    ns-=1;i=sel;
+    loop(ns-sel,
+      memcpy(slots+i*64,slots+(i+1)*64,64);strcpy(100+i,101+i);i+=1;
+    );
+    sel=min(ns-1,sel);ns==1 ? route=0;
+    wf_cached_cols=0;sm_changed();
+  );
+);
+function sm_split() local(s,i,k,first,n,p,q,start,endp,step,b) (
+  s=slots+sel*64; step=ceil(.005*s[19]); n=0; b=195000;
+  b[0]=s[20]; i=0;
+  loop(s[29],
+    k=s[30+i];
+    k>=b[n]+step && k<=s[21]-step ? (n+=1; b[n]=k;);
+    i+=1;
+  );
+  n && ns+n<=16 ? (
+    sm_checkpoint();sm_reset();
+    b[n+1]=s[21];first=min(127-n,s[0]);
+    i=ns-1;
+    loop(ns-sel-1,
+      memcpy(slots+(i+n)*64,slots+i*64,64);strcpy(100+i+n,100+i);i-=1;
+    );
+    i=n;
+    loop(n+1,
+      p=s+i*64;
+      i ? (memcpy(p,s,64);strcpy(100+sel+i,100+sel););
+      p[0]=p[4]=p[5]=first+i;
+      p[45]+=b[i]; p[16]+=b[i]*p[17]; p[46]=p[18]=b[i+1]-b[i];
+      p[20]=p[10]=0;p[21]=p[11]=p[18]; p[29]=0;
+      i-=1;
+    );
+    ns+=n;route=6;stock=0;wf_cached_cols=0;sm_changed();
+  ) : sm_msg(n ? "The bank holds up to 16 slices and samples." : "No slice markers within the trim.");
+);
+function sm_round_robin() (
+  sm_checkpoint();
+  stock && ns==1 ? (
+    sm_demo(1,!strcmp(100,"glass-d4.wav")); ns=2;
+    !sm_reload() ? (ns=1;sm_msg("The second glass recording is missing."););
+  );
+  route=route==1?0:1; sm_reset(); sm_changed();
+);
+
+// Import a complete transaction. The old bank remains recoverable on failure.
+// cmd 1 replace bank, 2 append, 3 web instrument, 4 replace one slot.
+function sm_import(cmd,n,target,key,from_lua) local(first,i,j,p,s,ok,k,wasstock) (
+  wasstock=stock;
+  cmd==2 && stock ? cmd=1;
+  first=cmd==2 ? ns : cmd==4 ? target : 0;
+  n<1 || n>16 || first<0 || first+n>16 || (cmd==4 && (n!=1 || target>=ns)) ? (
+    sm_msg("Up to 16 files. Drop one file on a slot to replace it."); 1;
+  ) : (
+    loading=1;
+    sm_save_meta(33);
+    i=0;
+    loop(n,
+      k=first+i; s=slots+64*k;
+      from_lua ? (
+        p=1024+1024*i;
+        strcpy(100+k,"");
+        j=0; loop(min(959,gmem[p+64]),str_setchar(100+k,j,gmem[p+65+j]);j+=1;);
+        memset(s,0,64);
+        j=0;loop(47,s[j]=gmem[p+j];j+=1;);
+      ) : (
+        sm_defaults(k,760+i,60);
+      );
+      cmd==4 && !wasstock ? (
+        p=history+33*1120+k*64;
+        s[0]=p[0];memcpy(s+4,p+4,6);
+      );
+      key>=0 ? s[0]=s[4]=s[5]=min(127,key+i);
+      i+=1;
+    );
+    cmd!=4 ? ns=first+n;
+    sel=first;stock=0;
+    cmd==3 ? (
+      sel=max(0,min(ns-1,gmem[6]));nroutes=min(12,max(0,gmem[7]));
+      i=1;loop(22,slider(i)=gmem[15+i];i+=1;);
+      i=0;loop(48,matrix[i]=gmem[64+i];i+=1;);
+    ) : (
+      key>=0 ? route=6 : cmd==1 && route!=1 ? route=0;
+    );
+    ok=sm_reload();
+    ok ? (
+      // Commit the previous state to the ring only once the entire batch decodes.
+      k=hist_cursor%33;
+      memcpy(history+k*1120,history+33*1120,1120);
+      i=0;loop(16,strcpy(200+16*k+i,200+16*33+i);i+=1;);
+      hist_cursor+=1;hist_head=hist_cursor;hist_floor=max(hist_floor,hist_cursor-32);
+      sm_changed();
+    ) : (
+      sm_restore_meta(33);sm_reload();
+      sm_msg("Cannot load audio. Use mono or stereo clips up to 60 s each, 160 s total.");
+    );
+    !ok ? 2 : 0;
+  );
+);
+function sm_receive() local(seq) (
+  seq=gmem[0];
+  seq>0 && seq!=gmem[4] && gmem[1]==instance_id && gmem[2]>=1 && gmem[2]<=3 ? (
+    gmem[5]=sm_import(gmem[2],gmem[3],0,-1,1);
+    gmem[4]=seq;
+  );
+);

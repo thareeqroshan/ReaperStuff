@@ -1,0 +1,153 @@
+desc:Sampler Maker
+//author: tRoshan
+//tags: sampler instrument multisample round-robin modulation
+//version: 1.0
+//changelog:
+//  Play 16 samples, trim loops, slice recordings, assign zones and modulate each voice.
+//  Load timeline selections, Media Explorer files and saved Sampler Maker web instruments.
+//provides:
+//  state.jsfx-inc
+//  audio.jsfx-inc
+//  controls.jsfx-inc
+//  waveform.jsfx-inc
+//  mapping.jsfx-inc
+//  modulation.jsfx-inc
+//  instrument.jsfx-inc
+//  glass-d4.wav
+//  glass-accent.wav
+//  [script main] tRoshan_Sampler Maker - Create from selection.lua
+//  [script main] tRoshan_Sampler Maker - Load selection into sampler.lua
+//  [script main] tRoshan_Sampler Maker - Load files or instrument.lua
+//  [script nomain] Functions/Sampler Maker loader.lua
+//  [script nomain] Functions/Sampler Maker bank.lua
+
+options:gmem=tRoshanSamplerMaker
+options:maxmem=33554432
+options:no_meter
+in_pin:none
+out_pin:Left
+out_pin:Right
+slider1:route=0<0,6,1{Single,Round robin,Shuffle,Random,Stack,Velocity,Key + velocity}>-Sample mode
+slider2:playback=0<0,3,1{One-shot,Gate,Loop,Ping-pong}>-Playback
+slider3:norepeat=1<0,1,1>-No repeat
+slider4:attack_ms=0<0,3000,1>-Amp attack (ms)
+slider5:decay_ms=150<0,4000,1>-Amp decay (ms)
+slider6:sustain_pct=100<0,100,1>-Amp sustain (%)
+slider7:release_ms=45<0,5000,1>-Amp release (ms)
+slider8:voice_limit=16<1,16,1>-Voices
+slider9:glide_ms=0<0,2000,1>-Glide (ms)
+slider10:vel_ui=127<1,127,1>-Keyboard velocity
+slider11:octave=0<-4,4,1>-Octave
+slider12:macro_a=0<0,100,0.1>-Macro 1
+slider13:macro_b=0<0,100,0.1>-Macro 2
+slider14:mod_att=10<0,2000,1>-Filter attack (ms)
+slider15:mod_dec=220<0,4000,1>-Filter decay (ms)
+slider16:mod_sus=45<0,100,1>-Filter sustain (%)
+slider17:mod_rel=240<0,4000,1>-Filter release (ms)
+slider18:mod_amount=0<-100,100,1>-Filter envelope (%)
+slider19:shape=0<0,3,1{Sine,Triangle,Square,Saw}>-LFO shape
+slider20:sync=0<0,1,1>-Sync to tempo
+slider21:hz=1.5<0.05,20,0.05>-LFO rate (Hz)
+slider22:div_idx=2<0,6,1{1/1,1/2,1/4,1/8,1/8T,1/16,1/32}>-Division
+slider23:instance_id=0<0,16000000,1>-Instance
+slider24:revision=0<0,1000000,1>-Edit
+slider25:output_db=0<-48,12,0.1>-Output (dB)
+
+import state.jsfx-inc
+import audio.jsfx-inc
+import controls.jsfx-inc
+import waveform.jsfx-inc
+import mapping.jsfx-inc
+import modulation.jsfx-inc
+import instrument.jsfx-inc
+
+@init
+ext_noinit=1; gfx_ext_retina=1;
+unique_id=1+floor(rand(15999999));instance_id=unique_id;
+format_version=1;
+ns=1;sel=0;stock=1;
+sm_demo(0,0);
+nroutes=3;
+matrix[0]=0;matrix[1]=2;matrix[2]=0;
+matrix[4]=5;matrix[5]=3;matrix[6]=-70;
+matrix[8]=6;matrix[9]=5;matrix[10]=50;
+!sm_reload() ? sm_msg("Drop a sample here. Install the two included WAVs to hear the demo.");
+
+@serialize
+file_var(0,format_version);
+file_var(0,ns);file_var(0,sel);file_var(0,nroutes);file_var(0,stock);
+file_mem(0,slots,1072);
+si=0;loop(16,file_string(0,100+si);si+=1;);
+file_avail(0)>=0 ? (
+  ns=min(16,max(1,ns));sel=min(ns-1,max(0,sel));nroutes=min(12,max(0,nroutes));
+  !sm_reload() ? sm_msg("Missing sample. Drop the original file on its slot.");
+);
+
+@slider
+instance_id=unique_id;
+
+@block
+instance_id=unique_id;
+sm_receive();
+to_ms=1000/srate;rel=max(3,release_ms);
+division=div_idx==0?4:div_idx==1?2:div_idx==2?1:div_idx==3?.5:div_idx==4?1/3:div_idx==5?.25:.125;
+lfo_rate=sync ? tempo/60/division : hz;
+outgain=10^(output_db/20);
+previous_state && !play_state ? sm_silence();
+previous_state=play_state;
+reset_req!=reset_seen || route!=last_route || playback!=last_play || last_poly!=voice_limit ? (
+  sm_silence();memset(turns,0,65536);bag_left=0;last_slot=take_index=-1;
+  last_route=route;last_play=playback;last_poly=voice_limit;reset_seen=reset_req;
+);
+stop_seen!=stop_req ? (sm_silence();stop_seen=stop_req;);
+!loading ? (
+  preview_seen!=preview_req ? (
+    preview_seen=preview_req;sm_end_ui(18,1);
+    candidate=slots+preview_slot*64;
+    keyon(candidate[0],vel_ui,18,preview_slot,preview_frame);
+  );
+  trigger_seen!=trigger_req ? (
+    trigger_seen=trigger_req;sm_end_ui(17,1);sm_end_ui(18,1);
+    candidate=slots+sel*64;
+    keyon(candidate[0],vel_ui,17,-1,0);
+  );
+  transport_end!=transport_off ? (
+    transport_end=transport_off;
+    playback==1 ? sm_end_ui(17,0);
+  );
+  // UI key events use a small ring so a fast tap cannot be lost between blocks.
+  while(key_read!=key_write)(
+    q=1280+key_read*2;
+    q[1] ? keyon(q[0],q[1],16,-1,0) : keyoff(q[0],16);
+    key_read=(key_read+1)%64;
+  );
+);
+ev_end=ev_ptr=events; sample_offset=0;
+while(midirecv(ofs,msg,d1,d2))(
+  ev_end<events+32768 ? (
+    ev_end[0]=ofs;ev_end[1]=msg;ev_end[2]=d1;ev_end[3]=d2;ev_end+=4;
+  );
+);
+meter_l=max(peak_l,meter_l*.81);meter_r=max(peak_r,meter_r*.81);
+peak_l=peak_r=0;
+sm_voice_activity();
+
+@sample
+spl0=spl1=0;
+!loading ? (
+  while(ev_ptr<ev_end && ev_ptr[0]<=sample_offset)(
+    status=ev_ptr[1]&240;channel=ev_ptr[1]&15;note=ev_ptr[2];velocity=ev_ptr[3];
+    status==144 && velocity>0 ? keyon(note,velocity,channel,-1,0)
+    : (status==128 || status==144) ? keyoff(note,channel)
+    : status==176 && (note==120 || note==123) ? sm_silence();
+    ev_ptr+=4;
+  );
+  sample_offset+=1;
+  vptr=voices;
+  loop(16,vptr[0] ? stepvoice(vptr);vptr+=48;);
+  spl0*=outgain;spl1*=outgain;
+  peak_l=max(peak_l,abs(spl0));peak_r=max(peak_r,abs(spl1));
+);
+
+@gfx 1070 756
+sm_instrument();

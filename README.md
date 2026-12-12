@@ -32,7 +32,8 @@ Then install what you want from **Extensions > ReaPack > Browse packages**.
 | Paste FX parameters to the last focused FX | Applies previously copied parameters to the last focused FX |
 | Pan item 10 units to the left / right | Pans the selected items and shows the take pan envelope |
 | [LFO Maker](Effects/LFO%20Maker/README.md) | A JSFX with eight LFOs (Whoosh, Random, Envelope, Wave, Steps) that modulate plugin parameters and each other, plus the link service action that links them from its window |
-| [Variation Maker](Effects/Phase%20Sampler/README.md) | A Phase Plant-inspired 16-slot multi-sample and round-robin sampler with built-in modulators (Amp/Mod ADSR, LFO, Per-Voice Random, Velocity, Note/Key, Macros), inline knob modulation routing, SVF filter, drag-and-drop, and Timeline / Media Explorer loader actions |
+| [Sampler Maker](Effects/Sampler%20Maker/README.md) | Play and edit up to 16 recordings with round robin, loops, slices, velocity layers and drag-to-route modulation. Open instruments saved on the website. |
+| [Variation Maker](Effects/Phase%20Sampler/README.md) | Legacy sampler for existing projects and actions |
 | [Doppler Maker](Effects/Doppler%20Forge/README.md) | An apex-locked physical Doppler and 2D kinetic motion JSFX with Hermite fractional delay, inverse-square attenuation, air absorption, ITD stereo panning, ground bounce, built-in audition sources, a draggable flight-path stage with undo and A/B, and timeline apex/variation companion scripts |
 | [Resonance Maker](Effects/Modal%20Forge/README.md) | Makes any sound ring like wood, metal, glass or stone: 28 modes of twin resonators with smooth glides and real hit dynamics, Shimmer and Tension, a playable Strike & Rub surface, MIDI strikes with Key Track, 4-corner Material Morph, paintable Modal Harp, material capture from timeline items, and surface-variation scripts |
 | [Macro Maker](Effects/Macro%20Maker/README.md) | Eight macro knobs that each drive any parameters on the track: map by touch, a range per target, 8 variation slots, a 4-corner morph pad, Rand with locks and Glide, plus the link service action that maps from its window |
@@ -47,7 +48,7 @@ REAPER 7. Most scripts need nothing else — these are the exceptions:
 | --- | --- |
 | [ReaImGui](https://github.com/cfillion/reaimgui) | Video Scene Detect, Randomise Take Files by Group, Item Properties Randomizer, Rename Selected Regions / Tracks, Create Regions From Selected Items; *(optional)* Distance Maker companion dialogs |
 | [PySceneDetect](https://www.scenedetect.com/) ([CLI reference](https://www.scenedetect.com/cli/)) | Video Scene Detect |
-| js_ReaScriptAPI *(optional)* | Track Navigation (scroll-into-view), Variation Maker (loading directly from Media Explorer selection) |
+| js_ReaScriptAPI *(optional)* | Track Navigation (scroll-into-view), Sampler Maker and Variation Maker (loading directly from Media Explorer selection) |
 | LFO Maker - Link service *(installed with LFO Maker)* | LFO Maker, only to link parameters from its window and to save envelope presets |
 | Macro Maker - Link service *(installed with Macro Maker)* | Macro Maker, only to map parameters by touch and to list and edit them in its window |
 
@@ -285,7 +286,15 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 </details>
 
-## Variation Maker
+## Sampler Maker
+
+Insert **JS: Sampler Maker** and play the keyboard. Click **Round robin** to alternate the two included strikes. Drop your own audio onto the instrument or use **Sampler Maker - Create from selection** on selected timeline items.
+
+[Play in your browser](https://thareeqroshan.com/makers/?maker=sampler) · [Controls, loading and project recall](Effects/Sampler%20Maker/README.md)
+
+Save an instrument as a .smkit in the browser and open it with **Sampler Maker - Load files or instrument** in REAPER. The original Variation Maker remains available for projects that use it.
+
+## Variation Maker (legacy)
 
 *(Formerly Phase Sampler.)* **16-slot multi-sample & round-robin sampler** for game audio and sound design: Shuffle / Round Robin / No-Repeat / Random / Velocity / Key Map / Stack modes, drag-to-route modulators (Mod Env, LFO, per-voice Random, Velocity, Note, two Macros), one-click Humanize, undo/redo, and Timeline / Media Explorer loader actions.
 

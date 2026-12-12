@@ -1,0 +1,368 @@
+// @noindex
+// Native controls use the same logical width and positions as the web instrument.
+@init
+function sm_filename(out,idx) local(i,c) (
+  i=strlen(100+idx);
+  while(i>0 && (c=str_getchar(100+idx,i-1))!=47 && c!=92)(i-=1;);
+  strcpy_from(out,100+idx,i);
+  !strcmp(out,"glass-d4.wav") ? strcpy(out,"Glass pluck.wav");
+  !strcmp(out,"glass-accent.wav") ? strcpy(out,"Glass accent.wav");
+);
+function sm_tab(x,w,label,number) (
+  ui_hit(x,14,w,32)||page==number ? ui_box(x,14,w,32,5,page==number?0x30414d:0x23303a);
+  ui_text(x,14,w,32,label,14,page==number?cyan:muted,1);
+  ui_click(x,14,w,32) ? (page=number;text_focus=0;);
+);
+function sm_meter(x,y,level) local(i,n) (
+  n=level>0 ? max(0,20+6*log10(level)) : 0;
+  i=0;loop(20,
+    ui_fill(x+6*i,y,4,6,i>=n ? 0x11191e : i==19 ? 0xf57b70 : i>16 ? gold : 0x71e0b2);
+    i+=1;
+  );
+);
+function sm_header() local(i,x,k,h) (
+  ui_fill(0,0,1070,60,0x242c33);
+  ui_line(0,59,1070,59,0x11161a);
+  i=0;loop(6,
+    h=i==2 ? 26 : i==1||i==4 ? 15 : i==3 ? 9 : 6;
+    ui_box(21+5*i,30-h/2,3,h,1,cyan);i+=1;
+  );
+  ui_text(60,0,204,60,"Sampler Maker",20,ink,0);
+  ui_box(293,10,277,40,7,0x141c22);
+  sm_tab(297,77,"Sample",0);sm_tab(376,82,"Mapping",1);sm_tab(460,106,"Modulation",2);
+  ui_text(647,15,16,15,"L",11,muted,0);ui_text(647,29,16,15,"R",11,muted,0);
+  sm_meter(662,20,meter_l);sm_meter(662,34,meter_r);
+  ui_button(806,12,53,36,"Undo",0) && hist_cursor>hist_floor ? sm_history(-1);
+  ui_button(864,12,53,36,"Redo",0) && hist_cursor<hist_head ? sm_history(1);
+  ui_box(931,12,119,36,6,ui_hit(931,12,119,36)?0xa7e7ff:cyan);
+  ui_text(931,12,119,36,"Drop audio",14,deep,1);
+  ui_line(1029,28,1033,32,deep);ui_line(1033,32,1037,28,deep);
+  ui_click(931,12,119,36) ? (
+    k=ui_menu(931,48,"#Drop audio on the instrument|#Actions > Sampler Maker - Load files or instrument (.smkit)|#Sampler Maker demos|Glass pluck|Two takes - Round robin");
+    k>=4 ? (
+      sm_checkpoint();stock=1;sel=0;sm_demo(0,0);ns=1;route=0;
+      k==5 ? (sm_demo(1,1);ns=2;route=1;);
+      sm_reload();sm_changed();
+    );
+  );
+);
+function sm_transport() local(s,k,i,x,y,w,b,name_w,tag) (
+  s=slots+sel*64;
+  ui_button(20,69,42,38,"",playhead>=0) ? (trigger_req+=1;sm_drag=505;);
+  ui_color(cyan);
+  gfx_triangle(36*ui_scale,81*ui_scale,36*ui_scale,95*ui_scale,48*ui_scale,88*ui_scale);
+  sm_drag==505 && released ? transport_off+=1;
+  ui_button(69,69,42,38,"",0) ? stop_req+=1;
+  ui_box(84,82,12,12,2,ink);
+  sm_filename(#sm_name,sel);
+  name_w=route==3?176:ns==1&&!stock&&!route?226:276;
+  ui_text(125,69,name_w,19,#sm_name,15,ink,0);
+  sprintf(#sm_info,"%s    %g kHz    %.3f s",s[17]==1?"Mono":"Stereo",s[19]/1000,s[18]/s[19]);
+  ui_text(125,89,name_w,17,#sm_info,12,muted,0);
+  ns==1 && !stock && !route ? (
+    ui_box(361,69,117,38,5,ui_hit(361,69,117,38)?0x32414a:0x1b262f);
+    ui_text(361,69,117,38,"Drop to replace",12,muted,1);
+    ui_click(361,69,117,38) ? sm_msg("Drop a new audio file here to replace the current sample.");
+  );
+  ns>1 && ui_button(415,69,63,38,"Remove",0) ? sm_remove();
+  ui_box(488,69,321,38,7,0x131a20);
+  ui_button(492,73,71,30,"Single",route==0) && route!=0 ? (
+    sm_checkpoint();route=0;sm_changed();
+  );
+  ui_box(567,73,128,30,4,route==1?cyan:ui_hit(567,73,128,30)?0x32414a:0x1b262f);
+  ui_text(567,73,128,30,"Round robin",14,route==1?deep:ink,1);
+  ui_click(567,73,128,30) ? sm_round_robin();
+  tag=route==2?"Shuffle":route==3?"Random":route==4?"Stack":route==5?"Velocity":route==6?"Key + velocity":"More";
+  ui_button(699,73,106,30,tag,route>1) ? (
+    k=ui_menu(699,106,"Shuffle|Random|Stack|Velocity|Key + velocity");
+    k>0 ? (sm_checkpoint();route=k+1;sm_changed(););
+  );
+  route==3 && ui_button(308,69,99,38,"No repeat",norepeat) ? (
+    sm_checkpoint();norepeat=!norepeat;sm_changed();
+  );
+  ui_button(817,69,103,38,"Reverse",s[22]) ? (
+    sm_checkpoint();s[22]=!s[22];sm_changed();
+  );
+  ui_button(927,69,123,38,playback==0?"One-shot":playback==1?"Gate":playback==2?"Loop":"Ping-pong",0) ? (
+    k=ui_menu(927,107,"One-shot|Gate|Loop|Ping-pong");
+    k>0 ? (sm_checkpoint();playback=k-1;sm_changed(););
+  );
+  ui_line(1029,86,1033,90,muted);ui_line(1033,90,1037,86,muted);
+  bank_show=ns>1||route==1;
+  bank_show ? (
+    w=(1030-(route==1?100:0)-(ns-1)*5)/ns;
+    ns==1 ? w=504;
+    slot_w=w;
+    i=0;
+    loop(ns,
+      x=20+(w+5)*i;
+      sm_filename(#sm_label,i);
+      ns<=6 ? sprintf(#sm_slot,"%02d   %.16s",i+1,#sm_label) : sprintf(#sm_slot,"%02d",i+1);
+      ui_button(x,114,w,35,#sm_slot,sel==i) ? (
+        sel=i;
+        sm_preview((slots+i*64)[22] ? (slots+i*64)[21]-1 : (slots+i*64)[20]);
+      );
+      route==1 && take_index==i ? ui_fill(x+2,146,w-4,3,gold);
+      i+=1;
+    );
+    ns==1 ? (
+      ui_button(532,114,518,35,"+ Drop another take here",0) ? sm_msg("Drop a recording onto this area or run Load files or instrument.");
+    ) : route==1 ? (
+      take_index>=0 ? sprintf(#sm_count,"Take %d / %d",take_index+1,ns) : sprintf(#sm_count,"%d takes",ns);
+      ui_text(954,114,96,35,#sm_count,13,gold,1);
+    );
+  );
+);
+function sm_dial(x,y,i,txt,idx,lo,hi,def,unit) local(s,n,a,theta,theta0,t,u,from,val,k,hot) (
+  s=slots+sel*64;val=s[idx];n=i==3?log(val/lo)/log(hi/lo):(val-lo)/(hi-lo);
+  hot=ui_hit(x-35,y+18,70,65);
+  ui_click(x-35,y+18,70,65) ? (
+    sm_checkpoint();
+    dbl ? (s[idx]=def;sm_changed();) : (
+      sm_drag=600+i;dial_prev=my;dial_norm=n;
+    );
+  );
+  sm_drag==600+i ? (
+    dial_norm=max(0,min(1,dial_norm+(dial_prev-my)/(fine?1350:165)));dial_prev=my;
+    val=i==3 ? lo*(hi/lo)^dial_norm : lo+(hi-lo)*dial_norm;
+    s[idx]=i<2 ? floor(val*10+.5)*.1 : floor(val+.5);
+    released ? sm_changed();
+  );
+  hot && mwheel ? (
+    sm_checkpoint();
+    s[idx]=max(lo,min(hi,val+mwheel*(i<2?.1:i==3?max(1,val*.025):1)));
+    sm_changed();
+  );
+  i==3 ? (
+    ui_click(x-56,y,112,19) ? (
+      k=ui_menu(x-55,y+20,"Low pass|High pass|Band pass|Notch");
+      k ? (sm_checkpoint();s[15]=k-1;sm_changed(););
+    );
+    ui_line(x+34,y+8,x+38,y+12,cyan);ui_line(x+38,y+12,x+42,y+8,cyan);
+  );
+  i==2||i==4 ? ui_fill(x-86,y+10,1,83,0x131b21);
+  ui_text(x-70,y,140,19,txt,14,ink,1);
+  a=(n-.5)*4.8;theta0=lo<0?0:-2.4;
+  t=-2.4;loop(81,
+    ui_dot(x+28*sin(t),y+51-28*cos(t),1.6,t>=min(theta0,a)&&t<=max(theta0,a)&&abs(a-theta0)>.01?cyan:0x0c1217);
+    t+=.06;
+  );
+  ui_dot(x,y+51,24,hot||sm_drag==600+i?cyan:0x0f151c);
+  k=0;loop(22,
+    ui_dot(x,y+51-k*.13,22-k*.82,0x27323b+k*0x020202);
+    k+=1;
+  );
+  ui_line(x+9*sin(a),y+51-9*cos(a),x+20*sin(a),y+51-20*cos(a),ink);
+  ui_line(x+9*sin(a)+1,y+51-9*cos(a),x+20*sin(a)+1,y+51-20*cos(a),ink);
+  i<2 ? sprintf(#sm_val,"%.1f %s",s[idx],unit) : sprintf(#sm_val,"%.0f %s",s[idx],unit);
+  ui_click(x-52,y+83,104,23) ? (
+    text_focus=600+i;strcpy(#sm_entry,"");
+  );
+  text_focus==600+i ? (
+    keypress==27 || (pressed && !ui_hit(x-52,y+83,104,23)) ? text_focus=0
+    : keypress==13 ? (
+      match("%f",#sm_entry,val) ? (
+        sm_checkpoint();s[idx]=max(lo,min(hi,val));sm_changed();
+      );
+      text_focus=0;
+    )
+    : keypress==8 ? str_setlen(#sm_entry,max(0,strlen(#sm_entry)-1))
+    : ((keypress>=48&&keypress<=57)||keypress==46||keypress==45) && strlen(#sm_entry)<9 ? str_setchar(#sm_entry,strlen(#sm_entry),keypress);
+    sprintf(#sm_val,"%s_",#sm_entry);
+  );
+  ui_text(x-70,y+83,140,22,#sm_val,13,text_focus==600+i?gold:cyan,1);
+);
+function sm_dials(y) local(k) (
+  k=(slots+sel*64)[15];
+  sm_dial(106,y,0,"Tune",1,-24,24,0,"st");
+  sm_dial(278,y,1,"Gain",2,-48,12,0,"dB");
+  sm_dial(450,y,2,"Pan",3,-100,100,0,"%");
+  sm_dial(621,y,3,k==0?"Low pass":k==1?"High pass":k==2?"Band pass":"Notch",12,30,20000,20000,"Hz");
+  sm_dial(793,y,4,"Reso",13,0,100,0,"%");
+  sm_dial(965,y,5,"Drive",14,0,100,0,"%");
+);
+function sm_rail(x,y,w,idx,title,lo,hi,power,def,unit) local(f,n,value) (
+  value=slider(idx);
+  ui_click(x-4,y,w+8,40) ? (
+    sm_checkpoint();
+    dbl ? (slider(idx)=def;sm_changed();) : sm_drag=700+idx;
+  );
+  sm_drag==700+idx ? (
+    n=max(0,min(1,(mx-x)/w));slider(idx)=floor(lo+(hi-lo)*n^power+.5);
+    released ? sm_changed();
+  );
+  ui_hit(x,y,w,40) && mwheel ? (
+    sm_checkpoint();slider(idx)=min(hi,max(lo,value+mwheel*(fine?1:hi>127?10:1)));sm_changed();
+  );
+  f=((slider(idx)-lo)/(hi-lo))^(1/power);
+  ui_text(x,y,w,19,title,13,muted,0);
+  sprintf(#sm_rail,"%d %s",slider(idx),unit);
+  ui_text(x,y,w,19,#sm_rail,12,cyan,2);
+  ui_fill(x,y+26,w,3,deep);ui_fill(x,y+26,w*f,3,cyan);ui_dot(x+w*f,y+27,5,cyan);
+);
+function sm_amp(y) local(k) (
+  ui_fill(0,y,1070,48,0x1d242a);
+  ui_line(0,y,1070,y,0x10171c);ui_line(0,y+48,1070,y+48,0x10171c);
+  ui_text(21,y,38,48,"Amp",14,ink,0);
+  ui_line(59,y+32,66,y+13,cyan);ui_line(66,y+13,77,y+21,cyan);
+  ui_line(77,y+21,94,y+21,cyan);ui_line(94,y+21,104,y+32,cyan);
+  sm_rail(122,y+5,176,4,"Attack",0,3000,2.6,0,"ms");
+  sm_rail(323,y+5,176,5,"Decay",0,4000,2.6,150,"ms");
+  sm_rail(524,y+5,176,6,"Sustain",0,100,1,100,"%");
+  sm_rail(725,y+5,176,7,"Release",0,5000,2.6,45,"ms");
+  voice_limit==1 ? strcpy(#sm_poly,"Mono") : sprintf(#sm_poly,"%d voices",voice_limit);
+  ui_button(926,y+7,124,34,#sm_poly,0) ? (
+    k=ui_menu(926,y+41,"Mono|2 voices|4 voices|8 voices|16 voices");
+    k>0 ? (sm_checkpoint();voice_limit=2^(k-1);sm_changed(););
+  );
+);
+function sm_key_at(y,height) local(i,n,t,x,width,black,hit) (
+  width=1030/15;t=0;hit=-1;i=0;
+  loop(25,
+    n=i%12;black=n==1||n==3||n==6||n==8||n==10;
+    x=20+t*width;
+    black ? (
+      ui_hit(x-width*.315,y,width*.63,height*.62) ? hit=i;
+    ) : (
+      hit<0 && ui_hit(x,y,width,height) ? hit=i;
+      t+=1;
+    );
+    i+=1;
+  );
+  hit<0?-1:hit+48+12*octave;
+);
+function sm_keys(y,h) local(i,j,t,n,note,x,width,black,layer,lit,c,idx,root,hit,top,k) (
+  width=1030/15;root=(slots+sel*64)[0];
+  ui_box(17,y-3,1036,h+6,5,0x10171c);
+  layer=0;
+  loop(2,
+    t=0;i=0;
+    loop(25,
+      n=i%12;black=n==1||n==3||n==6||n==8||n==10;
+      note=i+48+12*octave;lit=1152[note];
+      x=20+t*width;
+      black==layer ? (
+        !black ? (
+          ui_box(x,y,width-1,h,3,lit?0x58abcf:0xaeb8be);
+          j=0;loop(24,
+            ui_fill(x,y+j*(h-5)/24,width-1,(h-5)/24+1,lit?0x88dcff:0xc2cbd0+min(j,16)*0x030302);
+            j+=1;
+          );
+          sm_note(#sm_kn,note);
+          ui_text(x,y+h-25,width,21,#sm_kn,12,0x52636c,1);
+          root==note ? ui_fill(x+3,y+h-4,width-7,4,0xe68f37);
+        ) : (
+          ui_box(x-width*.315-2,y,width*.63+4,h*.62+3,4,0x7a868b);
+          ui_box(x-width*.315,y,width*.63,h*.62,3,0x0b1115);
+          ui_box(x-width*.315+2,y,width*.63-4,h*.62-9,2,lit?0x2a97c4:0x202931);
+          ui_line(x-18,y+h*.62-9,x+18,y+h*.62-9,0x52616d);
+        );
+        i>=12 ? (
+          sprintf(#sm_letter,"%c",str_getchar("AWSEDFTGYHUJK",i-12));
+          ui_text(x-(black?width/2:0),y+(black?h*.62-35:h-45),width,22,#sm_letter,13,black?muted:0x53636b,1);
+        );
+      );
+      !black ? t+=1;
+      i+=1;
+    );
+    layer+=1;
+  );
+  hit=sm_key_at(y,h);
+  hit>=0 && pressed && !sm_drag ? (
+    sm_drag=810; mouse_note=hit;ui_queue(hit,vel_ui);
+  );
+  sm_drag==810 ? (
+    released ? ui_queue(mouse_note,0)
+    : hit>=0 && mouse_note!=hit ? (
+      ui_queue(mouse_note,0);mouse_note=hit;ui_queue(hit,vel_ui);
+    );
+  );
+);
+function sm_keybar(y) local(s,k,i,m,n,t,z) (
+  s=slots+sel*64;
+  ui_button(20,y+6,33,30,"-",0) || (!text_focus && keypress==122) ? octave=max(-4,octave-1);
+  sprintf(#sm_oct,"Oct  %d",octave);
+  ui_text(54,y+6,69,30,#sm_oct,13,muted,1);
+  ui_button(124,y+6,33,30,"+",0) || (!text_focus && keypress==120) ? octave=min(4,octave+1);
+  sm_note(#sm_n,s[0]);sprintf(#sm_root,"Root    %s",#sm_n);
+  ui_button(172,y+6,95,30,#sm_root,0) ? (
+    i=0;strcpy(#sm_notes,"");
+    loop(128,
+      i%12==0 ? (sprintf(#sm_top,">Octave %d|",floor(i/12)-1);strcat(#sm_notes,#sm_top););
+      i%12==11||i==127 ? strcat(#sm_notes,"<");
+      i==s[0] ? strcat(#sm_notes,"!");
+      sm_note(#sm_n,i);strcat(#sm_notes,#sm_n);i<127 ? strcat(#sm_notes,"|");
+      i+=1;
+    );
+    k=ui_menu(172,y+36,#sm_notes);
+    k ? (sm_checkpoint();s[0]=min(127,k-1);sm_changed(););
+  );
+  sm_rail(293,y+3,130,10,"Velocity",1,127,1,127,"");
+  voice_limit==1 ? sm_rail(455,y+3,148,9,"Glide",0,2000,2.6,0,"ms");
+  ui_text(745,y+5,303,32,"MIDI    /    A - K     Z X  octave",13,muted,2);
+  !text_focus ? (
+    keypress==27 ? stop_req+=1;
+    keypress==26 ? sm_history(fine?1:-1);
+    keypress==25 ? sm_history(1);
+    keypress==32 && !space_held ? (trigger_req+=1;space_held=1;);
+    space_held && !gfx_getchar(32) ? (transport_off+=1;space_held=0;);
+    i=0;
+    loop(13,
+      k=str_getchar("awsedftgyhujk",i);
+      (keypress==k||keypress==k-32) && !1408[i] ? (
+        n=60+octave*12+i;1408[i]=n+1;ui_queue(n,vel_ui);
+      );
+      i+=1;
+    );
+  );
+  i=0;loop(13,
+    k=str_getchar("awsedftgyhujk",i);
+    1408[i] && keypress!=k && !gfx_getchar(k) && !gfx_getchar(k-32) ? (
+      ui_queue(1408[i]-1,0);1408[i]=0;
+    );
+    i+=1;
+  );
+);
+function sm_drop(y,h) local(n,k,target,cmd) (
+  n=0;
+  while(n<17 && gfx_getdropfile(n,760+n))(n+=1;);
+  n ? (
+    gfx_getdropfile(-1);
+    k=sm_key_at(y,h);cmd=2;target=0;
+    ns==1 && !stock && !route && ui_hit(361,69,117,38) ? cmd=4;
+    bank_show && ui_hit(20,114,ns*(slot_w+5)-5,35) ? (
+      target=floor((mx-20)/(slot_w+5));cmd=4;
+    );
+    !sm_import(cmd,n,target,k,0) && ui_hit(567,73,128,30) ? (route=1;sm_reset();sm_changed(););
+  );
+);
+function sm_instrument() local(top,ky,kh) (
+  ui_frame();
+  ui_color(0x20262c);gfx_rect(0,0,gfx_w,gfx_h);
+  sm_header();
+  sm_transport();
+  top=bank_show?158:116;
+  dial_y=top+241;ky=dial_y+205;kh=738-ky;
+  ui_box(19,top-1,1032,236,8,0x080d11);
+  ui_box(20,top,1030,234,7,0x0e151b);
+  page==0 ? sm_wave(20,top,1030,234)
+  : page==1 ? sm_map(20,top,1030,234)
+  : sm_mod(20,top,1030,234);
+  sm_dials(dial_y);
+  sm_amp(dial_y+111);
+  sm_keybar(dial_y+160);
+  sm_keys(ky,kh);
+  sm_drop(ky,kh);
+  time_precise()<notice_until ? (
+    ui_box(204,top+188,662,36,6,0x263e4c);
+    ui_text(206,top+188,658,36,#sm_notice,13,ink,1);
+  );
+  // A sandbox test targets one instance and reads its UI after each gesture.
+  gmem[200]==instance_id ? (
+    gmem[210]=ns;gmem[211]=sel;gmem[212]=take_index;gmem[213]=page;
+    gmem[214]=(slots+64*sel)[20];gmem[215]=(slots+64*sel)[1];
+    gmem[216]=nroutes;gmem[217]=(slots+64*sel)[22];
+    gmem[218]=playhead;gmem[219]=(slots+64*sel)[0];
+  );
+  released ? sm_drag=0;
+);

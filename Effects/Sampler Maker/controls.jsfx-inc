@@ -1,0 +1,66 @@
+// @noindex
+@init
+ink=0xf0f3f5; muted=0xb2bdc7; cyan=0x80dbff; gold=0xffb066; deep=0x10151a; edge=0x374652;
+function ui_color(c) (
+  gfx_set(((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255);
+);
+function ui_fill(x,y,w,h,c) (
+  ui_color(c);gfx_rect(x*ui_scale,y*ui_scale,w*ui_scale,h*ui_scale,1);
+);
+function ui_line(x,y,x2,y2,c) (
+  ui_color(c);gfx_line(x*ui_scale,y*ui_scale,x2*ui_scale,y2*ui_scale,1);
+);
+function ui_dot(x,y,r,c) (
+  ui_color(c);gfx_circle(x*ui_scale,y*ui_scale,r*ui_scale,1,1);
+);
+function ui_box(x,y,w,h,r,c) (
+  r=min(r,min(w,h)*.5);
+  r>0 ? (
+    ui_fill(x+r,y,w-2*r,h,c);ui_fill(x,y+r,w,h-2*r,c);
+    ui_dot(x+r,y+r,r,c);ui_dot(x+w-r-1,y+r,r,c);
+    ui_dot(x+r,y+h-r-1,r,c);ui_dot(x+w-r-1,y+h-r-1,r,c);
+  ) : ui_fill(x,y,w,h,c);
+);
+function ui_text(x,y,w,h,str,size,c,align) (
+  ui_color(c);gfx_setfont(max(1,min(11,size-9)));
+  gfx_x=x*ui_scale;gfx_y=y*ui_scale;
+  gfx_drawstr(str,4|align,(x+w)*ui_scale,(y+h)*ui_scale);
+);
+function ui_hit(x,y,w,h) (mx>=x && mx<x+w && my>=y && my<y+h;);
+function ui_click(x,y,w,h) (pressed && !sm_drag && ui_hit(x,y,w,h););
+function ui_button(x,y,w,h,str,active) local(hot) (
+  hot=ui_hit(x,y,w,h);
+  ui_box(x,y,w,h,5,active?0x589cc2:hot?0x728795:0x434e59);
+  ui_box(x+1,y+1,w-2,h-2,4,active?0x193e53:hot?0x3c4b56:0x2b353f);
+  ui_text(x,y,w,h,str,12,active?cyan:ink,1);
+  ui_click(x,y,w,h);
+);
+function ui_menu(x,y,opts) (
+  gfx_x=x*ui_scale;gfx_y=y*ui_scale;gfx_showmenu(opts);
+);
+function ui_queue(n,v) local(t) (
+  t=1280+key_write*2;t[0]=n;t[1]=v;key_write=(key_write+1)%64;
+);
+function ui_frame() local(i,t) (
+  ui_scale=max(.1,min(gfx_w/1070,gfx_h/756));
+  font_scale!=ui_scale ? (
+    font_scale=ui_scale;
+    i=1;loop(11,
+      gfx_setfont(i,"Arial",max(7,floor((i+11)*ui_scale+.5)),i==4||i>=7?'b':0);
+      i+=1;
+    );
+  );
+  mx=mouse_x/ui_scale;my=mouse_y/ui_scale;held=mouse_cap&1;fine=mouse_cap&8;
+  keypress=gfx_getchar();mwheel=mouse_wheel/120;mouse_wheel=0;
+  // A test harness can address just this instance with logical mouse coordinates.
+  gmem[200]==instance_id ? (
+    mx=gmem[201];my=gmem[202];held=gmem[203];keypress=gmem[204];gmem[204]=0;
+  );
+  pressed=held && !prev_held;released=!held && prev_held;
+  dbl=0;
+  pressed ? (
+    t=time_precise();dbl=t-prev_time<.32 && abs(mx-prev_x)<4 && abs(my-prev_y)<4;
+    prev_time=t;prev_x=mx;prev_y=my;
+  );
+  prev_held=held;
+);
