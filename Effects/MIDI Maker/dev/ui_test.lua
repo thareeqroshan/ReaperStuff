@@ -47,7 +47,8 @@ local co = coroutine.create(function()
   reaper.gmem_attach("tRoshanMIDIMaker")
   reaper.InsertTrackAtIndex(0, false)
   local tr = reaper.GetTrack(0, 0)
-  local fx = reaper.TrackFX_AddByName(tr, "JS:tRoshan Scripts/Effects/MIDI Maker/midi_maker.jsfx", false, -1)
+  local plugin = os.getenv("MIDI_MAKER_TEST_FX") or "tRoshan Scripts/Effects/MIDI Maker/midi_maker.jsfx"
+  local fx = reaper.TrackFX_AddByName(tr, "JS:" .. plugin, false, -1)
   check("MIDI Maker loads", fx == 0, "fx " .. fx)
   reaper.TrackFX_Show(tr, fx, 3)
   reaper.gmem_write(39, 1); reaper.gmem_write(45, 0)
@@ -103,17 +104,17 @@ local co = coroutine.create(function()
   local NOTE_WHITE = { [0] = 0, [2] = 1, [4] = 2, [5] = 3, [7] = 4, [9] = 5, [11] = 6 }
   local function key_xy(n)
     local oc, pc = math.floor((n - 36) / 12), (n - 36) % 12
-    if NOTE_WHITE[pc] then return math.floor(20 + (oc * 7 + NOTE_WHITE[pc] + 0.5) * WK), 262 end
-    return math.floor(20 + (oc * 7 + NOTE_WHITE[pc - 1] + 1) * WK), 236
+    if NOTE_WHITE[pc] then return math.floor(20 + (oc * 7 + NOTE_WHITE[pc] + 0.5) * WK), 374 end
+    return math.floor(20 + (oc * 7 + NOTE_WHITE[pc - 1] + 1) * WK), 348
   end
   local function hold(n, secs)
     local x, y = key_xy(n)
     mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(secs); mouse(x, y, 0); sleep(0.3)
   end
-  -- tabs: Play | More, then (under More) the 7 pages from x 244 to 968
+  -- Moods and all seven Generator pages are always visible.
   local function tab(i)
-    if gm(46) == 7 then click(177, 301) end
-    click(math.floor(244 + (i + 0.5) * 724 / 7), 301)
+    click(math.floor(12 + (i + 1.5) * 956 / 8), 410)
+    check("Visible Generator tab " .. (i + 1), gm(46) == i)
   end
 
   -- a plain, predictable setup: Line Up over one octave, 1/16 only, everything played, no randomness
@@ -128,8 +129,41 @@ local co = coroutine.create(function()
 
   mouse(-50, -50, 0); sleep(0.3)
   reaper.gmem_write(45, 0)
-  check("Opens on the Play page", gm(46) == 7, "page=" .. gm(46))
+  check("Opens on the Moods page", gm(46) == 7, "page=" .. gm(46))
   shot("00_default")
+  -- The header source stays reachable on every Generator page and in the expanded roll.
+  click(640, 30)
+  check("Stacked notes choose Chord input", G(P.from)==1)
+  click(703, 30); click(571, 30)
+  check("Single note input works with the roll expanded", G(P.from)==0 and gm(73)==1)
+  click(182, 574)
+  check("Notes restores its controls without changing source", gm(46)==0 and gm(73)==0 and G(P.from)==0)
+  click(754, 30)
+  check("Undo arrow restores Chord", G(P.from)==1)
+  click(807, 30)
+  check("Redo arrow restores Note", G(P.from)==0)
+  click(754, 30); click(754, 30)
+  click(66, 410)
+  -- Before any edits, a mood still supplies a complete musical starting point.
+  click(442, 462)
+  check("Dreamy sets untouched harmony, changes, density, length and filter", gm(62)==4 and
+    G(P.harm)==1 and G(P.chords)==100 and G(P.changes)==1 and G(P.density)==100 and
+    G(P.len)==160 and G(P.cc1s)==5)
+  click(163, 462)
+  check("Sparse still changes untouched settings", gm(62)==1 and G(P.density)==45 and G(P.len)==130 and G(P.harm)==0)
+  click(751, 30)
+  check("Undo restores Dreamy and its selection", gm(62)==4 and G(P.density)==100 and G(P.len)==160)
+  click(751, 30)
+  check("Undo restores untouched generator", gm(62)==-1 and G(P.density)==85 and G(P.len)==70)
+  -- A manually changed knob is protected even without Lock. Undo the gesture to free it again.
+  drag(198, 541, 198, 583)
+  local edited_density = G(P.density)
+  click(163, 462)
+  check("A manual Density survives Sparse", edited_density ~= 85 and G(P.density)==edited_density and G(P.len)==130)
+  click(751, 30); click(751, 30)
+  click(163, 462)
+  check("Undoing a knob edit lets the mood control it again", G(P.density)==45)
+  click(751, 30)
   plain()
   local tempo = reaper.Master_GetTempo()
   local s16 = 60 / tempo / 4
@@ -250,14 +284,14 @@ local co = coroutine.create(function()
 
   -- 5. Steps page: tabs, rests, ratchets, fill, undo
   tab(3)
-  check("Tab click opens the Steps page", gm(46) == 3, "page=" .. gm(46))
-  click(130 + 1 * 51 + 24, 390)   -- step 2 -> toggle
+  check("Tab click opens the Generator Grid page", gm(46) == 3, "page=" .. gm(46))
+  click(130 + 1 * 51 + 24, 480)   -- step 2 -> toggle
   local before = gm(51)
   check("Clicking a Rhythm step toggles it", (before & 2) == 0, "bits=" .. before)
   click(751, 30)   -- Undo
   check("Undo brings the step back", (gm(51) & 2) == 2, "bits=" .. gm(51))
-  click(130 + 1 * 51 + 24, 390)
-  click(130 + 0 * 51 + 24, 542)   -- repeat on step 1 -> 2
+  click(130 + 1 * 51 + 24, 480)
+  click(130 + 0 * 51 + 24, 575)   -- repeat on step 1 -> 2
   check("Clicking Repeat makes step 1 play twice", gm(59) % 10 == 2, "rep=" .. gm(59))
   S(P.rhythm, 1); S(P.srate, 2); S(P.steps, 4); log_reset(); hold(60, 1.15)
   o = ons(events())
@@ -265,7 +299,7 @@ local co = coroutine.create(function()
   local ok = #o >= 4 and math.abs((o[2].t - o[1].t) - s16 / 2) < 0.002 and math.abs((o[3].t - o[1].t) - 2 * s16) < 0.002
   check("Steps: ratchet on step 1, rest on step 2, on the 1/16 grid", ok, #o .. " notes")
   shot("01_steps")
-  drag(560, 344, 560 + 40, 344, 1, 4)
+  drag(560, 451, 560 + 40, 451, 1, 4)
   check("Fill slider rewrites the rhythm row", G(P.fill) < 75, "fill=" .. G(P.fill))
   S(P.steps, 16); S(P.rhythm, 0)
 
@@ -294,7 +328,9 @@ local co = coroutine.create(function()
     if bars[b] then table.insert(bars[b], string.format("%d@%.2f", e.p, ((e.t - t0) % (4 * qn)) / qn)) end
   end
   check("Repeat 1 bar: bar 2 plays exactly what bar 1 played", #bars[1] >= 4 and str(bars[1]) == str(bars[2]) and str(bars[2]) == str(bars[3]), str(bars[1], 6) .. " / " .. str(bars[2], 6))
-  check("The item starts on the grid (first note at beat 1)", math.abs(t0 - 0) < 0.01 or (o[1] and true), string.format("t0 %.3f", t0))
+  -- Freeze the original 2.3 seed-42 melody, including tick positions. gmem times include variable pre-roll.
+  check("2.3 seed 42 retains its original pitches and positions",
+    str(bars[1], 6) == "65@0.00 83@0.25 72@0.38 69@0.50 77@0.75 83@1.00", str(bars[1], 6))
   check("Stopping the transport leaves no note hanging", gm(48) == 0 and balanced(events()), "out=" .. gm(48))
   -- endless: two bars differ
   S(P.rep, 0)
@@ -335,46 +371,60 @@ local co = coroutine.create(function()
   reaper.DeleteTrackMediaItem(tr, item)
   S(P.from, 0)
 
-  -- 7. Play page: moods, the Notes knob, More
-  log(string.format("worst frame before the Play page checks %.1f ms", gm(45) * 1000))
-  click(66, 301)
-  check("Play tab opens the Play page", gm(46) == 7, "page=" .. gm(46))
+  -- 7. Moods page: moods, the Notes knob, detail tabs
+  log(string.format("worst frame before the Moods page checks %.1f ms", gm(45) * 1000))
+  click(66, 410)
+  check("Moods tab opens the Moods page", gm(46) == 7, "page=" .. gm(46))
   S(P.harm, 0); sleep(0.2)
-  mouse(334, 480, 0); sleep(0.1); mouse(334, 480, 1); sleep(0.1)
-  for k = 1, 5 do mouse(334, 480 - k * 10, 1); sleep(0.06) end
-  mouse(334, 430, 0); sleep(0.2)
-  check("Play page Notes knob turns Harmony on and sets Notes (~29%)", G(P.harm) == 1 and G(P.chords) >= 20 and G(P.chords) <= 40, string.format("harm %d notes %d", G(P.harm), G(P.chords)))
-  S(P.latch, 1); sleep(0.1)
-  click(442, 383)   -- 5th mood: Dreamy
+  mouse(82, 541, 0); sleep(0.1); mouse(82, 541, 1); sleep(0.1)
+  for k = 1, 5 do mouse(82, 541 - k * 10, 1); sleep(0.06) end
+  mouse(82, 491, 0); sleep(0.2)
+  check("Moods page Notes knob turns Harmony on and sets Notes (~29%)", G(P.harm) == 1 and G(P.chords) >= 20 and G(P.chords) <= 40, string.format("harm %d notes %d", G(P.harm), G(P.chords)))
+  S(P.latch, 1); S(P.density, 33); S(P.range, 4); S(P.shuffle, 26); S(P.len, 121)
+  S(P.from, 1); S(P.rep, 2); S(P.vel, 84); S(P.glitch, 13); sleep(0.2)
+  local saved_notes, saved_voices = G(P.chords), G(P.voices)
+  local function edits_kept()
+    return G(P.harm)==1 and G(P.chords)==saved_notes and G(P.voices)==saved_voices and G(P.density)==33 and G(P.range)==4 and
+      G(P.shuffle)==26 and G(P.len)==121 and G(P.from)==1 and G(P.rep)==2 and G(P.vel)==84 and G(P.glitch)==13
+  end
+  click(442, 462)
   check("A mood keeps Latch on", G(P.latch) == 1, "latch=" .. G(P.latch))
-  log(string.format("worst frame so far %.1f ms (after a mood click)", gm(45) * 1000))
-  check("A mood sets up the pages (Dreamy: harmony, notes 100%, changes, CC 74)", gm(62) == 4 and G(P.harm) == 1 and G(P.chords) == 100 and G(P.changes) == 1 and G(P.cc1s) == 5,
-    string.format("mood %d harm %d notes %d changes %d cc1 %d", gm(62), G(P.harm), G(P.chords), G(P.changes), G(P.cc1s)))
-  click(751, 30)   -- Undo
-  check("Undo takes the whole mood back in one step", G(P.changes) == 0 and G(P.cc1s) == 0, string.format("changes %d cc1 %d", G(P.changes), G(P.cc1s)))
+  check("Dreamy preserves the Notes gesture and host edits", gm(62)==4 and edits_kept())
+  click(534, 462)
+  check("Groove also preserves manual edits", gm(62)==5 and edits_kept())
+  click(751, 30)
+  check("One Undo restores Dreamy with user edits", gm(62)==4 and edits_kept())
+  click(751, 30)
+  check("Undo restores the pre-mood settings", gm(62)==-1 and edits_kept())
+  click(200, 30)
+  check("Steps tab opens direct editor", G(68)==1)
+  click(300, 30)
+  check("Generator tab returns to user edits", G(68)==0 and edits_kept())
+  click(200, 30); click(300, 30)
+  check("Steps and Generator switches work repeatedly", G(68)==0 and edits_kept())
   -- Lock: a held knob survives a mood and Roll knobs
   S(P.density, 33); sleep(0.15)
-  click(448, 542)   -- Density's Lock
+  click(241, 537)   -- Density's Lock
   check("Lock holds Density", gm(63) == 2, "locks=" .. gm(63))
-  click(442, 383)
-  check("A mood leaves a held knob alone (Density 33%)", G(P.density) == 33 and G(P.changes) == 1, string.format("density %d changes %d", G(P.density), G(P.changes)))
+  click(442, 462)
+  check("A mood leaves a held knob alone (Density 33%)", G(P.density) == 33 and gm(62)==4, string.format("density %d mood %d", G(P.density), gm(62)))
   local before = { G(P.chords), G(P.range), G(P.shuffle), G(P.len) }
   local moved = 0
   for _ = 1, 4 do
-    click(902, 539)  -- Roll knobs
+    click(898, 563)  -- Roll knobs
     local now = { G(P.chords), G(P.range), G(P.shuffle), G(P.len) }
     for k = 1, 4 do if now[k] ~= before[k] then moved = moved + 1 end end
   end
   check("Roll knobs changes the free knobs and skips the held one", G(P.density) == 33 and moved >= 3, string.format("density %d, %d changes", G(P.density), moved))
-  click(448, 542)   -- let go
+  click(241, 537)   -- let go
   check("Clicking Lock again lets go", gm(63) == 0, "locks=" .. gm(63))
-  click(177, 301)
-  check("More opens the last detail page", gm(46) >= 0 and gm(46) <= 6, "page=" .. gm(46))
-  click(66, 301)
+  click(177, 410)
+  check("Notes opens directly from Moods", gm(46) == 0, "page=" .. gm(46))
+  click(66, 410)
   S(P.latch, 1)
   local x, y = key_xy(57)
   for i = 0, 7 do
-    if i == 7 then click(66, 301) else tab(i) end
+    if i == 7 then click(66, 410) else tab(i) end
     if i == 0 then mouse(x, y, 0); sleep(0.08); mouse(x, y, 1); sleep(0.3); mouse(x, y, 0) end
     mouse(-50, -50, 0); sleep(0.3)
     local pw = 0
@@ -385,6 +435,109 @@ local co = coroutine.create(function()
   end
   click(928, 30)
   check("No note left sounding at the end", wait(function() return gm(48) == 0 end, 2), "out=" .. gm(48))
+  -- 8. The direct bar is a separate, opt-in performance. Run this after the legacy
+  -- checks so the source, seed and pattern are non-default when entering the editor.
+  do
+    S(P.latch, 0); S(P.och, 0); sleep(0.2)
+    local rhythm, seed, legacy = G(P.rhythm), G(P.seed), gm(51)
+    check("Generator is still the default editor", G(68) == 0)
+    click(200, 30)
+    check("Steps is opt-in and stopped", G(68) == 1 and gm(55) == 0 and gm(48) == 0)
+    shot("20_direct")
+    local function direct_bar(label, notes, key)
+      local it = reaper.CreateNewMIDIItemInProj(tr, 0, qn * 9)
+      local tk = reaper.GetActiveTake(it)
+      local stop = reaper.MIDI_GetPPQPosFromProjTime(tk, qn * 7.95)
+      reaper.MIDI_InsertNote(tk, false, false, 0, stop, 0, key or 60, 100, false)
+      reaper.MIDI_Sort(tk)
+      reaper.SetEditCurPos(0, false, false)
+      sleep(0.15); log_reset(); reaper.OnPlayButton()
+      wait(function() return reaper.GetPlayPosition() > qn * 8.1 end, qn * 10 + 2)
+      reaper.OnStopButton(); sleep(0.3)
+      local ev = events()
+      local t0 = ev[1] and ev[1].t or 0
+      local count, valid, trace = 0, true, {}
+      for beat = 0, 7 do
+        local pitch = notes[1 + beat % 4]
+        if pitch then
+          for kind = 1, 0, -1 do
+            count = count + 1
+            local e = ev[count]
+            local at = beat * qn + (kind == 1 and 0 or s16 * 0.75)
+            if not (e and e.kind == kind and e.ch == 0 and e.p == pitch and e.v == (kind == 1 and 80 or 0)
+                and math.abs(e.t - t0 - at) < 0.00005) then valid = false end
+          end
+        end
+      end
+      for _, e in ipairs(ev) do
+        trace[#trace + 1] = string.format("%.6f/%d/%d/%d/%d", e.t - t0, e.kind, e.ch, e.p, e.v)
+      end
+      check(label .. " (two bars, exact note pairs, velocity, timing)", valid and #ev == count and gm(48) == 0, table.concat(trace, " "))
+      reaper.DeleteTrackMediaItem(tr, it)
+    end
+    direct_bar("Direct C4", {60, 60, 60, 60})
+    local un = gm(40)
+    click(281, 262) -- step 5
+    check("Select without editing or pushing undo", gm(64) == 4 and gm(40) == un and gm(65) == 60)
+    log_reset(); click(313, 565) -- E4
+    local audition = events()
+    check("Stopped E4 audition ends without starting playback", #audition == 2 and audition[1].p == 64
+      and audition[1].on and audition[2].p == 64 and audition[2].kind == 0 and gm(55) == 0)
+    check("One pitch edit", gm(65) == 64 and gm(40) == un + 1)
+    click(753, 262); click(753, 262) -- select and mute step 13
+    check("Tap again to rest", gm(64) == 12 and gm(66) == 0 and gm(40) == un + 2)
+    shot("21_direct_rest")
+    direct_bar("Step 5 higher, 13 silent", {60, 64, 60})
+    click(748, 30)
+    check("Undo restores only the last step", gm(66) == 1 and gm(41) == 1)
+    direct_bar("After Undo", {60, 64, 60, 60})
+    click(470, 30); click(575, 265)
+    check("C minor is independent of Generator", G(69) == 0 and G(70) == 2 and G(P.scale) == 0)
+    shot("22_presets")
+    click(623, 84)
+    direct_bar("C minor snaps E4 down", {60, 63, 60, 60})
+    click(703, 30); click(308, 144)
+    check("Expanded roll pins the emitted D#4 on beat two", gm(73)==1 and gm(72)==2 and gm(74)==63)
+    shot("23_pinned")
+    click(62, 72); click(703, 30)
+    check("Resume follows the live roll and restores the editor", gm(72)==0 and gm(73)==0)
+    click(748, 30)
+    check("Inspecting notes leaves Undo on the preset", G(70) == 0)
+    S(P.scale, 1)
+    direct_bar("Held D4 transposes +2 despite C minor", {62, 66, 62, 62}, 62)
+    click(170, 466); click(195, 565) -- transpose mode, D4
+    check("Keyboard transposition is separate from step pitch", gm(67) == 2 and gm(65) == 60)
+    click(748, 30); click(65, 466)
+    click(884, 30); click(313, 565)
+    check("B edits the last note independently", gm(42) == 1 and gm(65) == 64 and gm(67) == 0)
+    click(860, 30)
+    check("A retains its C4", gm(42) == 0 and gm(65) == 60)
+    click(84, 411); check("Per-step velocity", gm(68) < 60)
+    click(748, 30); check("Undo velocity", gm(68) == 80)
+    click(816, 411); check("Two repeats", gm(69) == 2)
+    click(748, 30); check("Undo repeats", gm(69) == 1)
+    click(338, 350); check("Tie", gm(66) == 2); click(748, 30)
+    log_reset()
+    mouse(302, 466, 1); sleep(1.05); mouse(302, 466, 0); sleep(0.35)
+    check("Release audition key cleanly", balanced(events()) and #ons(events()) >= 2 and gm(55) == 0)
+    S(P.latch, 1); sleep(0.2); click(302, 466); sleep(0.25)
+    check("Direct latch", gm(55) == 1)
+    click(935, 30); sleep(0.25)
+    check("Direct panic silences and clears latch", gm(55) == 0 and gm(48) == 0 and balanced(events()))
+    click(300, 30)
+    check("Generator recalls rhythm, seed and step data", G(68) == 0 and G(P.rhythm) == rhythm and G(P.seed) == seed and gm(51) == legacy)
+    click(751, 30); click(281, 262)
+    check("Undo mode switch restores the edited bar", G(68) == 1 and gm(65) == 64)
+    -- Only a controller actually sent by a generator slot gets reset when changing editors.
+    S(68, 0); plain()
+    S(P.cc1s, 1); S(P.cc1n, 64); S(P.cc1f, 127); S(P.cc1t, 127)
+    log_reset(); hold(60, 0.28)
+    local down = ccs(events())
+    log_reset(); S(68, 1); sleep(0.3)
+    local up = ccs(events())
+    check("Generator sustain clears before the direct bar",
+      #down >= 1 and down[1].p == 64 and down[1].v == 127 and #up == 1 and up[1].p == 64 and up[1].v == 0)
+  end
   local wf = gm(45) * 1000
   check("UI frame stays cheap (< 16 ms worst case, software renderer)", wf < 16, string.format("worst %.1f ms", wf))
   reaper.gmem_write(90, 0); reaper.gmem_write(38, 0)
