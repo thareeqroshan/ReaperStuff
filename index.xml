@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="tRoshan Scripts" commit="ae210de0597ac7561fc5ee47168118e1a3a3cb07">
+<index version="1" name="tRoshan Scripts" commit="5afacd8a689ca6dc6fe0b793d85a262eb70d1b76">
   <category name="Effects/Doppler Forge">
     <reapack name="doppler_forge.jsfx" type="effect" desc="Doppler Maker">
       <version name="1.0" author="tRoshan" time="2026-12-08T13:00:08Z">
@@ -386,6 +386,17 @@ Calmer tab row: the open page under More is a tinted tab with an underline, and 
         <source>https://github.com/thareeqroshan/ReaperStuff/raw/d7da22d08a7ca80c53b3a7592eef8ba07e9c5648/Effects/MIDI%20Maker/midi_maker.jsfx</source>
         <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/d7da22d08a7ca80c53b3a7592eef8ba07e9c5648/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
         <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/d7da22d08a7ca80c53b3a7592eef8ba07e9c5648/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
+      </version>
+      <version name="2.4" author="tRoshan" time="2026-12-13T00:18:50Z">
+        <changelog><![CDATA[One Note or Chord input beside Scale. Compact controls keep the Generator roll and tabs aligned.
+Full-width MIDI roll with selectable output, live pitch lanes and velocity. All Generator pages stay within reach.
+Scale presets, visible Generator tabs and a history of MIDI notes and their sources
+Steps and Generator stay in the same header on both layouts. Moods keep hand-edited settings.
+The optional 16-step keyboard editor includes direct pitches, velocity, gate, chance, ties and repeats
+The generator and its original Steps rhythm keep their settings and pitches when switching editors]]></changelog>
+        <source>https://github.com/thareeqroshan/ReaperStuff/raw/5afacd8a689ca6dc6fe0b793d85a262eb70d1b76/Effects/MIDI%20Maker/midi_maker.jsfx</source>
+        <source file="maker_kit.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/5afacd8a689ca6dc6fe0b793d85a262eb70d1b76/Effects/MIDI%20Maker/maker_kit.jsfx-inc</source>
+        <source file="maker_undo.jsfx-inc">https://github.com/thareeqroshan/ReaperStuff/raw/5afacd8a689ca6dc6fe0b793d85a262eb70d1b76/Effects/MIDI%20Maker/maker_undo.jsfx-inc</source>
       </version>
     </reapack>
   </category>
