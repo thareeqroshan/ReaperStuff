@@ -3,7 +3,7 @@
 **Write a bar note by note in Steps, or hold one key in Generator to hear a melody grow around it. Choose a scale for each editor and inspect the decisions behind every note.**
 
 ![REAPER 7](https://img.shields.io/badge/REAPER-7.x-2d3138?style=flat-square)
-![Version 2.4 pilot](https://img.shields.io/badge/version-2.4%20pilot-8d8cf7?style=flat-square)
+![Version 2.4](https://img.shields.io/badge/version-2.4-8d8cf7?style=flat-square)
 ![License GPL v3](https://img.shields.io/badge/license-GPL%20v3-c4a072?style=flat-square)
 
 <p align="center">
@@ -16,23 +16,17 @@
 
 ---
 
-The GIFs and [Tutorial](docs/TUTORIAL.md) show the earlier Generator layout. The pilot puts a full-width piano roll above both editors. **Play** is now **Moods**, the pages under **More** are always visible, and the old rhythm sequencer called **Steps** is **Generator → Grid**.
+The GIFs show the earlier Generator layout. Version 2.4 puts a full-width piano roll above both editors. **Play** is now **Moods**, the pages under **More** are always visible, and the old rhythm sequencer called **Steps** is **Generator → Grid**.
 
-## Try the one-bar pilot
+## MIDI Maker 2.4
 
-### Install the pilot alongside v2.3
-
-1. In REAPER, choose **Options → Show REAPER resource path in explorer/finder** and open **Effects**.
-2. Copy the standalone **MIDI-Maker-Pilot.jsfx** into that folder. It contains both Maker Kit libraries. [Build it from source](dev/README.md#standalone-pilot) if you have the repository.
-3. Open the **Add FX** window and press **F5** to refresh the list. Add **JS: MIDI Maker 2.4 (Pilot)** before the instrument on a track.
-
-The pilot has its own filename. Existing projects keep using their installed **JS: MIDI Maker**. Keep the pilot file installed for projects saved with it.
+[Install MIDI Maker through ReaPack](#quick-start) or choose **Extensions → ReaPack → Synchronize packages** to update an existing installation. Open **JS: MIDI Maker** before a synth or sampler. If a project uses the separately named standalone pilot, keep that file installed for it.
 
 In **Generator**, switch between **Note** and **Chord** beside **Scale**. Play one note or hold a chord on a MIDI keyboard. The roll replaces the example with the notes sent to your instrument. Click a note to see which controls shaped it. The matching symbols above the roll and on the tabs mark melody, harmony and bursts.
 
 ### Write a bar
 
-In the pilot build, choose **Steps** in the header. Four C4 notes sit on steps 1, 5, 9 and 13. Playback starts stopped. Put an instrument after MIDI Maker and hold **Hold C4** to hear the bar. For playback with REAPER's transport, add a sustained C4 to a MIDI item on that track.
+Choose **Steps** in the header. Four C4 notes sit on steps 1, 5, 9 and 13. Playback starts stopped. Put an instrument after MIDI Maker and hold **Hold C4** to hear the bar. For playback with REAPER's transport, add a sustained C4 to a MIDI item on that track.
 
 1. Select **5** and play **E4** on the keyboard. The next bar goes C4, E4, C4, C4.
 2. Select **13**, then choose **Rest** or tap 13 again. **Undo** brings back just the fourth note.
@@ -41,7 +35,7 @@ In the pilot build, choose **Steps** in the header. Four C4 notes sit on steps 1
 
 The selected step is purple and a teal line follows playback. An amber dot marks a held input key. Teal keys show the notes going to the instrument. **Panic** clears held notes and stops MIDI output. REAPER controls the project transport.
 
-**Generator** returns to the previous page. Its **Grid** sets rhythm and shifts generated pitches in scale degrees. Both patterns and their keys are saved separately. New REAPER instances and v2.3 projects open in Generator. Parameters 1–68 keep their original numbers. The pilot adds **Editor** (69), **Step root** (70) and **Step scale** (71). Keep a copy of the original project for older builds, which cannot read the new bar.
+**Generator** returns to the previous page. Its **Grid** sets rhythm and shifts generated pitches in scale degrees. Both patterns and their keys are saved separately. New REAPER instances and v2.3 projects open in Generator. Parameters 1–68 keep their original numbers. Version 2.4 adds **Editor** (69), **Step root** (70) and **Step scale** (71). Keep a copy of the original project for older builds, which cannot read the new bar.
 
 To try a different mood, choose **Generator → Moods**. Moods change untouched settings and keep your manual changes. For example, set **Density** to 33% and switch from **Sparse** to **Dreamy**. Density stays at 33%. **Undo** returns to the previous mood. Undoing the Density edit itself returns that control to the mood.
 
@@ -89,7 +83,6 @@ MIDI Maker matches a full-featured generator plugin feature for feature where a 
 ## Quick Start
 
 ### 1. Install via ReaPack
-These instructions install the published package. The new editors and controls described above require the pilot build.
 
 In REAPER, go to **Extensions › ReaPack › Import repositories…** and paste:
 ```text

@@ -264,7 +264,7 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 ## MIDI Maker
 
-**A MIDI generator for one finger.** Hold a note (or a chord) and MIDI Maker plays an endless, ever-changing line from it, in key and locked to the project grid: eight melodic shapes, stacked harmonies and chord changes through the key, a rhythm generator that weights note values (or a 16-step grid with per-step chance, pitch and ratchets and a Fill slider), velocity and length LFOs, glitch bursts, and four CC slots that move your synth with it. **Repeat** loops the same random line every 1 to 8 bars; **New idea** rolls another.
+**Write a bar in Steps or generate a melody from one key.** MIDI Maker 2.4 keeps both patterns and their scales separate. The piano roll shows pitch, timing and velocity. Click a played note to trace harmony, rhythm and bursts.
 
 > **[Product README & Quick Start](Effects/MIDI%20Maker/README.md)** · **[Tutorial & Sound Design Recipes](Effects/MIDI%20Maker/docs/TUTORIAL.md)** · **[Controls, Parameters & FAQ](Effects/MIDI%20Maker/docs/REFERENCE.md)**
 
@@ -276,7 +276,7 @@ creation in either mode. Names are used as-is, including file extensions and bla
 
 1. Add **JS: MIDI Maker** above the instrument on a MIDI track.
 2. Hold a note (keyboard, a MIDI item, or click a key with **Latch** on).
-3. On the **Play** page pick a **mood** (Melody, Sparse, Rolling, Chordal, Dreamy, Groove, Glitchy, Sparkle, Gated, Ratchet), then shape it with **Notes**, **Density**, **Range**, **Swing**, **Length**, **Repeat** and **New idea**. **More** opens every detail: **Notes**, **Harmony**, **Rhythm**, **Steps**, **Dynamics**, **Glitch**, **CC Out**. **Ctrl+Z** undoes anything.
+3. Choose **Generator → Moods** and turn **Density**. Try another mood to hear how the other settings change while Density stays put. Switch to **Steps** to write a bar. Choose **Scale** to audition it in a different key.
 
 <details>
 <summary>Installed files</summary>

@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · **[Controls, Parameters & FAQ](REFERENCE.md)** · **[Developer Notes](../dev/README.md)**
 
-This guide starts on the **Play** page, then walks through every page under **More**, from one held note to a moving, harmonised, glitching part, then gives recipes for common jobs. Everything is live: you hear each change on the next note, and nothing renders until you render.
+Start on **Generator → Moods** to build a phrase from a held key or chord. To write exact pitches, open **Steps** in the header. Each editor keeps its own pattern and scale.
 
 ---
 
@@ -12,17 +12,17 @@ This guide starts on the **Play** page, then walks through every page under **Mo
 2. Give it a note, any of three ways:
    - **A MIDI keyboard**: record-arm the track, set its input to your keyboard (or *All MIDI inputs*) and turn monitoring on. Hold a key.
    - **A MIDI item** on the track: draw one long note (or a chord) and press play. A held note in an item works exactly like a held key, so an item can "conduct" MIDI Maker: a C for four bars, then an F for four bars.
-   - **The window's keyboard**: click a key. Turn on **Latch** (More › Notes) first, so it keeps going after you let go.
-3. Pick a **mood** on the **Play** page to start from a sound, or keep the defaults (*Melody*).
+   - **The window's keyboard**: click a key. Turn on **Latch** (Generator › Notes) first, so it keeps going after you let go.
+3. Choose a starting sound in **Generator → Moods**, or keep the defaults.
 
 > **Tip:** the window works at any size. Drag its edge and every control and line of text is redrawn bigger and sharp.
 
-### The Play page
-The window opens on **Play**, the one page you need while you play. Everything on it is also somewhere under **More**; Play just puts the important controls in one place.
+### Generator and Moods
+New instances open on **Moods**. The piano roll shows an example until you play, then displays the notes sent to the instrument. Click a played note to inspect it. Choose **Resume** to follow playback again.
 
 - **Mood** gives you ten starting points. Try **Sparse**, change Density, then try **Dreamy**. Your Density setting stays in place. Other untouched controls follow the new mood. **Ctrl+Z** takes you back one gesture at a time.
-- **Plays from**: **One note** (a line from the key around the note you hold) or **Your chord** (only the notes you hold).
-- **Repeat**: **Endless** never repeats; **1**, **2**, **4** or **8** bars loops the same random line exactly.
+- Choose **Note** beside Scale to generate a line from one key. Choose **Chord** to use pitches you hold together.
+- **Loop bars** repeats the phrase every 1, 2, 4 or 8 bars. Choose **Off** to keep generating new material.
 - **Notes**: from one note to the whole chord. Raising it from one note turns Harmony on for you. With Harmony off it reads *1 note*.
 - **Density**: how many notes play; the rest are rests (generator rhythm; greyed out when Grid rhythm is active).
 - **Range**: 1 to 4 octaves for the line to travel.
@@ -32,7 +32,7 @@ The window opens on **Play**, the one page you need while you play. Everything o
 - **New idea**: a new seed, so the same settings play a different line. It shows the seed.
 - **Roll knobs**: new values for Notes, Density, Range, Swing and Length, skipping the held ones, within musical ranges (Density 45 to 100%, Range 1 to 3 octaves, Length 30 to 150%...). One Ctrl+Z takes a roll back.
 
-The line next to **More** tells you which detail pages are also shaping the sound (`Also shaping under More: Harmony, Glitch`). Key **0** comes back to Play; keys **1** to **7** open the pages under More, and **More** itself reopens the last one you used.
+Underlines mark the tabs shaping the current phrase. Press **0** for Moods or **1** to **7** for the other tabs. Press **V** to expand the roll and select any tab to bring back its controls.
 
 ### How a note is made
 Every time the rhythm says "now" (the **Rhythm** generator or the **Grid** page), MIDI Maker:
@@ -53,7 +53,7 @@ Anything that isn't a note (pitch bend, mod wheel, sustain, other CCs) passes st
 The **Key** panel has three rows.
 
 - **Follow / Fixed** (top right). **Fixed** keeps the key you set with **Root** and **Scale**. The note you hold is moved to the nearest note of that key first, so nothing MIDI Maker plays can be out of key, whatever you press. **Follow** makes the note you hold the root: hold D and you get D major, hold G and you get G major (with the same scale). Follow is the fastest way to "play" a generator with one finger; Fixed is what you want in a song.
-- **Root** (12 buttons) and the **Scale** menu. There are 41 scales: the seven modes, harmonic and melodic minor, pentatonics and blues, diminished and whole-tone, bebop, Hungarian, double harmonic, Neapolitan, Lydian dominant, altered, Japanese and Indonesian pentatonics (Hirajoshi, In Sen, Iwato, Kumoi, Pelog), Persian, Spanish 8-tone, Enigmatic, Prometheus and more. The menu shows 20 at a time; **More scales ›** shows the rest. Hover the menu and use the wheel to step through them.
+- Open **Scale** and choose a root. Use **Next** and **Prev** to browse the 40 presets in groups of ten. In Generator you can also toggle individual notes to make a custom scale. In Steps, choose **As written** to hear the stored pitches without scale mapping.
 - **Note chips**: the 12 notes from the root, lit when they're in the scale. Click one to add or remove it: the scale becomes **Custom**, starting from the one you had. The root is always in.
 
 The keyboard greys out keys outside the key and marks each root, so you can see the key at a glance. Rows of the key are shaded in the note trail too.
@@ -152,7 +152,7 @@ Changing settings changes what the same seed plays, so a good loop of yours is "
 
 ## 6. Shape the generator rhythm
 
-Choose **Generator → More → Grid** and turn on **Grid**. The grid decides when notes play. Notes, Harmony, Dynamics and Glitch still shape the pitches and performance. Choose the top **Steps** tab to write exact pitches in a separate pattern.
+Choose **Generator → Grid** and turn on **Grid**. The grid decides when notes play. Notes, Harmony, Dynamics and Glitch still shape the pitches and performance. Choose the top **Steps** tab to write exact pitches in a separate pattern.
 
 - **Rate**: 1/4, 1/8, 1/16, 1/32, 1/8T or 1/16T per step, locked to the project tempo.
 - **Steps**: the pattern length, 1 to 16. Odd lengths drift against the bar for longer phrases.
@@ -242,7 +242,7 @@ With **Repeat** on, record one pass of the loop and you have a fixed part to edi
 
 - **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y): every knob, switch, menu pick, step edit, Fill, Roll, New idea and mood. Playing notes doesn't fill the list.
 - **A/B**: two complete setups. Click to switch, right-click to copy the current one to the other slot.
-- **Moods** on the Play page supply values for untouched settings. Your edits, key and seed stay in place.
+- **Moods** in Generator supply values for untouched settings. Your edits, key and seed stay in place.
 - **Panic**: stops every note and forgets held and latched notes.
 
 ---
@@ -266,9 +266,9 @@ Each mood provides these starting values for untouched controls.
 
 Starting points that are one or two clicks from a mood:
 
-- **Chord shuffle**: Melody, then **Your chord** and Shape **Random** (More › Notes). Arpeggios from a held chord that never repeat.
+- **Chord shuffle**: Melody, then **Your chord** and Shape **Random** (Generator › Notes). Arpeggios from a held chord that never repeat.
 - **Two-bar riff**: any mood, **Repeat 2**, then **New idea** until you like one.
-- **Moving filter**: Dreamy already sends a slow velocity LFO to CC 74; on any mood, set it up in More › CC Out.
+- **Moving filter**: Dreamy already sends a slow velocity LFO to CC 74; on any mood, set it up in Generator › CC Out.
 
 ### More ideas
 - **Drums from one note**: Home 100% on a drum sampler, generator rhythm, Glitch Stutter at 1/32 for rolls, CC Out Random to the sampler's pitch or decay.

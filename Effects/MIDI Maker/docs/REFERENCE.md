@@ -62,7 +62,7 @@
 
 ---
 
-## Reading the pilot
+## Editors and controls
 
 The header keeps **Steps**, **Generator**, **Scale** and the corner icon for expansion available in both layouts. The curved arrows undo and redo edits. In Generator the **Note / Chord** switch beside Scale is available on every page, even while expanded. One block means a melody built from the scale around a key. Three blocks mean the pitches you hold together. The host calls this control **Plays From**. Give the instrument focus before using its shortcuts.
 
@@ -90,7 +90,7 @@ The history includes notes from the current editor among the last 64 note-ons. I
 - In **Generator**, follow the input through the shape, Home, Stray or Random to the output. A jump, Grid shift, stacked voices or a glitch can also appear in that path.
 - During playback the wide readout can explain a newer gap caused by a rest, tie, chance roll or density setting. A tie extends the preceding note. Gaps leave the note history unchanged.
 
-In the web pilot, open **Parameters and browser controls** to choose an editor, Generator page or scale settings. **Pin roll**, **Older note**, **Newer note** and **Refresh notes** let you review the output with a screen reader. Choose **Follow playback** when finished.
+In the browser, open **Parameters and browser controls** to choose an editor, Generator page or scale settings. **Pin roll**, **Older note**, **Newer note** and **Refresh notes** let you review the output with a screen reader. Choose **Follow playback** when finished.
 
 ### Generator tabs and portrait controls
 
