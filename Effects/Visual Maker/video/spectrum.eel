@@ -1,0 +1,76 @@
+// Visual Maker: Spectrum
+// The spectrum as bars, mirrored bars, a ring or a mountain line, over the picture
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:style 'style' 0 0 3 1 1
+//@param 2:height 'height' 0.5 0.05 1 0.5 0.01
+//@param 3:width 'bar width' 0.7 0.1 1 0.5 0.01
+//@param 4:ypos 'position' 0.95 0 1 0.5 0.01
+//@param 5:hue 'hue' 190 0 360 180 1
+//@param 6:range 'hue range' 110 -360 360 0 1
+//@param 7:dim 'dim picture' 0.35 0 1 0.5 0.01
+//@param 8:rel 'release' 0.35 0.05 2 0.5 0.01
+//@param 9:vm_listener 'listener' 1 1 4 2 1
+//@lib
+// style: 0 bars, 1 mirrored bars, 2 ring, 3 mountain
+s = vm_source();
+w = project_w; h = project_h; u = h / 360;
+gfx_blit(s);
+dim > 0.004 ? ( gfx_set(0, 0, 0, dim, 0); gfx_fillrect(0, 0, w, h); );
+// each band with its own release, worked out from history
+bv = 0; memset(bv, 0, 49);
+f = floor(VM_T * 100); k = 0; e = 1; de = exp(-0.06 / max(rel, 0.02));
+loop(min(rel * 50, 60) + 1,
+  p = k == 0 ? VM_S : vm_slot(f - k);
+  p >= 0 ? ( i = 0; loop(48, bv[i] = max(bv[i], gmem[p + 16 + i] * e); i += 1; ); );
+  e *= de; k += 2;
+);
+style < 1.5 ? (
+  bw = w * 0.92 / 48; x0 = w * 0.04; i = 0;
+  mh = height * h * 0.95; y0 = ypos * h;
+  loop(48,
+    bh = max(bv[i] * mh, 2 * u); x = (x0 + i * bw + bw * (1 - width) * 0.5) | 0; ww = max((bw * width) | 0, 1);
+    vm_hsv(hue + range * i / 47, 0.75, 1);
+    style < 0.5 ? (
+      gfx_mode = 0;
+      gfx_gradrect(x, (y0 - bh) | 0, ww, bh | 0, vm_r, vm_g, vm_b, 1, 0,0,0,0, -vm_r * 0.65 / bh, -vm_g * 0.65 / bh, -vm_b * 0.65 / bh, 0);
+      gfx_set(1, 1, 1, 0.75, 0); gfx_fillrect(x, (y0 - bh) | 0, ww, max(1.5 * u, 1) | 0);
+    ) : (
+      bh = (bh * 0.5) | 0; gfx_mode = 0; cy = (h * 0.5 + (ypos - 0.95) * h * 0.5) | 0;
+      gfx_gradrect(x, cy - bh, ww, bh, vm_r, vm_g, vm_b, 1, 0,0,0,0, -vm_r * 0.6 / bh, -vm_g * 0.6 / bh, -vm_b * 0.6 / bh, 0);
+      gfx_gradrect(x, cy, ww, bh, vm_r * 0.4, vm_g * 0.4, vm_b * 0.4, 1, 0,0,0,0, vm_r * 0.6 / bh, vm_g * 0.6 / bh, vm_b * 0.6 / bh, 0);
+    );
+    i += 1;
+  );
+) : style < 2.5 ? (
+  // ring: 96 bars, low notes at the bottom, the same on both sides. Drawn as short runs of squares.
+  r0 = h * (0.16 + 0.05 * bv[3]); cx = w * 0.5; cy = h * (0.5 + (ypos - 0.95) * 0.5); i = 0;
+  sz = max(2 * $pi * r0 / 96 * width, 2);
+  loop(48,
+    vm_hsv(hue + range * i / 47, 0.75, 1); gfx_set(vm_r, vm_g, vm_b, 1, 0);
+    a = (i + 0.5) / 48 * $pi; ca = cos(a); sa = sin(a);
+    l = bv[i] * height * h * 0.42 + sz; st = max(sz * 0.4, 1); d = 0;
+    loop(min(l / st, 200) + 1,
+      g_ = sz * (1 + d / h * 1.5);
+      yy = cy + ca * (r0 + d) - g_ * 0.5;
+      gfx_a = 0.55 + 0.45 * d / l;
+      gfx_fillrect(cx + sa * (r0 + d) - g_ * 0.5, yy, g_, g_);
+      gfx_fillrect(cx - sa * (r0 + d) - g_ * 0.5, yy, g_, g_);
+      d += st;
+    );
+    i += 1;
+  );
+) : (
+  y0 = (ypos * h) | 0; x = 0; st = max(floor(w / 480), 1); mh = height * h * 0.95; ly = -1; lw_ = max(2.5 * u, 2);
+  loop(ceil(w / st),
+    q = x / w * 47; i = floor(q); q -= i; q = q * q * (3 - 2 * q);
+    b_ = bv[i] + (bv[min(i + 1, 47)] - bv[i]) * q; bh = b_ * mh; y = y0 - bh;
+    vm_hsv(hue + range * x / w, 0.75, 1);
+    gfx_mode = 0;
+    bh >= 1 ? gfx_gradrect(x, y | 0, st, bh | 0, vm_r, vm_g, vm_b, 0.75, 0,0,0,0, 0, 0, 0, -0.7 / bh);
+    ly < 0 ? ly = y;
+    gfx_set(0.5 + vm_r * 0.5, 0.5 + vm_g * 0.5, 0.5 + vm_b * 0.5, 1, 0);
+    gfx_fillrect(x, min(ly, y) - lw_ * 0.5, st, abs(ly - y) + lw_);
+    ly = y; x += st;
+  );
+);

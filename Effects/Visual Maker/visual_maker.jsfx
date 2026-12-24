@@ -1,0 +1,308 @@
+desc:Visual Maker
+//author: tRoshan
+//tags: video analysis visualizer audio-reactive midi utility
+//version: 1.0
+//changelog:
+//  Initial v1.0: Put Visual Maker on a track and it listens: low, mid and high levels, the hits in each, the spectrum, the waveform and MIDI notes, all stored against the project timeline
+//  12 video effects that move to what it hears: Punch, Glitch, Trails, Flash, Mirrors, Ripples, Glow, Cuts, Spectrum, Scope, Sparks and Notes. Add them from the "Visual Maker - Add video effects" window
+//  Renders match playback: a render waits for the sound of each frame, with no latency added to the track
+//  Four listeners, so the kick can shake one layer while the vocal lights another
+//provides:
+//  maker_kit.jsfx-inc
+//  [script main] tRoshan_Visual Maker - Add video effects.lua
+//  [script nomain] video/*.eel
+//  [script nomain] video/*.jpg
+
+// Visual Maker - turns the sound and MIDI of a track into signals for the Visual Maker video effects.
+// The audio passes through untouched. Everything heard is written to gmem indexed by project time
+// (100 slots per second), so a video effect can look up any moment: playing, scrubbing or rendering.
+// The layout is described in dev/README.md and read by video/_visual_maker_lib.eel.
+
+options:gmem=tRoshanVisualMaker
+options:no_meter
+
+import maker_kit.jsfx-inc
+
+slider1:0<0,3,1{1,2,3,4}>-Listener
+slider2:50<0,100,1>-Low hits sensitivity (%)
+slider3:50<0,100,1>-Mid hits sensitivity (%)
+slider4:50<0,100,1>-High hits sensitivity (%)
+slider5:120<40,300,1:log>-Low below (Hz)
+slider6:5000<2000,12000,1:log>-High above (Hz)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+ext_noinit = 1;
+K_ACC = 0xa58bf5;
+NB = 48;
+FBUF = 0;             // fft work, up to 8192 points
+WIN = 16384;          // window
+RING = 32768;         // last fft samples
+BANDS = 49152;        // 48 band values
+BLO = 49300;          // band edges in bins
+HIST = 50000;         // UI history: 512 frames x 8
+PEND = 56000;         // notes waiting for their slot: 256 x 3
+OPEN = 57000;         // open note address per pitch
+LANE = 57200;         // per lane: recent peak, -, last 4 levels, last hit time, strength, hold-off
+PEAK = 57280;         // loudest heard, saved with the project: low, mid, high, all, spectrum, waveform, mid detector
+UISH = 57300;         // UI: hit flash times
+
+fsz = srate > 64000 ? 4096 : 2048;
+i = 0; loop(fsz, WIN[i] = 0.5 - 0.5 * cos(2 * $pi * i / fsz); i += 1; );
+i = 0; loop(NB + 1, BLO[i] = 40 * exp(log(400) * i / NB) * fsz / srate; i += 1; );
+hop = srate / 100;
+wdec = max(floor(srate / 24000 + 0.5), 1); wsr = srate / wdec;
+!myid ? myid = floor(rand(2 ^ 30)) + 1;
+memset(LANE, 0, 100); memset(OPEN, 0, 128); memset(BANDS, 0, NB); npend = 0;
+cur_f = -1; was_play = 0; hcnt = 0; exp_pos = -1000;
+de0 = exp(-1 / (0.050 * srate)); de1 = exp(-1 / (0.030 * srate)); de2 = exp(-1 / (0.018 * srate));
+
+function svf_set(f, q) instance(a1 a2 a3 kk) local(g) ( g = tan($pi * min(f / srate, 0.45)); kk = 1 / q; a1 = 1 / (1 + g * (g + kk)); a2 = g * a1; a3 = g * a2; );
+function svf_lp(x) instance(a1 a2 a3 kk e1 e2) local(v1 v2 v3) ( v3 = x - e2; v1 = a1 * e1 + a2 * v3; v2 = e2 + a2 * e1 + a3 * v3; e1 = 2 * v1 - e1; e2 = 2 * v2 - e2; v2; );
+function svf_hp(x) instance(a1 a2 a3 kk e1 e2) local(v1 v2 v3) ( v3 = x - e2; v1 = a1 * e1 + a2 * v3; v2 = e2 + a2 * e1 + a3 * v3; e1 = 2 * v1 - e1; e2 = 2 * v2 - e2; x - kk * v1 - v2; );
+
+// Levels are measured against the loudest moment heard so far. That is remembered, so once the listener
+// has heard the song every later pass, and every render, gives exactly the same signal.
+function forget() ( memset(PEAK, 0, 7); );
+
+// One 10 ms step of a lane's hit detector: ht is 1 when a hit starts now
+function hit_step(l, env, pk, sens, t) local(p, mn, rise) (
+  p = LANE + l * 10;
+  p[0] = max(max(env, p[0] * 0.998), pk * 0.25);         // recent peak, so quiet passages still have hits
+  mn = min(min(p[2], p[3]), min(p[4], p[5]));
+  rise = (env - mn) / p[0];
+  ht = 0;
+  p[8] -= 1;
+  p[8] <= 0 && rise > 1.3 * exp(-sens * 0.028) && env > mn * 1.4 ? (
+    ht = 1; p[6] = t; p[7] = min(env / p[0], 1); p[8] = 9;
+    p[2] = p[3] = p[4] = p[5] = env;
+  ) : (
+    p[8] > 5 ? p[7] = max(p[7], min(env / p[0], 1));     // the first 30 ms settle how hard it was
+    p[5] = p[4]; p[4] = p[3]; p[3] = p[2]; p[2] = env;
+  );
+);
+
+function spectrum_step() local(i, k, a, b, m, v, mx, q) (
+  i = 0; k = rpos - fsz;
+  loop(fsz, FBUF[i] = RING[(k + i) & 8191] * WIN[i]; i += 1; );
+  fft_real(FBUF, fsz); fft_permute(FBUF, fsz / 2);
+  i = 0; mx = 0;
+  loop(NB,
+    a = BLO[i]; b = BLO[i + 1];
+    b - a < 1.5 ? (                                      // narrower than a bin: read between bins
+      q = (a + b) * 0.5; k = floor(q); q -= k;
+      m = sqrt(sqr(FBUF[k * 2]) + sqr(FBUF[k * 2 + 1])); v = sqrt(sqr(FBUF[k * 2 + 2]) + sqr(FBUF[k * 2 + 3]));
+      m += (v - m) * q;
+    ) : (
+      m = 0; k = floor(a);
+      loop(floor(b) - k + 1, m = max(m, sqr(FBUF[k * 2]) + sqr(FBUF[k * 2 + 1])); k += 1; );
+      m = sqrt(m);
+    );
+    m *= (2 / fsz) * exp(i / NB * 1.7);                  // lift the highs so music looks level
+    FBUF[8200 + i] = m; mx = max(mx, m); i += 1;
+  );
+  PEAK[4] = max(max(mx, PEAK[4]), 0.002);
+  i = 0; loop(NB, v = 1 + log(max(FBUF[8200 + i] / PEAK[4], 0.000001)) * 0.1448; BANDS[i] = max(v, 0); i += 1; );   // 60 dB range
+);
+
+function close_notes(t) local(i) ( i = 0; loop(128, OPEN[i] ? ( gmem[OPEN[i] + 1] = t; OPEN[i] = 0; ); i += 1; ); );
+
+// The slot of the 10 ms that just ended
+function commit(f) local(p, t, i, l, h0, h1, h2, h3) (
+  t = f * 0.01;
+  spectrum_step();
+  PEAK[3] = max(max(pea, PEAK[3]), 0.004); la = pea / PEAK[3];
+  // a band that is nearly silent next to the rest stays low
+  PEAK[0] = max(max(pe0, PEAK[0]), PEAK[3] * 0.08); l0 = pe0 / PEAK[0];
+  PEAK[1] = max(max(pe1, PEAK[1]), PEAK[3] * 0.08); l1 = pe1 / PEAK[1];
+  PEAK[2] = max(max(pe2, PEAK[2]), PEAK[3] * 0.03); l2 = pe2 / PEAK[2];
+  PEAK[6] = max(max(pes, PEAK[6]), PEAK[3] * 0.05);
+  hit_step(0, pe0, PEAK[0], slider2, t); h0 = ht;
+  hit_step(1, pes, PEAK[6], slider3, t); h1 = ht;
+  hit_step(2, pe2, PEAK[2], slider4, t); h2 = ht;
+  h3 = 0; i = 0;
+  while (i < npend && PEND[i * 3] < t + 0.01) ( LANE[36] = PEND[i * 3]; LANE[37] = PEND[i * 3 + 1]; nt_pitch = PEND[i * 3 + 2]; i += 1; h3 = 1; );
+  i > 0 ? ( npend -= i; memcpy(PEND, PEND + i * 3, npend * 3); );
+  l = HIST + (hcnt & 511) * 8;
+  l[0] = l0; l[1] = l1; l[2] = l2; l[3] = h3 ? LANE[37] : 0; l[4] = h0; l[5] = h1; l[6] = h2; l[7] = h3; hcnt += 1;
+  h0 ? UISH[0] = hcnt; h1 ? UISH[1] = hcnt; h2 ? UISH[2] = hcnt; h3 ? UISH[3] = hcnt;
+  was_play && f >= 0 ? (
+    p = gb + 1048576 + (f & 16383) * 64;
+    gmem[p] = 0;
+    gmem[p + 1] = la; gmem[p + 2] = l0; gmem[p + 3] = l1; gmem[p + 4] = l2;
+    gmem[p + 5] = LANE[6]; gmem[p + 6] = LANE[16]; gmem[p + 7] = LANE[26];
+    gmem[p + 8] = LANE[7]; gmem[p + 9] = LANE[17]; gmem[p + 10] = LANE[27];
+    gmem[p + 11] = LANE[36]; gmem[p + 12] = LANE[37]; gmem[p + 13] = nt_pitch;
+    gmem[p + 14] = slow_e += (la - slow_e) * 0.005; gmem[p + 15] = 0;
+    i = 0; loop(NB, gmem[p + 16 + i] = BANDS[i]; i += 1; );
+    gmem[p] = f + 1 + ep * 16777216;                     // last: the slot is valid now
+    gmem[gb + 4] += 1;
+  );
+);
+
+@slider
+fl1.svf_set(slider5, 0.7); fl2.svf_set(slider5, 0.7);
+fm1.svf_set(max(slider5 * 1.7, 180), 0.7); fm2.svf_set(slider6 * 0.6, 0.7);
+fs1.svf_set(1400, 0.7); fs2.svf_set(slider6, 0.7);      // snares and consonants stand out here
+fh1.svf_set(slider6, 0.7); fh2.svf_set(slider6, 0.7);
+
+@block
+gb = floor(slider1 + 0.5) * 2097152;
+now = time_precise();
+playing = (play_state & 1) != 0;
+gmem[gb + 11] != myid && gmem[gb + 11] != 0 && now - gmem[gb] < 0.5 && now >= gmem[gb] ? clash = now;
+gmem[gb + 11] = myid;
+gb != last_gb ? ( last_gb = gb; exp_pos = -1000; memset(OPEN, 0, 128); );
+dp = 1 / srate;
+playing ? (
+  bp = play_position;
+  nblk > 0 && was_play && abs((bp - lastbp) / nblk * srate - 1) < 3 && bp > lastbp ? dp = (bp - lastbp) / nblk;   // follows the play rate
+  !was_play || abs(bp - exp_pos) > 0.02 ? (              // started, looped or jumped: a new pass
+    close_notes(exp_pos); npend = 0;
+    gmem[gb + 6] = was_play ? exp_pos : -1000; gmem[gb + 5] = was_play ? now : -1000;
+    ep = (gmem[gb + 3] + 1) % 1000000; gmem[gb + 3] = ep;
+    LANE[7] = LANE[17] = LANE[27] = LANE[37] = 0; LANE[8] = LANE[18] = LANE[28] = 0;
+    cur_f = floor(bp * 100); dp = 1 / srate;
+    // nothing from before the jump may colour the new pass
+    pe0 = pe1 = pe2 = pes = pea = e0 = e1 = e2 = es = ea = slow_e = wl = wr = wn = 0;
+    fl1.e1 = fl1.e2 = fl2.e1 = fl2.e2 = fm1.e1 = fm1.e2 = fm2.e1 = fm2.e2 = 0;
+    fs1.e1 = fs1.e2 = fs2.e1 = fs2.e2 = fh1.e1 = fh1.e2 = fh2.e1 = fh2.e2 = 0;
+    memset(RING, 0, 8192);
+    i = 0; loop(3, k = LANE + i * 10; k[0] = PEAK[i == 1 ? 6 : i] * 0.7; k[2] = k[3] = k[4] = k[5] = 0; i += 1; );
+  );
+  lastbp = bp; exp_pos = bp + samplesblock * dp;
+) : ( was_play ? close_notes(exp_pos); bp = free_t; free_t += samplesblock / srate; dp = 1 / srate; !was_play ? 0 : cur_f = floor(bp * 100); );
+was_play = playing; nblk = samplesblock; n = 0;
+gmem[gb + 1] = playing ? bp : play_position; gmem[gb + 2] = play_state;
+gmem[gb + 8] = wsr; gmem[gb + 10] = PEAK[5];
+
+while (midirecv(mofs, m1, m2, m3)) (
+  midisend(mofs, m1, m2, m3);
+  mst = m1 & 0xF0;
+  mt = bp + mofs * dp;
+  mst == 0x90 && m3 > 0 ? (
+    npend < 250 ? ( PEND[npend * 3] = mt; PEND[npend * 3 + 1] = m3 / 127; PEND[npend * 3 + 2] = m2; npend += 1; );
+    playing ? (
+      OPEN[m2] ? gmem[OPEN[m2] + 1] = mt;
+      k = gb + 1024 + (gmem[gb + 12] & 1023) * 8; gmem[gb + 12] += 1;
+      gmem[k + 3] = 0; gmem[k] = mt; gmem[k + 1] = -1; gmem[k + 2] = m2; gmem[k + 4] = ep; gmem[k + 3] = m3 / 127;
+      OPEN[m2] = k;
+    );
+  ) : mst == 0x80 || mst == 0x90 ? (
+    OPEN[m2] ? ( gmem[OPEN[m2] + 1] = mt; OPEN[m2] = 0; );
+  ) : mst == 0xB0 && (m2 == 123 || m2 == 120) ? close_notes(mt);
+);
+gmem[gb] = now;                                          // heartbeat, last
+
+@sample
+x = (spl0 + spl1) * 0.5;
+RING[rpos & 8191] = x; rpos += 1;
+y0 = abs(fl2.svf_lp(fl1.svf_lp(x))); y1 = abs(fm2.svf_lp(fm1.svf_hp(x))); y2 = abs(fh2.svf_hp(fh1.svf_hp(x)));
+ys = abs(fs2.svf_lp(fs1.svf_hp(x)));
+e0 = max(y0, e0 * de0); e1 = max(y1, e1 * de1); e2 = max(y2, e2 * de2); es = max(ys, es * de1); ea = max(max(abs(spl0), abs(spl1)), ea * de1);
+pe0 = max(pe0, e0); pe1 = max(pe1, e1); pe2 = max(pe2, e2); pes = max(pes, es); pea = max(pea, ea);
+t = bp + n * dp; n += 1;
+wl += spl0; wr += spl1; wn += 1;
+wn >= wdec ? (
+  playing && t >= 0 ? (
+    wi = floor(t * wsr); k = gb + 524288 + (wi & 262143) * 2; gmem[k] = wl / wn; gmem[k + 1] = wr / wn;
+    wi == lwi + 2 ? ( k = gb + 524288 + ((wi - 1) & 262143) * 2; gmem[k] = wl / wn; gmem[k + 1] = wr / wn; );
+    gmem[gb + 9] = lwi = wi;
+  );
+  PEAK[5] = max(max(abs(wl), abs(wr)) / wn, max(PEAK[5], 0.01));
+  wl = wr = wn = 0;
+);
+f = floor(t * 100 + 0.000001);
+f != cur_f ? ( cur_f >= 0 && f - cur_f < 3 ? commit(cur_f); cur_f = f; pe0 = e0; pe1 = e1; pe2 = e2; pes = es; pea = ea; );
+
+@gfx 760 440
+u_scale(760, 440); u_fonts();
+UIA = 1; strcpy(#hint_str, "");
+u_input_frame();
+mk_te_key(k_ch) ? k_ch = 0;
+te_done && te_done_id >= 200 && te_done_id < 206 ? (
+  k = te_done_id - 200;
+  k < 3 ? ( slider(2 + k) = max(0, min(100, te_val)); sliderchange(2 ^ (1 + k)); slider_automate(2 ^ (1 + k)); );
+  te_done = 0;
+);
+mk_te_click_outside();
+u_colh(K_BG, 1); gfx_rect(0, 0, gfx_w, gfx_h);
+x0 = u_header(12, 10, 736, 40, "VISUAL MAKER", K_ACC);
+
+u_text_c(x0 + 2, 10, 62, 40, "Listener", 3, K_SUB, 1);
+u_seg_bg(x0 + 70, 17, 144, 26);
+i = 0; loop(4,
+  sprintf(#s, "%d", i + 1);
+  u_seg_cell(x0 + 70 + i * 36, 17, 36, 26, #s, floor(slider1 + 0.5) == i, K_ACC) ? ( slider1 = i; sliderchange(1); slider_automate(1); );
+  u_in(x0 + 70 + i * 36, 17, 36, 26) ? strcpy(#hint_str, "Video effects set to this listener number follow this track");
+  i += 1;
+);
+clash > 0 && time_precise() - clash < 1 ? (
+  u_text_c(x0 + 222, 10, 748 - x0 - 236, 40, "Another track uses this number", 3, K_AMBER, 1);
+  u_in(x0 + 222, 10, 748 - x0 - 230, 40) ? strcpy(#hint_str, "Two Visual Makers write to one listener. Pick a different number here");
+) : (
+  u_text_c(x0 + 222, 10, 748 - x0 - 236, 40, was_play ? "Listening" : "Press play to feed the video", 3, was_play ? K_GRN : K_SUB, 1);
+);
+
+// spectrum
+u_panel(12, 58, 736, 118, "SPECTRUM", K_ACC);
+u_well(22, 84, 716, 82);
+u_flat_btn(652, 62, 86, 19, "Relearn", 0, K_ACC) ? forget();
+u_in(652, 62, 86, 19) ? strcpy(#hint_str, "Forget the loudest moment heard so far. Use it after turning the track down, then play it through once");
+i = 0; loop(NB,
+  v = BANDS[i]; uv = i + 58000; uv[0] = max(v, uv[0] - 0.035); v = uv[0];
+  cf = 40 * exp(log(400) * (i + 0.5) / NB);
+  col = cf < slider5 * 1.3 ? K_ROSE : cf < slider6 * 0.8 ? K_AMBER : K_CYAN;
+  bh = v * 74;
+  u_colh(col, 0.9); bh > 0.5 ? g_rect(28 + i * 14.7, 162 - bh, 12, bh);
+  u_colh(K_LINE, 1); g_rect(28 + i * 14.7, 162, 12, 1);
+  i += 1;
+);
+u_in(22, 84, 716, 82) ? strcpy(#hint_str, "Pink is Low, amber is Mid, blue is High. The Spectrum video effect draws these bars");
+
+// lanes
+i = 0;
+loop(4,
+  ly = 184 + i * 56;
+  col = i == 0 ? K_ROSE : i == 1 ? K_AMBER : i == 2 ? K_CYAN : K_GRN;
+  u_soft(12, ly, 736, 50, R_PANEL, K_SURF);
+  fl = max(0, 1 - (hcnt - UISH[i]) / 14); UISH[i] == 0 ? fl = 0;
+  u_colh(u_mixc(K_CTRL, col, 0.25 + 0.75 * fl), 1); g_circ(36, ly + 25, 9 + fl * 3, 1);
+  u_text(56, ly + 9, i == 0 ? "Low" : i == 1 ? "Mid" : i == 2 ? "High" : "Notes", 6, K_TXT, 1);
+  u_text(56, ly + 27, i == 0 ? "kick, bass" : i == 1 ? "snare, voice" : i == 2 ? "hats, air" : "MIDI in", 4, K_SUB, 1);
+  u_well(140, ly + 6, 420, 38);
+  g = 0; loop(206,
+    p = HIST + ((hcnt - 2 * (206 - g)) & 511) * 8;
+    v = max(p[i], (p + 8 < HIST + 4096 ? p + 8 : HIST)[i]); hh = p[4 + i] + (p + 8 < HIST + 4096 ? p + 8 : HIST)[4 + i];
+    i == 3 ? v = 0;
+    u_colh(col, 0.38); v > 0.01 ? g_rect(144 + g * 2, ly + 42 - v * 34, 2, v * 34);
+    hh > 0 ? ( u_colh(col, 1); g_rect(144 + g * 2, ly + 8, 2, 34); );
+    g += 1;
+  );
+  i < 3 ? (
+    sprintf(#v, "%d%%", floor(slider(2 + i) + 0.5));
+    u_text(576, ly + 6, "Hit sensitivity", 4, K_SUB, 1);
+    nv = u_hslider(200 + i, 574, ly + 22, 164, 20, slider(2 + i) / 100, 0.5, col, #v);
+    abs(nv * 100 - slider(2 + i)) > 0.01 ? ( slider(2 + i) = floor(nv * 100 + 0.5); sliderchange(2 ^ (1 + i)); slider_automate(2 ^ (1 + i)); );
+    u_in(574, ly + 6, 164, 38) ? strcpy(#hint_str, "How small a jump counts as a hit. Each bright line on the left is one hit");
+  ) : (
+    gmem[floor(slider1 + 0.5) * 2097152 + 12] > 0 || UISH[3] > 0 ? (
+      nn_ = floor(nt_pitch); strcpy(#v, ""); k = nn_ % 12;
+      strcpy(#v, k == 0 ? "C" : k == 1 ? "C#" : k == 2 ? "D" : k == 3 ? "D#" : k == 4 ? "E" : k == 5 ? "F" : k == 6 ? "F#" : k == 7 ? "G" : k == 8 ? "G#" : k == 9 ? "A" : k == 10 ? "A#" : "B");
+      sprintf(#s, "%s%d", #v, floor(nn_ / 12) - 1);
+      u_text_c(574, ly, 164, 50, #s, 1, K_TXT, 1);
+    ) : u_text_c(574, ly, 164, 50, "No MIDI yet", 4, K_SUB, 1);
+  );
+  i += 1;
+);
+strlen(#hint_str) == 0 ? strcpy(#hint_str, "Add video effects with the action: Visual Maker - Add video effects");
+mk_te_draw();
+u_hintbar(12, 412, 736, 20, "");
+u_cursor_apply();
+
+@serialize
+ser_v = 1; file_var(0, ser_v); file_mem(0, PEAK, 7);

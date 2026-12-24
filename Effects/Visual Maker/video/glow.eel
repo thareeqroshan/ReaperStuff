@@ -1,0 +1,42 @@
+// Visual Maker: Glow
+// Bright parts of the picture bloom with the sound
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:vm_src 'react to' 0 0 8 4 1
+//@param 2:amount 'amount' 0.4 0 1 0.5 0.01
+//@param 3:rest 'at rest' 0.1 0 1 0.5 0.01
+//@param 4:thr 'threshold' 0.45 0 1 0.5 0.01
+//@param 5:size 'size' 0.5 0 1 0.5 0.01
+//@param 6:tint 'tint' 0 0 1 0.5 0.01
+//@param 7:hue 'tint hue' 30 0 360 180 1
+//@param 8:rel 'release' 0.4 0.05 2 0.5 0.01
+//@param 9:vm_listener 'listener' 1 1 4 2 1
+//@lib
+s = vm_source();
+v = min(rest + vm_value(vm_src, rel) * amount, 2);
+w = project_w; h = project_h;
+gfx_blit(s);
+v > 0.01 ? (
+  qw = (w >> 2) & -2; qh = (h >> 2) & -2;
+  a = gfx_img_resize(a, qw, qh);
+  gfx_dest = a; gfx_mode = 0x100; gfx_blit(s, 0, 0, 0, qw, qh);
+  vm_hsv(hue, tint, 1);
+  t0 = thr * 255; tg = 1 / max(1 - thr, 0.08);
+  gfx_evalrect(0, 0, qw, qh, "_1=max(r,max(g,b)); _2=_1>t0?(_1-t0)*tg/(_1+1):0; r*=_2*vm_r; g*=_2*vm_g; b*=_2*vm_b;");
+  // blur by shrinking and growing again, each size added on top of the last
+  lv = 2 + floor(size * 3.99);
+  img[100] = a; cw = qw; ch = qh; i = 0;
+  loop(lv,
+    cw = max((cw >> 1) & -2, 4); ch = max((ch >> 1) & -2, 4); i += 1;
+    img[100 + i] = gfx_img_resize(img[100 + i], cw, ch);
+    gfx_dest = img[100 + i]; gfx_set(0, 0, 0, 1, 0x100); gfx_blit(img[99 + i], 0, 0, 0, cw, ch);
+    img[120 + i * 2] = cw; img[121 + i * 2] = ch;
+  );
+  loop(lv - 1,
+    gfx_dest = img[99 + i]; gfx_set(0, 0, 0, 0.8, 0x101);
+    gfx_blit(img[100 + i], 0, 0, 0, img[118 + i * 2], img[119 + i * 2]);
+    i -= 1;
+  );
+  gfx_dest = -1; gfx_set(0, 0, 0, v, 0x101);
+  gfx_blit(img[101], 0, 0, 0, w, h);
+);

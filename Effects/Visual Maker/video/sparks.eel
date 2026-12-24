@@ -1,0 +1,55 @@
+// Visual Maker: Sparks
+// A burst of glowing sparks flies out on every hit
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:vm_src 'react to' 4 0 8 4 1
+//@param 2:count 'sparks' 90 5 200 70 1
+//@param 3:speed 'speed' 0.7 0.05 1.5 0.6 0.01
+//@param 4:size 'size' 0.5 0.05 1 0.4 0.01
+//@param 5:grav 'fall' 0.35 -1 1 0 0.01
+//@param 6:hue 'hue' 28 0 360 180 1
+//@param 7:range 'hue range' 50 0 360 90 1
+//@param 8:scatter 'scatter' 0.35 0 1 0.5 0.01
+//@param 9:rel 'life' 1.1 0.1 3 1 0.01
+//@param 10:vm_listener 'listener' 1 1 4 2 1
+//@lib
+s = vm_source();
+w = project_w; h = project_h;
+gfx_blit(s);
+key = floor(hue) * 1000 + range + 1;
+key != lkey ? (                       // six soft dots, one per colour step
+  lkey = key; i = 0;
+  loop(6,
+    spr[i] = gfx_img_resize(spr[i], 32, 32);
+    vm_hsv(hue + range * (i / 5 - 0.5), 0.8, 1);
+    gfx_set(0, 0, 0, 1, 0, spr[i], 1); gfx_fillrect(0, 0, 32, 32);
+    y = 0; loop(32, x = 0; loop(32,
+      d = sqrt(sqr(x - 15.5) + sqr(y - 15.5)) / 15.5;
+      d < 1 ? ( e = (1 - d); e *= e; c = max(1 - d * 2.6, 0);
+        gfx_set(min(vm_r * e + c, 1), min(vm_g * e + c, 1), min(vm_b * e + c, 1), 1); gfx_fillrect(x, y, 1, 1); );
+      x += 1; ); y += 1; );
+    i += 1;
+  );
+  gfx_dest = -1;
+);
+t = vm_hit(vm_src); nh = 0;
+while (nh < 8 && t > VM_T - rel && vm_str > 0) (
+  g = VM_T - t; str = vm_str; nh += 1;
+  sd = floor(t * 100) % 2003;
+  ox = w * (0.5 + (vm_hash(sd * 1.31) - 0.5) * scatter); oy = h * (0.5 + (vm_hash(sd * 2.17) - 0.5) * scatter);
+  i = 0;
+  loop(count * (0.4 + 0.6 * str),
+    n0 = vm_hash(sd + i * 1.13); n1 = vm_hash(sd * 0.7 + i * 2.71); n2 = vm_hash(sd * 1.9 + i * 0.77);
+    life = rel * (0.35 + 0.65 * n2); q = g / life;
+    q < 1 ? (
+      a = n0 * 2 * $pi; sp = speed * (0.2 + 0.8 * n1) * h * (0.6 + 0.4 * str);
+      d = (1 - exp(-3 * g)) / 3 * 2.2 * sp;       // air slows them down
+      x = ox + cos(a) * d; y = oy + sin(a) * d + grav * g * g * h * 0.6;
+      z = max(h * 0.075 * size * (0.4 + 0.9 * n2) * (1 - q * 0.6), 2);
+      gfx_set(0, 0, 0, (1 - q) * (0.5 + 0.5 * str), 0x101);
+      x > -z && y > -z && x < w && y < h ? gfx_blit(spr[floor(n1 * 5.99)], 0, x - z, y - z, z * 2, z * 2);
+    );
+    i += 1;
+  );
+  t = vm_hit_before(vm_src, t);
+);

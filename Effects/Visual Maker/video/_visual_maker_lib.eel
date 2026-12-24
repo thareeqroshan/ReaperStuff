@@ -1,0 +1,121 @@
+// @noindex
+// ---- Visual Maker library: reads what the Visual Maker JSFX heard at any project time ----
+// Layout per listener (2097152 apart, gmem "tRoshanVisualMaker"): header +0, notes +1024 (1024 x 8),
+// waveform +524288 (262144 stereo pairs), slots +1048576 (16384 x 64, 100 per second).
+VM_T = max(project_time + project_timeoffs, 0);
+VM_B = (min(max(vm_listener, 1), 4) - 1) * 2097152;
+VM_S = -1;
+
+function vm_clamp(x, a, b) ( min(max(x, a), b) );
+function vm_hash(n) local(h) ( h = sin(n * 12.9898 + 4.1414) * 43758.5453; h - floor(h) );
+
+// Slot address for slot index f, or -1 when the listener has not heard that moment.
+// While it plays only the current pass counts (or the tail of the last one around a loop point).
+function vm_slot(f) local(p st ep) (
+  f < 0 ? -1 : (
+    p = VM_B + 1048576 + (f & 16383) * 64;
+    st = gmem[p];
+    (st & 16777215) != f + 1 ? -1 : (
+      ep = floor(st / 16777216);
+      !(gmem[VM_B + 2] & 1) || ep == gmem[VM_B + 3] ||
+      (ep == gmem[VM_B + 3] - 1 && VM_NOW - gmem[VM_B + 5] < 1.5 && f * 0.01 > gmem[VM_B + 6] - 3) ? p : -1;
+    );
+  );
+);
+
+// A render asks for frames up to a second before the audio reaches them: wait for the listener.
+function vm_wait() local(f hb hb0 n t0 t1 idle go) (
+  f = floor(VM_T * 100);
+  time_precise(VM_NOW);
+  VM_S = vm_slot(f);
+  VM_S < 0 && gmem[VM_B] + 1 != vm_dead ? (
+    t0 = t1 = VM_NOW; hb = gmem[VM_B]; n = gmem[VM_B + 4]; idle = 0; go = 1;
+    while (go) (
+      loop(1500, 0);
+      time_precise(VM_NOW);
+      gmem[VM_B + 4] != n ? ( n = gmem[VM_B + 4]; t1 = VM_NOW; );
+      gmem[VM_B] != hb ? ( hb = gmem[VM_B]; (gmem[VM_B + 2] & 1) ? idle = 0 : idle += 1; );
+      VM_S = vm_slot(f);
+      go = VM_S < 0 && VM_NOW - t0 < 8;
+      // stopped and nothing coming: someone is scrubbing where the listener has not been. Give up, sooner next time.
+      idle > 2 && VM_NOW - t0 > (n == vm_idle_n ? 0.06 : 0.4) ? ( vm_idle_n = n; go = 0; );
+      go && (gmem[VM_B + 2] & 1) && (gmem[VM_B + 1] > VM_T + 0.05 || VM_T - gmem[VM_B + 1] > 4) ? go = 0;
+      go && VM_NOW - t1 > 0.8 ? ( vm_dead = hb + 1; go = 0; );
+    );
+  );
+  // the newest slot stands in when this one is only just missing
+  n = 1;
+  while (VM_S < 0 && n < 12) ( VM_S = vm_slot(f - n); n += 1; );
+);
+
+// Sources: 0 level, 1 low, 2 mid, 3 high, 4 low hits, 5 mid hits, 6 high hits, 7 notes, 8 beat
+function vm_lane(src) ( src < 0.5 ? 0 : src < 3.5 ? src - 1 : src < 6.5 ? src - 4 : 3 );
+
+// Time of the newest hit at or before slot p (-1000 = none); vm_str = how hard it was
+function vm_hit_in(p, lane) (
+  p < 0 ? ( vm_str = 0; -1000 ) : (
+    vm_str = lane > 2 ? gmem[p + 12] : gmem[p + 8 + lane];
+    vm_str > 0 ? (lane > 2 ? gmem[p + 11] : gmem[p + 5 + lane]) : -1000;
+  );
+);
+function vm_beat_time(k) (
+  vm_str = 1; VM_T - (project_time_qn - floor(project_time_qn) + k) * 60 / max(project_tempo, 1);
+);
+function vm_hit(src) (
+  src > 7.5 ? vm_beat_time(0) : vm_hit_in(VM_S, vm_lane(src));
+);
+// The hit before the one at time ht
+function vm_hit_before(src, ht) (
+  ht <= -999 ? ( vm_str = 0; -1000 ) :
+  src > 7.5 ? ( vm_str = 1; ht - 60 / max(project_tempo, 1) ) :
+  vm_hit_in(vm_slot(floor(ht * 100 + 0.5) - 1), vm_lane(src));
+);
+// The signal, 0..1, falling over rel seconds. Worked out from history, so it never depends on frame rate.
+function vm_value(src, rel) local(k n v m f p d) (
+  rel = max(rel, 0.01);
+  src > 3.5 ? (
+    d = VM_T - vm_hit(src);
+    d < 0 ? d = 0;
+    vm_str * exp(-3 * d / rel);
+  ) : VM_S < 0 ? 0 : (
+    m = gmem[VM_S + 1 + floor(src + 0.5)];
+    f = floor(VM_T * 100); n = min(rel * 100, 150) | 0; k = 1;
+    d = exp(-0.03 / rel); v = 1;
+    loop(n,
+      v *= d;
+      v > m ? ( p = vm_slot(f - k); p >= 0 ? m = max(m, gmem[p + 1 + floor(src + 0.5)] * v); );
+      k += 1;
+    );
+    m;
+  );
+);
+function vm_h6(h) ((h -= floor(h * 1/6) * 6) < 3 ? h < 1 ? 1 - h : 0 : h < 4 ? h - 3 : 1);
+function vm_hsv(h, s, v) (
+  h *= 1/60; s *= v;
+  vm_r = v - vm_h6(h + 2) * s; vm_g = v - vm_h6(h) * s; vm_b = v - vm_h6(h - 2) * s;
+);
+
+// The picture this effect works on, always at canvas size: the track's video, or the tracks below when it has none
+function vm_source() local(iw ih in) (
+  in = input_count() > 0 ? 0 : -2;
+  vm_has = in > -2 && input_info(in, iw, ih);
+  vm_has && !project_wh_valid ? ( project_w = iw; project_h = ih; );
+  project_w = max(project_w & -2, 16); project_h = max(project_h & -2, 16);
+  vm_has && iw == project_w && ih == project_h ? in : (
+    vm_buf = gfx_img_resize(vm_buf, project_w, project_h);
+    gfx_dest = vm_buf; gfx_mode = 0; gfx_a = 1;
+    vm_has ? gfx_blit(in, 1) : ( gfx_set(0, 0, 0, 1, 0); gfx_fillrect(0, 0, project_w, project_h); );
+    gfx_dest = -1;
+    vm_buf;
+  );
+);
+// Blit s (sw x sh) over a w x h destination, zoomed by z, turned by a (radians) and moved by ox, oy source pixels
+function vm_view_to(w, h, s, sw, sh, z, a, ox, oy) local(c n k cx cy) (
+  k = sw / w / z; c = cos(a) * k; n = sin(a) * k; cx = w * 0.5; cy = h * 0.5; ox *= w / sw; oy *= h / sh;
+  gfx_deltablit(s, 0, 0, w, h,
+    sw * 0.5 - (cx + ox) * c + (cy + oy) * n, sh * 0.5 - (cx + ox) * n - (cy + oy) * c, c, n, -n, c, 0, 0);
+);
+function vm_view(s, z, a, ox, oy) ( vm_view_to(project_w, project_h, s, project_w, project_h, z, a, ox, oy); );
+colorspace = 'RGBA';
+vm_wait();
+// ---- end of library ----
