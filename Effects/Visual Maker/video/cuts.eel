@@ -1,0 +1,43 @@
+// Visual Maker: Cuts
+// Cuts between the video tracks, or between framings of one clip, in time with the sound
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:vm_src 'react to' 4 0 8 4 1
+//@param 2:order 'order' 0 0 1 0.5 1
+//@param 3:hold 'shortest shot' 0.4 0.05 4 1 0.01
+//@param 4:reframe 'reframe' 0.35 0 1 0.5 0.01
+//@param 5:drift 'drift' 0.25 0 1 0.5 0.01
+//@param 6:first 'own video' 1 0 1 0.5 1
+//@param 7:vm_listener 'listener' 1 1 4 2 1
+//@lib
+// order: 0 in turn, 1 random. own video: 1 also uses the video on this track
+s = vm_source();
+n = max(input_track_count(), 0);
+skip = first < 0.5 && n > 1 ? 1 : 0;
+n -= skip;
+t = vm_hit(vm_src);
+project_time < last_t || project_time - last_t > 0.5 ? ( cut = -1000; shot = 0; prev = -1; );
+last_t = project_time;
+t > -999 && t != seen ? (
+  seen = t;
+  t - cut >= hold - 0.02 ? (
+    cut = t;
+    vm_src > 7.5 && order < 0.5 ? shot = floor(project_time_qn / max(ceil(hold * project_tempo / 60 - 0.05), 1)) : shot += 1;
+    pick = order < 0.5 ? shot % max(n, 1) : floor(vm_hash(floor(t * 100) * 1.7) * n);
+    n > 1 && pick == prev ? pick = (pick + 1) % n;
+    prev = pick;
+  );
+);
+n > 1 && cut > -999 && input_info(in = input_track(min(prev, n - 1) + skip), iw, ih) ? (
+  iw != project_w || ih != project_h ? (
+    b2 = gfx_img_resize(b2, project_w, project_h);
+    gfx_dest = b2; gfx_mode = 0; gfx_blit(in, 1); gfx_dest = -1; s = b2;
+  ) : s = in;
+);
+sd = floor(cut * 100) % 1009;
+cut < -999 || (reframe < 0.005 && drift < 0.005) ? gfx_blit(s) : (
+  z = 1 + reframe * vm_hash(sd * 1.1) * 1.2 + drift * 0.08 * (1 + min(VM_T - cut, 8) * 0.5);
+  mx = (z - 1) * 0.5;
+  gfx_mode = 0x100;
+  vm_view(s, z, 0, (vm_hash(sd * 2.3) - 0.5) * 1.8 * mx * project_w, (vm_hash(sd * 3.7) - 0.5) * 1.8 * mx * project_h);
+);

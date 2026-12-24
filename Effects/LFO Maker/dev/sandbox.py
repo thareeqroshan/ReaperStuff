@@ -622,7 +622,7 @@ def run_single_sandbox(
             for wid, pid, title in wins:
                 if pid != reaper_proc.pid:
                     continue
-                if re.search(r"REAPER v\d|unsaved project|^JS:|^FX:|^VST|^Actions$|^Scanning ", title):
+                if re.search(r"REAPER v\d|unsaved project|^JS:|^FX:|^VST|^Actions$|^Scanning |^Rendering to file|^Visual Maker - ", title):
                     continue
                 if wid in seen_dialogs:
                     continue

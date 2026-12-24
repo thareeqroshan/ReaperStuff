@@ -1,0 +1,55 @@
+// Visual Maker: Notes
+// MIDI notes as glowing bars that leave the keys as you play them
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:style 'direction' 0 0 1 0.5 1
+//@param 2:secs 'seconds shown' 4 1 12 5 0.1
+//@param 3:lo 'lowest note' 36 0 108 48 1
+//@param 4:hi 'highest note' 84 12 127 84 1
+//@param 5:hue 'hue' 200 0 360 180 1
+//@param 6:range 'hue range' 160 -360 360 0 1
+//@param 7:glow 'glow' 0.6 0 1 0.5 0.01
+//@param 8:dim 'dim picture' 0.45 0 1 0.5 0.01
+//@param 9:vm_listener 'listener' 1 1 4 2 1
+//@lib
+// direction: 0 notes rise from the bottom, 1 notes scroll away to the left
+s = vm_source();
+w = project_w; h = project_h; u = h / 360;
+gfx_blit(s);
+dim > 0.004 ? ( gfx_set(0, 0, 0, dim, 0); gfx_fillrect(0, 0, w, h); );
+hi <= lo ? hi = lo + 12;
+across = style < 0.5 ? w : h; along = style < 0.5 ? h * 0.92 : w * 0.92;
+nw = across / (hi - lo + 1); pps = along / secs;
+live = gmem[VM_B + 2] & 1; ep = gmem[VM_B + 3];
+vm_soft = gfx_img_resize(vm_soft, 32, 32); !made ? (
+  made = 1; gfx_dest = vm_soft; y = 0;
+  loop(32, x = 0; loop(32, d = sqrt(sqr(x - 15.5) + sqr(y - 15.5)) / 15.5; e = d < 1 ? sqr(1 - d) : 0;
+    gfx_set(e, e, e, 1, 0); gfx_fillrect(x, y, 1, 1); x += 1; ); y += 1; );
+  gfx_dest = -1;
+);
+p = VM_B + 1024;
+loop(1024,
+  on = gmem[p]; off = gmem[p + 1]; n = gmem[p + 2]; vel = gmem[p + 3];
+  vel > 0 && on <= VM_T && on > VM_T - secs - 30 && (!live || gmem[p + 4] >= ep - 1) && n >= lo && n <= hi ? (
+    held = off < on || off > VM_T; en = held ? VM_T : off;
+    a = (VM_T - on) * pps; b = held ? 0 : (VM_T - en) * pps;     // distances from the keys
+    b < along ? (
+      a = min(a, along);
+      vm_hsv(hue + range * (n - lo) / (hi - lo), held ? 0.45 : 0.75, held ? 1 : 0.55 + 0.4 * vel);
+      ln = max(a - b, 3 * u); nx = (n - lo) * nw; gp = nw > 6 ? nw * 0.08 : 0;
+      f = 1 - 0.75 * b / along; gfx_set(vm_r, vm_g, vm_b, f, 0);
+      style < 0.5 ? gfx_fillrect(nx + gp, along - b - ln, nw - gp * 2, ln)
+                  : gfx_fillrect(along - b - ln, h - nx - nw + gp, ln, nw - gp * 2);
+      // a flare on the key as the note starts, a softer one while it is held
+      e = glow * vel * max(exp(-5 * (VM_T - on)), held ? 0.35 : 0);
+      e > 0.02 ? (
+        gfx_set(0, 0, 0, min(e, 1), 0x101); z = nw * 1.2 + 34 * u;
+        style < 0.5 ? gfx_blit(vm_soft, 0, nx + nw * 0.5 - z, along - z, z * 2, z * 2)
+                    : gfx_blit(vm_soft, 0, along - z, h - nx - nw * 0.5 - z, z * 2, z * 2);
+      );
+    );
+  );
+  p += 8;
+);
+gfx_set(1, 1, 1, 0.35, 0);
+style < 0.5 ? gfx_fillrect(0, along, w, max(u, 1)) : gfx_fillrect(along, 0, max(u, 1), h);

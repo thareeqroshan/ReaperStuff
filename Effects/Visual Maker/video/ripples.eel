@@ -1,0 +1,41 @@
+// Visual Maker: Ripples
+// Every hit drops a stone in the picture; rings of refraction run out from it
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:vm_src 'react to' 4 0 8 4 1
+//@param 2:amount 'amount' 0.45 0 1 0.5 0.01
+//@param 3:size 'ring size' 0.5 0.05 1 0.4 0.01
+//@param 4:speed 'speed' 0.5 0.05 2 0.6 0.01
+//@param 5:scatter 'scatter' 0.4 0 1 0.5 0.01
+//@param 6:rel 'release' 1.2 0.1 4 1 0.01
+//@param 7:vm_listener 'listener' 1 1 4 2 1
+//@lib
+s = vm_source();
+w = project_w; h = project_h; asp = w / h;
+hs = 200000; nh = 0; t = vm_hit(vm_src);   // up to 6 rings still alive
+while (nh < 6 && t > VM_T - rel * 1.6 && vm_str > 0) (
+  hs[nh * 4] = VM_T - t; hs[nh * 4 + 1] = vm_str;
+  hs[nh * 4 + 2] = asp * (0.5 + (vm_hash(t * 3.1) - 0.5) * scatter); hs[nh * 4 + 3] = 0.5 + (vm_hash(t * 5.7) - 0.5) * scatter;
+  nh += 1; t = vm_hit_before(vm_src, t);
+);
+nh == 0 || amount < 0.004 ? gfx_blit(s) : (
+  gw = 129; gh = 73; tb = 0; i = 0; y = 0; wl = 0.04 + size * 0.22;
+  loop(gh, x = 0; py = y / (gh - 1);
+    loop(gw, px = x / (gw - 1) * asp; ox = oy = 0; k = hs;
+      loop(nh,
+        dx = px - k[2]; dy = py - k[3]; d = sqrt(dx * dx + dy * dy) + 0.0001;
+        q = (d - k[0] * speed) / wl;
+        abs(q) < 1.5 ? (
+          e = 1 - q * q * 0.4444;
+          f = sin(q * 4.2) * e * e * k[1] * exp(-1.8 * k[0] / rel) * min(k[0] * 12, 1) * amount * 0.2 * min(d / wl, 1) / d;
+          ox += dx * f; oy += dy * f;
+        );
+        k += 4;
+      );
+      tb[i] = vm_clamp((px + ox) / asp, 0, 1) * (w - 1); tb[i + 1] = vm_clamp(py + oy, 0, 1) * (h - 1);
+      i += 2; x += 1;
+    ); y += 1;
+  );
+  gfx_mode = 0x100;
+  gfx_xformblit(s, 0, 0, w, h, gw, gh, tb);
+);

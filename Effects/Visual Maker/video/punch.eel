@@ -1,0 +1,39 @@
+// Visual Maker: Punch
+// Zooms, shakes and twists the picture on every hit
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:vm_src 'react to' 4 0 8 4 1
+//@param 2:zoom 'zoom' 0.35 0 1 0.5 0.01
+//@param 3:shake 'shake' 0.3 0 1 0.5 0.01
+//@param 4:twist 'twist' 0.2 0 1 0.5 0.01
+//@param 5:smear 'smear' 0.4 0 1 0.5 0.01
+//@param 6:rel 'release' 0.35 0.05 2 0.5 0.01
+//@param 7:vm_listener 'listener' 1 1 4 2 1
+//@lib
+s = vm_source();
+v = vm_value(vm_src, rel);
+sd = vm_hit(vm_src);
+sgn = vm_hash(sd) < 0.5 ? -1 : 1;
+j = VM_T * 24;
+ox = (sin(j * 1.7 + sd) + sin(j * 2.9)) * 0.5 * shake * v * v * project_w * 0.05;
+oy = (sin(j * 2.3 + sd) + cos(j * 3.1)) * 0.5 * shake * v * v * project_h * 0.07;
+a = twist * v * 0.35 * sgn;
+// enough zoom to keep the edges of the picture out of frame
+base = 1 + shake * v * v * 0.15 + abs(sin(a)) * max(project_w / project_h, project_h / project_w);
+z = base + zoom * v * 0.8;
+gfx_mode = 0x100; gfx_a = 1;
+v < 0.004 ? gfx_blit(s) : (
+  vm_view(s, z, a, ox, oy);
+  smear > 0.01 && v > 0.03 ? (
+    // the smear is soft anyway, so its layers are stacked at half size
+    hw = project_w >> 1; hh = project_h >> 1;
+    b = gfx_img_resize(b, hw, hh); gfx_dest = b; i = 1;
+    loop(4,
+      gfx_a = 1 / i;
+      vm_view_to(hw, hh, s, project_w, project_h, z * (1 + i * smear * v * 0.06), a * (1 + i * 0.06 * smear), ox, oy);
+      i += 1;
+    );
+    gfx_dest = -1; gfx_a = min(v * 1.6, 0.75);
+    gfx_blit(b, 0, 0, 0, project_w, project_h);
+  );
+);

@@ -1,0 +1,34 @@
+// Visual Maker: Trails
+// Leaves glowing echoes that fly outward, turn and change colour with the sound
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:vm_src 'react to' 1 0 8 4 1
+//@param 2:len 'length' 0.8 0 1 0.5 0.01
+//@param 3:fly 'fly' 0.45 -1 1 0 0.01
+//@param 4:twist 'twist' 0.15 -1 1 0 0.01
+//@param 5:hue 'colour drift' 0.25 0 1 0.5 0.01
+//@param 6:rel 'release' 0.4 0.05 2 0.5 0.01
+//@param 7:vm_listener 'listener' 1 1 4 2 1
+//@lib
+s = vm_source();
+v = vm_value(vm_src, rel);
+w = project_w; h = project_h;
+dt = project_time - last_t; last_t = project_time;
+hw = w >> 1; hh = h >> 1;              // echoes live at half size: softer and four times quicker
+fb = gfx_img_resize(fb, hw, hh, -1); fb2 = gfx_img_resize(fb2, hw, hh, -1); big = gfx_img_resize(big, w, h, -1);
+dt < 0 || dt > 0.5 ? ( gfx_dest = fb; gfx_blit(s, 0, 0, 0, hw, hh); dt = 0; );
+fr = dt * 30;                         // the same speed at any frame rate
+k = len > 0.005 ? exp(log(vm_clamp(len * (0.72 + 0.28 * v), 0.01, 0.985)) * fr * (1.05 - len)) : 0;
+gfx_dest = fb2; gfx_set(0, 0, 0, 1, 0); gfx_fillrect(0, 0, hw, hh);
+gfx_mode = 0x100;
+vm_view_to(hw, hh, fb, hw, hh, exp(fly * (0.01 + 0.09 * v) * fr), twist * (0.01 + 0.09 * v) * fr, 0, 0);
+ha = hue * (0.03 + 0.2 * v) * fr * 2; hc = cos(ha); hs = sin(ha) * 0.57735; hk = (1 - hc) / 3;
+vk0 = k * (hc + hk); vk1 = k * (hk - hs); vk2 = k * (hk + hs);
+gfx_evalrect(0, 0, hw, hh, "_1=r; _2=g; _3=b; r=_1*vk0+_2*vk1+_3*vk2; g=_1*vk2+_2*vk0+_3*vk1; b=_1*vk1+_2*vk2+_3*vk0;");
+gfx_dest = big; gfx_blit(fb2, 0, 0, 0, w, h);
+gfx_dest = -1; gfx_mode = 0; gfx_a = 1;
+gfx_blit(s);
+// lighten: the echo shows wherever it is brighter than the picture
+gfx_evalrect(0, 0, w, h, "r=max(r,sr); g=max(g,sg); b=max(b,sb);", 0, big);
+gfx_dest = fb; gfx_blit(-1, 0, 0, 0, hw, hh);
+gfx_dest = -1;

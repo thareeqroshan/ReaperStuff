@@ -1,0 +1,34 @@
+// Visual Maker: Flash
+// Flashes, inverts, over-exposes or gates the picture. Can trigger photosensitive viewers: keep it gentle in public work.
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:vm_src 'react to' 5 0 8 4 1
+//@param 2:amount 'amount' 0.6 0 1 0.5 0.01
+//@param 3:mode 'mode' 0 0 3 1 1
+//@param 4:hue 'hue' 40 0 360 180 1
+//@param 5:sat 'colour' 0.15 0 1 0.5 0.01
+//@param 6:rel 'release' 0.25 0.05 2 0.5 0.01
+//@param 7:vm_listener 'listener' 1 1 4 2 1
+//@lib
+// mode: 0 flash, 1 invert, 2 expose, 3 gate (dark between hits)
+s = vm_source();
+v = vm_value(vm_src, rel) * amount;
+gfx_blit(s);
+vm_hsv(hue, sat, 1);
+mode < 0.5 ? (
+  v > 0.004 ? ( gfx_set(vm_r, vm_g, vm_b, v, 0); gfx_fillrect(0, 0, project_w, project_h); );
+) : mode < 1.5 ? (
+  v > 0.004 ? (
+    i = 0; loop(256, x = i / 255; tab[i] = x + (1 - 2 * x) * v; tab[i + 256] = tab[i]; tab[i + 512] = tab[i]; i += 1; );
+    gfx_procrect(0, 0, project_w, project_h, tab);
+  );
+) : mode < 2.5 ? (
+  v > 0.004 ? (
+    i = 0; loop(256, x = i / 255; x *= 1 + v * 3;
+      tab[i] = min(x * (1 - v + v * vm_r), 1); tab[i + 256] = min(x * (1 - v + v * vm_g), 1); tab[i + 512] = min(x * (1 - v + v * vm_b), 1); i += 1; );
+    gfx_procrect(0, 0, project_w, project_h, tab);
+  );
+) : (
+  d = amount - v;
+  d > 0.004 ? ( gfx_set(0, 0, 0, d, 0); gfx_fillrect(0, 0, project_w, project_h); );
+);

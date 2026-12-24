@@ -1,0 +1,51 @@
+// Visual Maker: Mirrors
+// Folds the picture into a kaleidoscope that turns and breathes with the sound
+// @noindex
+//@gmem=tRoshanVisualMaker
+//@param 1:vm_src 'react to' 1 0 8 4 1
+//@param 2:segs 'segments' 6 2 24 8 1
+//@param 3:breathe 'breathe' 0.4 0 1 0.5 0.01
+//@param 4:spin 'spin' 0.15 -1 1 0 0.01
+//@param 5:zoom 'zoom' 0 -1 1 0 0.01
+//@param 6:rel 'release' 0.5 0.05 2 0.5 0.01
+//@param 7:vm_listener 'listener' 1 1 4 2 1
+//@lib
+s = vm_source();
+v = vm_value(vm_src, rel);
+w = project_w; h = project_h;
+// Four tiles, each with its own table: a table has to fit in one 65536 block, and a fine grid keeps the folds crisp
+gw = 161; gh = 91; n = gw * gh; tw = w * 0.5; th = h * 0.5;
+lw != w || lh != h ? (                // the angle of every grid point
+  lw = w; lh = h; q = 0; i = 0;
+  loop(4, y = 0;
+    loop(gh, x = 0; loop(gw,
+      i[0] = atan2(((q >> 1) - 1 + y / (gh - 1)) * th, ((q & 1) - 1 + x / (gw - 1)) * tw); i += 1; x += 1;
+    ); y += 1; ); q += 1;
+  );
+);
+sg = floor(segs + 0.5); wd = 2 * $pi / sg;
+rot = VM_T * spin * 0.8; off = VM_T * spin * 0.35 + v * breathe * 0.4;
+sc = exp(-zoom - breathe * v * 0.7) * 0.75;
+// every half segment is the picture turned (or turned and flipped): cos, sin and side
+mt = 60000; i = 0;
+loop(sg * 2 + 4,
+  k = i >> 1; a = (i & 1) ? rot - (k + 1) * wd - off : rot - k * wd + off;
+  mt[i * 2] = cos(a) * sc; mt[i * 2 + 1] = sin(a) * sc; i += 1;
+);
+gfx_mode = 0x100; q = 0; ap = 0;
+loop(4,
+  tb = 65536 * (q + 1); i = tb; y = 0;
+  loop(gh, dy = ((q >> 1) - 1 + y / (gh - 1)) * th; x = 0;
+    loop(gw,
+      a = (ap[0] + rot) / wd; a -= floor(a / sg) * sg; ap += 1;
+      k = floor(a * 2); m = mt + k * 2; dx = ((q & 1) - 1 + x / (gw - 1)) * tw;
+      px = tw + dx * m[0] - dy * m[1]; py = dx * m[1] + dy * m[0];
+      py = th + ((k & 1) ? -py : py);
+      // reflect at the edges, so there is always picture
+      px = abs(px); px > w ? px = abs(2 * w - px); py = abs(py); py > h ? py = abs(2 * h - py);
+      i[0] = min(px, w - 1); i[1] = min(py, h - 1); i += 2; x += 1;
+    ); y += 1;
+  );
+  gfx_xformblit(s, (q & 1) * tw, (q >> 1) * th, tw, th, gw, gh, tb);
+  q += 1;
+);
