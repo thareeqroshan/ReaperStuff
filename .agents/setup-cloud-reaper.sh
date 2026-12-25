@@ -32,7 +32,7 @@ fetch() {
 
 # Enforce repo owner's Git commit identity (matches connected GitHub account)
 git config --global user.name "thareeqroshan"
-git config --global user.email "thareeqroshan@gmail.com"
+git config --global user.email "11257387+thareeqroshan@users.noreply.github.com"
 
 # Ensure non-interactive bash shells inherit PATH additions from ~/.bashrc
 if [ -f "$HOME/.bashrc" ]; then

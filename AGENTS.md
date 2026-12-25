@@ -3,7 +3,7 @@
 This repository contains REAPER 7 ReaScripts (`ReaScripts/`) and JSFX plugins (`Effects/`), distributed via ReaPack, plus native C++ extensions (`Extensions/`). Skip `Extensions/` unless the task is C++: read `Extensions/README.md` first, then use `reaper-ext test <name>` (toolchain is fetched on first use).
 
 ## Git & GitHub Policy (Required)
-- **Author identity:** Always commit as `thareeqroshan <thareeqroshan@gmail.com>` via the connected GitHub account (`gh`). Never use any other email or `noreply` address.
+- **Author identity:** Always commit as `thareeqroshan <11257387+thareeqroshan@users.noreply.github.com>`. This GitHub no-reply address links commits to the account without exposing a personal email. Never put a personal email address in commits, files, PRs or comments.
 - **Branching & releases:** Work on feature branches, open a PR into `master`, and wait for checks before merging.
 - **Never edit `index.xml` manually:** `.github/workflows/deploy.yml` regenerates `index.xml` automatically on `master` after merge.
 - **Never commit REAPER licenses (`reaper-license.rk`), screenshots (`shots/`), or `vendor/bundle/`.**
